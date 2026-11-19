@@ -17,6 +17,16 @@ const neutralInput: ResearchScoreInput = {
   bandPosition: null,
 }
 
+/**
+ * A pillar score asserted PRESENT (Q-162: scores are `number | null`). The
+ * ordering comparisons below are only meaningful between observed pillars, so
+ * a null now fails here instead of being compared.
+ */
+function scored(score: number | null): number {
+  expect(score).not.toBeNull()
+  return score as number
+}
+
 /** Every pillar observed, every input in a mid range. */
 const fullInput: ResearchScoreInput = {
   trailingPE: 22,
@@ -90,7 +100,7 @@ describe('Research Score', () => {
     const highPE = computeResearchScore({ ...neutralInput, forwardPE: 35 })
     const valueLow = lowPE.pillars[0].score
     const valueHigh = highPE.pillars[0].score
-    expect(valueLow).toBeGreaterThan(valueHigh)
+    expect(scored(valueLow)).toBeGreaterThan(scored(valueHigh))
   })
 
   it('strong ROE and low leverage boost quality', () => {
@@ -106,19 +116,19 @@ describe('Research Score', () => {
       debtToEquity: 3.0,
       profitMargin: 0.05,
     })
-    expect(strong.pillars[1].score).toBeGreaterThan(weak.pillars[1].score)
+    expect(scored(strong.pillars[1].score)).toBeGreaterThan(scored(weak.pillars[1].score))
   })
 
   it('oversold RSI boosts momentum', () => {
     const oversold = computeResearchScore({ ...neutralInput, rsi14: 25 })
     const overbought = computeResearchScore({ ...neutralInput, rsi14: 75 })
-    expect(oversold.pillars[2].score).toBeGreaterThan(overbought.pillars[2].score)
+    expect(scored(oversold.pillars[2].score)).toBeGreaterThan(scored(overbought.pillars[2].score))
   })
 
   it('positive relative strength boosts RS pillar', () => {
     const outperform = computeResearchScore({ ...neutralInput, excessVsSpy60d: 0.10 })
     const underperform = computeResearchScore({ ...neutralInput, excessVsSpy60d: -0.10 })
-    expect(outperform.pillars[3].score).toBeGreaterThan(underperform.pillars[3].score)
+    expect(scored(outperform.pillars[3].score)).toBeGreaterThan(scored(underperform.pillars[3].score))
   })
 
   it('bullish composite gives high total score', () => {
@@ -307,13 +317,13 @@ describe('Quality pillar — negative-margin penalty', () => {
     const lossy = computeResearchScore({ ...base, profitMargin: -0.30 })
     const breakeven = computeResearchScore({ ...base, profitMargin: 0 })
     // Quality pillar is index 1
-    expect(lossy.pillars[1].score).toBeLessThan(breakeven.pillars[1].score)
+    expect(scored(lossy.pillars[1].score)).toBeLessThan(scored(breakeven.pillars[1].score))
   })
 
   it('healthy margin (>20%) still produces higher quality score than break-even', () => {
     const healthy = computeResearchScore({ ...base, profitMargin: 0.25 })
     const breakeven = computeResearchScore({ ...base, profitMargin: 0 })
-    expect(healthy.pillars[1].score).toBeGreaterThan(breakeven.pillars[1].score)
+    expect(scored(healthy.pillars[1].score)).toBeGreaterThan(scored(breakeven.pillars[1].score))
   })
 
   it('negative margin detail string mentions the penalty', () => {
