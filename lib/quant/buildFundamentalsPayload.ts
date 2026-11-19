@@ -1,6 +1,6 @@
 import { runDcf, type DcfResult } from './dcf'
 import { computeAdaptiveBands } from './priceBands'
-import { annualizedVolFromCloses } from './volatility'
+import { annualizedVolFromCloses, isUsableClose, MIN_CLOSES_FOR_VOL } from './volatility'
 import {
   sma,
   rsi,
@@ -331,12 +331,23 @@ export function buildFundamentalsPayload(
     forwardHeuristic,
   ]
 
+  // Q-162 / DV-10b: null — never a default — below MIN_CLOSES_FOR_VOL usable
+  // closes. The route maps a failed chart fetch to closes = [] while quote()
+  // can still supply the price, so this is the live failure path, not an edge.
   const vol = annualizedVolFromCloses(closes)
+  /** Why there is no volatility (and so no band), when there is none (accountant S4: every null carries a reason). */
+  const volUnavailable =
+    vol == null
+      ? `Volatility could not be measured: ${closes.filter(isUsableClose).length} usable daily closes, and at least ${MIN_CLOSES_FOR_VOL} are needed (the price history did not load, or is too short).`
+      : null
   const price = currentPrice && currentPrice > 0 ? currentPrice : num(financialData?.currentPrice)
   // Accountant B5: a refused DCF must not reappear as buy/sell zones drawn
   // from the two remaining anchors (the forward heuristic is ~ the price).
+  // Q-162: nor is a band drawn without a measured volatility — the band's
+  // width IS the volatility, so a band on an imputed one is a made-up band.
+  // When volatility exists the band is computed exactly as before.
   const bands =
-    price && price > 0 && dcfNotApplicable === null
+    price && price > 0 && dcfNotApplicable === null && vol != null
       ? computeAdaptiveBands({
           currentPrice: price,
           anchors,
@@ -543,7 +554,12 @@ export function buildFundamentalsPayload(
       analystTarget: targetMean,
       forwardEarningsHeuristic: forwardHeuristic,
     },
-    volatility: { annualized: vol, sampleDays: closes.length },
+    volatility: {
+      /** Q-162: null below MIN_CLOSES_FOR_VOL usable closes — then `bands` is null and `unavailableReason` says why. */
+      annualized: vol,
+      sampleDays: closes.length,
+      unavailableReason: volUnavailable,
+    },
     bands,
     price,
     signal,

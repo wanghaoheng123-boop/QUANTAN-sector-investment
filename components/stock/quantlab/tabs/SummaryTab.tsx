@@ -100,19 +100,32 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
             )}
 
             {data.researchScore && (
-              <div className="rounded-xl border border-violet-500/25 bg-violet-950/10 p-4">
+              <div className="rounded-xl border border-violet-500/25 bg-violet-950/10 p-4" data-testid="research-score">
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
                     <h3 className="text-xs font-semibold text-violet-300 uppercase tracking-widest">Research dashboard score</h3>
                     <p className="text-[10px] text-slate-400 mt-1 max-w-xl">{data.researchScore.weights}</p>
                   </div>
-                  <div className="text-4xl font-bold font-mono text-white">{Math.round(data.researchScore.total)}</div>
+                  {/* Q-162 (I2): a missing total renders as missing — never an imputed 50. */}
+                  <div className="text-4xl font-bold font-mono text-white" data-testid="research-score-total">
+                    {data.researchScore.total != null ? Math.round(data.researchScore.total) : '—'}
+                  </div>
                 </div>
+                {data.researchScore.total == null ? (
+                  <p className="mt-2 text-[11px] text-amber-300 leading-relaxed" data-testid="research-score-unavailable">
+                    {data.researchScore.totalUnavailableReason}
+                  </p>
+                ) : data.researchScore.observedPillars < data.researchScore.pillars.length ? (
+                  // A rescaled total looks identical to a complete one unless it says so.
+                  <p className="mt-2 text-[10px] text-slate-400" data-testid="research-score-coverage">
+                    {`Based on ${data.researchScore.observedPillars} of ${data.researchScore.pillars.length} pillars (${Math.round(data.researchScore.observedWeight * 100)}% of the declared weight), rescaled — the others have no score.`}
+                  </p>
+                ) : null}
                 <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                   {data.researchScore.pillars.map((p) => (
                     <div key={p.name} className="rounded-lg border border-slate-800 bg-slate-900/40 p-2.5">
                       <div className="text-[10px] text-slate-400">{p.name}</div>
-                      <div className="text-sm font-mono text-violet-200">{Math.round(p.score)}</div>
+                      <div className="text-sm font-mono text-violet-200" data-testid="research-pillar-score">{p.score != null ? Math.round(p.score) : '—'}</div>
                       <p className="text-[10px] text-slate-400 mt-1 leading-snug">{p.detail}</p>
                     </div>
                   ))}
@@ -178,6 +191,12 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
                   // remaining anchors either, and the panel says why.
                   <p className="text-xs text-amber-300" data-testid="bands-refused">
                     No band: {data.dcf.notApplicable} A band is not drawn without the DCF for a company the DCF refuses.
+                  </p>
+                ) : data.volatility.annualized == null ? (
+                  // Q-162 / DV-10b: the zones are sized by volatility, so with none
+                  // measured no band is drawn (it used to be drawn on a constant 22%).
+                  <p className="text-xs text-amber-300" data-testid="bands-refused-volatility">
+                    {`No band: ${data.volatility.unavailableReason ?? 'Volatility could not be measured.'} The buy and sell zones are sized by volatility, so none is drawn without a measured one.`}
                   </p>
                 ) : (
                   <p className="text-xs text-slate-400">Not enough anchors (DCF / analyst / forward heuristic) to draw bands.</p>
