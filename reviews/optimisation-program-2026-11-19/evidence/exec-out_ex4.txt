@@ -1,0 +1,28 @@
+curve length histogram {"1094":1,"1098":38,"1099":16}
+engine sharpe -7.482 ret 0.0374 bnh 1.1997
+date window 2022-06-02 -> 2026-10-09 n 1093 last dates distinct: ["2026-10-09","2026-10-15","2026-10-16"]
+DATE-ALIGNED: ac1 strategy -0.094 ac1 basket -0.017
+DATE-ALIGNED: Sharpe current construction (r - rf) -5.602 | strategy r/sd*sqrt252 (≈ excess construction, W small) 1.290 | basket excess Sharpe 0.968
+DATE-ALIGNED: strategy total 0.0371 basket total 1.1736
+DATE-ALIGNED mean W 0.0344
+strategy D iid SR 1.053 Lo K=1 1.170 K=10 1.252 ac1 -0.095
+basket D iid SR 0.968 Lo K=1 0.984 K=10 1.010 ac1 -0.017
+timing-matched D iid SR 1.020 Lo K=1 1.106 K=10 1.122 ac1 -0.075
+corr 0.757 SR diff 0.086 SE (JK-Memmel) 0.462 z 0.19
+total return (idle cash 0): strategy 0.0371 timing-matched basket 0.0355 constant-exposure basket 0.040348877581261024
+PER-INSTRUMENT Sharpe median current -2.01 new 0.28 own B&H 0.42 | >=1 (emerald) current 0 new 2 B&H 5 | >=0 current 0 new 42 | new > own B&H 21 of 55
+GROSS (0 bps) SR 1.102 ret 0.0385 | NET flat 11bps/side SR 1.053 ret 0.0371
+IMPACT Y=0.5:
+  AUM $5.5m (deployed avg $0.2m): SR 1.05 ret 0.0370 maxOrder 0.01%ADV
+  AUM $10.0m (deployed avg $0.3m): SR 1.05 ret 0.0370 maxOrder 0.02%ADV
+  AUM $100.0m (deployed avg $3.4m): SR 1.05 ret 0.0369 maxOrder 0.19%ADV
+  AUM $1000.0m (deployed avg $34.4m): SR 1.03 ret 0.0365 maxOrder 1.89%ADV
+  AUM $10000.0m (deployed avg $343.8m): SR 0.99 ret 0.0352 maxOrder 18.85%ADV
+  AUM $100000.0m (deployed avg $3438.2m): SR 0.85 ret 0.0311 maxOrder 188.52%ADV
+IMPACT Y=1:
+  AUM $5.5m (deployed avg $0.2m): SR 1.05 ret 0.0370 maxOrder 0.01%ADV
+  AUM $10.0m (deployed avg $0.3m): SR 1.05 ret 0.0370 maxOrder 0.02%ADV
+  AUM $100.0m (deployed avg $3.4m): SR 1.04 ret 0.0367 maxOrder 0.19%ADV
+  AUM $1000.0m (deployed avg $34.4m): SR 1.01 ret 0.0359 maxOrder 1.89%ADV
+  AUM $10000.0m (deployed avg $343.8m): SR 0.92 ret 0.0333 maxOrder 18.85%ADV
+  AUM $100000.0m (deployed avg $3438.2m): SR 0.64 ret 0.0252 maxOrder 188.52%ADV

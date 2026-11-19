@@ -3538,5 +3538,408 @@
       "npm run test"
     ],
     "notes_2026_10_18": "Found by the #248 re-gate (Q145-R2-2): the same defect as Q-145 on field names outside the guard's list (useBtcPriceWs.ts:104-105, 124-125, :53; btc/quote route :35,38; BtcHeader :13,63). Pre-existing; Q-145 is scoped to the Yahoo quote producers."
+  },
+  {
+    "id": "Q-161",
+    "title": "UI data-state primitives: freshness artifact mode with visible age, one signed-percent formatter, accessible Tabs and SortableTh",
+    "domain": "Frontend/UX",
+    "priority": "P1",
+    "files": [
+      "components/DataFreshnessIndicator.tsx",
+      "lib/data/freshness.ts",
+      "lib/format.ts",
+      "components/ui/Tabs.tsx",
+      "components/ui/SortableTh.tsx"
+    ],
+    "acceptance_criteria": [
+      "A recent badge advanced 5 s leaves the live-region text unchanged; only degradations are announced",
+      "stale and cached states show their age as visible text",
+      "compact mode keeps a one-word visible label",
+      "mode artifact with ttl 3600: age 300 s is neither Live nor Stale; age 4000 s is Stale",
+      "formatSignedPercent(-0.0004) contains exactly one U+2212",
+      "Tabs: arrow keys move selection and aria-controls resolves to a tabpanel; SortableTh toggles aria-sort from the keyboard"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/components/DataFreshnessIndicator.test.tsx __tests__/format.test.ts __tests__/components/ui",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "status": "pending",
+    "owner_role": "Implementer",
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+  },
+  {
+    "id": "Q-162",
+    "title": "Quant Lab fails closed: Research Score never imputes 50 for a missing input, and no 0.22 default volatility sizes the valuation bands",
+    "domain": "Quant/Valuation",
+    "priority": "P1",
+    "files": [
+      "lib/quant/researchScore.ts",
+      "lib/quant/buildFundamentalsPayload.ts",
+      "components/stock/quantlab/types.ts",
+      "components/stock/quantlab/tabs/SummaryTab.tsx",
+      "lib/quant/volatility.ts"
+    ],
+    "acceptance_criteria": [
+      "All inputs null gives a null total and the Summary tab renders a dash with a reason (today 50)",
+      "ETF-like input reports observedWeight 0.40 and a null total below the named floor (today 54.5)",
+      "forwardPE -8 yields a negative-earnings state, null score, and never the word unavailable",
+      "All-null momentum text contains no Neutral",
+      "Weights text says heuristic, not backtested",
+      "Fewer than 8 closes gives null volatility and the adaptive bands are refused, not computed on 0.22"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/quant/researchScore.test.ts __tests__/quant/buildFundamentalsPayload.test.ts",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "status": "pending",
+    "owner_role": "Implementer",
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+  },
+  {
+    "id": "Q-163",
+    "title": "Portfolio risk maths fails closed: Kupiec at x=0 and x=N, VaR backtest counts only evaluated days, per-level VaR minimums, date-joined diversification and stress",
+    "domain": "Quant/Risk",
+    "priority": "P2",
+    "files": [
+      "lib/portfolio/var.ts",
+      "lib/portfolio/diversification.ts",
+      "lib/portfolio/stressTest.ts",
+      "__tests__/portfolio/var.test.ts",
+      "__tests__/portfolio/diversification.test.ts",
+      "__tests__/portfolio/stressTest.test.ts",
+      "__tests__/quant/untestedExports.q074.test.ts"
+    ],
+    "acceptance_criteria": [
+      "kupiecPOFTest(1000,1000,0.99).reject is true; kupiecPOFTest(0,250,0.99).lr is about 5.025 and rejects; kupiecPOFTest(0,0,0.99) is untestable",
+      "backtestVaR(seeded300,0.99,20) is untestable with 0 evaluated days; backtestVaR(seeded100,0.99,252) is not a pass",
+      "computeVaR(seeded60,0.99) is null under named gates of 100 (95%) and 250 (99%); horizon above 1 carries horizonScaling sqrt-time-iid",
+      "diversificationRatio of B=2A over the same 60 days is 1 within 1e-9 or null with a reason (today 2.11)",
+      "herfindahlIndex({a:.25,b:.25}).effectiveN is 2 or a refusal (today 8); an empty book is not concentrated",
+      "All-missing stress returns NOT_COMPUTABLE with a null return (today 0); dropping one day leaves a date-joined result unchanged or warns",
+      "Every rewritten test that previously pinned a defect is listed in the PR body"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/portfolio __tests__/quant/untestedExports.q074.test.ts",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "status": "pending",
+    "owner_role": "Implementer",
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+  },
+  {
+    "id": "Q-164",
+    "title": "Glossary states definitions, not trades or predictions; a guard fails on trade-instruction wording",
+    "domain": "Compliance",
+    "priority": "P1",
+    "files": [
+      "lib/metricGlossary.ts",
+      "__tests__/architecture/trade-instruction-wording.test.ts"
+    ],
+    "acceptance_criteria": [
+      "The new guard fails on the current delta, iv, liquidations, fundingRate and maxPain howToUse text and on a re-added \"Sell 0.30Δ puts\" mutation, and passes after the rewrite",
+      "winRate no longer says 50% baseline or great; it says the base rate depends on window and universe",
+      "volumeToOI and flowSentiment match the code (3x prior-day OI and 500 contracts) and claim no direction",
+      "gex and gammaFlip state the dealer-positioning assumption, front-expiry scope and the actual units",
+      "Delta is not described as a real-world probability of finishing in the money",
+      "The guard names a positive-control phrase so an empty match cannot pass vacuously"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/architecture",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "status": "pending",
+    "owner_role": "Implementer",
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+  },
+  {
+    "id": "Q-165",
+    "title": "Options interpretation: a re-evaluated zero-gamma level, no flow side inferred from delayed last prices, no rendered sentinels",
+    "domain": "Quant/Options",
+    "priority": "P1",
+    "files": [
+      "lib/options/gex.ts",
+      "lib/options/flow.ts",
+      "lib/options/sentiment.ts",
+      "components/options/GexChart.tsx",
+      "components/options/FlowScanner.tsx",
+      "components/options/MaxPainGauge.tsx"
+    ],
+    "acceptance_criteria": [
+      "Scenario C from the derivatives evidence gives zeroGammaLevel about 103.25 (plus or minus 0.5) and its side agrees with the sign of net gamma at spot (today 85)",
+      "Adding far-wing OI moves the level by less than 0.5",
+      "The mid-filled call-heavy fixture yields no BULLISH or BEARISH output (today BEARISH)",
+      "putCallRatio with zero call volume is null (today 99); Vol/OI with OI 0 is null and renders new (OI 0) (today 9999.0x)",
+      "GexChart states front expiry only and the dealers-long-calls/short-puts assumption"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/options",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "blocked_by": [
+      "Q-164"
+    ],
+    "status": "pending",
+    "owner_role": "Implementer",
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+  },
+  {
+    "id": "Q-166",
+    "title": "Options maths and rate provenance: expiry at 16:00 New York, IV solved locally, nullable Greeks, per-expiry fetch, risk-free rate with source and as-of",
+    "domain": "Quant/Options",
+    "priority": "P1",
+    "files": [
+      "lib/options/chain.ts",
+      "lib/options/greeks.ts",
+      "app/api/options/[ticker]/route.ts",
+      "lib/quant/riskFreeRate.ts",
+      "lib/quant/constants.ts",
+      "components/options/OptionsChainTable.tsx"
+    ],
+    "acceptance_criteria": [
+      "Fake clock Thu 23:30Z with expiration Fri 00:00Z selects that Friday with T about 21.5 h, under EDT and EST",
+      "ATM gamma at Thu 15:00Z equals Black-Scholes at T = 30 h within 1e-9",
+      "IV round-trip at sigma 0.15, K 105, 30 d returns about 0.15 (today null); a deep-ITM zero-vega input returns null (today 0.30)",
+      "A contract with no IV gives null Greeks rendered as a dash (today 0.0% and 0.00)",
+      "A rejected FRED fetch returns source fallback and the next call retries; a 0.00 print is accepted",
+      "The route honours ?date= and an unloaded expiry is fetched on click, never shown as 0 calls 0 puts"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/options __tests__/quant/riskFreeRate.test.ts",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "human_blocker": "Edits lib/options/chain.ts, which open PR #253 also edits: start after #253 merges or stack on it.",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+  },
+  {
+    "id": "Q-167",
+    "title": "Backtest engine honesty: engine-horizon base rate, exposure profile and date-aligned aggregation first; then the Q-143 excess-Sharpe construction shipped with its basket comparator",
+    "domain": "Quant/Backtest",
+    "priority": "P1",
+    "files": [
+      "lib/backtest/engine.ts",
+      "lib/backtest/core.ts",
+      "lib/backtest/engineBaseRate.ts",
+      "lib/backtest/exposure.ts",
+      "lib/quant/excessSharpe.ts",
+      "lib/backtest/periodSplit.ts",
+      "app/api/backtest/route.ts"
+    ],
+    "acceptance_criteria": [
+      "An all-positive-forward-return fixture gives base rate 1 and a 100% strategy win rate is not marked as beating it",
+      "Base rate uses the same instruments, window, horizon and cost per side as the engine (hand-computed two-instrument fixture); no test pins a fixture-dependent rate",
+      "The interval uses the cluster-adjusted n and is strictly wider than plain Wilson when trades share calendar blocks",
+      "A zero-trade instrument reports win rate null",
+      "Curves join on dates with no forward fill; a member stale by more than a named number of sessions is excluded and disclosed",
+      "npm run benchmark tradeStats byte-identical, or a migration note explains every changed number",
+      "exposureProfile on one 15% trade held 60 of 1,000 bars gives average exposure about 0.009",
+      "Q-143 stage: 99% cash at 0 plus 1% compounding at rf gives excess Sharpe about 0; leverage invariance to 1e-9 for k in {0.5, 2}; every non-null sharpeRatio carries comparatorSharpe and sharpeDiffZ; fixture ranges, never point values"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/backtest",
+      "npm run typecheck",
+      "npm run lint",
+      "npm run benchmark"
+    ],
+    "human_blocker": "Stage 1 (base rate, exposure, dated combine) is not gated. Stage 2 (Q-143) raises the headline Sharpe from -7.48 to about +1.05 against a basket 0.97 (z about 0.26); owner decides whether it is shown and baseline section 1e/2b migration notes need sign-off.",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+  },
+  {
+    "id": "Q-168",
+    "title": "/backtest surface: progressive render, KPI hierarchy with intervals and definitions, one minus sign, neutral confidence colour, keyboard-sortable tables",
+    "domain": "Frontend/UX",
+    "priority": "P1",
+    "files": [
+      "app/backtest/page.tsx",
+      "components/backtest/SectorHeatmap.tsx",
+      "components/backtest/KeyMetricsStrip.tsx",
+      "components/backtest/LiveSignalsPanel.tsx",
+      "components/backtest/AnalysisTab.tsx",
+      "components/backtest/InstrumentTable.tsx",
+      "components/backtest/TradeLog.tsx"
+    ],
+    "acceptance_criteria": [
+      "SectorHeatmap renders -0.04% with exactly one minus sign, aria-label included (today \"−-0.04%\")",
+      "With /api/backtest pending forever the h1, tablist and Signals content still render",
+      "No Stale badge 130 s after load of an hour-TTL artifact; the artifact age is visible",
+      "unmatchedTickers is rendered",
+      "LiveSignalsPanel sort headers are buttons toggling aria-sort; confidence badge has the same class at 75 and 95; default sort is not confidence",
+      "Every KPI tile has a definition; win rate is coloured by whether its interval excludes the base rate, not by 50%"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/components/backtest __tests__/architecture/skill-wording.test.ts",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "blocked_by": [
+      "Q-161",
+      "Q-167"
+    ],
+    "human_blocker": "Size column and BUY-only filter on live signals need an owner decision under Q-083.",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+  },
+  {
+    "id": "Q-169",
+    "title": "Quote boards show vendor time and session state and drop their private polling loops (/heatmap, /commodities)",
+    "domain": "Frontend/Data-integrity",
+    "priority": "P2",
+    "files": [
+      "app/heatmap/page.tsx",
+      "app/commodities/page.tsx"
+    ],
+    "acceptance_criteria": [
+      "A Friday vendor stamp on a mocked Sunday renders At close, not a fresh time",
+      "No private setInterval plus fetch remains in either page",
+      "Heatmap legend reads Down/Up and 0.00% is neutral",
+      "The commodities chart link names its ticker and stays visible at 375 and 320 px"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/components",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "blocked_by": [
+      "Q-161"
+    ],
+    "human_blocker": "The /ma-deviation half waits for PR #249, which edits that page.",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+  },
+  {
+    "id": "Q-170",
+    "title": "Chart legend sits off the canvas on phones; dead Dark Pool and News chips removed; internal jargon removed from user copy",
+    "domain": "Frontend/UX",
+    "priority": "P2",
+    "files": [
+      "components/KLineChart.tsx",
+      "components/stock/quantlab/tabs/FrameworksTab.tsx"
+    ],
+    "acceptance_criteria": [
+      "No Dark Pool or News legend text",
+      "At 375x812 the legend does not intersect the chart canvas",
+      "The word Codex does not appear in rendered stock-page copy"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/components/KLineChart.test.tsx",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "status": "pending",
+    "owner_role": "Implementer",
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+  },
+  {
+    "id": "Q-171",
+    "title": "Sector page leads with data; DashboardGuide renders collapsed on the server; tooltips make no predictive or valuation claims",
+    "domain": "Frontend/UX",
+    "priority": "P2",
+    "files": [
+      "app/sector/[slug]/page.tsx",
+      "components/DashboardGuide.tsx"
+    ],
+    "acceptance_criteria": [
+      "The tablist precedes the guide in the DOM",
+      "DashboardGuide server output is collapsed with no heading inside a button",
+      "None of the five quoted tooltip phrases remain"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/components",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "status": "pending",
+    "owner_role": "Implementer",
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+  },
+  {
+    "id": "Q-172",
+    "title": "PBO says which rule it measures; rebuild it on the production rule with purge and embargo",
+    "domain": "Quant/Governance",
+    "priority": "P2",
+    "files": [
+      "scripts/compute-pbo.ts",
+      "scripts/pbo-results.json",
+      "scripts/benchmark-signals.ts"
+    ],
+    "acceptance_criteria": [
+      "Step 1: the results file carries ruleFamily and measuresProductionRule false, and the benchmark prints PBO (research grid, not the production rule)",
+      "Step 2: columns are the production rule at H in {20,40,60}; no in-sample label window touches an out-of-sample block; every bar belongs to one block and coverage is reported; one TRIAL_REGISTRY row reviewed by quant-validator"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/quant/pbo.test.ts",
+      "npm run pbo",
+      "npm run benchmark"
+    ],
+    "status": "pending",
+    "owner_role": "Implementer",
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+  },
+  {
+    "id": "Q-173",
+    "title": "Live risk surfaces tell the truth: /risk/scenarios, the /portfolio strategy card, nav hints, nested main landmarks",
+    "domain": "Quant/Risk",
+    "priority": "P1",
+    "files": [
+      "app/risk/scenarios/page.tsx",
+      "lib/scenarios/engine.ts",
+      "app/portfolio/page.tsx",
+      "app/portfolio/factor-attribution/page.tsx",
+      "components/SiteNav.tsx"
+    ],
+    "acceptance_criteria": [
+      "A short-only book has portfolioPnlPct null (today 0)",
+      "Either the page refuses with no P&L figures, or it is labelled ILLUSTRATIVE with a source per shock and no per-row Delta/Vega",
+      "The /portfolio page never shows Run npm run portfolio:backtest nor an in-sample Best config; a schema mismatch names its reason",
+      "The engine docstring describes what the code computes",
+      "No app page renders a nested main element"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/scenarios __tests__/components",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "human_blocker": "Owner decision: refuse or label /risk/scenarios and the /portfolio strategy card. SiteNav.tsx is in open PR #254.",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+  },
+  {
+    "id": "Q-174",
+    "title": "BTC funding shown against its 0.01% baseline with interval-aware annualised carry and no directional labels",
+    "domain": "Quant/Crypto",
+    "priority": "P2",
+    "files": [
+      "lib/quant/fundingConstants.ts",
+      "lib/crypto.ts",
+      "lib/quant/btc-indicators.ts",
+      "components/crypto/BtcQuantLab.tsx",
+      "app/api/crypto/btc/metrics/route.ts"
+    ],
+    "acceptance_criteria": [
+      "interpretFundingRate(0.0001) and (0.000101) both return a non-directional label (today 0.000101 is BEARISH)",
+      "The displayed interval comes from the payload, not a literal 8h",
+      "Annualised carry uses rate x (24/intervalHours) x 365"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/quant/cryptoIndicators.test.ts __tests__/components/crypto",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "human_blocker": "Edits files in open PR #249; any directional label needs Q-083.",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
   }
 ]
