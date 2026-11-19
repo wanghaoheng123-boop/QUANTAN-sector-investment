@@ -1,0 +1,140 @@
+/**
+ * Q-162 — the Research Score and the band refusal are RENDERED fail-closed.
+ *
+ * Before Q-162 the Summary tab printed `Math.round(total)` unconditionally: 50
+ * for a payload with no inputs at all, 54 or 55 for an ETF with three of five
+ * pillars imputed, and a negative P/E card read "P/E unavailable — neutral value
+ * pillar" at 50. A failed chart fetch drew buy/sell zones on a constant 22%
+ * volatility. Every payload here comes from the real `buildFundamentalsPayload`,
+ * so the path from the builder to the screen is the one under test (the same
+ * pattern as dcfRefusalRender.test.tsx).
+ */
+import { describe, expect, it } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { buildFundamentalsPayload } from '@/lib/quant/buildFundamentalsPayload'
+import { SummaryTab } from '@/components/stock/quantlab/tabs/SummaryTab'
+import type { QuantLabPayload } from '@/components/stock/quantlab/types'
+
+const Q = { wacc: 0.09, terminalGrowth: 0.025, gBear: 0.02, gBase: 0.06, gBull: 0.1 }
+
+/** __SYNTHETIC__ fixture: a deterministic daily series. */
+function series(n: number, rate = 0.0015) {
+  const closes: number[] = []
+  const dates: string[] = []
+  let level = 100
+  for (let i = 0; i < n; i++) {
+    level *= 1 + rate + Math.sin(i * 0.7) * 0.004
+    closes.push(level)
+    dates.push(new Date(Date.UTC(2024, 0, 1) + i * 86400_000).toISOString().slice(0, 10))
+  }
+  return { closes, dates, ohlc: closes.map((c) => ({ open: c, high: c + 0.4, low: c - 0.4, close: c })) }
+}
+
+/** __SYNTHETIC__ fixture: an operating company with every module the score reads. */
+const RICH = {
+  summaryProfile: { longName: 'X Corp', sector: 'Technology', industry: 'Software' },
+  financialData: { freeCashflow: 8e9, targetMeanPrice: 180, returnOnEquity: 0.2, profitMargins: 0.2, debtToEquity: 50 },
+  defaultKeyStatistics: { sharesOutstanding: 1e9, forwardEps: 8, forwardPE: 20, trailingPE: 22 },
+}
+
+function build(summary: Record<string, unknown>, closes: number[], withHistory = true): QuantLabPayload {
+  const s = series(closes.length)
+  const spy = series(320, 0.0008)
+  const p = buildFundamentalsPayload(
+    'X', summary, closes, s.dates, s.ohlc, withHistory ? spy.closes : [], withHistory ? spy.dates : [], 150, Q,
+  )
+  // Typed assignments, so `tsc` checks the builder's fields against the client
+  // type the tab renders (the tests elsewhere cast through `unknown`, which
+  // would hide drift between the two).
+  const researchScore: NonNullable<QuantLabPayload['researchScore']> = p.researchScore
+  const volatility: QuantLabPayload['volatility'] = p.volatility
+  const bands: QuantLabPayload['bands'] = p.bands
+  return { ...(p as unknown as QuantLabPayload), researchScore, volatility, bands }
+}
+
+const noop = () => {}
+const render = (data: QuantLabPayload) => renderToStaticMarkup(<SummaryTab data={data} summaryOpen={false} setSummaryOpen={noop} />)
+
+/** The research-score card only, so text elsewhere on the tab cannot satisfy an assertion. */
+function scoreCard(html: string): string {
+  const start = html.indexOf('data-testid="research-score"')
+  const end = html.indexOf('Quality &amp; leverage')
+  expect(start).toBeGreaterThanOrEqual(0)
+  expect(end).toBeGreaterThan(start)
+  return html.slice(start, end)
+}
+
+const TOTAL_DASH = /data-testid="research-score-total"[^>]*>—</
+
+describe('Q-162 — the Summary tab renders a missing total as "—" with its reason', () => {
+  it('A1: a payload with no score inputs at all renders "—" and the reason, not 50', () => {
+    const data = build({}, [], false)
+    expect(data.researchScore?.total).toBeNull()
+    const card = scoreCard(render(data))
+    expect(card).toMatch(TOTAL_DASH)
+    expect(card).toMatch(/data-testid="research-score-unavailable"[^>]*>0 of 5 pillars have data, carrying 0% of the declared weight; a total needs at least 60%/)
+    expect(card).not.toMatch(/>50</)
+    // Every pillar card shows a dash, not a number.
+    expect(card.match(/data-testid="research-pillar-score"[^>]*>—</g)).toHaveLength(5)
+    // The reading guide for a number does not apply to a missing one.
+    expect(card).not.toMatch(/Above ~65/)
+  })
+
+  it('A2: an ETF-like payload (no P/E, no quality fields, no band) renders "—", naming the missing pillars', () => {
+    const data = build({ summaryProfile: { longName: 'Some Index ETF' } }, series(320).closes)
+    expect(data.researchScore?.observedWeight).toBe(0.4)
+    const card = scoreCard(render(data))
+    expect(card).toMatch(TOTAL_DASH)
+    expect(card).toMatch(/2 of 5 pillars have data, carrying 40% of the declared weight/)
+    expect(card).toMatch(/Value \(multiples heuristic\): no data/)
+    expect(card).toMatch(/Valuation band fit: no data/)
+  })
+
+  it('A3: a negative P/E renders its own state, never "unavailable", and the rest still blends', () => {
+    const neg = {
+      ...RICH,
+      defaultKeyStatistics: { ...RICH.defaultKeyStatistics, forwardEps: -1, forwardPE: -8, trailingPE: -5 },
+    }
+    const data = build(neg, series(320).closes)
+    const card = scoreCard(render(data))
+    expect(card).toMatch(/Negative earnings — P\/E not meaningful/)
+    expect(card).not.toMatch(/unavailable/i)
+    expect(card).not.toMatch(TOTAL_DASH) // four pillars carry 80%, so a total exists...
+    expect(card).toMatch(/data-testid="research-score-coverage"[^>]*>Based on 4 of 5 pillars \(80% of the declared weight\), rescaled/) // ...and says so
+  })
+
+  it('A5: the weights line says heuristic and not backtested', () => {
+    const card = scoreCard(render(build(RICH, series(320).closes)))
+    expect(card).toMatch(/heuristic weights, not backtested/)
+  })
+
+  it('a complete payload renders a number and no coverage caption or refusal', () => {
+    const card = scoreCard(render(build(RICH, series(320).closes)))
+    expect(card).toMatch(/data-testid="research-score-total"[^>]*>\d{1,3}</)
+    expect(card).not.toContain('research-score-coverage')
+    expect(card).not.toContain('research-score-unavailable')
+  })
+})
+
+describe('Q-162 / DV-10b — a failed chart fetch renders a refused band, not zones on 22%', () => {
+  const html = render(build(RICH, []))
+
+  it('A6: the band panel says why there is no band — volatility, not "not enough anchors"', () => {
+    expect(html).toMatch(/data-testid="bands-refused-volatility"[^>]*>No band: Volatility could not be measured: 0 usable daily closes, and at least 8 are needed/)
+    expect(html).not.toMatch(/Not enough anchors/)
+    expect(html).not.toMatch(/buy-zone ceiling/)
+    expect(html).not.toMatch(/22\.0%/)
+  })
+
+  it('A6: the volatility tile renders "—", not 22.00%', () => {
+    expect(html).toMatch(/Vol \(ann\.\)<\/div><div[^>]*>—<\/div>/)
+    expect(html).not.toMatch(/22\.00%/)
+  })
+
+  it('A6: a DCF refusal keeps precedence over the volatility refusal', () => {
+    const bank = build({ ...RICH, summaryProfile: { longName: 'Bank', sector: 'Financial Services', industry: 'Banks - Regional' } }, [])
+    const h = render(bank)
+    expect(h).toContain('data-testid="bands-refused"')
+    expect(h).not.toContain('bands-refused-volatility')
+  })
+})

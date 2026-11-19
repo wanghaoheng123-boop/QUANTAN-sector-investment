@@ -457,9 +457,15 @@ describe('Q-086 accountant B1 + B5: a refused name gets no bands, signal or band
     expect(refused.signal).toBeNull()
     // The band pillar takes its no-band branch rather than scoring a band
     // drawn from two anchors.
+    // MIGRATION NOTE (Q-162, 2026-11-19): the no-band branch was pinned as
+    // `{ score: 50, detail: 'Bands unavailable.' }` — a neutral 50 imputed into
+    // the total. It is now null and excluded from the total (see N8 below).
     const bandPillar = (p: typeof refused) => p.researchScore.pillars.find((x: { name: string }) => x.name === 'Valuation band fit')
-    expect(bandPillar(refused)).toEqual({ name: 'Valuation band fit', score: 50, detail: 'Bands unavailable.' })
-    expect(bandPillar(admitted)?.detail).not.toBe('Bands unavailable.')
+    expect(bandPillar(refused)).toEqual({
+      name: 'Valuation band fit', score: null, weight: 0.15, state: 'missing', detail: 'No valuation band was drawn — not scored.',
+    })
+    expect(bandPillar(admitted)?.score).not.toBeNull()
+    expect(bandPillar(admitted)?.state).toBe('observed')
   })
 
   it('a missing input (not a refusal) still draws bands, and the methodology names only the anchors used', () => {
@@ -576,11 +582,70 @@ describe('Q-086 accountant re-gate (N1, N2, N3a, N5, N8)', () => {
     expect(dcfApplicability({ sector: 'Financial Services', industry: 'Banks - Regional' })).toMatch(/deposits, reserves, borrowings/)
   })
 
-  it('N8: a refused name has a research score, with the band pillar on its no-band branch', () => {
+  // MIGRATION NOTE (Q-162, 2026-11-19): N8 asserted the total equals the
+  // FIXED-weight sum over all five pillars — which, for a refused name, counted
+  // the band pillar's imputed 50 at 15%. The band pillar is now null and the
+  // total is the weighted mean of the four observed pillars, rescaled over 85%.
+  it('N8: a refused name has a research score over its four observed pillars; the band pillar is excluded, not scored 50', () => {
     const refused = build({}, { summaryProfile: { sector: 'Financial Services', industry: 'Banks - Regional' } })
-    expect(Number.isFinite(refused.researchScore.total)).toBe(true)
-    const pillars = refused.researchScore.pillars
-    const w = [0.2, 0.25, 0.2, 0.2, 0.15]
-    expect(refused.researchScore.total).toBeCloseTo(pillars.reduce((acc: number, p: { score: number }, i: number) => acc + p.score * w[i], 0), 6)
+    const rs = refused.researchScore
+    expect(rs.pillars[4].score).toBeNull()
+    expect(rs.observedPillars).toBe(4)
+    expect(rs.observedWeight).toBe(0.85)
+    expect(rs.total).not.toBeNull()
+    const pct = [20, 25, 20, 20]
+    const observed = rs.pillars.slice(0, 4).map((p) => {
+      expect(p.score).not.toBeNull()
+      return p.score as number
+    })
+    expect(rs.total).toBeCloseTo(observed.reduce((acc, score, i) => acc + score * pct[i], 0) / 85, 6)
+  })
+})
+// ─── Q-162 / DV-10b — no measured volatility, no bands ───────────────────────
+//
+// The route maps a failed chart fetch to closes = [] (app/api/fundamentals/
+// [ticker]/route.ts) while quote() can still supply a price, so the anchors and
+// the price are all present. Before Q-162 `annualizedVolFromCloses` returned a
+// constant 0.22 for fewer than 8 closes and the user-visible buy/sell zones were
+// sized on it; the methodology line printed "~22.0%".
+describe('Q-162 DV-10b: no measured volatility → the bands are refused, never sized on 0.22', () => {
+  const spy = series(320, 0.0008)
+  const failedChart = buildFundamentalsPayload('X', richQuoteSummary, [], [], [], spy.closes, spy.dates, 150, Q)
+
+  it('A6: a failed chart fetch reports volatility as null with a reason (was 0.22)', () => {
+    expect(failedChart.volatility.annualized).toBeNull()
+    expect(failedChart.volatility.sampleDays).toBe(0)
+    expect(failedChart.volatility.unavailableReason).toBe(
+      'Volatility could not be measured: 0 usable daily closes, and at least 8 are needed (the price history did not load, or is too short).',
+    )
+  })
+
+  it('A6: the bands and the signal are refused, not computed on an imputed volatility', () => {
+    expect(failedChart.bands).toBeNull()
+    expect(failedChart.signal).toBeNull()
+    expect(JSON.stringify(failedChart)).not.toMatch(/22\.0%/)
+    // The anchors are all present: the refusal is volatility's, not the DCF's.
+    expect(failedChart.dcf.notApplicable).toBeNull()
+    expect(failedChart.anchors.analystTarget).toBe(180)
+    expect(failedChart.anchors.dcfBase).not.toBeNull()
+  })
+
+  it('A6: the research score loses momentum, relative strength and band — 45% observed, so no total', () => {
+    const rs = failedChart.researchScore
+    expect(rs.pillars.map((p) => p.score === null)).toEqual([false, false, true, true, true])
+    expect(rs.observedWeight).toBe(0.45)
+    expect(rs.total).toBeNull()
+  })
+
+  it('A6: the boundary — 7 closes refuse the bands, 8 closes draw them (bands are unchanged when volatility exists)', () => {
+    const s = series(8)
+    const seven = buildFundamentalsPayload('X', richQuoteSummary, s.closes.slice(0, 7), s.dates.slice(0, 7), s.ohlc.slice(0, 7), [], [], 150, Q)
+    const eight = buildFundamentalsPayload('X', richQuoteSummary, s.closes, s.dates, s.ohlc, [], [], 150, Q)
+    expect(seven.volatility.annualized).toBeNull()
+    expect(seven.volatility.unavailableReason).toMatch(/^Volatility could not be measured: 7 usable daily closes/)
+    expect(seven.bands).toBeNull()
+    expect(eight.volatility.annualized).not.toBeNull()
+    expect(eight.volatility.unavailableReason).toBeNull()
+    expect(eight.bands?.fairValueMid).toBeCloseTo(160, 8) // the same median anchor as the RICH golden
   })
 })

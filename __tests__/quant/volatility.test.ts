@@ -1,9 +1,28 @@
 import { describe, it, expect } from 'vitest'
-import { annualizedVolFromCloses } from '@/lib/quant/volatility'
+import { annualizedVolFromCloses, MIN_CLOSES_FOR_VOL } from '@/lib/quant/volatility'
 
 describe('Annualized Volatility', () => {
-  it('returns default 0.22 for insufficient data', () => {
-    expect(annualizedVolFromCloses([100, 101])).toBe(0.22)
+  // MIGRATION NOTE (Q-162 / DV-10b, 2026-11-19): was 'returns default 0.22 for
+  // insufficient data' — `toBe(0.22)`. That constant sized the user-visible
+  // buy/sell zones whenever the chart fetch failed (the route maps a failure to
+  // closes = []). Too little data now returns null, never a made-up number.
+  it('returns null — not a default — for insufficient data', () => {
+    expect(annualizedVolFromCloses([100, 101])).toBeNull()
+    expect(annualizedVolFromCloses([])).toBeNull()
+  })
+
+  it(`the minimum sample is ${MIN_CLOSES_FOR_VOL} usable closes: one fewer is null, exactly that many is a number`, () => {
+    expect(MIN_CLOSES_FOR_VOL).toBe(8)
+    const eight = [100, 102, 98, 103, 97, 105, 101, 108]
+    expect(annualizedVolFromCloses(eight.slice(0, 7))).toBeNull()
+    const v = annualizedVolFromCloses(eight)
+    expect(v).not.toBeNull()
+    expect(v).toBeGreaterThan(0)
+  })
+
+  it('counts USABLE closes against the minimum: eight entries with one NaN are seven, so null', () => {
+    expect(annualizedVolFromCloses([100, 102, 98, NaN, 103, 97, 105, 101])).toBeNull()
+    expect(annualizedVolFromCloses([100, 102, 98, -1, 103, 97, 105, 101])).toBeNull()
   })
 
   it('computes positive vol for varying prices', () => {
