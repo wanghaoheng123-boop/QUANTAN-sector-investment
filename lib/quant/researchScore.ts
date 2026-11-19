@@ -124,8 +124,8 @@ function notReported(names: string[]): string[] {
   return names.length ? [`not reported: ${names.join(', ')}`] : []
 }
 
-/** Detail when every observed sub-input sits inside its no-adjustment range. */
-const NO_ADJUSTMENT_DETAIL = "Reported inputs are inside the rubric's no-adjustment ranges."
+/** Detail bit when every observed sub-input sits inside its no-adjustment range. */
+const NO_ADJUSTMENT_DETAIL = "reported inputs inside the rubric's no-adjustment ranges"
 
 /**
  * Value pillar: a crude score from the forward P/E, else the trailing P/E

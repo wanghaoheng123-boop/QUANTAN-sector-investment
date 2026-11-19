@@ -113,7 +113,7 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
                 </div>
                 {data.researchScore.total == null ? (
                   <p className="mt-2 text-[11px] text-amber-300 leading-relaxed" data-testid="research-score-unavailable">
-                    {data.researchScore.totalUnavailableReason}
+                    {data.researchScore.totalUnavailableReason ?? 'Too few pillars have data for a total.'}
                   </p>
                 ) : data.researchScore.observedPillars < data.researchScore.pillars.length ? (
                   // A rescaled total looks identical to a complete one unless it says so.

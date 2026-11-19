@@ -171,6 +171,54 @@ describe('computeResearchScore — exact pillar arithmetic', () => {
     expect(score(30, 10)).toBe(35) // forward wins when present
   })
 
+  // Q-162 exact pins for the fail-closed strings, so string and boundary
+  // mutants in the new branches die rather than survive behind regex asserts.
+  it('Q-162: exact reason, labels and rubric lines on the fail-closed branches', () => {
+    // One observed pillar: singular "has", and the not-meaningful label.
+    const one = computeResearchScore({ ...NULLS, forwardPE: -8, returnOnEquity: 0.2 })
+    expect(one.observedPillars).toBe(1)
+    expect(one.totalUnavailableReason).toBe(
+      '1 of 5 pillars has data, carrying 25% of the declared weight; a total needs at least 60%. ' +
+      'Not scored — Value (multiples heuristic): not meaningful; Momentum & technicals: no data; ' +
+      'Relative strength (vs SPY): no data; Valuation band fit: no data.',
+    )
+    expect(one.rubricLines).toEqual([
+      'No total is shown: the pillars with data carry less than 60% of the declared weight. A pillar without data is never filled in with 50.',
+      'Only the “Relative strength (vs SPY)” pillar uses a benchmark (60d excess vs SPY). Value, quality, momentum, and band fit are symbol-specific Yahoo fields, not vs a peer basket.',
+    ])
+    expect(one.pillars[0].detail).toBe('Negative earnings — P/E not meaningful (forward P/E -8.0); value pillar not scored.')
+    expect(computeResearchScore({ ...NULLS, forwardPE: 0 }).pillars[0].detail)
+      .toBe('Zero earnings multiple — P/E not meaningful (forward P/E 0.0); value pillar not scored.')
+    expect(computeResearchScore({ ...NULLS, forwardPE: -8, trailingPE: 15 }).pillars[0].detail)
+      .toBe('Negative earnings — P/E not meaningful (forward P/E -8.0); value pillar not scored. The trailing P/E (15.0) is not substituted for a negative forward one.')
+    // Partly observed pillars name each absent sub-input, in rubric order.
+    expect(computeResearchScore({ ...NULLS, profitMargin: 0.25 }).pillars[1].detail)
+      .toBe('healthy margins · not reported: ROE, debt/equity')
+    expect(computeResearchScore({ ...NULLS, debtToEquity: 3 }).pillars[1].detail)
+      .toBe('high debt/equity · not reported: ROE, profit margin')
+    expect(computeResearchScore({ ...NULLS, pctB: 0.1 }).pillars[2].detail)
+      .toBe('near lower Bollinger · not reported: RSI, trend')
+    expect(computeResearchScore({ ...NULLS, trendScore: -1 }).pillars[2].detail)
+      .toBe('trend hostile · not reported: RSI, %B')
+    // Observed inputs that move no rule: scored 50, said so, never "No … inputs".
+    const flat = computeResearchScore({ ...NULLS, returnOnEquity: 0.05, profitMargin: 0.1, debtToEquity: 1, pctB: 0.5 })
+    expect(flat.pillars[1]).toMatchObject({ score: 50, state: 'observed', detail: "reported inputs inside the rubric's no-adjustment ranges" })
+    expect(flat.pillars[2]).toMatchObject({
+      score: 50, state: 'observed', detail: "reported inputs inside the rubric's no-adjustment ranges · not reported: RSI, trend",
+    })
+    // A rescaled total: exact coverage line, and the reading guide kept.
+    const partial = computeResearchScore({ ...NULLS, forwardPE: 10, returnOnEquity: 0.2, rsi14: 50, excessVsSpy60d: 0 })
+    expect(partial.observedWeight).toBe(0.85)
+    expect(partial.total).toBeCloseTo((85 * 20 + 70 * 25 + 50 * 20 + 50 * 20) / 85, 10)
+    expect(partial.rubricLines[1]).toBe(
+      'This total is based on 4 of 5 pillars (85% of the declared weight), rescaled to 100%. Not scored: Valuation band fit.',
+    )
+    expect(partial.rubricLines[2]).toBe(
+      'Rough guide: under ~40 often means several weak pillars (e.g. stretched multiple, poor 60d RS vs SPY, or soft quality). Above ~65 means multiple pillars align — still not a buy/sell call.',
+    )
+    expect(partial.rubricLines).toHaveLength(4)
+  })
+
   it('relative-strength pillar clamps at [0, 100]', () => {
     const hot = computeResearchScore({ ...NULLS, excessVsSpy60d: 0.6 })
     expect(hot.pillars[3].score).toBe(100) // 50 + 72 clamped
