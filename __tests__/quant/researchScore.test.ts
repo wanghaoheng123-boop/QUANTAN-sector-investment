@@ -513,8 +513,11 @@ describe('Q-162 acceptance — the Research Score fails closed', () => {
     expect(withTotal).toBe(13)
   })
 
-  it('names the boundary members: exactly 60% passes (incl. the 0.2+0.2+0.2 float trap), 55% does not', () => {
-    // 0.2 + 0.2 + 0.2 === 0.6000000000000001 in floating point; the floor is compared in integer percent.
+  it('names the boundary members: exactly 60% passes and is REPORTED as exactly 0.6; 55% does not', () => {
+    // A float sum would report 0.2 + 0.2 + 0.2 = 0.6000000000000001 here. (For
+    // the >= DECISION alone a float sum is currently equivalent — measured: no
+    // 60% subset of these weights rounds below 0.6 in any order — so this pins
+    // the reported value, not a flipped decision.)
     const vmr = computeResearchScore(observing(['value', 'momentum', 'rs']))
     expect(vmr.observedWeight).toBe(0.6)
     expect(vmr.total).toBeCloseTo((70 * 20 + 50 * 20 + 51.2 * 20) / 60, 10)

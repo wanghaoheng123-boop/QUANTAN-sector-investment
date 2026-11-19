@@ -82,9 +82,14 @@ export interface ResearchScoreResult {
  * Declared pillar weights in INTEGER PERCENT, in pillar order (value, quality,
  * momentum, relative strength, band position). PROVENANCE: inherited unchanged
  * from the pre-Q-162 code; a heuristic, not backtested, and not from any paper.
- * Integer percent so that the floor comparison is exact: in floating point
- * 0.2 + 0.2 + 0.2 is 0.6000000000000001, and whether a subset summing to
- * exactly 60% passed would depend on summation order.
+ * Integer percent so that the observed weight and the floor comparison are
+ * exact and independent of summation order. In floating point a 60% subset sums
+ * to 0.6 or 0.6000000000000001 depending on order (0.2 + 0.2 + 0.2 is the
+ * latter), so a reported `observedWeight` would read 0.6000000000000001 and a
+ * strict comparison would flip with the order. Measured 2026-11-19: with `>=`
+ * and these five weights no 60% subset happens to round BELOW 0.6 in any order,
+ * so a float version of the decision itself would currently agree — integer
+ * percent is chosen for exactness, not because a live case flips.
  */
 export const PILLAR_WEIGHT_PCT = [20, 25, 20, 20, 15] as const
 
