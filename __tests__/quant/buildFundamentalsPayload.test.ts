@@ -637,7 +637,10 @@ describe('Q-162 DV-10b: no measured volatility → the bands are refused, never 
     expect(rs.total).toBeNull()
   })
 
-  it('A6: the boundary — 7 closes refuse the bands, 8 closes draw them (bands are unchanged when volatility exists)', () => {
+  // The no-regression evidence for bands WITH a volatility is the untouched
+  // RICH golden above (buy 142.4 / sell 171.6 depend on volatility); this test
+  // pins only the boundary, and fairValueMid does not depend on volatility.
+  it('A6: the boundary — 7 usable closes refuse the bands, 8 draw them', () => {
     const s = series(8)
     const seven = buildFundamentalsPayload('X', richQuoteSummary, s.closes.slice(0, 7), s.dates.slice(0, 7), s.ohlc.slice(0, 7), [], [], 150, Q)
     const eight = buildFundamentalsPayload('X', richQuoteSummary, s.closes, s.dates, s.ohlc, [], [], 150, Q)

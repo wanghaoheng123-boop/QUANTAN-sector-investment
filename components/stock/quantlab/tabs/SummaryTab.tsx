@@ -72,6 +72,13 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
                 </div>
               ))}
             </div>
+            {data.volatility.annualized == null && (
+              // Q-162: the tile's "—" carries its reason here, because the band
+              // panel shows the DCF refusal instead when both apply.
+              <p className="text-[10px] text-amber-300 -mt-3" data-testid="volatility-unavailable">
+                {`Vol (ann.): ${data.volatility.unavailableReason ?? 'Volatility could not be measured.'}`}
+              </p>
+            )}
 
             {data.earnings && (data.earnings.nextEarningsDate || data.earnings.lastEPSActual != null) && (
               <div className="rounded-xl border border-amber-500/20 bg-amber-950/10 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
@@ -196,7 +203,7 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
                   // Q-162 / DV-10b: the zones are sized by volatility, so with none
                   // measured no band is drawn (it used to be drawn on a constant 22%).
                   <p className="text-xs text-amber-300" data-testid="bands-refused-volatility">
-                    {`No band: ${data.volatility.unavailableReason ?? 'Volatility could not be measured.'} The buy and sell zones are sized by volatility, so none is drawn without a measured one.`}
+                    {`No band: ${data.volatility.unavailableReason ?? 'Volatility could not be measured.'} A band's width is set by volatility, so no band is drawn without a measured one.`}
                   </p>
                 ) : (
                   <p className="text-xs text-slate-400">Not enough anchors (DCF / analyst / forward heuristic) to draw bands.</p>

@@ -126,15 +126,21 @@ describe('Q-162 / DV-10b — a failed chart fetch renders a refused band, not zo
     expect(html).not.toMatch(/22\.0%/)
   })
 
-  it('A6: the volatility tile renders "—", not 22.00%', () => {
+  it('A6: the volatility tile renders "—" with its reason, not 22.00%', () => {
     expect(html).toMatch(/Vol \(ann\.\)<\/div><div[^>]*>—<\/div>/)
+    expect(html).toMatch(/data-testid="volatility-unavailable"[^>]*>Vol \(ann\.\): Volatility could not be measured: 0 usable daily closes/)
     expect(html).not.toMatch(/22\.00%/)
   })
 
-  it('A6: a DCF refusal keeps precedence over the volatility refusal', () => {
+  it('A6: a DCF refusal keeps precedence in the band panel, and the volatility reason still renders on the tile', () => {
     const bank = build({ ...RICH, summaryProfile: { longName: 'Bank', sector: 'Financial Services', industry: 'Banks - Regional' } }, [])
     const h = render(bank)
     expect(h).toContain('data-testid="bands-refused"')
     expect(h).not.toContain('bands-refused-volatility')
+    expect(h).toMatch(/data-testid="volatility-unavailable"[^>]*>Vol \(ann\.\): Volatility could not be measured/)
+  })
+
+  it('a measured volatility renders no volatility refusal', () => {
+    expect(render(build(RICH, series(320).closes))).not.toContain('volatility-unavailable')
   })
 })
