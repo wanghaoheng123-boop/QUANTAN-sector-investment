@@ -57,3 +57,16 @@ See each report's last section. The ones that gate packages: refuse vs label for
 `/portfolio` strategy card (Q-173); whether a 0–100 Research Score belongs on a retail page and whether "—" for most
 ETFs is acceptable (Q-162 ships the I2 fix regardless); the "Size" column and "BUY only" filter on live signals
 (Q-083); flow side labels and funding labels (Q-083); European-model approximation vs an American pricer (Q-166).
+
+## Owner decisions — answered 2026-11-19 (user, in chat)
+
+| Question | Decision | Effect |
+|---|---|---|
+| `/risk/scenarios` and the `/portfolio` strategy card | **Label as hypothetical** | Q-173 proceeds on the LABEL option: ILLUSTRATIVE badge, a source per shock, vol shocks in vol points, dollar delta per underlying instead of per-row Δ/Vega, `—` when nav ≤ 0; the portfolio card shows only the out-of-sample block with n and trial count, never an in-sample "best". |
+| Q-143 corrected Sharpe | **Show beside the comparator** | Q-167 stage 2 proceeds: excess Sharpe on invested capital always paired with the basket Sharpe, the difference and its SE, and average exposure; baseline §1e/§2b migration notes required. |
+| Research Score | **Keep, "—" when sparse** | Q-162 ships the fail-closed score with the observed share and "heuristic weights, not backtested". |
+| Publication | **Push verified packages as draft PRs; never merge** | After red-team and local gates, a package branch is pushed and opened as a draft PR so CI and Vercel run. Merging deploys to production and is not authorised. |
+
+Still open (not asked): the "Size" column and "BUY only" filter on live signals, flow side labels and funding labels
+(all Q-083) — packages take the conservative direction (remove directional labels; leave sizing for the owner).
+

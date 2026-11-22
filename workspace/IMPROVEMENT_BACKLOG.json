@@ -3593,9 +3593,10 @@
       "npm run typecheck",
       "npm run lint"
     ],
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Implementer",
-    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites.",
+    "notes_2026_11_22": "Implemented on fix/q162-quantlab-fail-closed (8437c2d): 2828/2828 tests, typecheck and lint clean per the implementer. Red-team and accountant gate in progress. Owner chose to keep the score with a dash when sparse."
   },
   {
     "id": "Q-163",
@@ -3748,7 +3749,7 @@
       "npm run lint",
       "npm run benchmark"
     ],
-    "human_blocker": "Stage 1 (base rate, exposure, dated combine) is not gated. Stage 2 (Q-143) raises the headline Sharpe from -7.48 to about +1.05 against a basket 0.97 (z about 0.26); owner decides whether it is shown and baseline section 1e/2b migration notes need sign-off.",
+    "human_blocker": "Owner chose to show the corrected Sharpe beside the basket comparator (2026-11-19). Baseline section 1e/2b migration notes still need sign-off when the numbers move.",
     "status": "pending",
     "owner_role": "Implementer",
     "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
@@ -3910,7 +3911,7 @@
       "npm run typecheck",
       "npm run lint"
     ],
-    "human_blocker": "Owner decision: refuse or label /risk/scenarios and the /portfolio strategy card. SiteNav.tsx is in open PR #254.",
+    "human_blocker": "Owner chose LABEL (2026-11-19). Remaining blocker: SiteNav.tsx is in open PR #254 - do the nav-hint part after #254 lands or stack on it.",
     "status": "pending",
     "owner_role": "Implementer",
     "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
