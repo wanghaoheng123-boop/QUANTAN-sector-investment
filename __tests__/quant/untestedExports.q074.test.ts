@@ -271,30 +271,42 @@ describe('tracker — SSR guards (no localStorage global)', () => {
 // ─── marginalVaR ─────────────────────────────────────────────────────────────
 
 describe('marginalVaR — exact perturbation pins', () => {
-  // 100 returns: 95 × +0.001 and 5 tail losses. At 99% confidence,
-  // varIdx = floor(0.01×100) = 1 → historical VaR = −sorted[1] = 0.05.
+  // Q-163 refixture: computeVaR now refuses 99% VaR below the F1.20 gate of
+  // 250 observations, so the former 100-return fixture returns {} (pinned
+  // below). 250 returns: 245 × +0.001 and 5 tail losses. At 99% confidence,
+  // varIdx = floor(0.01×250) = 2 → historical VaR = −sorted[2] = 0.04.
   const portfolioReturns = [
-    ...Array.from({ length: 95 }, () => 0.001),
+    ...Array.from({ length: 245 }, () => 0.001),
     -0.02, -0.03, -0.04, -0.05, -0.06,
   ]
 
-  it('same-as-portfolio position: marginal VaR = +VaR of the tail bar (0.05)', () => {
+  it('same-as-portfolio position: marginal VaR = +VaR of the tail bar (0.04)', () => {
     const out = marginalVaR(portfolioReturns, { SAME: [...portfolioReturns] })
-    // perturbed = 1.01×r → VaR 0.0505 → (0.0505 − 0.05)/0.01 = 0.05
-    expect(out.SAME).toBeCloseTo(0.05, 10)
+    // perturbed = 1.01×r → VaR 0.0404 → (0.0404 − 0.04)/0.01 = 0.04
+    expect(out.SAME).toBeCloseTo(0.04, 10)
   })
 
   it('perfect hedge position: negative marginal VaR of the same magnitude', () => {
     const hedge = portfolioReturns.map((r) => -r)
     const out = marginalVaR(portfolioReturns, { HEDGE: hedge })
-    // perturbed = 0.99×r → VaR 0.0495 → (0.0495 − 0.05)/0.01 = −0.05
-    expect(out.HEDGE).toBeCloseTo(-0.05, 10)
+    // perturbed = 0.99×r → VaR 0.0396 → (0.0396 − 0.04)/0.01 = −0.04
+    expect(out.HEDGE).toBeCloseTo(-0.04, 10)
   })
 
   it('skips length-mismatched positions; empty on insufficient history', () => {
     const out = marginalVaR(portfolioReturns, { BAD: [0.01, 0.02] })
     expect(out).toEqual({})
     expect(marginalVaR([0.01, -0.01], { X: [0.01, -0.01] })).toEqual({})
+  })
+
+  it('Q-163: 100 returns at 99% are below the 250-obs gate → {} (was 0.05)', () => {
+    const hundred = [
+      ...Array.from({ length: 95 }, () => 0.001),
+      -0.02, -0.03, -0.04, -0.05, -0.06,
+    ]
+    expect(marginalVaR(hundred, { SAME: [...hundred] })).toEqual({})
+    // …while 95% on the same 100 returns clears its 100-obs gate.
+    expect(Object.keys(marginalVaR(hundred, { SAME: [...hundred] }, 0.95))).toEqual(['SAME'])
   })
 })
 
