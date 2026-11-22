@@ -5,6 +5,7 @@ import {
   formatPercent,
   formatSignedNumber,
   formatCompactNumber,
+  formatSignedPercent,
 } from '@/lib/format'
 
 /**
@@ -101,5 +102,70 @@ describe('formatCompactNumber', () => {
 
   it('returns "—" for non-finite', () => {
     expect(formatCompactNumber(NaN)).toBe('—')
+  })
+})
+
+/**
+ * Q-161 (UX-6) — one sign, one place.
+ *
+ * components/backtest/SectorHeatmap.tsx prefixed '\u2212' and then printed
+ * `toFixed`, which carries its own '-': "\u2212-0.04%" on a live surface. The fix
+ * is a helper that owns the sign, so no call site can add a second one.
+ *
+ * Input is a FRACTION, like `formatPercent` (0.05 -> "5.00%").
+ */
+describe('formatSignedPercent', () => {
+  const MINUS = '\u2212'
+  const count = (s: string, ch: string) => s.split(ch).length - 1
+
+  it('(e) -0.0004 is "\u22120.04%": exactly one U+2212 and no ASCII hyphen-minus', () => {
+    const out = formatSignedPercent(-0.0004)
+    expect(out).toBe(`${MINUS}0.04%`)
+    expect(count(out, MINUS)).toBe(1)
+    expect(out).not.toContain('-')
+  })
+
+  it('positives carry exactly one "+"', () => {
+    expect(formatSignedPercent(0.0123)).toBe('+1.23%')
+    expect(count(formatSignedPercent(0.0123), '+')).toBe(1)
+  })
+
+  it('negatives of every size use U+2212 once', () => {
+    for (const x of [-0.05, -1, -0.000051, -12.3456]) {
+      const out = formatSignedPercent(x)
+      expect(count(out, MINUS)).toBe(1)
+      expect(out).not.toContain('-')
+      expect(out).not.toContain('+')
+    }
+  })
+
+  it('an exact zero is neutral: no sign', () => {
+    expect(formatSignedPercent(0)).toBe('0.00%')
+    expect(formatSignedPercent(-0)).toBe('0.00%')
+  })
+
+  it('a value that ROUNDS to zero is neutral too: the sign follows the digits shown', () => {
+    // `(-0.00001 * 100).toFixed(2)` is "-0.00": a sign on a displayed zero
+    // asserts a direction the printed digits do not carry.
+    expect(formatSignedPercent(-0.00001)).toBe('0.00%')
+    expect(formatSignedPercent(0.00001)).toBe('0.00%')
+    // ...but at a precision that shows the digit, the sign comes back.
+    expect(formatSignedPercent(-0.00001, 3)).toBe(`${MINUS}0.001%`)
+  })
+
+  it('respects the digits parameter (default 2)', () => {
+    expect(formatSignedPercent(-0.12345, 1)).toBe(`${MINUS}12.3%`)
+    expect(formatSignedPercent(0.5, 0)).toBe('+50%')
+  })
+
+  it('groups thousands in the UI locale (en-US)', () => {
+    expect(formatSignedPercent(12.345)).toBe('+1,234.50%')
+    expect(formatSignedPercent(-12.345)).toBe(`${MINUS}1,234.50%`)
+  })
+
+  it('returns "\u2014" for null, undefined and non-finite input', () => {
+    for (const x of [null, undefined, NaN, Infinity, -Infinity]) {
+      expect(formatSignedPercent(x)).toBe('\u2014')
+    }
   })
 })
