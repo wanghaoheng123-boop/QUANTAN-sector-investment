@@ -3942,5 +3942,73 @@
     "status": "pending",
     "owner_role": "Implementer",
     "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+  },
+  {
+    "id": "Q-175",
+    "title": "Debt/equity is scored as a ratio but arrives in percent, so nearly every company with debt takes the high-leverage penalty; negative equity earns low leverage",
+    "domain": "Quant/Valuation",
+    "priority": "P1",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/quant/buildFundamentalsPayload.ts",
+      "lib/quant/researchScore.ts",
+      "components/stock/quantlab/tabs/SummaryTab.tsx"
+    ],
+    "acceptance_criteria": [
+      "Settle the unit with one field-presence check (totalDebt / (bookValue x sharesOutstanding) vs debtToEquity / 100) recording no vendor values",
+      "Normalise to a ratio once at the payload boundary with a named, sourced scale constant; the tile renders 0.55x, not 55.00",
+      "Negative D/E (negative book equity) is not meaningful, never low leverage",
+      "Migration note and regression tests: the RICH quality golden moves (65 to 80) and the total golden with it",
+      "Route the leverage-driven-ROE question to credit-analyst; user-facing score change goes through Q-083"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/quant",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "notes_2026_11_22": "Found by the accountant gate on Q-162 (2026-11-22); pre-existing, not introduced by Q-162. Rubric thresholds are ratios (researchScore.ts de < 0.5 / > 2); producer passes financialData.debtToEquity raw (buildFundamentalsPayload.ts ~:380); the RICH fixture balance sheet is 0.58x yet carries debtToEquity 55 and its golden includes the -15 penalty. Unit is percent with ~85-90% confidence (unverified in-repo). Cross-reference Q-154/N10."
+  },
+  {
+    "id": "Q-176",
+    "title": "The forward-heuristic valuation anchor falls back to a hard-coded P/E of 18, and with forwardPE present the anchor is approximately the current price",
+    "domain": "Quant/Valuation",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/quant/buildFundamentalsPayload.ts"
+    ],
+    "acceptance_criteria": [
+      "No anchor is drawn from an imputed P/E of 18; the anchor is refused with a reason when neither P/E is positive",
+      "The test that pins 5 x 18 = 90 is rewritten to assert the refusal",
+      "The anchor that reduces to price (forwardEps x forwardPE) is excluded or disclosed as non-independent"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/quant/buildFundamentalsPayload.test.ts",
+      "npm run typecheck"
+    ],
+    "notes_2026_11_22": "Found by the accountant gate on Q-162 (2026-11-22); pre-existing, not introduced by Q-162. buildFundamentalsPayload.ts ~:323-325; pinned by the test \"forward heuristic: forwardPE -> trailingPE -> 18 fallback\" (~:341-352). Related to Q-146 (circular forward-earnings anchor)."
+  },
+  {
+    "id": "Q-177",
+    "title": "Probe: trailingPE is read from defaultKeyStatistics, which yahoo-finance2 does not declare there, and the route does not request summaryDetail",
+    "domain": "Data/Integrity",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/quant/buildFundamentalsPayload.ts",
+      "app/api/fundamentals/[ticker]/route.ts"
+    ],
+    "acceptance_criteria": [
+      "A field-presence probe (no vendor values committed, I8) records whether defaultKeyStatistics.trailingPE is ever populated",
+      "If absent: request summaryDetail or derive P/E from price / trailingEps, and the Trailing P/E tile stops always rendering a dash"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/quant/buildFundamentalsPayload.test.ts",
+      "npm run typecheck"
+    ],
+    "notes_2026_11_22": "Found by the accountant gate on Q-162 (2026-11-22); pre-existing, not introduced by Q-162. buildFundamentalsPayload.ts ~:318; yahoo-finance2 3.13.2 quoteSummary-iface.d.ts declares trailingPE on SummaryDetail (~:711), not DefaultKeyStatistics (~:123-178). Same shape as the ordinarySharesNumber note and Q-140 B1. If confirmed, loss-makers show as No P/E reported rather than negative earnings (fail-closed either way)."
   }
 ]
