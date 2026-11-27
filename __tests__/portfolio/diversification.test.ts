@@ -61,8 +61,8 @@ describe('correlationMatrix', () => {
     const b = a.slice() // corr(a,b)=1
     const c = a.map(x => -x) // corr(a,c)=-1
     const m = correlationMatrix({ A: a, B: b, C: c }, 60)
-    expect(m.maxCorr.corr).toBeCloseTo(1, 5)
-    expect(m.minCorr.corr).toBeCloseTo(-1, 5)
+    expect(m.maxCorr!.corr).toBeCloseTo(1, 5)
+    expect(m.minCorr!.corr).toBeCloseTo(-1, 5)
   })
 })
 
