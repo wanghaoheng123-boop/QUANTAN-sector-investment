@@ -133,3 +133,24 @@ describe('Adaptive Price Bands', () => {
     })
   })
 })
+
+// ─── Q-162 accountant gate F1 — no default volatility ────────────────────────
+//
+// A non-finite `annualizedVol` used to become 0.20 ("missing vol → 0.20
+// default") and a band was drawn on it. After Q-162 the only caller never
+// passes one, so the default was dead code — and a default left in place
+// invites reuse. It is now a refusal: no band, with the reason.
+describe('Q-162 F1: a non-finite volatility is refused, never defaulted', () => {
+  it.each([NaN, Infinity, -Infinity])('annualizedVol %s → null band with a reason (was a band at ~20.0%%)', (annualizedVol) => {
+    const r = computeAdaptiveBands({ currentPrice: 100, anchors: [120], annualizedVol })
+    expect(r.fairValueMid).toBeNull()
+    expect(r.buyZoneHigh).toBeNull()
+    expect(r.sellZoneLow).toBeNull()
+    expect(r.methodology).toBe('No band: the volatility input is not a finite number, and a band is not sized on a default.')
+  })
+
+  it('a finite volatility still draws the band exactly as before', () => {
+    // m = 0.08 + min(0.12, 0.6 × 0.10) = 0.14 → 120 × 0.86
+    expect(computeAdaptiveBands({ currentPrice: 100, anchors: [120], annualizedVol: 0.1 }).buyZoneHigh).toBeCloseTo(103.2, 10)
+  })
+})

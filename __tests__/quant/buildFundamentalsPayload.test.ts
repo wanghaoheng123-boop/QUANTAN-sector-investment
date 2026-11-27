@@ -621,9 +621,12 @@ describe('Q-162 DV-10b: no measured volatility → the bands are refused, never 
   })
 
   it('A6: the bands and the signal are refused, not computed on an imputed volatility', () => {
+    // MIGRATION NOTE (accountant gate F2): this test also asserted
+    // `JSON.stringify(failedChart)` did not match /22\.0%/ — which a band drawn
+    // on priceBands' 0.20 default ("~20.0%") passes. The refusal is asserted as
+    // `bands === null` here and for the NaN and zero-volatility cases below.
     expect(failedChart.bands).toBeNull()
     expect(failedChart.signal).toBeNull()
-    expect(JSON.stringify(failedChart)).not.toMatch(/22\.0%/)
     // The anchors are all present: the refusal is volatility's, not the DCF's.
     expect(failedChart.dcf.notApplicable).toBeNull()
     expect(failedChart.anchors.analystTarget).toBe(180)
@@ -650,5 +653,71 @@ describe('Q-162 DV-10b: no measured volatility → the bands are refused, never 
     expect(eight.volatility.annualized).not.toBeNull()
     expect(eight.volatility.unavailableReason).toBeNull()
     expect(eight.bands?.fairValueMid).toBeCloseTo(160, 8) // the same median anchor as the RICH golden
+  })
+})
+
+// ─── Q-162 accountant gate F1 / F1b / F2 ─────────────────────────────────────
+
+/** __SYNTHETIC__ fixture: daily moves of ~0.9%, so the measured volatility (~14.6%) is inside the live range of the band formula. */
+function liveVolSeries(bars: number) {
+  const closes: number[] = []
+  const dates: string[] = []
+  let level = 100
+  for (let i = 0; i < bars; i++) {
+    if (i > 0) level *= 1 + 0.0005 + Math.sin(i * 0.7) * 0.013
+    closes.push(level)
+    dates.push(new Date(Date.UTC(2024, 0, 1) + i * 86400_000).toISOString().slice(0, 10))
+  }
+  return { closes, dates, ohlc: closes.map((c, i) => ({ open: i ? closes[i - 1] : c, high: c + 0.4, low: c - 0.4, close: c })) }
+}
+
+describe('Q-162 accountant gate: a volatility that is not a finite positive measurement never sizes a band', () => {
+  const withCloses = (closes: number[]) => buildFundamentalsPayload(
+    'X', richQuoteSummary, closes, closes.map((_, i) => new Date(Date.UTC(2024, 0, 1) + i * 86400_000).toISOString().slice(0, 10)),
+    closes.map((c) => ({ open: c, high: c, low: c, close: c })), [], [], 150, Q,
+  )
+
+  it.each([
+    ['5e-324 then 1e10', [5e-324, 1e10, 100, 101, 102, 103, 104, 105, 106]],
+    ['1e-300 then 1e300', [1e-300, 1e300, 1, 2, 3, 4, 5, 6, 7]],
+  ])('F1: an overflowing return (%s) → no volatility, no band, and the WIRE carries the reason (was a band at ~20.0%%, reason null)', (_label, closes) => {
+    const p = withCloses(closes)
+    expect(p.volatility.annualized).toBeNull()
+    expect(p.bands).toBeNull()
+    expect(p.signal).toBeNull()
+    // On the wire NaN serialises to null; before the fix the reason was null too.
+    const wire = JSON.parse(JSON.stringify(p))
+    expect(wire.volatility.annualized).toBeNull()
+    expect(wire.volatility.unavailableReason).toMatch(/non-finite daily return/)
+    expect(wire.bands).toBeNull()
+  })
+
+  it('F1b: a flat series (20 identical closes) → no volatility and no band, not a band on the 0.05 floor (was 142.4 / 171.6)', () => {
+    const p = withCloses(Array.from({ length: 20 }, () => 100))
+    expect(p.volatility.annualized).toBeNull()
+    expect(p.volatility.unavailableReason).toMatch(/stale or halted feed is not a volatility measurement/)
+    expect(p.bands).toBeNull()
+    expect(p.signal).toBeNull()
+    expect(p.researchScore.pillars[4].score).toBeNull()
+  })
+
+  it('F2: a band golden that can SEE volatility — measured vol inside the live range, values byte-identical to the pre-gate code', () => {
+    // The RICH golden (142.4 / 171.6) sits on the 0.05 floor: its measured vol
+    // is 0.0449, so ANY vol in [0, 0.05] — a wrong 0 included — reproduces it.
+    // Here 0.05 < vol and 0.6 × vol < 0.12, so both margins move with vol.
+    const s = liveVolSeries(320)
+    const p = buildFundamentalsPayload('X', richQuoteSummary, s.closes, s.dates, s.ohlc, [], [], 150, Q)
+    const vol = p.volatility.annualized as number
+    expect(vol).toBe(0.1460239063591944) // captured on 8437c2d, before the gate
+    expect(vol).toBeGreaterThan(0.05)
+    expect(0.6 * vol).toBeLessThan(0.12)
+    expect(p.bands?.fairValueMid).toBe(160)
+    expect(p.bands?.buyZoneHigh).toBe(133.18170498951733) // captured on 8437c2d
+    expect(p.bands?.sellZoneLow).toBe(181.58648626135624) // captured on 8437c2d
+    // And the same values from the formula, independently: m = 0.08 + 0.6·vol, sell = 0.5·m + 0.35·vol.
+    const m = 0.08 + 0.6 * vol
+    expect(p.bands?.buyZoneHigh).toBeCloseTo(160 * (1 - m), 9)
+    expect(p.bands?.sellZoneLow).toBeCloseTo(160 * (1 + 0.5 * m + 0.35 * vol), 9)
+    expect(p.bands?.methodology).toContain('annualized vol (~14.6%)')
   })
 })

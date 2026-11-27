@@ -72,7 +72,7 @@ describe('Q-162 — the Summary tab renders a missing total as "—" with its re
     expect(data.researchScore?.total).toBeNull()
     const card = scoreCard(render(data))
     expect(card).toMatch(TOTAL_DASH)
-    expect(card).toMatch(/data-testid="research-score-unavailable"[^>]*>0 of 5 pillars have data, carrying 0% of the declared weight; a total needs at least 60%/)
+    expect(card).toMatch(/data-testid="research-score-unavailable"[^>]*>0 of 5 pillars have a score, carrying 0% of the declared weight; a total needs at least 60%/)
     expect(card).not.toMatch(/>50</)
     // Every pillar card shows a dash, not a number.
     expect(card.match(/data-testid="research-pillar-score"[^>]*>—</g)).toHaveLength(5)
@@ -85,7 +85,7 @@ describe('Q-162 — the Summary tab renders a missing total as "—" with its re
     expect(data.researchScore?.observedWeight).toBe(0.4)
     const card = scoreCard(render(data))
     expect(card).toMatch(TOTAL_DASH)
-    expect(card).toMatch(/2 of 5 pillars have data, carrying 40% of the declared weight/)
+    expect(card).toMatch(/2 of 5 pillars have a score, carrying 40% of the declared weight/)
     expect(card).toMatch(/Value \(multiples heuristic\): no data/)
     expect(card).toMatch(/Valuation band fit: no data/)
   })
@@ -97,7 +97,7 @@ describe('Q-162 — the Summary tab renders a missing total as "—" with its re
     }
     const data = build(neg, series(320).closes)
     const card = scoreCard(render(data))
-    expect(card).toMatch(/Negative earnings — P\/E not meaningful/)
+    expect(card).toMatch(/Negative forward EPS estimate — P\/E not meaningful/)
     expect(card).not.toMatch(/unavailable/i)
     expect(card).not.toMatch(TOTAL_DASH) // four pillars carry 80%, so a total exists...
     expect(card).toMatch(/data-testid="research-score-coverage"[^>]*>Based on 4 of 5 pillars \(80% of the declared weight\), rescaled/) // ...and says so
@@ -123,13 +123,14 @@ describe('Q-162 / DV-10b — a failed chart fetch renders a refused band, not zo
     expect(html).toMatch(/data-testid="bands-refused-volatility"[^>]*>No band: Volatility could not be measured: 0 usable daily closes, and at least 8 are needed/)
     expect(html).not.toMatch(/Not enough anchors/)
     expect(html).not.toMatch(/buy-zone ceiling/)
-    expect(html).not.toMatch(/22\.0%/)
+    // Accountant gate F2: was `not.toMatch(/22\.0%/)`, which a band drawn on the
+    // 0.20 default ("~20.0%") passes. No band methodology renders at all.
+    expect(html).not.toMatch(/Margin of safety scales with annualized vol/)
   })
 
   it('A6: the volatility tile renders "—" with its reason, not 22.00%', () => {
     expect(html).toMatch(/Vol \(ann\.\)<\/div><div[^>]*>—<\/div>/)
     expect(html).toMatch(/data-testid="volatility-unavailable"[^>]*>Vol \(ann\.\): Volatility could not be measured: 0 usable daily closes/)
-    expect(html).not.toMatch(/22\.00%/)
   })
 
   it('A6: a DCF refusal keeps precedence in the band panel, and the volatility reason still renders on the tile', () => {
@@ -142,5 +143,28 @@ describe('Q-162 / DV-10b — a failed chart fetch renders a refused band, not zo
 
   it('a measured volatility renders no volatility refusal', () => {
     expect(render(build(RICH, series(320).closes))).not.toContain('volatility-unavailable')
+  })
+})
+
+describe('Q-162 accountant gate F1 — the screen never shows a band beside "could not be measured"', () => {
+  it('F1: closes whose return overflows, sent over the WIRE, render the volatility refusal and no band (was a band at ~20.0%)', () => {
+    const closes = [5e-324, 1e10, 100, 101, 102, 103, 104, 105, 106]
+    const s = series(closes.length)
+    const p = buildFundamentalsPayload('X', RICH, closes, s.dates, s.ohlc, [], [], 150, Q)
+    const wire = JSON.parse(JSON.stringify(p)) as QuantLabPayload // what the client receives
+    const h = render(wire)
+    expect(h).toMatch(/data-testid="bands-refused-volatility"[^>]*>No band: Volatility could not be measured: two consecutive closes in the history give a non-finite daily return/)
+    expect(h).toMatch(/data-testid="volatility-unavailable"[^>]*>Vol \(ann\.\): Volatility could not be measured: two consecutive closes/)
+    expect(h).not.toMatch(/buy-zone ceiling/)
+    expect(h).not.toMatch(/Margin of safety scales with annualized vol/)
+  })
+
+  it('defence in depth: a payload carrying bands but no volatility does not draw the band', () => {
+    const good = build(RICH, series(320).closes)
+    const inconsistent: QuantLabPayload = { ...good, volatility: { annualized: null, sampleDays: 9, unavailableReason: null } }
+    const h = render(inconsistent)
+    expect(h).toContain('data-testid="bands-refused-volatility"')
+    expect(h).not.toMatch(/buy-zone ceiling/)
+    expect(h).not.toMatch(/Margin of safety scales with annualized vol/)
   })
 })

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { annualizedVolFromCloses, MIN_CLOSES_FOR_VOL } from '@/lib/quant/volatility'
+import { annualizedVolFromCloses, measureAnnualizedVol, MIN_CLOSES_FOR_VOL } from '@/lib/quant/volatility'
 
 describe('Annualized Volatility', () => {
   // MIGRATION NOTE (Q-162 / DV-10b, 2026-11-19): was 'returns default 0.22 for
@@ -71,5 +71,54 @@ describe('Annualized Volatility', () => {
     // Annualized: ~0.0075 * sqrt(252) ≈ 0.12
     expect(vol).toBeGreaterThan(0.05)
     expect(vol).toBeLessThan(0.30)
+  })
+})
+
+// ─── Q-162 accountant gate F1 / F1b — only a finite, positive volatility is a measurement ───
+//
+// F1: when the ratio of two consecutive closes overflows, the log return is
+// ±Infinity, the mean is Infinity and the variance NaN, so this returned NaN.
+// NaN is not null, so it passed the builder's `vol != null` gate, priceBands
+// mapped it to a 0.20 default and drew a band; on the wire NaN serialises to
+// null with NO reason. F1b: identical closes measure 0, and the band was sized
+// on priceBands' 0.05 floor — a constant — while the tile read 0.00%.
+describe('Q-162 F1/F1b: annualizedVolFromCloses returns null unless the result is finite and positive', () => {
+  const OVERFLOW_A = [5e-324, 1e10, 100, 101, 102, 103, 104, 105, 106]
+  const OVERFLOW_B = [1e-300, 1e300, 1, 2, 3, 4, 5, 6, 7]
+  const FLAT = Array.from({ length: 20 }, () => 100)
+
+  it('F1: closes whose consecutive ratio overflows give null, not NaN (was NaN)', () => {
+    expect(annualizedVolFromCloses(OVERFLOW_A)).toBeNull()
+    expect(annualizedVolFromCloses(OVERFLOW_B)).toBeNull()
+  })
+
+  it('F1b: a flat series (20 identical closes) gives null, not 0 (was 0)', () => {
+    expect(annualizedVolFromCloses(FLAT)).toBeNull()
+    // Zero dispersion of daily returns, not only identical closes: ratios of exactly 2 every day.
+    expect(annualizedVolFromCloses([1, 2, 4, 8, 16, 32, 64, 128])).toBeNull()
+  })
+
+  it('every finite positive volatility is byte-identical to the pre-gate value', () => {
+    // Captured on the pre-F1 code (commit 8437c2d) with String(v), the shortest round-trip form.
+    expect(annualizedVolFromCloses([100, 102, 98, 103, 97, 105, 101, 108])).toBe(0.9050842899077066)
+  })
+
+  it('each refusal carries its own reason', () => {
+    expect(measureAnnualizedVol([100, 101])).toEqual({
+      annualized: null,
+      unavailableReason:
+        'Volatility could not be measured: 2 usable daily closes, and at least 8 are needed (the price history did not load, or is too short).',
+    })
+    expect(measureAnnualizedVol(OVERFLOW_A)).toEqual({
+      annualized: null,
+      unavailableReason:
+        'Volatility could not be measured: two consecutive closes in the history give a non-finite daily return (a malformed price), so no volatility is reported.',
+    })
+    expect(measureAnnualizedVol(FLAT)).toEqual({
+      annualized: null,
+      unavailableReason:
+        'Volatility could not be measured: the 20 usable daily closes show no dispersion in their daily returns — a constant series, as from a stale or halted feed, is not a volatility measurement.',
+    })
+    expect(measureAnnualizedVol([100, 102, 98, 103, 97, 105, 101, 108])).toEqual({ annualized: 0.9050842899077066, unavailableReason: null })
   })
 })

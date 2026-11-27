@@ -378,7 +378,8 @@ describe('Q-162 acceptance — the Research Score fails closed', () => {
     expect(r.observedPillars).toBe(2)
     expect(r.observedWeight).toBe(0.4)
     expect(r.total).toBeNull()
-    expect(r.totalUnavailableReason).toMatch(/2 of 5 pillars have data, carrying 40% of the declared weight; a total needs at least 60%/)
+    // Accountant gate (iii): "have a score", not "have data" — a not-meaningful pillar has data and no score.
+    expect(r.totalUnavailableReason).toMatch(/2 of 5 pillars have a score, carrying 40% of the declared weight; a total needs at least 60%/)
     expect(r.totalUnavailableReason).toContain('Value (multiples heuristic): no data')
     expect(r.totalUnavailableReason).toContain('Quality / balance sheet: no data')
     expect(r.totalUnavailableReason).toContain('Valuation band fit: no data')
@@ -392,7 +393,8 @@ describe('Q-162 acceptance — the Research Score fails closed', () => {
     const v = r.pillars[0]
     expect(v.score).toBeNull()
     expect(v.state).toBe('not_meaningful')
-    expect(v.detail).toMatch(/negative earnings — P\/E not meaningful/i)
+    // Accountant gate (i): a negative FORWARD P/E is a consensus estimate, not reported earnings.
+    expect(v.detail).toMatch(/Negative forward EPS estimate — P\/E not meaningful/)
     const everyString = [r.totalUnavailableReason ?? '', r.weights, r.benchmarkNote, ...r.rubricLines, ...r.pillars.map((p) => p.detail)]
     expect(everyString.join('\n')).not.toMatch(/unavailable/i)
     // Excluded from the total, not scored 50 into it: the total is the other four, rescaled.
@@ -530,5 +532,52 @@ describe('Q-162 acceptance — the Research Score fails closed', () => {
     const pair = computeResearchScore(observing(['quality', 'value']))
     expect(pair.observedWeight).toBe(0.45)
     expect(pair.total).toBeNull()
+  })
+})
+
+// ─── Q-162 accountant gate — label refinements (i)–(iii) ─────────────────────
+describe('Q-162 accountant gate: the value pillar names its basis; a P/E of 0 is invalid, not "zero earnings"', () => {
+  it('(i) a scored P/E names its basis, forward or trailing', () => {
+    expect(computeResearchScore({ ...neutralInput, forwardPE: 15 }).pillars[0].detail).toBe('Moderate multiple (forward P/E 15.0).')
+    expect(computeResearchScore({ ...neutralInput, trailingPE: 10 }).pillars[0].detail)
+      .toBe('Low multiple vs. broad market heuristic (trailing P/E 10.0).')
+  })
+
+  it('(i) a positive forward P/E over negative trailing earnings says what it scored on', () => {
+    const v = computeResearchScore({ ...neutralInput, forwardPE: 15, trailingPE: -5 }).pillars[0]
+    expect(v.score).toBe(70)
+    expect(v.state).toBe('observed')
+    expect(v.detail).toBe('Moderate multiple (forward P/E 15.0). Trailing earnings negative; scored on the forward estimate.')
+  })
+
+  it('(i) a negative forward P/E is a negative EPS ESTIMATE, a negative trailing one is negative earnings', () => {
+    expect(computeResearchScore({ ...neutralInput, forwardPE: -8 }).pillars[0].detail)
+      .toBe('Negative forward EPS estimate — P/E not meaningful (forward P/E -8.0); value pillar not scored.')
+    expect(computeResearchScore({ ...neutralInput, trailingPE: -5 }).pillars[0].detail)
+      .toBe('Negative earnings — P/E not meaningful (trailing P/E -5.0); value pillar not scored.')
+  })
+
+  it('(ii) a P/E of exactly 0 is an invalid vendor value — treated as missing, not as "zero earnings"', () => {
+    const fwd0 = computeResearchScore({ ...neutralInput, forwardPE: 0 }).pillars[0]
+    expect(fwd0.score).toBeNull()
+    expect(fwd0.state).toBe('missing')
+    expect(fwd0.detail).toBe('No usable P/E: a forward P/E of 0 is not a valid multiple (zero earnings leave P/E undefined) — value pillar not scored.')
+    expect(computeResearchScore({ ...neutralInput, forwardPE: 0, trailingPE: 0 }).pillars[0].detail)
+      .toBe('No usable P/E: a forward and trailing P/E of 0 is not a valid multiple (zero earnings leave P/E undefined) — value pillar not scored.')
+    // Missing means the trailing P/E is used, exactly as when the forward one is absent.
+    const fallback = computeResearchScore({ ...neutralInput, forwardPE: 0, trailingPE: 15 }).pillars[0]
+    expect(fallback.score).toBe(70)
+    expect(fallback.state).toBe('observed')
+    expect(fallback.detail).toBe('Moderate multiple (trailing P/E 15.0). The forward P/E of 0 is not a valid multiple and is ignored.')
+  })
+
+  it('(iii) the rubric describes a pillar with no score as either no data or a value the rubric cannot score', () => {
+    const withTotal = computeResearchScore({ ...fullInput, forwardPE: -8 })
+    expect(withTotal.total).not.toBeNull()
+    expect(withTotal.rubricLines[0]).toMatch(/A pillar with no score — no data, or a value the rubric cannot score such as a negative P\/E — is left out/)
+    expect(withTotal.rubricLines.join('\n')).not.toMatch(/without data/)
+    const none = computeResearchScore(neutralInput)
+    expect(none.rubricLines[0]).toMatch(/A pillar with no score \(no data, or a value the rubric cannot score\) is never filled in with 50/)
+    expect(none.rubricLines.join('\n')).not.toMatch(/without data/)
   })
 })
