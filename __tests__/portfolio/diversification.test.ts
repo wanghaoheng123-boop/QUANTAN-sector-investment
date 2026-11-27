@@ -212,7 +212,8 @@ describe('diversificationRatio — Phase 13 S2 fail-closed contract', () => {
 // ─── Q-163 WP-C acceptance ───────────────────────────────────────────────────
 //
 // Fixtures reuse the Q-161 diagnosis demo's generator (mulberry32 seeded at
-// 42 + Box–Muller). Each assertion below FAILED on origin/main 91285d9.
+// 42 + Box–Muller). Each TEST below failed on origin/main 91285d9 except the
+// 'DR ≥ 1 for every long-only book' property, a guard that also held before.
 
 function mulberry32(seed: number): () => number {
   return () => {

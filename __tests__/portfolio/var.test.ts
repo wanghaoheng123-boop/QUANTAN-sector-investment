@@ -215,7 +215,8 @@ describe('backtestVaR', () => {
 // Fixtures reuse the Q-161 diagnosis demo's generator
 // (reviews/optimisation-program-2026-11-19/evidence/risk-demo.ts on
 // chore/q161-optimisation-records): mulberry32 seeded at 42 + Box–Muller.
-// Each assertion below FAILED on origin/main 91285d9 before the fix.
+// Each TEST below failed on origin/main 91285d9 before the fix (not every
+// assertion inside it: e.g. `total === 0` already held for the 100-obs case).
 
 function mulberry32(seed: number): () => number {
   return () => {
