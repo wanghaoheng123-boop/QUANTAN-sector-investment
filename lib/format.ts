@@ -41,6 +41,39 @@ export function formatSignedNumber(value: number | null | undefined, digits = 2)
   return `${sign}${value.toFixed(digits)}`
 }
 
+/**
+ * A signed percentage, with the sign owned in ONE place.
+ *
+ * Q-161 (diag-ux UX-6, 2026-11-19): components/backtest/SectorHeatmap.tsx
+ * prefixed '−' and then printed `toFixed`, which carries its own '-', so a
+ * live surface rendered "−-0.04%". A call site that has to supply a sign will
+ * eventually supply a second one; this helper takes the sign away from it.
+ *
+ * Input is a FRACTION, like `formatPercent`: 0.05 -> "+5.00%".
+ *
+ * - Negatives use U+2212 MINUS SIGN, never ASCII hyphen-minus (Unicode
+ *   Standard §6.2 / Unicode TR #25: U+2212 is the mathematical minus; it also
+ *   has the width of '+', so signed columns align in tabular figures).
+ * - Positives get exactly one '+'.
+ * - ZERO IS NEUTRAL, AND "ZERO" MEANS THE DIGITS SHOWN: the sign is taken from
+ *   the ROUNDED magnitude, so 0, -0 and -0.00001 all render "0.00%". A sign on a
+ *   displayed zero asserts a direction the printed digits do not carry, and
+ *   `(-0.001).toFixed(2)` is "-0.00". Ask for more `digits` to see the sign.
+ * - null, undefined, NaN and ±Infinity render "—" (I1: no number without one).
+ *
+ * Digits are grouped in UI_LOCALE (en-US), so 12.345 -> "+1,234.50%".
+ */
+export function formatSignedPercent(value: number | null | undefined, digits = 2): string {
+  if (value == null || !Number.isFinite(value)) return '—'
+  const magnitude = new Intl.NumberFormat(UI_LOCALE, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(Math.abs(value * 100))
+  // Every digit shown is zero → neutral, whatever the raw sign was.
+  if (!/[1-9]/.test(magnitude)) return `${magnitude}%`
+  return `${value < 0 ? '−' : '+'}${magnitude}%`
+}
+
 export function formatCompactNumber(value: number | null | undefined, digits = 1): string {
   if (value == null || !Number.isFinite(value)) return '—'
   return new Intl.NumberFormat('en-US', {
