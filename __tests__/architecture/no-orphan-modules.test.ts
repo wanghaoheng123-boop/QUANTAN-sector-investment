@@ -56,6 +56,7 @@ const TEST_ONLY_PENDING: Record<string, string> = {
   // Q-161 ships shared UI primitives ahead of their consumers on purpose (the
   // package may not edit pages). Remove each entry in the PR that adopts it.
   'components/ui/Tabs.tsx': 'Q-161 WAI-ARIA tabs primitive; adopted by Q-168 (/backtest) and Q-169, which replace four hand-rolled tablists',
+  'components/ui/SortableTh.tsx': 'Q-161 keyboard-operable sort header; adopted by Q-168 (LiveSignalsPanel <th onClick>) and Q-169',
 }
 
 const report = findOrphans(files, scriptEntries)
