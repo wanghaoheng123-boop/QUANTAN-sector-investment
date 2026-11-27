@@ -3626,9 +3626,10 @@
       "npm run typecheck",
       "npm run lint"
     ],
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Implementer",
-    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites.",
+    "notes_2026_11_28": "Implemented on fix/q163-risk-maths-fail-closed (14e8413 tests-first .. 950fc13): 50 acceptance assertions red on main, 141/141 targeted, full suite 2835/2835, typecheck and lint clean per the implementer. Christoffersen independence/conditional coverage added. Deferred: Ledoit-Wolf, POT/GPD, the inline VaR in portfolioBacktest.ts, lib/quant/correlation.ts near-zero rho on constant series (LIVE on the backtest path; needs benchmark). Red-team pending; not pushed."
   },
   {
     "id": "Q-164",
