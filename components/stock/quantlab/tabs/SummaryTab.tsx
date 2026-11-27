@@ -120,7 +120,7 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
                 </div>
                 {data.researchScore.total == null ? (
                   <p className="mt-2 text-[11px] text-amber-300 leading-relaxed" data-testid="research-score-unavailable">
-                    {data.researchScore.totalUnavailableReason ?? 'Too few pillars have data for a total.'}
+                    {data.researchScore.totalUnavailableReason ?? 'Too few pillars have a score for a total.'}
                   </p>
                 ) : data.researchScore.observedPillars < data.researchScore.pillars.length ? (
                   // A rescaled total looks identical to a complete one unless it says so.
@@ -172,7 +172,8 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
               </div>
               <div className="rounded-xl border border-slate-800 p-4 space-y-3">
                 <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Mechanical band vs price</h3>
-                {data.bands?.fairValueMid != null && data.price != null ? (
+                {/* Q-162 (accountant gate F1): a band is sized by volatility, so none is drawn beside a missing one — even if a payload carries both. */}
+                {data.bands?.fairValueMid != null && data.price != null && data.volatility.annualized != null ? (
                   <>
                     <PriceRail
                       price={data.price}

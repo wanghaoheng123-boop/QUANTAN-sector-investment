@@ -12,8 +12,10 @@
  * and an ETF (no P/E, no quality fields, no band) gave 54.5 with three of five
  * pillars imputed. Now:
  *   - a pillar whose inputs are all absent (null or non-finite) scores `null`;
- *   - a non-positive P/E is real data (negative earnings), not a missing one,
- *     and scores `null` in its own `not_meaningful` state;
+ *   - a negative P/E is real data (negative earnings, or a negative forward EPS
+ *     estimate), not a missing one, and scores `null` in its own
+ *     `not_meaningful` state; a P/E of exactly 0 is an invalid vendor value and
+ *     is treated as missing;
  *   - the total is the weighted mean over OBSERVED pillars only, rescaled by the
  *     weight they carry, and is `null` below `MIN_OBSERVED_WEIGHT`.
  * A pillar is observed when ANY of its inputs is present; whether a rule fired
@@ -47,7 +49,7 @@ export interface ResearchScoreInput {
  * - `observed`: at least one input present; `score` is a number.
  * - `missing`: no input present; `score` is null.
  * - `not_meaningful`: the input is present but the rubric cannot score it (a
- *   non-positive P/E); `score` is null.
+ *   negative P/E); `score` is null.
  */
 export type PillarState = 'observed' | 'missing' | 'not_meaningful'
 
@@ -134,31 +136,49 @@ const NO_ADJUSTMENT_DETAIL = "reported inputs inside the rubric's no-adjustment 
 
 /**
  * Value pillar: a crude score from the forward P/E, else the trailing P/E
- * (lower multiple → higher score). The forward P/E takes precedence when it is
- * present, including when it is negative: a negative forward estimate is NOT
- * replaced by a positive trailing multiple, because that would score the company
- * on a year its own analysts no longer expect.
+ * (lower multiple → higher score). The detail always names the basis used.
+ * The forward P/E takes precedence when it is present, including when it is
+ * negative: a negative forward estimate is NOT replaced by a positive trailing
+ * multiple, because that would score the company on a year its own analysts no
+ * longer expect.
  *
- * A non-positive P/E is not scored. P/E = price / EPS; as EPS falls to zero the
- * multiple runs to +∞, and below zero it returns from −∞, so its ordering as a
- * measure of cheapness does not survive the sign change and no value on the
- * 0–100 rubric is defensible for it. Scoring it null also avoids counting a loss
- * twice — the quality pillar already penalises negative ROE and margins.
+ * A NEGATIVE P/E is not scored (state `not_meaningful`). P/E = price / EPS; as
+ * EPS falls to zero the multiple runs to +∞, and below zero it returns from −∞,
+ * so its ordering as a measure of cheapness does not survive the sign change
+ * and no value on the 0–100 rubric is defensible for it. Scoring it null also
+ * avoids counting a loss twice — the quality pillar already penalises negative
+ * ROE and margins. A negative FORWARD P/E is labelled a negative forward EPS
+ * estimate: it is a consensus estimate, not reported earnings.
+ *
+ * A P/E of EXACTLY 0 is not "zero earnings" — zero earnings leave P/E undefined
+ * (division by zero), and a positive price over finite EPS is never 0 — so it is
+ * an invalid vendor value and is treated as MISSING (accountant gate (ii)): the
+ * trailing P/E is used in its place exactly as when the forward one is absent.
  */
 function valuePillar(forwardPE: number | null, trailingPE: number | null): PillarScore {
   const name = 'Value (multiples heuristic)'
   const weight = PILLAR_WEIGHT_PCT[0] / 100
-  const fwd = present(forwardPE) ? forwardPE : null
-  const ttm = present(trailingPE) ? trailingPE : null
+  const fwdRaw = present(forwardPE) ? forwardPE : null
+  const ttmRaw = present(trailingPE) ? trailingPE : null
+  const fwd = fwdRaw === 0 ? null : fwdRaw
+  const ttm = ttmRaw === 0 ? null : ttmRaw
+  const zeros = [...(fwdRaw === 0 ? ['forward'] : []), ...(ttmRaw === 0 ? ['trailing'] : [])]
   const pe = fwd ?? ttm
   if (pe == null) {
-    return { name, weight, score: null, state: 'missing', detail: 'No P/E reported (forward or trailing) — value pillar not scored.' }
+    const detail = zeros.length
+      ? `No usable P/E: a ${zeros.join(' and ')} P/E of 0 is not a valid multiple (zero earnings leave P/E undefined) — value pillar not scored.`
+      : 'No P/E reported (forward or trailing) — value pillar not scored.'
+    return { name, weight, score: null, state: 'missing', detail }
   }
   const which = fwd != null ? 'forward' : 'trailing'
-  if (pe <= 0) {
-    const lead = pe < 0 ? 'Negative earnings' : 'Zero earnings multiple'
+  const basis = `${which} P/E ${pe.toFixed(1)}`
+  // A zero that was set aside while the other P/E was used; only the forward
+  // one can be (a trailing zero is only set aside when there is no forward P/E).
+  const zeroNote = fwdRaw === 0 ? ' The forward P/E of 0 is not a valid multiple and is ignored.' : ''
+  if (pe < 0) {
+    const lead = which === 'forward' ? 'Negative forward EPS estimate' : 'Negative earnings'
     const notSubstituted =
-      fwd != null && ttm != null && ttm > 0
+      which === 'forward' && ttm != null && ttm > 0
         ? ` The trailing P/E (${ttm.toFixed(1)}) is not substituted for a negative forward one.`
         : ''
     return {
@@ -166,18 +186,20 @@ function valuePillar(forwardPE: number | null, trailingPE: number | null): Pilla
       weight,
       score: null,
       state: 'not_meaningful',
-      detail: `${lead} — P/E not meaningful (${which} P/E ${pe.toFixed(1)}); value pillar not scored.${notSubstituted}`,
+      detail: `${lead} — P/E not meaningful (${basis}); value pillar not scored.${notSubstituted}${zeroNote}`,
     }
   }
   const tier =
     pe < 12
-      ? { s: 85, d: 'Low multiple vs. broad market heuristic.' }
+      ? { s: 85, d: 'Low multiple vs. broad market heuristic' }
       : pe < 18
-        ? { s: 70, d: 'Moderate multiple.' }
+        ? { s: 70, d: 'Moderate multiple' }
         : pe < 28
-          ? { s: 55, d: 'Elevated multiple.' }
-          : { s: 35, d: 'Very high multiple — growth or hype priced in.' }
-  return { name, weight, score: tier.s, state: 'observed', detail: tier.d }
+          ? { s: 55, d: 'Elevated multiple' }
+          : { s: 35, d: 'Very high multiple — growth or hype priced in' }
+  const trailingNegative =
+    which === 'forward' && ttm != null && ttm < 0 ? ' Trailing earnings negative; scored on the forward estimate.' : ''
+  return { name, weight, score: tier.s, state: 'observed', detail: `${tier.d} (${basis}).${trailingNegative}${zeroNote}` }
 }
 
 function qualityScore(de: number | null, roe: number | null, margin: number | null): PillarScore {
@@ -400,7 +422,7 @@ export function computeResearchScore(i: ResearchScoreInput): ResearchScoreResult
   const total = hasTotal ? clamp01(weightedSum / observedPct) : null
   const totalUnavailableReason = hasTotal
     ? null
-    : `${observedPillars} of ${PILLAR_COUNT} pillars ${observedPillars === 1 ? 'has' : 'have'} data, ` +
+    : `${observedPillars} of ${PILLAR_COUNT} pillars ${observedPillars === 1 ? 'has' : 'have'} a score, ` +
       `carrying ${observedPct}% of the declared weight; a total needs at least ${MIN_OBSERVED_WEIGHT_PCT}%. ` +
       `Not scored — ${unscored.map((p) => `${p.name}: ${unscoredLabel(p)}`).join('; ')}.`
 
@@ -408,7 +430,7 @@ export function computeResearchScore(i: ResearchScoreInput): ResearchScoreResult
     'Only the “Relative strength (vs SPY)” pillar uses a benchmark (60d excess vs SPY). Value, quality, momentum, and band fit are symbol-specific Yahoo fields, not vs a peer basket.'
   const rubricLines = hasTotal
     ? [
-        '0–100 is a weighted blend of the pillar cards below that have data. A pillar without data is left out and the remaining weights are rescaled to 100% — it is never filled in with 50. ~50 means “neutral vs these crude rules”, not “average stock” or fair value.',
+        '0–100 is a weighted blend of the pillar cards below that have a score. A pillar with no score — no data, or a value the rubric cannot score such as a negative P/E — is left out and the remaining weights are rescaled to 100%; it is never filled in with 50. ~50 means “neutral vs these crude rules”, not “average stock” or fair value.',
         ...(observedPillars < PILLAR_COUNT
           ? [
               `This total is based on ${observedPillars} of ${PILLAR_COUNT} pillars (${observedPct}% of the declared weight), rescaled to 100%. Not scored: ${unscored.map((p) => p.name).join(', ')}.`,
@@ -418,7 +440,7 @@ export function computeResearchScore(i: ResearchScoreInput): ResearchScoreResult
         benchmarkLine,
       ]
     : [
-        `No total is shown: the pillars with data carry less than ${MIN_OBSERVED_WEIGHT_PCT}% of the declared weight. A pillar without data is never filled in with 50.`,
+        `No total is shown: the pillars with a score carry less than ${MIN_OBSERVED_WEIGHT_PCT}% of the declared weight. A pillar with no score (no data, or a value the rubric cannot score) is never filled in with 50.`,
         benchmarkLine,
       ]
   const benchmarkNote =

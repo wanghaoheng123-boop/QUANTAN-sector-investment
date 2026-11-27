@@ -37,20 +37,59 @@ export function isUsableClose(x: unknown): x is number {
  * deliberately uses SIMPLE returns because it feeds portfolio-aggregation
  * (Sharpe, Sortino, contribution analysis).
  *
- * Returns `null` — never a default — when fewer than `MIN_CLOSES_FOR_VOL`
- * usable closes remain (Q-162 / DV-10b). Until Q-162 this returned a constant
- * 0.22, and the fundamentals route maps a failed chart fetch to `closes = []`,
- * so a failed fetch sized the user-visible buy/sell zones on a made-up
- * volatility. A caller that needs a volatility must handle its absence (I2).
+ * Returns `null` — never a default — unless the result is a FINITE, POSITIVE
+ * number (Q-162 / DV-10b and the accountant gate's F1, F1b):
+ *   - fewer than `MIN_CLOSES_FOR_VOL` usable closes. Until Q-162 this returned
+ *     a constant 0.22, and the fundamentals route maps a failed chart fetch to
+ *     `closes = []`, so a failed fetch sized the buy/sell zones on it;
+ *   - a non-finite result. Two consecutive closes whose ratio overflows (e.g.
+ *     5e-324 then 1e10) give a ±Infinity log return and a NaN variance. NaN is
+ *     not null, so it slipped past a `!= null` gate and was defaulted to 0.20
+ *     downstream — and on the wire NaN serialises to null with no reason;
+ *   - exactly zero. Zero dispersion of daily returns (identical closes, most
+ *     plausibly a stale or halted feed) is not a measurement, and a band would
+ *     otherwise be sized on priceBands' 0.05 floor, a constant.
+ * Every finite positive value is computed exactly as before. A caller that
+ * needs a volatility must handle its absence (I2); `measureAnnualizedVol`
+ * gives the reason.
  */
 export function annualizedVolFromCloses(closes: number[]): number | null {
+  return measureAnnualizedVol(closes).annualized
+}
+
+/** A volatility, or why there is none (accountant S4: every null carries a reason). */
+export type VolMeasurement =
+  | { annualized: number; unavailableReason: null }
+  | { annualized: null; unavailableReason: string }
+
+/** `annualizedVolFromCloses` with the reason for a null. Same computation, same gate. */
+export function measureAnnualizedVol(closes: number[]): VolMeasurement {
   const c = closes.filter(isUsableClose)
-  if (c.length < MIN_CLOSES_FOR_VOL) return null
+  if (c.length < MIN_CLOSES_FOR_VOL) {
+    return {
+      annualized: null,
+      unavailableReason: `Volatility could not be measured: ${c.length} usable daily closes, and at least ${MIN_CLOSES_FOR_VOL} are needed (the price history did not load, or is too short).`,
+    }
+  }
   const lr: number[] = []
   for (let i = 1; i < c.length; i++) lr.push(Math.log(c[i] / c[i - 1]))
   const mean = lr.reduce((a, b) => a + b, 0) / lr.length
   const varSample =
     lr.reduce((s, x) => s + (x - mean) * (x - mean), 0) / Math.max(1, lr.length - 1)
   const dailySigma = Math.sqrt(Math.max(varSample, 0))
-  return dailySigma * Math.sqrt(252)
+  const v = dailySigma * Math.sqrt(252)
+  if (!Number.isFinite(v)) {
+    return {
+      annualized: null,
+      unavailableReason:
+        'Volatility could not be measured: two consecutive closes in the history give a non-finite daily return (a malformed price), so no volatility is reported.',
+    }
+  }
+  if (v <= 0) {
+    return {
+      annualized: null,
+      unavailableReason: `Volatility could not be measured: the ${c.length} usable daily closes show no dispersion in their daily returns — a constant series, as from a stale or halted feed, is not a volatility measurement.`,
+    }
+  }
+  return { annualized: v, unavailableReason: null }
 }

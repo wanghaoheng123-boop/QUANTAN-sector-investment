@@ -1,6 +1,6 @@
 import { runDcf, type DcfResult } from './dcf'
 import { computeAdaptiveBands } from './priceBands'
-import { annualizedVolFromCloses, isUsableClose, MIN_CLOSES_FOR_VOL } from './volatility'
+import { annualizedVolFromCloses, measureAnnualizedVol } from './volatility'
 import {
   sma,
   rsi,
@@ -331,15 +331,15 @@ export function buildFundamentalsPayload(
     forwardHeuristic,
   ]
 
-  // Q-162 / DV-10b: null — never a default — below MIN_CLOSES_FOR_VOL usable
-  // closes. The route maps a failed chart fetch to closes = [] while quote()
-  // can still supply the price, so this is the live failure path, not an edge.
-  const vol = annualizedVolFromCloses(closes)
+  // Q-162 / DV-10b: null — never a default — unless the measured volatility is
+  // finite and positive (too few closes, an overflowing return, or a flat
+  // series are each refused, with the reason). The route maps a failed chart
+  // fetch to closes = [] while quote() can still supply the price, so this is
+  // the live failure path, not an edge.
+  const volMeasure = measureAnnualizedVol(closes)
+  const vol = volMeasure.annualized
   /** Why there is no volatility (and so no band), when there is none (accountant S4: every null carries a reason). */
-  const volUnavailable =
-    vol == null
-      ? `Volatility could not be measured: ${closes.filter(isUsableClose).length} usable daily closes, and at least ${MIN_CLOSES_FOR_VOL} are needed (the price history did not load, or is too short).`
-      : null
+  const volUnavailable = volMeasure.unavailableReason
   const price = currentPrice && currentPrice > 0 ? currentPrice : num(financialData?.currentPrice)
   // Accountant B5: a refused DCF must not reappear as buy/sell zones drawn
   // from the two remaining anchors (the forward heuristic is ~ the price).
@@ -555,7 +555,7 @@ export function buildFundamentalsPayload(
       forwardEarningsHeuristic: forwardHeuristic,
     },
     volatility: {
-      /** Q-162: null below MIN_CLOSES_FOR_VOL usable closes — then `bands` is null and `unavailableReason` says why. */
+      /** Q-162: null unless finite and positive — then `bands` is null and `unavailableReason` says why. */
       annualized: vol,
       sampleDays: closes.length,
       unavailableReason: volUnavailable,

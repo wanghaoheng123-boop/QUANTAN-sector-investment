@@ -91,18 +91,18 @@ export type QuantLabPayload = {
     alignedSessions: number
   }
   researchScore?: {
-    /** Q-162: null when the pillars with data carry less than `minObservedWeight`. Never imputed. */
+    /** Q-162: null when the pillars with a score carry less than `minObservedWeight`. Never imputed. */
     total: number | null
     /** Why `total` is null, naming every pillar without a score; null when there is a total. */
     totalUnavailableReason: string | null
     observedPillars: number
-    /** Declared weight (0–1) carried by the pillars with data; the total is rescaled over it. */
+    /** Declared weight (0–1) carried by the pillars with a score; the total is rescaled over it. */
     observedWeight: number
     minObservedWeight: number
     weights: string
     pillars: {
       name: string
-      /** Null when the pillar's inputs are absent or not meaningful (a non-positive P/E). */
+      /** Null when the pillar's inputs are absent or not meaningful (a negative P/E). */
       score: number | null
       weight: number
       state: 'observed' | 'missing' | 'not_meaningful'

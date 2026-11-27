@@ -678,9 +678,9 @@ describe('Q-162 accountant gate: a volatility that is not a finite positive meas
   )
 
   it.each([
-    ['5e-324 then 1e10', [5e-324, 1e10, 100, 101, 102, 103, 104, 105, 106]],
-    ['1e-300 then 1e300', [1e-300, 1e300, 1, 2, 3, 4, 5, 6, 7]],
-  ])('F1: an overflowing return (%s) → no volatility, no band, and the WIRE carries the reason (was a band at ~20.0%%, reason null)', (_label, closes) => {
+    { label: '5e-324 then 1e10', closes: [5e-324, 1e10, 100, 101, 102, 103, 104, 105, 106] },
+    { label: '1e-300 then 1e300', closes: [1e-300, 1e300, 1, 2, 3, 4, 5, 6, 7] },
+  ])('F1: an overflowing return ($label) → no volatility, no band, and the WIRE carries the reason (was a band on a 0.20 default, reason null)', ({ closes }) => {
     const p = withCloses(closes)
     expect(p.volatility.annualized).toBeNull()
     expect(p.bands).toBeNull()
@@ -695,7 +695,7 @@ describe('Q-162 accountant gate: a volatility that is not a finite positive meas
   it('F1b: a flat series (20 identical closes) → no volatility and no band, not a band on the 0.05 floor (was 142.4 / 171.6)', () => {
     const p = withCloses(Array.from({ length: 20 }, () => 100))
     expect(p.volatility.annualized).toBeNull()
-    expect(p.volatility.unavailableReason).toMatch(/stale or halted feed is not a volatility measurement/)
+    expect(p.volatility.unavailableReason).toMatch(/no dispersion in their daily returns — a constant series, as from a stale or halted feed, is not a volatility measurement/)
     expect(p.bands).toBeNull()
     expect(p.signal).toBeNull()
     expect(p.researchScore.pillars[4].score).toBeNull()

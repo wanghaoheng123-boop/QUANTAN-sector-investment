@@ -141,7 +141,7 @@ describe('Adaptive Price Bands', () => {
 // passes one, so the default was dead code — and a default left in place
 // invites reuse. It is now a refusal: no band, with the reason.
 describe('Q-162 F1: a non-finite volatility is refused, never defaulted', () => {
-  it.each([NaN, Infinity, -Infinity])('annualizedVol %s → null band with a reason (was a band at ~20.0%%)', (annualizedVol) => {
+  it.each([NaN, Infinity, -Infinity])('annualizedVol %s → null band with a reason (was a band on a 0.20 default)', (annualizedVol) => {
     const r = computeAdaptiveBands({ currentPrice: 100, anchors: [120], annualizedVol })
     expect(r.fairValueMid).toBeNull()
     expect(r.buyZoneHigh).toBeNull()
