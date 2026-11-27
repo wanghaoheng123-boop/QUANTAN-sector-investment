@@ -322,6 +322,8 @@ describe('formatStressResults — exact table rendering', () => {
       description: 'Pandemic selloff',
       spyDrawdown: -0.34,
     },
+    status: 'COMPUTED',
+    reason: null,
     portfolioReturn: -0.2512,
     maxDrawdown: 0.3056,
     recoveryDays: null,
@@ -329,6 +331,7 @@ describe('formatStressResults — exact table rendering', () => {
     worstTicker: { ticker: 'TSLA', return: -0.4 },
     bestTicker: { ticker: 'AAPL', return: -0.2 },
     estimatedLoss: -25120,
+    coverage: { observations: 24, weightCoverage: 1, windowCoverage: 1 },
     warnings: [],
   }
 
@@ -346,6 +349,17 @@ describe('formatStressResults — exact table rendering', () => {
     const noWorst = formatStressResults([{ ...result, worstTicker: null }])
     expect(noWorst.split('\n')[2].endsWith('N/A')).toBe(true)
     expect(formatStressResults([]).split('\n')).toHaveLength(2)
+  })
+
+  it('Q-163: a NOT_COMPUTABLE row renders — and its status, never 0.0%', () => {
+    const refused: StressTestResult = {
+      ...result, status: 'NOT_COMPUTABLE', reason: 'no data',
+      portfolioReturn: null, maxDrawdown: null, estimatedLoss: null,
+      worstTicker: null, bestTicker: null,
+    }
+    expect(formatStressResults([refused]).split('\n')[2]).toBe(
+      'COVID Crash              | —           | —       | -34.0%  | N/A  [NOT_COMPUTABLE]',
+    )
   })
 })
 
