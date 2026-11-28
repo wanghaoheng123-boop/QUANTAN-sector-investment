@@ -3631,7 +3631,8 @@
     "status": "partial",
     "owner_role": "Implementer",
     "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites.",
-    "notes_2026_11_28": "Implemented on fix/q163-risk-maths-fail-closed (14e8413 tests-first .. 950fc13): 50 acceptance assertions red on main, 141/141 targeted, full suite 2835/2835, typecheck and lint clean per the implementer. Christoffersen independence/conditional coverage added. Deferred: Ledoit-Wolf, POT/GPD, the inline VaR in portfolioBacktest.ts, lib/quant/correlation.ts near-zero rho on constant series (LIVE on the backtest path; needs benchmark). Red-team pending; not pushed."
+    "notes_2026_11_28": "Implemented on fix/q163-risk-maths-fail-closed (14e8413 tests-first .. 950fc13): 50 acceptance assertions red on main, 141/141 targeted, full suite 2835/2835, typecheck and lint clean per the implementer. Christoffersen independence/conditional coverage added. Deferred: Ledoit-Wolf, POT/GPD, the inline VaR in portfolioBacktest.ts, lib/quant/correlation.ts near-zero rho on constant series (LIVE on the backtest path; needs benchmark). Red-team pending; not pushed.",
+    "notes_2026_11_29": "Red-team round 1 APPROVE WITH FIXES (4 must-fix), round 2 closed all eight round-1 items with mutants killed and BLOCKED on Q163-R10 (RUIN floored a computable loss at -100%); coordinator fixed R10 test-first (627691f, 0a2310e). Gates on 0a2310e: typecheck 0, lint 0, 193 files / 2854 tests. Draft PR #257 (not for merge). RP-8 NOT closed (Q163-R9). Open residuals Q163-R9, R11-R14."
   },
   {
     "id": "Q-164",
@@ -4043,5 +4044,28 @@
       "npm run lint"
     ],
     "notes_2026_11_29": "From the Q-162 red-team (ledger Q162-R2, Q162-R5). The range question (Q162-R3) is owner wording under Q-083."
+  },
+  {
+    "id": "Q-179",
+    "title": "Correlation-adjusted Kelly treats a near-constant series as uncorrelated: pearsonCorrelation guards variance by exact zero, so a constant non-zero return series yields rho ~ -4e-17 and unshrunk Kelly on the backtest path",
+    "domain": "Quant/Backtest",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/quant/correlation.ts",
+      "__tests__/quant/correlation.test.ts"
+    ],
+    "acceptance_criteria": [
+      "A constant non-zero series gives a null correlation (relative variance tolerance), and correlationAdjustedKelly treats null as unmeasurable, not uncorrelated",
+      "npm run benchmark tradeStats byte-identical, or a migration note explains every changed number"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/quant/correlation.test.ts",
+      "npm run typecheck",
+      "npm run lint",
+      "npm run benchmark"
+    ],
+    "notes_2026_11_29": "LIVE on the backtest Kelly path (lib/backtest/portfolioBacktest.ts). Found by the risk diagnosis (RP-7) and re-confirmed by both Q-163 red-team rounds; out of Q-163 scope because it needs the benchmark."
   }
 ]
