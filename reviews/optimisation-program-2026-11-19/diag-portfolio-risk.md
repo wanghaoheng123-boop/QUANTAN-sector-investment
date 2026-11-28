@@ -1,7 +1,7 @@
 # Diagnosis — portfolio risk analytics (risk-portfolio specialist, Opus 5.5)
 
-Read copy: HEAD `a63199e`. Evidence: `evidence/risk-demo.ts` (seeded mulberry32) and its captured output
-`evidence/risk-demo.out`. Re-run from a checkout root: `npx tsx --tsconfig tsconfig.json <path>/risk-demo.ts`.
+Read copy: HEAD `a63199e`. Evidence: `evidence/risk-demo.ts.txt` (seeded mulberry32) and its captured output
+`evidence/risk-demo.out`. Re-run per `evidence/README.md`.
 The subagent could not write its own report file (harness restriction); the manager transcribed this from its
 final message. Wording is condensed; every file:line, number and acceptance criterion is preserved.
 

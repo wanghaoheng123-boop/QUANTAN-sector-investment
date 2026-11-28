@@ -1,6 +1,6 @@
 # Diagnosis — options and volatility maths (derivatives specialist, Opus 5.5)
 
-Read copy: HEAD `a63199e`. Evidence: `evidence/deriv-demo{1,2,3}.ts` and their `.out`, run with
+Read copy: HEAD `a63199e`. Evidence: `evidence/deriv-demo{1,2,3}.ts.txt` and their `.out`, run with
 `npx tsx --tsconfig tsconfig.json` against the real lib code. The subagent cannot write report files; the manager
 transcribed this from its final message (condensed; every file:line, number and acceptance criterion preserved).
 
