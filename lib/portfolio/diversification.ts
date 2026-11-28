@@ -6,10 +6,13 @@
  * - Sector exposure breakdown
  * - Diversification ratio (weighted avg vol / portfolio vol)
  *
- * FAIL-CLOSED CONTRACT (Q-163). An unmeasurable quantity is null with a
- * reason — never 0 ("uncorrelated"), never 1 ("no diversification"). Every
- * estimate that combines series uses ONE common window, so all cells and
- * both halves of a ratio come from the same days.
+ * FAIL-CLOSED CONTRACT (Q-163), for `correlationMatrix`, `herfindahlIndex`
+ * and `diversificationRatio`: an unmeasurable quantity is null with a
+ * reason or warning — never 0 ("uncorrelated"), never 1 ("no
+ * diversification"). Every estimate that combines series uses ONE common
+ * window, so all cells and both halves of a ratio come from the same days.
+ * NOT covered: `sectorExposure` drops shorts and does not validate weights
+ * (backlog).
  *
  * ALIGNMENT. Inputs are undated `number[]`, so a date join is impossible
  * here. Every series is taken to END ON THE SAME DATE (tail alignment); when
@@ -105,7 +108,16 @@ export function correlationMatrix(
       `correlations involving them are null.`,
     )
   }
-  const eligible = tickers.map((_, i) => i).filter(i => sliced[i].length >= MIN_CORRELATION_OVERLAP)
+  const nonFinite = tickers.filter((_, i) => sliced[i].some(r => !Number.isFinite(r)))
+  if (nonFinite.length > 0) {
+    warnings.push(
+      `${nonFinite.join(', ')}: non-finite return (NaN or ±Infinity) in the lookback window; ` +
+      `correlations involving them are null.`,
+    )
+  }
+  const eligible = tickers.map((_, i) => i).filter(
+    i => sliced[i].length >= MIN_CORRELATION_OVERLAP && !nonFinite.includes(tickers[i]),
+  )
   if (eligible.length === 0) return empty()
 
   const L = Math.min(...eligible.map(i => sliced[i].length))
@@ -299,7 +311,8 @@ export interface DiversificationRatioResult {
  * non-finite; a weight is negative (DR is defined for long-only books);
  * a held ticker has fewer than MIN_CORRELATION_OVERLAP observations
  * (portfolio vol is not computable without it, and dropping it would
- * silently re-weight the book); no constituent has measurable volatility;
+ * silently re-weight the book); ANY held position has no measurable
+ * volatility (a dead or forward-filled feed — not silently treated as cash);
  * or portfolio variance is zero to numerical precision (a perfect hedge,
  * DR unbounded).
  *
@@ -354,7 +367,17 @@ export function diversificationRatio(
   const win = sliced.map(s => s.slice(-L))
   const w = tickers.map(t => weights[t])
 
-  if (win.every(hasNoVariance)) return refuse('No held position has measurable volatility in the window.', L)
+  // A held position with no variance is a dead or forward-filled feed far
+  // more often than a real holding (I2); treating it as cash would report a
+  // DR for a book whose risk was not observed.
+  const flat = tickers.filter((_, i) => hasNoVariance(win[i]))
+  if (flat.length > 0) {
+    return refuse(
+      `No measurable volatility for ${flat.join(', ')} in the window (a dead or forward-filled ` +
+      `feed reads this way); diversification ratio not computed.`,
+      L,
+    )
+  }
 
   // One sample covariance Σ (n − 1 denominator) on the common window.
   const means = win.map(s => s.reduce((a, b) => a + b, 0) / L)
