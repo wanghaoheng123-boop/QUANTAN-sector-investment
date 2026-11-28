@@ -153,11 +153,14 @@ export interface StressTestResult {
   ruinDate: string | null
   /**
    * Portfolio return during the stress period; null when NOT_COMPUTABLE.
-   * −1 under RUIN, which is a FLOOR: a leveraged or short book can lose
-   * more than its capital.
+   * Under RUIN it is the return through the ruin date, ≤ −1: below −1 when a
+   * leveraged or short book loses more than its capital.
    */
   portfolioReturn: number | null
-  /** Max drawdown during the stress period (1 under RUIN); null when NOT_COMPUTABLE. */
+  /**
+   * Max drawdown during the stress period (≥ 1 under RUIN, above 1 when equity
+   * ends below zero); null when NOT_COMPUTABLE.
+   */
   maxDrawdown: number | null
   /** Days to recovery (from trough to new high), or null if not recovered */
   recoveryDays: number | null
@@ -173,7 +176,8 @@ export interface StressTestResult {
   /**
    * Positive dollar loss at the END of the window (portfolioValue × the
    * negative part of portfolioReturn) — not the loss at peak drawdown.
-   * The whole portfolio value under RUIN (a floor). Null when NOT_COMPUTABLE.
+   * Under RUIN, the loss through the ruin date (≥ the whole portfolio value).
+   * Null when NOT_COMPUTABLE.
    */
   estimatedLoss: number | null
   /** What the figures rest on; coverage ratios are null when undefined. */
@@ -374,15 +378,18 @@ export function runStressTest(
     let r = 0
     for (const t of observed) r += weights[t] * (byDate[t].get(d) as number)
     equity *= (1 + r)
+    if (equity > peakEquity) peakEquity = equity
+    const dd = (peakEquity - equity) / peakEquity
+    if (dd > maxDd) maxDd = dd
     if (equity <= 0) {
+      // The ruin day's drawdown is recorded above before stopping: a levered
+      // or short book can end below zero (drawdown > 1), and that loss is
+      // computable — it is reported, not floored at −100%.
       ruinDate = d
       ruinDayReturn = r
       used = joined.slice(0, k + 1)
       break
     }
-    if (equity > peakEquity) peakEquity = equity
-    const dd = (peakEquity - equity) / peakEquity
-    if (dd > maxDd) maxDd = dd
   }
 
   // Per-ticker cumulative returns on the same replayed dates.
@@ -406,21 +413,25 @@ export function runStressTest(
     ? positions.reduce((max, cur) => cur.contribution > max.contribution ? cur : max) : null
 
   if (ruinDate !== null) {
+    // Figures are the loss THROUGH the ruin date, from the replay's own
+    // arithmetic: equity − 1 can be below −1 for a leveraged or short book.
+    // Nothing after ruin is compounded.
+    const ruinReturn = equity - 1
     return {
       scenario,
       status: 'RUIN',
       reason:
         `Equity reached ≤ 0 on ${ruinDate} (portfolio return that day ${pctText(ruinDayReturn)}): the account ` +
-        `is wiped out. The loss is at least the whole portfolio value — a leveraged or short book can owe ` +
-        `more — and the replay stops at ruin.`,
+        `is wiped out, with a loss through that date of ${pctText(ruinReturn)} of capital — a leveraged or ` +
+        `short book can lose more than its capital. The replay stops at ruin.`,
       ruinDate,
-      portfolioReturn: MIN_SIMPLE_RETURN,
-      maxDrawdown: 1,
+      portfolioReturn: ruinReturn,
+      maxDrawdown: maxDd,
       recoveryDays: null,
       tickerReturns,
       worstTicker,
       bestTicker,
-      estimatedLoss: portfolioValue,
+      estimatedLoss: portfolioValue * -ruinReturn,
       coverage,
       warnings,
     }
