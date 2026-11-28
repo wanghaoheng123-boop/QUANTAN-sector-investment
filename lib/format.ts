@@ -59,16 +59,21 @@ export function formatSignedNumber(value: number | null | undefined, digits = 2)
  *   the ROUNDED magnitude, so 0, -0 and -0.00001 all render "0.00%". A sign on a
  *   displayed zero asserts a direction the printed digits do not carry, and
  *   `(-0.001).toFixed(2)` is "-0.00". Ask for more `digits` to see the sign.
- * - null, undefined, NaN and ±Infinity render "—" (I1: no number without one).
+ * - null, undefined, NaN, ±Infinity, and a finite input whose percentage
+ *   overflows to Infinity, render "—" (I1: no number without one).
  *
  * Digits are grouped in UI_LOCALE (en-US), so 12.345 -> "+1,234.50%".
  */
 export function formatSignedPercent(value: number | null | undefined, digits = 2): string {
   if (value == null || !Number.isFinite(value)) return '—'
+  // A finite fraction can still overflow when scaled (1e307 * 100 = Infinity),
+  // which Intl prints as an unsigned "∞".
+  const pct = value * 100
+  if (!Number.isFinite(pct)) return '—'
   const magnitude = new Intl.NumberFormat(UI_LOCALE, {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
-  }).format(Math.abs(value * 100))
+  }).format(Math.abs(pct))
   // Every digit shown is zero → neutral, whatever the raw sign was.
   if (!/[1-9]/.test(magnitude)) return `${magnitude}%`
   return `${value < 0 ? '−' : '+'}${magnitude}%`

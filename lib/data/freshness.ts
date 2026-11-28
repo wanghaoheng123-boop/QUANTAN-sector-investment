@@ -205,6 +205,17 @@ export function formatAge(ageSec: number): string {
 }
 
 /**
+ * Short age, ONE unit, floored: "42s", "3m", "67h". For compact badges, where
+ * the full "3m 05s" does not fit but the age must still be visible (I2:
+ * "STALE with age"). Floored so it never claims a datum is older than it is.
+ */
+export function formatAgeShort(ageSec: number): string {
+  if (ageSec < 60) return `${ageSec}s`
+  if (ageSec < 3600) return `${Math.floor(ageSec / 60)}m`
+  return `${Math.floor(ageSec / 3600)}h`
+}
+
+/**
  * Read a vendor delay out of an API payload's `dataProvenance` block.
  *
  * Boundary validation, not a cast: the value has been through `fetch` +

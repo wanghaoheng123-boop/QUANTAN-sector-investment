@@ -30,11 +30,12 @@
  *   - Alarm states carry their age as visible text ("Stale · 3m 05s",
  *     "Cached · 41m 00s"). Design invariant I2 says "STALE with age"; the age
  *     used to exist only in aria-label/title, where a sighted user never sees it.
- *   - Compact mode keeps a one-word label. It used to be an 8 px coloured dot
+ *   - Compact mode keeps a visible word. It used to be an 8 px coloured dot
  *     and nothing else — colour as the sole carrier of the state (WCAG 1.4.1).
- *     Compact alarms show the word without the age; the age is in the title
- *     and the screen-reader text. That is a named residual, not an oversight:
- *     compact is used where there is no room for it.
+ *     Compact alarms carry a short age too ("Stale 3m", "Cached 41m"): the
+ *     only two badges fed a VENDOR stamp (/desk, /sector) are compact, so a
+ *     word-only compact stale would have left I2's "STALE with age" on no
+ *     live-quote surface at all (red-team BLOCK, 2026-11-29).
  *   - The 1-second tick no longer sits in a live region. The root used to be
  *     `role="status"` with the ticking age as its text and its aria-label, so a
  *     screen reader heard "~11s ago, ~12s ago, …". The only live node now is a
@@ -54,6 +55,7 @@ import {
   classifyFreshness,
   DEGRADED_KINDS,
   formatAge,
+  formatAgeShort,
   type FreshnessKind,
   type TradingCalendar,
 } from '@/lib/data/freshness'
@@ -62,7 +64,7 @@ import { formatNySessionStamp } from '@/lib/api/marketHours'
 interface BaseProps {
   /** Unix milliseconds of latest data point. null/undefined = unknown */
   quoteTime?: number | null
-  /** Compact: one word, no label prefix, no age (the age stays in title and SR text). */
+  /** Compact: one word, no label prefix; alarm states keep a short age ("Stale 3m"). */
   compact?: boolean
   /** Override label prefix */
   label?: string
@@ -112,7 +114,7 @@ interface Presentation {
   textClass: string
   /** Visible text in full mode (label prefix added by the caller). */
   text: string
-  /** Visible text in compact mode: one word, never empty. */
+  /** Visible text in compact mode: one word (plus a short age on alarms), never empty. */
   word: string
   /** Full description for assistive technology and the tooltip. */
   description: string
@@ -189,7 +191,7 @@ function present(
         dotClass: 'bg-amber-400/80 ring-1 ring-amber-300/40',
         textClass: 'text-amber-300',
         text: ageSec == null ? 'Cached' : `Cached · ${formatAge(ageSec)}`,
-        word: 'Cached',
+        word: ageSec == null ? 'Cached' : `Cached ${formatAgeShort(ageSec)}`,
         description: ageSec == null
           ? 'Value served from cache, not fetched live; timestamp unknown'
           : `Value served from cache, not fetched live; underlying data is ${ageSec} seconds old`,
@@ -261,7 +263,7 @@ function present(
         dotClass: 'bg-red-500',
         textClass: 'text-red-300',
         text: `Stale · ${age}`,
-        word: 'Stale',
+        word: `Stale ${formatAgeShort(ageSec as number)}`,
         description: mode === 'artifact'
           ? `Computed result is past its refresh window, ${ageSec} seconds old; consider refreshing`
           : `Data is stale, ${ageSec} seconds old; consider refreshing`,
