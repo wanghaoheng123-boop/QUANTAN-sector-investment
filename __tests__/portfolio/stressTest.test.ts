@@ -7,18 +7,15 @@ import {
 } from '@/lib/portfolio/stressTest'
 
 /**
- * Phase 13 S2 audit regressions for lib/portfolio/stressTest.ts.
+ * Regressions for lib/portfolio/stressTest.ts.
  *
- * Q (Quant) found two fail-open bugs:
- *   1. Weights summing to ≠ 1 silently mis-scale the portfolio return.
- *   2. `Math.min(...lengths)` truncated to the shortest ticker series,
- *      so a single missing ticker zeroed the entire stress result.
- *
- * Fixes verified here:
- *   - Weight sum drift > 1e-6 emits a warning.
- *   - Missing-data tickers emit a warning with their names; result is
- *     marked partial but still useful (other tickers contribute).
- *   - Window length is now the MAX across non-empty tickers, not the min.
+ * Phase 13 S2 found two fail-open bugs (weights not summing to 1 went
+ * unreported; `Math.min(...lengths)` let one missing ticker zero the result).
+ * Q-163 replaced that design: positions are joined on DATE, a replay below
+ * the weight- or window-coverage gate is NOT_COMPUTABLE with null figures,
+ * a small unobserved position is held at 0% and flagged PARTIAL, and an
+ * account that reaches zero equity is reported as RUIN, never compounded
+ * through. The tests below pin that contract.
  */
 
 // Build a synthetic daily-return series spanning a scenario window.
@@ -230,5 +227,125 @@ describe('Q-163 WP-C — runStressTest coverage gates', () => {
     const hedged = runStressTest({ AAPL: 1, HEDGE: -0.5 }, { AAPL: series, HEDGE: series }, 1e5, SCENARIO)
     expect(hedged.status).not.toBe('NOT_COMPUTABLE')
     expect(hedged.portfolioReturn!).toBeCloseTo(longOnly.portfolioReturn!, 12)
+  })
+})
+
+// ─── Q-163 red-team fixes (M1–M3 and should-fix items) ───────────────────────
+//
+// Each test below failed on 950fc13 (the first Q-163 implementation), where
+// every one of these inputs returned COMPUTED (or a NaN) with no warning.
+
+describe('Q-163 M1 — dates must be ISO YYYY-MM-DD calendar dates', () => {
+  const base = syntheticReturns(SCENARIO.startDate, SCENARIO.endDate, -0.01)
+
+  it('a last day written 2020-03-23T00:00:00Z is refused, not silently dropped (was COMPUTED, 23 of 24 days)', () => {
+    const rows = base.map((d, i) => i === base.length - 1 ? { ...d, date: `${d.date}T00:00:00Z` } : d)
+    const r = runStressTest({ A: 1 }, { A: rows }, 1e5, SCENARIO)
+    expect(r.portfolioReturn).toBeNull()
+    expect(r.status).toBe('NOT_COMPUTABLE')
+    expect(r.reason).toContain('2020-03-23T00:00:00Z')
+  })
+
+  it('a format-variant duplicate cannot bypass the duplicate check and compound (was COMPUTED, −60%)', () => {
+    const rows = [...base, { date: `${base[3].date}T00:00:00Z`, return: -0.5 }]
+    const r = runStressTest({ A: 1 }, { A: rows }, 1e5, SCENARIO)
+    expect(r.portfolioReturn).toBeNull()
+    expect(r.status).toBe('NOT_COMPUTABLE')
+  })
+
+  it('a non-existent calendar date is refused', () => {
+    const rows = [...base, { date: '2020-02-30', return: -0.01 }]
+    const r = runStressTest({ A: 1 }, { A: rows }, 1e5, SCENARIO)
+    expect(r.status).toBe('NOT_COMPUTABLE')
+    expect(r.reason).toContain('2020-02-30')
+  })
+})
+
+describe('Q-163 M2 — window coverage counts weekdays on both sides', () => {
+  function everyDay(start: string, end: string, ret: number) {
+    const out: { date: string; return: number }[] = []
+    for (const c = new Date(start); c <= new Date(end); c.setUTCDate(c.getUTCDate() + 1)) {
+      out.push({ date: c.toISOString().slice(0, 10), return: ret })
+    }
+    return out
+  }
+
+  it('weekend rows cannot fill a hole in the weekdays (was windowCoverage 1.0417, COMPUTED)', () => {
+    let k = 0
+    const rows = everyDay(SCENARIO.startDate, SCENARIO.endDate, -0.001).filter(d => {
+      const dow = new Date(d.date).getUTCDay()
+      return dow === 0 || dow === 6 || (k++ % 3) !== 0 // drop every third weekday
+    })
+    const r = runStressTest({ A: 1 }, { A: rows }, 1e5, SCENARIO)
+    expect(r.coverage.windowCoverage!).toBeLessThanOrEqual(1)
+    expect(r.status).toBe('NOT_COMPUTABLE')
+  })
+
+  it('a full 7-day series has weekday coverage exactly 1 and says weekend rows were included', () => {
+    const r = runStressTest({ A: 1 }, { A: everyDay(SCENARIO.startDate, SCENARIO.endDate, -0.001) }, 1e5, SCENARIO)
+    expect(r.coverage.windowCoverage).toBe(1)
+    expect(r.warnings.some(w => /weekend/.test(w))).toBe(true)
+  })
+})
+
+describe('Q-163 M3 — ruin stops the replay; impossible returns are refused', () => {
+  const dates = syntheticReturns(SCENARIO.startDate, SCENARIO.endDate, 0).map(d => d.date)
+
+  it('a 2× short through a +60% day is RUIN on that date, not −112.6% / maxDD 1.20', () => {
+    const rows = dates.map((date, i) => ({ date, return: i === 0 ? 0.6 : 0.01 }))
+    const r = runStressTest({ A: -2 }, { A: rows }, 100_000, SCENARIO)
+    expect(r.maxDrawdown!).toBeLessThanOrEqual(1)
+    expect(r.status).toBe('RUIN')
+    expect(r.ruinDate).toBe(dates[0])
+    expect(r.portfolioReturn).toBe(-1)
+    expect(r.estimatedLoss).toBe(100_000)
+    expect(r.reason).toMatch(/at least/)
+  })
+
+  it('a long position whose price goes to zero is RUIN on that date, and nothing compounds after it', () => {
+    const rows = dates.map((date, i) => ({ date, return: i === 4 ? -1 : 0.05 }))
+    const r = runStressTest({ A: 1 }, { A: rows }, 100_000, SCENARIO)
+    expect(r.status).toBe('RUIN')
+    expect(r.ruinDate).toBe(dates[4])
+    expect(r.portfolioReturn).toBe(-1)
+    expect(r.maxDrawdown).toBe(1)
+  })
+
+  it('a simple return below −100% is refused as impossible (was COMPUTED, −163%)', () => {
+    const rows = dates.map((date, i) => ({ date, return: i === 2 ? -1.5 : 0 }))
+    const r = runStressTest({ A: 1 }, { A: rows }, 100_000, SCENARIO)
+    expect(r.portfolioReturn).toBeNull()
+    expect(r.status).toBe('NOT_COMPUTABLE')
+    expect(r.reason).toContain(dates[2])
+  })
+})
+
+describe('Q-163 should-fix — position contribution, exposure wording, portfolio value', () => {
+  it('a losing short is the WORST position, not the "best" (ranked by wᵢ·Rᵢ, not the underlying return)', () => {
+    const flat = syntheticReturns(SCENARIO.startDate, SCENARIO.endDate, 0)
+    const rally = syntheticReturns(SCENARIO.startDate, SCENARIO.endDate, 0.012) // ≈ +33% over 24 days
+    const r = runStressTest({ LONG: 1, SHORT: -0.5 }, { LONG: flat, SHORT: rally }, 1e5, SCENARIO)
+    expect(r.bestTicker!.ticker).toBe('LONG')
+    expect(r.worstTicker!.ticker).toBe('SHORT')
+    expect(r.worstTicker!.contribution).toBeCloseTo(-0.5 * (1.012 ** 24 - 1), 12)
+  })
+
+  it('a net-zero book reports gross and net exposure, not "scaled by 0.0000"', () => {
+    const a = syntheticReturns(SCENARIO.startDate, SCENARIO.endDate, -0.01)
+    const b = syntheticReturns(SCENARIO.startDate, SCENARIO.endDate, 0.01)
+    const r = runStressTest({ A: 0.5, B: -0.5 }, { A: a, B: b }, 1e5, SCENARIO)
+    const msg = r.warnings.find(w => /gross/.test(w))!
+    expect(msg).toBeDefined()
+    expect(msg).toMatch(/gross exposure 1\.0000/)
+    expect(msg).not.toMatch(/scaled by/)
+  })
+
+  it('a non-finite or non-positive portfolio value is refused (was estimatedLoss NaN in a COMPUTED result)', () => {
+    const a = syntheticReturns(SCENARIO.startDate, SCENARIO.endDate, -0.01)
+    for (const v of [Number.NaN, 0, -1e5, Number.POSITIVE_INFINITY]) {
+      const r = runStressTest({ A: 1 }, { A: a }, v, SCENARIO)
+      expect(r.status).toBe('NOT_COMPUTABLE')
+      expect(r.reason).toMatch(/portfolio value/i)
+    }
   })
 })

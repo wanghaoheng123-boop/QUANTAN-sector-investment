@@ -349,3 +349,26 @@ describe('Q-163 WP-C — correlationMatrix: null cells, relative variance tolera
     expect(m.warnings.some(w => /tail-aligned/.test(w))).toBe(true)
   })
 })
+
+// ─── Q-163 red-team fixes ────────────────────────────────────────────────────
+// Each test below failed on 950fc13.
+
+describe('Q-163 red-team — non-finite and dead series do not read as measured', () => {
+  it('a series containing NaN or ±Infinity has a null diagonal and null cells (was diagonal 1)', () => {
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      const poisoned = seeded(60, 3)
+      poisoned[10] = bad
+      const m = correlationMatrix({ A: seeded(60, 1), X: poisoned }, 60)
+      expect(m.matrix[1][1]).toBeNull()
+      expect(m.matrix[0][1]).toBeNull()
+      expect(m.matrix[0][0]).toBe(1)
+      expect(m.warnings.some(w => /\bX\b/.test(w) && /non-finite/.test(w))).toBe(true)
+    }
+  })
+
+  it('a held position with zero variance (dead / forward-filled feed) refuses the DR and names it (was 1.0000000000000002, no warning)', () => {
+    const r = diversificationRatio({ A: seeded(60, 1), DEAD: Array(60).fill(0.0004) }, { A: 0.5, DEAD: 0.5 }, 60)
+    expect(r.ratio).toBeNull()
+    expect(r.reason).toMatch(/\bDEAD\b/)
+  })
+})

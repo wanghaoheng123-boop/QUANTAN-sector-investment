@@ -392,10 +392,57 @@ describe('Q-163 — Christoffersen (1998) independence test', () => {
 describe('Q-163 — named VaR sample gates', () => {
   it('95% → 100, 99% → 250 (F1.20); a level stricter than 99% has no gate on record', () => {
     expect(minObservationsForVaR(0.95)).toBe(100)
-    expect(minObservationsForVaR(0.90)).toBe(100)
     expect(minObservationsForVaR(0.99)).toBe(250)
     expect(minObservationsForVaR(0.975)).toBe(250)
     expect(minObservationsForVaR(0.999)).toBeNull()
     expect(computeVaR(seeded(5000), 0.999)).toBeNull()
+  })
+})
+
+describe('Q-163 red-team — confidence levels below the lowest gate are refused', () => {
+  // Rewrites this package's own earlier pin `minObservationsForVaR(0.90) === 100`:
+  // F1.20 gates 95% and 99% only; a 90% (or 1%) level has no gate on record.
+  it('0.90 and 0.01 have no gate; computeVaR refuses them (was: 0.01 → 0.00% on a 298-obs "tail")', () => {
+    expect(computeVaR(seeded(300), 0.01)).toBeNull()
+    expect(computeVaR(seeded(500), 0.90)).toBeNull()
+    expect(minObservationsForVaR(0.90)).toBeNull()
+    expect(minObservationsForVaR(0.5)).toBeNull()
+  })
+})
+
+describe('Q-163 M4 — Christoffersen conditional coverage LR_cc = LR_POF + LR_ind, χ²₂', () => {
+  // 250-day base window: 247 × +0.1% then −3%, −2.5%, −2% (99% VaR = 2%).
+  // 200 test days at +0.1% except −5% on test days 40, 41 and 80. Each −5%
+  // exceeds the rolling VaR (2%, 2.5%, 3%) and no +0.1% day does, so the
+  // breach flags are known exactly: x = 3, N = 200, transitions
+  // n00 = 194, n01 = 2, n10 = 2, n11 = 1.
+  const series = [
+    ...Array.from({ length: 247 }, () => 0.001), -0.03, -0.025, -0.02,
+    ...Array.from({ length: 200 }, (_, k) => (k === 40 || k === 41 || k === 80 ? -0.05 : 0.001)),
+  ]
+  // Hand-computed (Python, 0·ln0 = 0):
+  //   LR_POF = −2[(197 ln .99 + 3 ln .01) − (197 ln .985 + 3 ln .015)]           = 0.4378496777695666
+  //   LR_ind = −2[(196 ln(196/199) + 3 ln(3/199))
+  //              − (194 ln(194/196) + 2 ln(2/196) + 2 ln(2/3) + 1 ln(1/3))]      = 4.984223100656006
+  //   LR_cc  = 5.422072778425573 — between χ²₁ 3.8415 and χ²₂ 5.9915.
+  const r = backtestVaR(series, 0.99, 250)
+
+  it('the breach sequence is the constructed one', () => {
+    expect(r.evaluatedDays).toBe(200)
+    expect(r.breaches).toBe(3)
+    expect(r.christoffersen.transitions).toEqual({ n00: 194, n01: 2, n10: 2, n11: 1 })
+  })
+
+  it('pins LR_POF, LR_ind and LR_cc to the hand-computed values', () => {
+    expect(r.kupiec.lr!).toBeCloseTo(0.4378496777695666, 10)
+    expect(r.christoffersen.lr!).toBeCloseTo(4.984223100656006, 10)
+    expect(r.conditionalCoverage.lr!).toBeCloseTo(5.422072778425573, 10)
+  })
+
+  it('uses the df = 2 critical value 5.9915: independence rejects alone, conditional coverage does not', () => {
+    expect(r.christoffersen.reject).toBe(true)
+    expect(r.conditionalCoverage.chiSqCrit).toBe(5.9915)
+    expect(r.conditionalCoverage.testable).toBe(true)
+    expect(r.conditionalCoverage.reject).toBe(false)
   })
 })
