@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   runStressTest,
   runAllStressTests,
+  formatStressResults,
   STRESS_SCENARIOS,
   type StressScenario,
 } from '@/lib/portfolio/stressTest'
@@ -291,15 +292,39 @@ describe('Q-163 M2 — window coverage counts weekdays on both sides', () => {
 describe('Q-163 M3 — ruin stops the replay; impossible returns are refused', () => {
   const dates = syntheticReturns(SCENARIO.startDate, SCENARIO.endDate, 0).map(d => d.date)
 
-  it('a 2× short through a +60% day is RUIN on that date, not −112.6% / maxDD 1.20', () => {
+  // Red-team re-gate (Q163-R10): RUIN used to report −100% / the whole value /
+  // drawdown 1 for every book, understating a leveraged or short book whose
+  // loss through the ruin date is computable — and this test pinned the floor.
+  it('a 2× short through a +60% day is RUIN on that date with its computable −120% loss, not a −100% floor', () => {
     const rows = dates.map((date, i) => ({ date, return: i === 0 ? 0.6 : 0.01 }))
     const r = runStressTest({ A: -2 }, { A: rows }, 100_000, SCENARIO)
-    expect(r.maxDrawdown!).toBeLessThanOrEqual(1)
     expect(r.status).toBe('RUIN')
     expect(r.ruinDate).toBe(dates[0])
-    expect(r.portfolioReturn).toBe(-1)
-    expect(r.estimatedLoss).toBe(100_000)
-    expect(r.reason).toMatch(/at least/)
+    // equity 1 × (1 − 2 × 0.6) = −0.2 on the ruin date
+    expect(r.portfolioReturn!).toBeCloseTo(-1.2, 12)
+    expect(r.estimatedLoss!).toBeCloseTo(120_000, 6)
+    expect(r.maxDrawdown!).toBeCloseTo(1.2, 12)
+    expect(r.reason).toContain(dates[0])
+    expect(r.reason).toMatch(/more than its capital/)
+  })
+
+  it('a 3× long through a −50% day is RUIN with its computable −150% loss', () => {
+    const rows = dates.map((date, i) => ({ date, return: i === 2 ? -0.5 : 0 }))
+    const r = runStressTest({ A: 3 }, { A: rows }, 100_000, SCENARIO)
+    expect(r.status).toBe('RUIN')
+    expect(r.ruinDate).toBe(dates[2])
+    // equity 1 × (1 + 3 × −0.5) = −0.5
+    expect(r.portfolioReturn!).toBeCloseTo(-1.5, 12)
+    expect(r.estimatedLoss!).toBeCloseTo(150_000, 6)
+    expect(r.maxDrawdown!).toBeCloseTo(1.5, 12)
+  })
+
+  it('a RUIN row in the formatted table never shows a bare −100% floor for a −120% loss', () => {
+    const rows = dates.map((date, i) => ({ date, return: i === 0 ? 0.6 : 0.01 }))
+    const line = formatStressResults([runStressTest({ A: -2 }, { A: rows }, 100_000, SCENARIO)]).split('\n')[2]
+    expect(line).toContain('-120.0%')
+    expect(line).toContain('[RUIN]')
+    expect(line).not.toContain('-100.0%')
   })
 
   it('a long position whose price goes to zero is RUIN on that date, and nothing compounds after it', () => {
