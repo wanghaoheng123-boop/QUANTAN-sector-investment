@@ -2,7 +2,7 @@
   "schema_version": "1.1",
   "project": "QUANTAN-sector-investment",
   "created": "2026-04-28T09:40:00Z",
-  "last_updated": "2026-09-14",
+  "last_updated": "2026-11-29",
   "active_agent": "claude opus-5 (2026-09-14 Q-117 shipped; #201 merged, production-verified)",
   "prod_bug_fix_2026_07_01": {
     "B-2": "News fetch broken by yahoo-finance2 SearchResult schema drift (yf.search validation threw → news silently dropped + 66 prod errors on /api/briefs since 2026-04-03). FOUND via Vercel get_runtime_errors. FIXED with validateResult:false on the 4 news-search callers (mirrors options/chain.ts precedent) → PR #82 → main 2e6137c. LIVE-VERIFIED: /api/briefs now 200 with full news feed (was empty); 0 SearchResult validation logs on new deploy dpl_D29j.",
@@ -1233,5 +1233,26 @@
     "filed": "Q-145..Q-152 (#245); Q-153 (ma200Regime copy + two-state slope), Q-154 (DCF residuals), Q-155 (owner: .agents/.codex copies) in the records PR.",
     "next": "Q-145 (quote producers: null not 0; ~12 consumers incl. untyped JSON ones; scoping WIP on local branch fix/q145-null-not-zero a98be76), Q-153 (route via Q-083), Q-144 (BTC restatement: keep first vintage, append, record without values; needs data-integrity), Q-143 (idle-cash Sharpe).",
     "open_now": "Owner-gated: Q-082/Q-083 legal, Q-097 branch protection (lint now requirable), Q-150 tail-risk trade actions, Q-152 unconsumed routes and test-only modules, Q-155 Codex copies, rotate the start-universal.sh token, authorise the Vercel connector."
+  },
+  "wave_2026_11_19_optimisation_program": {
+    "package": "Optimisation program (user request 2026-11-19): optimise the interface and the quant/risk algorithms with specialist agents and a coordinating manager. 'Better' = more correct, better calibrated, more honest about uncertainty and missing data, easier to use; not higher backtest numbers.",
+    "models": "User asked for Fable 5.2 for thinking and Opus 5.5 for execution. Fable 5.2 returned 'requires usage credits' on this Pro plan (extra usage off), so every specialist, implementer and reviewer ran on Opus 5.5.",
+    "diagnosis": "Five specialists (quant-validator, risk-portfolio, derivatives, execution-realism, frontend-engineer) plus a manager render pass. Reports and seeded evidence: reviews/optimisation-program-2026-11-19/ on branch chore/q161-optimisation-records.",
+    "packages_filed": "Q-161..Q-179 in IMPROVEMENT_BACKLOG.json (Q-175..Q-177 from the Q-162 accountant gate, Q-178 from the Q-162 red-team, Q-179 from the Q-163 red-team).",
+    "owner_decisions_2026_11_19": [
+      "/risk/scenarios and the /portfolio strategy card: LABEL as hypothetical (not refuse)",
+      "Q-143 corrected Sharpe: show beside the basket comparator",
+      "Research Score: keep, dash when sparse",
+      "Publication: push verified packages as draft PRs; never merge"
+    ],
+    "published": {
+      "PR #255 Q-162": "Research Score and valuation bands fail closed. Accountant PASS WITH FIXES (fixed), red-team APPROVE. 2855 tests.",
+      "PR #256 Q-161": "Freshness badges show age, artifact mode, formatSignedPercent, Tabs, SortableTh. Red-team BLOCK then APPROVE. 2890 tests.",
+      "PR #257 Q-163": "Portfolio risk maths fails closed (VaR gates, Kupiec 0ln0, Christoffersen, date-joined DR/stress, RUIN). Red-team approve-with-fixes, then BLOCK on RUIN floor (coordinator fixed test-first). 2854 tests. RP-8 NOT closed."
+    },
+    "ci": "All three drafts: 9 checks SUCCESS, 0 failing, at 2026-11-29. Auto-fix enabled on the session. Nothing merged; merging deploys to production and is not authorised.",
+    "in_flight": "Q-164 glossary (fix/q164-glossary-definitions-not-trades, caece9f, local only) under red-team review.",
+    "pacing_lesson": "On this Pro plan the 5-hour window fits about two to three Opus agent runs; four parallel agents exhausted it before any finished. Run at most two at a time, commit WIP per unit, resume agents with SendMessage after a reset. The session scratchpad (with the node_modules cache the worktrees symlink to) is wiped between days: rebuild with npm ci (~10 s) and relink.",
+    "next": "Finish Q-164 review and publish; then Q-165 (options interpretation), Q-167 stage 1 (engine base rate, exposure, dated combine) then stage 2 (Q-143 Sharpe with comparator), Q-168 (/backtest surface), Q-173 (label risk pages), Q-169..Q-172, Q-174..Q-179. Q-166 waits on PR #253; Q-174 and the /ma-deviation half of Q-169 wait on PR #249."
   }
 }
