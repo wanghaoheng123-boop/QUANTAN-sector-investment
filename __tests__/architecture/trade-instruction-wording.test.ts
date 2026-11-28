@@ -1,14 +1,20 @@
 /**
  * Q-164 — glossary tooltips are DEFINITIONS, not trade instructions or forecasts.
  *
- * `lib/metricGlossary.ts` is rendered verbatim by `<MetricTooltip>` on the
- * options, backtest and quote surfaces. Before Q-164 it told retail readers to
- * "Sell 0.30Δ puts as income strategy", that "High IV rank = sell premium" (no
- * IV rank exists here), that a liquidation cascade is "often a buy", to "fade"
- * crowded funding, and that max pain "Acts as price magnet". Those are trade
- * instructions and untested predictions on the surface closest to the
- * regulated-advice line (CLAUDE.md REGULATORY POSTURE, Q-083), and the
- * predictions are skill claims I5 does not permit.
+ * `lib/metricGlossary.ts` is rendered verbatim by `<MetricTooltip>`. Before
+ * Q-164, entries with a LIVE render site told readers to "Sell 0.30Δ puts as
+ * income strategy" and that "High IV rank = sell premium" (options-chain
+ * headers: delta, iv; no IV rank exists here), that high GEX means "expect
+ * compressed range" and the flip is a "Major regime line" (GexChart), and that
+ * flow "confirms or contradicts your directional thesis" (FlowScanner).
+ * Entries with NO render site yet carried the same kind of copy — a
+ * liquidation cascade is "often a buy", "fade" crowded funding, max pain "Acts
+ * as price magnet" — and the /backtest and quote-board packages plan to mount
+ * more tooltips. Those are trade instructions and untested
+ * predictions on the surface closest to the regulated-advice line (CLAUDE.md
+ * REGULATORY POSTURE, Q-083), and the predictions are skill claims I5 does not
+ * permit. The guard covers every entry, rendered or not, because a latent
+ * entry goes live the day someone passes its key to a tooltip.
  *
  * WHAT THIS GUARD VISITS. The runtime values of every entry — the strings the
  * tooltip renders, after any concatenation — not the source text. Every field
@@ -226,6 +232,20 @@ describe('Q-164 — calibration: glossary text matches the code it describes', (
     expect(text).toContain(`${mult}×`)
     expect(text).toContain(`${min} contracts`)
     expect(text).not.toMatch(/>\s*2×|high-conviction|directional thesis/i)
+  })
+
+  it('flowSentiment states the rule flow.ts applies, so a changed rule fails here', () => {
+    // The entry describes a rule Q-165 is expected to replace. Without this pin
+    // it would go on describing a deleted rule, silently.
+    const flow = readFileSync(join(ROOT, 'lib/options/flow.ts'), 'utf8')
+    const nearAsk = flow.match(/const NEAR_ASK_FRACTION = (0\.\d+)/)?.[1]
+    expect(nearAsk).toBeDefined()
+    expect(flow).toMatch(/bullishPct > 0\.6\) return 'BULLISH'/)
+    expect(flow).toMatch(/bullishPct < 0\.4\) return 'BEARISH'/)
+    const m = getMetric('flowSentiment')!
+    expect(m.definition).toContain(`${Math.round(Number(nearAsk) * 100)}% of its ask`)
+    expect(m.definition).toMatch(/more than 60%/)
+    expect(m.definition).toMatch(/below 40%/)
   })
 
   it('winRate is not judged against 50% and is not called "great" (QV-2)', () => {

@@ -72,7 +72,7 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     range: 'Same units as price.',
     // Q-164: "Most quant systems only go long above EMA200" was an unsourced
     // claim about other people's systems, phrased as a rule to follow.
-    howToUse: 'Price above or below its EMA200 describes where the close sits against its own long-run average. It is a description of the past 200 bars, not a forecast.',
+    howToUse: 'Price above or below its EMA200 describes where the close sits against its own long-run average — recent history, weighted toward the latest bars. It is a description, not a forecast.',
   },
   pctVsEma200: {
     label: '% vs EMA200',
@@ -308,7 +308,7 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
   },
   pe: {
     label: 'P/E Ratio',
-    definition: 'Share price divided by earnings per share. Trailing P/E uses the last reported twelve months of earnings; forward P/E uses analysts\' estimates of the next twelve.',
+    definition: 'Share price divided by earnings per share. Trailing P/E uses the last reported twelve months of earnings; forward P/E uses analysts\' estimates of future earnings.',
     range: 'Positive multiple. Not meaningful when earnings are zero or negative.',
     howToUse: 'Compares price with one year of earnings. Typical levels differ across sectors and growth rates, so the number alone does not say whether a price is high or low.',
   },
