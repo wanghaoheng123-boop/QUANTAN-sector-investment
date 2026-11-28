@@ -190,10 +190,12 @@ describe('(c) compact mode is never colour alone', () => {
     expect(visibleText(bare.container)).toBe('Cached')
   })
 
-  it('compact atClose carries a visible word', () => {
+  // Red-team re-gate (2026-11-29): `/close/i` let "At close · Stale 67h" survive.
+  // A closed market is not a stale feed (I2), so the compact word is exactly this.
+  it('compact atClose reads exactly "At close", never a stale age', () => {
     vi.setSystemTime(SUNDAY)
     const { container } = render(<DataFreshnessIndicator compact quoteTime={FRI_CLOSE} calendar="us-equity" />)
-    expect(visibleText(container)).toMatch(/close/i)
+    expect(visibleText(container)).toBe('At close')
   })
 })
 
