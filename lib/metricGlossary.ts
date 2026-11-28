@@ -1,8 +1,16 @@
 /**
  * Metric Glossary — central source for tooltip explanations.
  *
- * Every entry covers: what the metric is, the typical range, and how to act on it.
+ * Every entry covers: what the metric is, its range or units, and how to read it.
  * Phase 12 Sprint 1 follow-up: addresses the "users have no idea what they're looking at" complaint.
+ *
+ * Q-164: an entry is a DEFINITION, plus — where useful — a calibration caveat
+ * saying what the figure does not tell you. It is never a trade instruction
+ * ("sell", "fade", "size up"), never a forecast the platform has not tested
+ * ("acts as a magnet", "expect a compressed range"), and never a skill claim
+ * (CLAUDE.md I5). Tooltips are the surface closest to the regulated-advice
+ * line (Q-083). `__tests__/architecture/trade-instruction-wording.test.ts`
+ * visits every field of every entry and fails on that vocabulary.
  *
  * Format used by MetricTooltip:
  *   { label, definition, range, howToUse, source }
@@ -15,7 +23,11 @@ export interface MetricMeta {
   definition: string
   /** Typical numeric range or scale */
   range: string
-  /** Trader's pragmatic guidance: what to do with it */
+  /**
+   * How to read the figure, and what it does not tell you. Rendered under a
+   * "How to use:" heading, but it is reading guidance — never an instruction
+   * to trade (Q-164).
+   */
   howToUse: string
   /** Where the methodology is documented (Wilder 1978, etc.) */
   source?: string
@@ -41,7 +53,9 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     label: 'Stochastic %K',
     definition: 'Where today\'s close sits inside the recent high–low range.',
     range: '0–100. <20 oversold, >80 overbought.',
-    howToUse: 'Cross of %K through %D in oversold = buy signal. Best in range-bound markets, weak in strong trends.',
+    // Q-164: was "Cross of %K through %D in oversold = buy signal" — a trade
+    // instruction for a crossover this platform has never tested.
+    howToUse: 'A %K cross through %D is a conventional chart reading, not a signal this platform has tested. In strong trends the oscillator can stay near either extreme for long periods.',
     source: 'Lane (1950s)',
   },
 
@@ -56,7 +70,9 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     label: 'EMA(200)',
     definition: 'Exponential moving average over 200 bars — long-term trend benchmark.',
     range: 'Same units as price.',
-    howToUse: 'Price > EMA200 = institutional uptrend regime. Most quant systems only go long above EMA200.',
+    // Q-164: "Most quant systems only go long above EMA200" was an unsourced
+    // claim about other people's systems, phrased as a rule to follow.
+    howToUse: 'Price above or below its EMA200 describes where the close sits against its own long-run average. It is a description of the past 200 bars, not a forecast.',
   },
   pctVsEma200: {
     label: '% vs EMA200',
@@ -90,9 +106,11 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
   // -------- Volume --------
   volPoc: {
     label: 'Volume POC',
-    definition: 'Point of Control — price level with highest traded volume in window. Acts as magnet/support.',
+    // Q-164: "Acts as magnet/support", "= bearish", "= accumulation" were
+    // predictions and intent readings that volume-by-price cannot support.
+    definition: 'Point of Control — the price level at which the most volume traded during the window.',
     range: 'Same units as price.',
-    howToUse: 'Price approaching POC from above = potential support. Below POC and rejecting = bearish. POC shifting up bar-over-bar = accumulation.',
+    howToUse: 'A description of where trading concentrated in the window. Volume does not say who initiated a trade, and whether price reacts at this level has not been tested on this platform.',
   },
   obv: {
     label: 'OBV',
@@ -177,11 +195,16 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     range: '-100% to 0%. <-20% requires strong stomach.',
     howToUse: 'Pre-approve max DD you can mentally tolerate. If realised DD > 1.5× backtest DD, model is broken — stop.',
   },
+  // Q-164 / QV-2: "50% baseline" and "60% WR + 1:1 R/R is great" judged the
+  // figure against the wrong null. On a present-day survivor universe in a
+  // rising window, an always-long hold over the same horizon ends positive far
+  // more than half the time, so a no-skill win rate sits well above 50%.
+  // No number is written here: the base rate moves with every data refresh.
   winRate: {
     label: 'Win Rate',
-    definition: 'Percentage of trades closed at profit.',
-    range: '0–100%. 50% baseline.',
-    howToUse: 'High WR alone is meaningless without payoff ratio. 60% WR + 1:1 R/R is great; 60% WR + 0.5:1 is bad.',
+    definition: 'Share of closed trades whose profit, net of the modelled trading cost, was positive.',
+    range: '0–100%. With few trades it can land almost anywhere in that range by chance.',
+    howToUse: 'The comparison that matters is the base rate, not 50%: how often an always-long position held for the same period, over the same window and universe, would also have ended positive. On this platform\'s present-day survivor universe that base rate is well above 50%, so a win rate above 50% is not by itself evidence of anything. Win rate also says nothing about the size of wins against losses.',
   },
 
   // -------- Risk / Stops --------
@@ -189,7 +212,9 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     label: 'ATR Stop',
     definition: 'Stop-loss anchored at entry price minus 1.5×ATR (instrument-aware floor: 1.5% ETF, 3% single stock).',
     range: '1.5–15% from entry.',
-    howToUse: 'Size position so that hitting the stop loses ≤1% of account. Trail stop in profit using same ATR multiple.',
+    // Q-164: was "Size position so that hitting the stop loses ≤1% of account.
+    // Trail stop in profit…" — position-sizing instructions to the reader.
+    howToUse: 'A stop distance expressed in units of recent volatility. The production backtest does not use an ATR stop: its exits are the time exit, the drawdown breaker and the end of the data.',
   },
   trailingStop: {
     label: 'Trailing Stop',
@@ -228,8 +253,10 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
   riskReward: {
     label: 'Risk/Reward Ratio',
     definition: 'Distance to target divided by distance to stop. Both measured from current entry.',
-    range: '0–5+. ≥1.5 is the institutional minimum for new entries.',
-    howToUse: '<1.0 = bad bet. 2.0 = standard swing setup. >3.0 = high-conviction setup, can size up.',
+    // Q-164: "≥1.5 is the institutional minimum", "bad bet", "can size up" —
+    // an unsourced band and a sizing instruction.
+    range: '0 upward.',
+    howToUse: 'A ratio of two distances, not a probability: it says nothing about how often the target is reached before the stop, so on its own it cannot rank one setup above another.',
   },
   // Q-105: this said "<55% triggers HOLD" (the default is 50, and the production
   // backtest path reads no threshold at all), called the number a composite of
@@ -241,6 +268,61 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     definition: 'A 0–100 label attached to each signal. On the production regime path it is a fixed value per zone — 75 for a buyable mild dip, 90 when RSI is also below 35, 78–88 for deeper buyable dips. The research-only enhanced path adds a weighted confluence score.',
     range: '0–100. The production backtest applies no confidence threshold and does not size by it.',
     howToUse: 'Read it as the strength of the classifier\'s label, not as a probability that the trade will profit.',
+  },
+
+  // -------- Backtest summary & quote board (Q-164, WP-1 g) --------
+  // Neutral definitions that the /backtest and quote-board packages will read.
+  // Added here so those packages only consume the glossary; at the time of
+  // writing, `exposure` is not yet computed by the engine.
+  returnOverMaxDd: {
+    label: 'Return / Max DD',
+    // KeyMetricsStrip: portfolio annualizedReturn ÷ portfolio maxDrawdown.
+    definition: 'The portfolio\'s annualised return divided by its maximum drawdown (as a positive number) over the same backtest window.',
+    range: 'Unbounded; negative when the return is negative. Not defined when there was no drawdown.',
+    howToUse: 'One drawdown sets the denominator, so a single bad episode moves it a lot, and it depends heavily on the window chosen. It is a ratio of two historical figures, not a significance test.',
+    source: 'Young (1991), "Calmar Ratio: A Smoother Tool", Futures — the Calmar ratio uses a 36-month window; this figure uses the whole backtest window (the MAR form).',
+  },
+  exposure: {
+    label: 'Exposure',
+    definition: 'Average gross exposure: the share of capital held in open positions, averaged over every bar of the backtest window — 0% when always flat, 100% when always fully invested.',
+    range: '0–100% for a long-only, unlevered backtest.',
+    howToUse: 'A return earned while invested part of the time is not directly comparable with a buy-and-hold that is fully invested throughout; read the two together.',
+  },
+  instrumentsIncluded: {
+    label: 'Instruments Included',
+    definition: 'How many instruments\' results enter the aggregate figures, out of the instruments requested.',
+    range: 'A count.',
+    howToUse: 'The universe is a present-day list of names that still trade, so names that were delisted or dropped during the window are absent, and aggregates over it are survivor-biased.',
+  },
+  high52w: {
+    label: '52-Week High',
+    definition: 'The highest price over the trailing 52 weeks, as the data vendor reports it.',
+    range: 'Same units as price.',
+    howToUse: 'A historical reference level, not a forecast. Whether it uses intraday highs or closing prices follows the vendor.',
+  },
+  low52w: {
+    label: '52-Week Low',
+    definition: 'The lowest price over the trailing 52 weeks, as the data vendor reports it.',
+    range: 'Same units as price.',
+    howToUse: 'A historical reference level, not a forecast. Whether it uses intraday lows or closing prices follows the vendor.',
+  },
+  pe: {
+    label: 'P/E Ratio',
+    definition: 'Share price divided by earnings per share. Trailing P/E uses the last reported twelve months of earnings; forward P/E uses analysts\' estimates of the next twelve.',
+    range: 'Positive multiple. Not meaningful when earnings are zero or negative.',
+    howToUse: 'Compares price with one year of earnings. Typical levels differ across sectors and growth rates, so the number alone does not say whether a price is high or low.',
+  },
+  volume: {
+    label: 'Volume',
+    definition: 'The number of shares or contracts traded during the session or bar shown.',
+    range: 'A count.',
+    howToUse: 'Counts what traded, not who started it: every trade has a buyer and a seller. Whether the figure is consolidated across venues follows the data vendor.',
+  },
+  topHoldings: {
+    label: 'Top Holdings',
+    definition: 'A fund\'s largest positions by portfolio weight, as last disclosed by the fund and reported by the data vendor.',
+    range: 'Percent of fund assets.',
+    howToUse: 'Funds disclose holdings with a lag, so the list describes the fund as of its last report, not today.',
   },
 
   // -------- Indicators --------
@@ -288,53 +370,83 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
   },
 
   // -------- Options --------
+  // Q-164 (DV-1, DV-3, DV-5). Every entry below was rewritten from trade
+  // instructions ("Sell 0.30Δ puts", "High IV rank = sell premium") and untested
+  // forecasts ("Acts as price magnet", "expect compressed range", "Major regime
+  // line") into definitions of what lib/options/* computes. The panels read
+  // Yahoo option chains, which are 15-minute delayed, carry no trade side, and
+  // whose open interest is as of the prior close.
   gex: {
     label: 'GEX (Gamma Exposure)',
-    definition: 'Net dealer gamma at each strike. Positive = dealers long gamma (price-stabilising); negative = short gamma (price-destabilising).',
-    range: '$ billions. Sign matters more than magnitude.',
-    howToUse: 'High +GEX at current strike = pinning behaviour (expect compressed range). Deep −GEX = expect volatility expansion / trend continuation.',
+    // Formula and units: lib/options/gex.ts computeGex —
+    // (callOI·Γcall − putOI·Γput) × 100 × spot² × 0.01. The old copy said
+    // "$ billions" and asserted "net dealer gamma" as a fact rather than as the
+    // output of a positioning assumption.
+    definition: 'A modelled estimate, per strike, of how many dollars of delta option dealers would need to trade for a 1% move in the underlying: (call open interest × call gamma − put open interest × put gamma) × 100 shares × spot² × 1%. It ASSUMES dealers are long the calls and short the puts that customers hold open; if dealers hold the other side, the sign is reversed.',
+    range: 'US dollars of delta per 1% move in the underlying — per strike, and as a total over every strike of the expiry. Positive or negative.',
+    howToUse: 'Open interest does not say who holds which side, so the dealer-positioning assumption cannot be checked from this data. The panel covers the front expiry only, using open interest as of the prior close. This platform has not tested whether a positive or negative total is followed by a narrower or wider trading range.',
   },
   maxPain: {
     label: 'Max Pain',
-    definition: 'Strike at which the most options expire worthless — i.e. the price level that minimises payouts to option buyers.',
-    range: 'Same units as price.',
-    howToUse: 'Acts as price magnet near monthly expiration (3rd Friday). Often more useful in single names with high open interest than in indices.',
+    // What lib/options/sentiment.ts maxPain computes. The old definition ("the
+    // strike at which the most options expire worthless") is a different
+    // quantity: a count of contracts, not an OI-weighted payout.
+    definition: 'The listed strike at which the total intrinsic value owed to option holders at expiry — open interest × 100 × in-the-money amount, summed over every call and put — would be smallest.',
+    range: 'Same units as price. Not defined when the expiry has no open interest.',
+    howToUse: 'A property of the open-interest distribution for the front expiry, using open interest as of the prior close. It is not a forecast: whether price ends near it at expiry has not been tested on this platform.',
   },
   gammaFlip: {
     label: 'Gamma Flip Level',
-    definition: 'Price where dealer aggregate gamma transitions from positive to negative.',
-    range: 'Same units as price.',
-    howToUse: 'Above flip = dealers stabilise (buy dips, sell rips). Below flip = dealers de-stabilise (sell dips, chase rallies). Major regime line.',
+    // What lib/options/gex.ts reports as flipPoint. It is NOT the zero-gamma
+    // level (Q-165 replaces the computation); this entry describes the
+    // computation that ships.
+    definition: 'The price, interpolated between two strikes, at which the running total of per-strike GEX — added up from the lowest strike upward — first changes sign. It is not the zero-gamma level (the spot price at which total dealer gamma, recomputed at that price, would be zero), and the two can be far apart.',
+    range: 'Same units as price. There may be none, or several; the panel shows the first.',
+    howToUse: 'Carries every assumption of GEX: dealer positioning, prior-close open interest, front expiry only. Its location depends on far out-of-the-money strikes as well as those near spot. This platform has not tested whether price behaves differently on either side of it.',
   },
   iv: {
     label: 'Implied Volatility (IV)',
-    definition: 'Market\'s implied future volatility extracted from option prices.',
-    range: '5%–200%+. SPY ~12–20%, single tech 30–60%, biotech 60–150%.',
-    howToUse: 'Compare IV rank/percentile (current IV vs 1Y range). High IV rank = sell premium; low = buy premium / long volatility.',
+    definition: 'The annualised volatility that, put into an option-pricing model, reproduces the option\'s quoted price. Each strike and expiry has its own.',
+    range: 'Annualised percentage. Varies widely by underlying, strike and expiry.',
+    howToUse: 'The market\'s price of volatility, not a forecast this platform has validated. The platform computes no IV rank or percentile, so there is no history here to say whether a given IV is high or low for this name. Quotes are 15-minute delayed.',
   },
   delta: {
     label: 'Delta (Δ)',
-    definition: 'Sensitivity of option price to $1 move in underlying. Approximate probability of finishing ITM.',
-    range: 'Calls 0–1, Puts -1–0.',
-    howToUse: '0.30Δ ≈ 30% prob ITM. Sell 0.30Δ puts as income strategy with reasonable safety margin. ATM = 0.50.',
+    // lib/options/greeks.ts: Merton (1973) e^(−qT)·N(d1) for calls,
+    // e^(−qT)·(N(d1) − 1) for puts. The old copy called delta "approximate
+    // probability of finishing ITM": the risk-neutral ITM probability is N(d2)
+    // for a call (N(−d2) for a put), and it is a pricing-measure quantity, not
+    // a real-world forecast.
+    definition: 'Change in the option\'s model price for a $1 move in the underlying, holding volatility and time fixed. Computed here as Black-Scholes-Merton delta: e^(−qT)·N(d1) for calls, e^(−qT)·(N(d1) − 1) for puts.',
+    range: 'Calls 0 to 1, puts −1 to 0. At the money, near ±0.5.',
+    howToUse: 'A sensitivity, not a probability. It is often quoted as the chance of finishing in the money, but under the same model that chance is N(d2) for a call and N(−d2) for a put, not delta — and both are risk-neutral quantities, not estimates of the real-world chance.',
+    source: 'Black & Scholes (1973); Merton (1973)',
   },
   openInterest: {
     label: 'Open Interest (OI)',
-    definition: 'Total number of outstanding options contracts at a strike.',
-    range: '0 to millions.',
-    howToUse: 'High OI = liquid strikes — easier to enter/exit. Sudden OI growth = positioning building (watch for catalyst).',
+    definition: 'Number of option contracts at a strike and expiry that have been opened and not yet closed, exercised or expired.',
+    range: '0 to millions. Reported once a day, as of the prior close.',
+    howToUse: 'A count of open positions, not a direction: every open contract has a holder and a writer, and the count does not say which side started the trade. A change in open interest says positions were opened or closed, not why.',
   },
   volumeToOI: {
     label: 'Volume / Open Interest',
-    definition: 'Ratio of today\'s volume to existing open interest at a contract. Detects unusual flow activity.',
-    range: '0–10×+. >2× flagged as unusual; >5× = high-conviction directional flow.',
-    howToUse: 'Volume/OI > 2× signals new positioning being built today (vs simply rolling existing positions). Combine with side (call/put) and strike to infer institutional bias.',
+    // The screen in lib/options/flow.ts unusualFlow: volume ≥ 500 contracts
+    // AND (OI = 0 OR volume/OI ≥ 3). The old copy said ">2× flagged" and
+    // ">5× = high-conviction directional flow". The calibration pin in
+    // trade-instruction-wording.test.ts reads both constants from flow.ts.
+    definition: 'Today\'s traded volume on a contract divided by its open interest as of the prior close.',
+    range: '0 upward. The unusual-flow screen lists a contract when its volume is at least 3× its open interest and at least 500 contracts; when open interest is 0 the ratio is shown as a capped placeholder.',
+    howToUse: 'A screen, not a reading of intent. The data is 15-minute delayed and carries no trade side, so it cannot say whether contracts were bought or sold, or opened or closed. A high ratio says today\'s volume was large relative to prior open interest, and nothing about direction.',
   },
   flowSentiment: {
     label: 'Flow Sentiment',
-    definition: 'Aggregated bullish/bearish/neutral classification across unusual options flow on a name today.',
+    // What lib/options/flow.ts does: per contract, lastPrice ≥ 98% of the ask
+    // counts as bought, anything else as sold; the aggregate is the
+    // volume-weighted share. DV-1: the rule is not supportable on delayed,
+    // unsigned data. The label still renders until Q-165 removes it.
+    definition: 'The output of a mechanical rule over the contracts on the unusual-flow screen. A contract whose last price is at or above 98% of its ask is counted as bought, anything else as sold; a bought call or sold put is labelled BULLISH, a bought put or sold call BEARISH, and NEUTRAL when there is no valid two-sided quote. The overall label is BULLISH when contracts labelled BULLISH carry more than 60% of the volume labelled BULLISH or BEARISH, BEARISH below 40%, otherwise NEUTRAL.',
     range: 'BULLISH / BEARISH / NEUTRAL',
-    howToUse: 'BULLISH = aggressive call buying / put selling dominates. BEARISH = inverse. NEUTRAL = mixed flow. Confirms or contradicts your directional thesis from chart/quant signals.',
+    howToUse: 'Not a measurement of market direction or of anyone\'s intent. The quote is 15-minute delayed, the whole day\'s volume is classified from a single last price, and the data carries no trade side and no opening/closing flag. The rule has not been validated on this data.',
   },
 
   // -------- Volume / Flow --------
@@ -358,23 +470,28 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
   },
 
   // -------- Crypto-specific --------
+  // Q-164 (DV-5, DV-7): "fade with caution", "often a buy … often a sell" and
+  // "(sell) … (buy)" were trade instructions; "bullish positioning" was a
+  // directional reading the BTC badge contradicted (it labels the same rate
+  // BEARISH). The feed is Bybit (app/api/crypto/btc/metrics); its funding
+  // interval is not fetched, so no interval is attributed to it here.
   fundingRate: {
     label: 'Perp Funding Rate',
-    definition: 'Periodic payment between long and short perpetual futures holders to anchor perp price to spot.',
-    range: 'Typically -0.05% to +0.10% per 8h.',
-    howToUse: 'Positive = longs pay shorts (bullish positioning). Extreme positive (>0.05%/8h sustained) = crowded longs, fade with caution.',
+    definition: 'A periodic payment between holders of long and short positions in a perpetual futures contract, which keeps the contract\'s price near its index. When the rate is positive, longs pay shorts; when it is negative, shorts pay longs.',
+    range: 'A percentage per funding interval; 8 hours is common. A contract trading close to its index typically prints the funding formula\'s interest-rate component — commonly 0.01% per 8 hours — rather than zero.',
+    howToUse: 'A payment between the two sides, not a reading of direction: a positive rate says longs are paying shorts now, not where price goes next, and no level of it has been tested as a signal on this platform. The figure comes from one exchange\'s feed (Bybit); formulas and intervals differ between exchanges.',
   },
   liquidations: {
     label: 'Liquidations',
-    definition: 'Forced closes of leveraged positions when margin breached.',
-    range: '$ millions–$ billions per event.',
-    howToUse: 'Long liquidation cascade = quick capitulation low (often a buy). Short cascade = blow-off top (often a sell).',
+    definition: 'Leveraged derivatives positions that the exchange closed because the margin posted fell below its maintenance requirement. A liquidated long is closed by a forced sale; a liquidated short by a forced purchase.',
+    range: 'Value of the positions closed over the window shown.',
+    howToUse: 'A record of forced closes that already happened. It does not say what price does next, and it covers only the exchange and contract the feed reads, not the whole market.',
   },
   realizedVol: {
     label: 'Realized Volatility',
     definition: 'Historical annualised standard deviation of daily returns.',
-    range: 'Same as IV scale (5%–150%).',
-    howToUse: 'Compare IV vs realized — IV > RV by wide margin = expensive premium (sell). IV < RV = cheap premium (buy).',
+    range: 'Annualised percentage, on the same scale as IV.',
+    howToUse: 'Backward-looking: it measures the window shown, while IV prices the option\'s remaining life, so the two cover different periods. The gap between them has not been tested as a signal on this platform.',
   },
 
   // -------- Macro Gates --------
