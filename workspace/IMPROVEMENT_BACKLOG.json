@@ -3564,9 +3564,10 @@
       "npm run typecheck",
       "npm run lint"
     ],
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Implementer",
-    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites.",
+    "notes_2026_11_29": "Implemented on feat/q161-ui-data-state-primitives; red-team round 1 BLOCK (compact Stale hid its age on the only vendor-quote badges), round 2 APPROVE (13/14 mutants killed; survivor closed by 250c6b2). Coordinator gates on 2b54c0b: typecheck 0, lint 0, 196 files / 2890 tests. Draft PR #256 (not for merge). Residuals Q161-R2, Q161-R3 deferred to Q-168/Q-169."
   },
   {
     "id": "Q-162",
