@@ -59,7 +59,8 @@ export interface CorrelationMatrix {
   tickers: string[]
   /**
    * [i][j] = correlation between tickers[i] and tickers[j] on the common
-   * window; null when either series is too short or has no variance. The
+   * window; null when either series is too short, has no variance, or
+   * contains a non-finite return. The
    * diagonal is 1 for a measurable series and null otherwise.
    */
   matrix: (number | null)[][]
@@ -79,7 +80,8 @@ export interface CorrelationMatrix {
  * measurable length) observations, so the matrix is the sample correlation
  * of a single data matrix (positive semi-definite), not a patchwork of
  * per-pair windows. A series with fewer than MIN_CORRELATION_OVERLAP
- * observations, or with no variance, has a null row and column. The summary
+ * observations, with no variance, or with a non-finite return in the
+ * lookback window has a null row and column. The summary
  * statistics are null whenever any pair is null: an average over the pairs
  * that happened to be measurable is not the book's average.
  */

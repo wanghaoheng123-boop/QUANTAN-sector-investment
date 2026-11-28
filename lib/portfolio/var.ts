@@ -165,7 +165,7 @@ export interface VaRResult {
  *
  * Returns null — never a number — when `varRefusalReason` names a reason:
  * below the F1.20 sample gate for the level (100 at 95%, 250 at 99%), no gate
- * on record (above 99%), an invalid level or horizon, or a non-finite return.
+ * on record (a level outside 95%–99%), an invalid level or horizon, or a non-finite return.
  *
  * @param dailyLogReturns  Array of log-returns
  * @param confidenceLevel  Confidence level, e.g. 0.95 or 0.99
