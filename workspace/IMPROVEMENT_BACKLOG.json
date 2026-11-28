@@ -3596,7 +3596,8 @@
     "status": "partial",
     "owner_role": "Implementer",
     "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites.",
-    "notes_2026_11_22": "Implemented on fix/q162-quantlab-fail-closed (8437c2d): 2828/2828 tests, typecheck and lint clean per the implementer. Red-team and accountant gate in progress. Owner chose to keep the score with a dash when sparse."
+    "notes_2026_11_22": "Implemented on fix/q162-quantlab-fail-closed (8437c2d): 2828/2828 tests, typecheck and lint clean per the implementer. Red-team and accountant gate in progress. Owner chose to keep the score with a dash when sparse.",
+    "notes_2026_11_29": "Accountant gate PASS WITH FIXES (blocker: NaN/zero volatility reached the bands) fixed in 099e3db; red-team APPROVE on 099e3db (35/35 mutants killed; rewritten tests not weakened; CRLF preserved; merges cleanly with #249). Coordinator gates on 099e3db: typecheck 0, lint 0, 195 files / 2855 tests. Published as draft PR #255 (owner-approved draft publication; not for merge). Residuals: Q162-R1..R5 in the findings ledger."
   },
   {
     "id": "Q-163",
@@ -3968,7 +3969,8 @@
       "npm run typecheck",
       "npm run lint"
     ],
-    "notes_2026_11_22": "Found by the accountant gate on Q-162 (2026-11-22); pre-existing, not introduced by Q-162. Rubric thresholds are ratios (researchScore.ts de < 0.5 / > 2); producer passes financialData.debtToEquity raw (buildFundamentalsPayload.ts ~:380); the RICH fixture balance sheet is 0.58x yet carries debtToEquity 55 and its golden includes the -15 penalty. Unit is percent with ~85-90% confidence (unverified in-repo). Cross-reference Q-154/N10."
+    "notes_2026_11_22": "Found by the accountant gate on Q-162 (2026-11-22); pre-existing, not introduced by Q-162. Rubric thresholds are ratios (researchScore.ts de < 0.5 / > 2); producer passes financialData.debtToEquity raw (buildFundamentalsPayload.ts ~:380); the RICH fixture balance sheet is 0.58x yet carries debtToEquity 55 and its golden includes the -15 penalty. Unit is percent with ~85-90% confidence (unverified in-repo). Cross-reference Q-154/N10.",
+    "notes_2026_11_29": "Unit confirmed on production by the Q-162 red-team: /api/fundamentals health.debtToEquity AAPL 84.286, INTC 38.108, RIVN 94.981, LCID 456.695 - percent. INTC-like inputs: quality 10 at 38.108 vs 35 at 0.381 (total 28.99 vs 35.24). Ledger Q162-R1."
   },
   {
     "id": "Q-176",
@@ -4010,6 +4012,32 @@
       "npx vitest run __tests__/quant/buildFundamentalsPayload.test.ts",
       "npm run typecheck"
     ],
-    "notes_2026_11_22": "Found by the accountant gate on Q-162 (2026-11-22); pre-existing, not introduced by Q-162. buildFundamentalsPayload.ts ~:318; yahoo-finance2 3.13.2 quoteSummary-iface.d.ts declares trailingPE on SummaryDetail (~:711), not DefaultKeyStatistics (~:123-178). Same shape as the ordinarySharesNumber note and Q-140 B1. If confirmed, loss-makers show as No P/E reported rather than negative earnings (fail-closed either way)."
+    "notes_2026_11_22": "Found by the accountant gate on Q-162 (2026-11-22); pre-existing, not introduced by Q-162. buildFundamentalsPayload.ts ~:318; yahoo-finance2 3.13.2 quoteSummary-iface.d.ts declares trailingPE on SummaryDetail (~:711), not DefaultKeyStatistics (~:123-178). Same shape as the ordinarySharesNumber note and Q-140 B1. If confirmed, loss-makers show as No P/E reported rather than negative earnings (fail-closed either way).",
+    "notes_2026_11_29": "Confirmed: market.trailingPE null in 6 of 6 production fetches (Q-162 red-team). Ledger Q162-R4."
+  },
+  {
+    "id": "Q-178",
+    "title": "Research Score residuals: partial-pillar coverage is not reflected in the total or its caption, and a measured volatility in (0, 0.05) still sizes a band on the floor",
+    "domain": "Quant/Valuation",
+    "priority": "P3",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/quant/researchScore.ts",
+      "components/stock/quantlab/tabs/SummaryTab.tsx",
+      "lib/quant/volatility.ts",
+      "lib/quant/priceBands.ts"
+    ],
+    "acceptance_criteria": [
+      "A total built from pillars with absent sub-inputs carries a coverage caption naming them",
+      "The docstring and type comment no longer claim Never imputed while sub-inputs are scored as no adjustment",
+      "A band is not drawn on the 0.05 floor from a measured vol below it without disclosure, or the floor is disclosed beside the Vol tile"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/quant __tests__/components",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "notes_2026_11_29": "From the Q-162 red-team (ledger Q162-R2, Q162-R5). The range question (Q162-R3) is owner wording under Q-083."
   }
 ]
