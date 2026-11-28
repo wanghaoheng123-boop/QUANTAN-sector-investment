@@ -74,6 +74,32 @@ describe('structure', () => {
     expect(screen.queryByText('trades body')).not.toBeInTheDocument()
   })
 
+  it('an item id with whitespace still yields ONE IDREF that resolves (red-team LOW)', () => {
+    // getElementById('a b') finds an element whose id is literally "a b", but
+    // aria-controls is an IDREF LIST: "a b" names two elements, neither real.
+    const spaced = [
+      { id: 'live signals', label: 'Live signals', content: <p>a</p> },
+      { id: 'trades', label: 'Trades', content: <p>b</p> },
+    ]
+    render(<Tabs aria-label="S" items={spaced} />)
+    for (const t of tabs()) {
+      const ref = t.getAttribute('aria-controls') as string
+      expect(ref.split(/\s+/)).toHaveLength(1)
+      expect(t.id.split(/\s+/)).toHaveLength(1)
+      expect(document.getElementById(ref)?.getAttribute('role')).toBe('tabpanel')
+      expect(document.getElementById(ref)?.getAttribute('aria-labelledby')).toBe(t.id)
+    }
+  })
+
+  it('a hidden panel does not carry panelClassName, so a display utility cannot un-hide it', () => {
+    // Tailwind's `flex`/`grid`/`block` out-rank preflight's [hidden] rule.
+    render(<Tabs aria-label="S" items={ITEMS} panelClassName="flex gap-2" />)
+    const [overview, trades] = tabs()
+    expect(panelOf(overview).className).toContain('flex')
+    expect(panelOf(trades)).toHaveAttribute('hidden')
+    expect(panelOf(trades).className).not.toMatch(/\bflex\b/)
+  })
+
   it('ids are unique across two instances on one page', () => {
     render(<><Tabs aria-label="A" items={ITEMS} /><Tabs aria-label="B" items={ITEMS} /></>)
     const ids = tabs().map((t) => t.id)
@@ -112,6 +138,28 @@ describe('keyboard — automatic activation (default)', () => {
     expect(document.activeElement).toBe(tab('Overview'))
     expect(selected()).toEqual(['Overview'])
   })
+
+  it.each(['ArrowRight', 'ArrowLeft', 'Home', 'End'])(
+    '%s is consumed: preventDefault, so the page does not also scroll',
+    (key) => {
+      render(<Tabs aria-label="Backtest sections" items={ITEMS} />)
+      tab('Overview').focus()
+      // fireEvent returns false when the handler called preventDefault().
+      expect(fireEvent.keyDown(tab('Overview'), { key })).toBe(false)
+    },
+  )
+
+  it.each([['altKey'], ['ctrlKey'], ['metaKey']])(
+    'a modified arrow (%s, e.g. Alt+ArrowLeft = browser Back) is left to the browser',
+    (mod) => {
+      render(<Tabs aria-label="Backtest sections" items={ITEMS} />)
+      tab('Overview').focus()
+      const notPrevented = fireEvent.keyDown(tab('Overview'), { key: 'ArrowLeft', [mod]: true })
+      expect(notPrevented).toBe(true)
+      expect(selected()).toEqual(['Overview'])
+      expect(document.activeElement).toBe(tab('Overview'))
+    },
+  )
 
   it('other keys are left alone (Tab must still leave the tablist)', () => {
     render(<Tabs aria-label="Backtest sections" items={ITEMS} />)

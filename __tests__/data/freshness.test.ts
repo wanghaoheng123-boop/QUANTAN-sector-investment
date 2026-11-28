@@ -12,6 +12,7 @@ import {
   classifyFreshness,
   parseDelayedMinutes,
   formatAge,
+  formatAgeShort,
   LIVE_MAX_SEC,
   RECENT_MAX_SEC,
 } from '@/lib/data/freshness'
@@ -273,6 +274,20 @@ describe('age formatting', () => {
     [151223, '42h 00m'],
   ])('%s seconds renders as %s', (sec, expected) => {
     expect(formatAge(sec as number)).toBe(expected)
+  })
+})
+
+describe('short age formatting (compact badges)', () => {
+  it.each([
+    [0, '0s'],
+    [59, '59s'],
+    [60, '1m'],
+    [185, '3m'],
+    [3599, '59m'],
+    [3600, '1h'],
+    [67 * 3600 + 59 * 60, '67h'],
+  ])('%s seconds renders as %s (floored, one unit)', (sec, expected) => {
+    expect(formatAgeShort(sec as number)).toBe(expected)
   })
 })
 

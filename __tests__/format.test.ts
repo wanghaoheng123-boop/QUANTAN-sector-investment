@@ -163,6 +163,12 @@ describe('formatSignedPercent', () => {
     expect(formatSignedPercent(-12.345)).toBe(`${MINUS}1,234.50%`)
   })
 
+  it('a finite input whose percentage overflows is "\u2014", not an unsigned "\u221e%"', () => {
+    // Red-team LOW: 1e307 * 100 is Infinity; Intl renders that as "\u221e".
+    expect(formatSignedPercent(1e307)).toBe('\u2014')
+    expect(formatSignedPercent(-1e307)).toBe('\u2014')
+  })
+
   it('returns "\u2014" for null, undefined and non-finite input', () => {
     for (const x of [null, undefined, NaN, Infinity, -Infinity]) {
       expect(formatSignedPercent(x)).toBe('\u2014')

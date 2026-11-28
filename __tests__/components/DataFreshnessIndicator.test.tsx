@@ -165,6 +165,31 @@ describe('(c) compact mode is never colour alone', () => {
     expect(visibleText(container)).toMatch(word)
   })
 
+  // Red-team BLOCK (2026-11-29): the only two badges fed a VENDOR stamp
+  // (/desk, /sector) are compact, so a word-only compact stale meant I2's
+  // "STALE with age" reached no live-quote surface at all.
+  it.each([
+    [600_000, 'Stale 10m'],
+    [185_000, 'Stale 3m'],
+    [67 * 3600_000, 'Stale 67h'],
+  ])('compact stale at %s ms shows its age as VISIBLE text: %s', (ageMs, expected) => {
+    const { container } = render(<DataFreshnessIndicator compact quoteTime={NOW - ageMs} />)
+    expect(visibleText(container)).toBe(expected)
+  })
+
+  it('compact stale under the equity calendar shows its age (the /desk and /sector case)', () => {
+    const { container } = render(<DataFreshnessIndicator compact quoteTime={FRI_CLOSE} calendar="us-equity" label="desk feed" />)
+    expect(visibleText(container)).toBe('Stale 67h')
+  })
+
+  it('compact cached shows a short age when one exists, and invents none when it does not', () => {
+    const aged = render(<DataFreshnessIndicator compact cached quoteTime={NOW - 41 * 60_000} />)
+    expect(visibleText(aged.container)).toBe('Cached 41m')
+    aged.unmount()
+    const bare = render(<DataFreshnessIndicator compact cached />)
+    expect(visibleText(bare.container)).toBe('Cached')
+  })
+
   it('compact atClose carries a visible word', () => {
     vi.setSystemTime(SUNDAY)
     const { container } = render(<DataFreshnessIndicator compact quoteTime={FRI_CLOSE} calendar="us-equity" />)
