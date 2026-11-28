@@ -15,10 +15,13 @@
  *
  * All functions work on daily log-returns.
  *
- * FAIL-CLOSED CONTRACT (Q-163). Every estimator returns null — and every test
- * reports `testable: false` with a `reason` — when it cannot be computed. A
- * back-test that evaluated no day is not a pass, and a 99% VaR estimated
- * from a single order statistic is not a VaR.
+ * FAIL-CLOSED CONTRACT (Q-163). `computeVaR` returns null when it cannot
+ * compute (`varRefusalReason` says why), and `kupiecPOFTest`,
+ * `christoffersenIndependenceTest` and `backtestVaR` report
+ * `testable: false` with a `reason`. A back-test that evaluated no day is not
+ * a pass, and a 99% VaR estimated from a single order statistic is not a VaR.
+ * NOT covered: `marginalVaR` returns {} with no reason when its base VaR is
+ * refused, and silently skips length-mismatched positions (backlog).
  *
  * Known limitations, stated so they are not read as solved:
  *   - Multi-day figures are 1-day figures × √T. That is exact only for iid
@@ -46,7 +49,8 @@
 /**
  * Minimum observations for a 95% historical VaR. Adopted from the repo's own
  * F1.20 decision (`lib/backtest/portfolioBacktest.ts:644-657`;
- * `reviews/findings-ledger.csv` row F1.20, citing Jorion (2006) p119-122):
+ * `reviews/findings-ledger.csv` row F1.20, citing "Jorion (2006) p119-122" —
+ * the same 3rd edition this file cites as Jorion (2007), its copyright year):
  * "100 bars is acceptable for 95% VaR". At n = 100 the 95% tail holds
  * ⌊0.05·100⌋ + 1 = 6 observations.
  */
@@ -62,13 +66,14 @@ export const MIN_OBS_VAR_99 = 250
 
 /**
  * The sample gate for a confidence level, or null when the repo has no gate
- * on record for it. A level up to 95% uses the 95% gate; a level in
- * (95%, 99%] uses the 99% gate (the stricter neighbour); a level above 99%
- * has no recorded gate and is refused rather than extrapolated.
+ * on record for it. Exactly 95% uses the 95% gate; a level in (95%, 99%]
+ * uses the 99% gate (the stricter neighbour). A level outside [95%, 99%] has
+ * no recorded gate and is refused rather than extrapolated — below 95% that
+ * includes nonsense inputs such as 0.01, whose "tail" is 99% of the sample.
  */
 export function minObservationsForVaR(confidenceLevel: number): number | null {
-  if (!Number.isFinite(confidenceLevel) || confidenceLevel <= 0 || confidenceLevel >= 1) return null
-  if (confidenceLevel <= 0.95) return MIN_OBS_VAR_95
+  if (!Number.isFinite(confidenceLevel) || confidenceLevel < 0.95 || confidenceLevel >= 1) return null
+  if (confidenceLevel === 0.95) return MIN_OBS_VAR_95
   if (confidenceLevel <= 0.99) return MIN_OBS_VAR_99
   return null
 }
@@ -91,7 +96,7 @@ export function varRefusalReason(
   }
   const gate = minObservationsForVaR(confidenceLevel)
   if (gate === null) {
-    return `no sample-size gate on record for ${(confidenceLevel * 100).toFixed(2)}% VaR (gates exist up to 99%)`
+    return `no sample-size gate on record for ${(confidenceLevel * 100).toFixed(2)}% VaR (gates exist for 95% to 99%)`
   }
   const n = dailyLogReturns.length
   if (n < gate) {
@@ -571,7 +576,12 @@ export interface VaRBacktestResult {
   christoffersen: ChristoffersenResult
   /**
    * Christoffersen (1998) conditional coverage LR_cc = LR_POF + LR_ind,
-   * asymptotically χ²₂. Testable only when both parts are.
+   * compared with the χ²₂ critical value at 5% (5.9915). Testable only when
+   * both parts are. This is the textbook approximation: LR_POF is taken
+   * over all N evaluated days and LR_ind over the N − 1 transitions, rather
+   * than Christoffersen's exact likelihood conditioned on the first
+   * observation; the two differ only by the first evaluated day's
+   * contribution to LR_POF.
    */
   conditionalCoverage: { testable: boolean; lr: number | null; chiSqCrit: number | null; reject: boolean | null }
 }
