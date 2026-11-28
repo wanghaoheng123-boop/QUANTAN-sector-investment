@@ -3647,7 +3647,8 @@
       "volumeToOI and flowSentiment match the code (3x prior-day OI and 500 contracts) and claim no direction",
       "gex and gammaFlip state the dealer-positioning assumption, front-expiry scope and the actual units",
       "Delta is not described as a real-world probability of finishing in the money",
-      "The guard names a positive-control phrase so an empty match cannot pass vacuously"
+      "The guard names a positive-control phrase so an empty match cannot pass vacuously",
+      "Add the glossary entries the /backtest and quote-board surfaces need (from the UX audit WP-1 item g): returnOverMaxDd, exposure, instrumentsIncluded, high52w, low52w, pe, volume, topHoldings; getMetric() returns a definition for each"
     ],
     "verify_commands": [
       "npx vitest run __tests__/architecture",
@@ -3776,7 +3777,8 @@
       "No Stale badge 130 s after load of an hour-TTL artifact; the artifact age is visible",
       "unmatchedTickers is rendered",
       "LiveSignalsPanel sort headers are buttons toggling aria-sort; confidence badge has the same class at 75 and 95; default sort is not confidence",
-      "Every KPI tile has a definition; win rate is coloured by whether its interval excludes the base rate, not by 50%"
+      "Every KPI tile has a definition; win rate is coloured by whether its interval excludes the base rate, not by 50%",
+      "Adopt the Q-161 artifact mode on /backtest and LiveSignalsPanel so no badge reads Live off our own compute clock (ledger Q161-R3); keep cached badges mounted and toggle the cached prop so a transition into cached is announced (Q161-R2)"
     ],
     "verify_commands": [
       "npx vitest run __tests__/components/backtest __tests__/architecture/skill-wording.test.ts",
@@ -3805,7 +3807,8 @@
       "A Friday vendor stamp on a mocked Sunday renders At close, not a fresh time",
       "No private setInterval plus fetch remains in either page",
       "Heatmap legend reads Down/Up and 0.00% is neutral",
-      "The commodities chart link names its ticker and stays visible at 375 and 320 px"
+      "The commodities chart link names its ticker and stays visible at 375 and 320 px",
+      "Adopt the Q-161 artifact mode on /ma-deviation (ledger Q161-R3)"
     ],
     "verify_commands": [
       "npx vitest run __tests__/components",
