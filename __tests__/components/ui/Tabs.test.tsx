@@ -12,7 +12,9 @@
  * click from a key press on a <button>, and adding an onKeyDown for those keys
  * would double-fire in a real browser. The tests assert the tab IS a native
  * <button> and that activation (a click, which is what Enter/Space dispatch)
- * selects; the key presses themselves were checked in headless Chrome.
+ * selects; the key presses themselves have NOT been exercised
+ * in a real browser (correction 2026-11-29: an earlier draft of this comment
+ * said they had been; no such check was run). Q-168 owns that keyboard pass.
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
