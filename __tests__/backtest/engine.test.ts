@@ -201,7 +201,8 @@ describe('Portfolio Aggregation', () => {
     const portfolio = aggregatePortfolio([])
     expect(portfolio.totalInstruments).toBe(0)
     expect(portfolio.totalTrades).toBe(0)
-    expect(portfolio.winRate).toBe(0)
+    // Q-167 MIGRATION (QV-2): was toBe(0) — no trades is not a 0% win rate.
+    expect(portfolio.winRate).toBeNull()
     expect(portfolio.excludedTickers).toEqual([])
   })
 
@@ -409,6 +410,9 @@ describe('F-4: net-of-cost win classification', () => {
     maxDrawdown: 0, winRate: 0, profitFactor: 0, avgTradeReturn: 0,
     totalTrades: trades.length, closedTrades: trades, openTrade: null,
     dailyReturns: [], equityCurve: new Array(40).fill(100_000),
+    // Q-167: the combine is by date; an undated result is excluded.
+    equityDates: Array.from({ length: 40 }, (_, k) => new Date(Date.UTC(2025, 0, 1 + k)).toISOString().slice(0, 10)),
+    positionValueCurve: new Array(40).fill(0), lastBarDate: '2025-02-09',
     days: 300, confidenceAvg: 80, bnhReturn: 0, excessReturn: 0, unaffordableEntries: 0,
   })
 

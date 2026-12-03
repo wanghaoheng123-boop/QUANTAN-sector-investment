@@ -64,7 +64,27 @@ describe('Q-121 — the wire payload drops what the browser never reads', () => 
     for (const r of body.results) {
       expect(r).not.toHaveProperty('bnhCurve')
       expect(r).not.toHaveProperty('dailyReturns')
+      // Q-167: the dated-combine intermediates are server-side too — as date
+      // strings they would add ~700 kB to the response and undo Q-121.
+      expect(r).not.toHaveProperty('equityDates')
+      expect(r).not.toHaveProperty('positionValueCurve')
     }
+  })
+
+  it('Q-167: the aggregator is handed dated curves, and the portfolio carries the new fields', async () => {
+    const body = await getPayload()
+    for (const r of seen.aggregatorInput) {
+      expect((r.equityDates as string[]).length).toBe((r.equityCurve as number[]).length)
+      expect((r.positionValueCurve as number[]).length).toBe((r.equityCurve as number[]).length)
+    }
+    const p = body.portfolio
+    // A steadily rising fixture: every 61-bar open-to-open hold clears costs.
+    expect(p.baseRateWinRate).toBe(1)
+    expect(p.baseRateSample).toMatchObject({ n: 400 - 200 - 62 })
+    expect(p).toHaveProperty('winRateInterval')
+    expect(p).toHaveProperty('exposure')
+    expect(p.excludedMembers).toEqual([])
+    expect(p.annualisationBasis).toMatchObject({ method: 'elapsed-calendar-days' })
   })
 
   it('KEEPS every field the page was measured reading', async () => {
@@ -91,7 +111,7 @@ describe('Q-121 — the wire payload drops what the browser never reads', () => 
   })
 
   it('no client code reads a field the wire no longer carries', () => {
-    const OMITTED = ['bnhCurve', 'dailyReturns']
+    const OMITTED = ['bnhCurve', 'dailyReturns', 'equityDates', 'positionValueCurve']
     const roots = ['app', 'components', 'hooks']
     const skip = new Set(['node_modules', '.next', '__tests__', 'api'])
     const walk = (d: string, out: string[] = []): string[] => {

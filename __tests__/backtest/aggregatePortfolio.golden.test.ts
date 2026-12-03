@@ -28,8 +28,32 @@ function mkTrade(pnlPct: number): Trade {
   }
 }
 
+/**
+ * Q-167: the combine is by DATE, so every hand-built curve carries dates —
+ * consecutive weekdays ending on one shared day, which reproduces the
+ * calendar the old end-aligned goldens assumed.
+ */
+const GOLDEN_END = '2026-11-27'
+function weekdaysEnding(n: number, end = GOLDEN_END): string[] {
+  const out: string[] = []
+  let t = Date.parse(`${end}T00:00:00Z`)
+  while (out.length < n) {
+    const d = new Date(t).getUTCDay()
+    if (d !== 0 && d !== 6) out.unshift(new Date(t).toISOString().slice(0, 10))
+    t -= 86_400_000
+  }
+  return out
+}
+const elapsedYears = (dates: string[]) =>
+  (Date.parse(`${dates[dates.length - 1]}T00:00:00Z`) - Date.parse(`${dates[0]}T00:00:00Z`)) / 86_400_000 / 365.25
+
 function mkResult(over: Partial<BacktestResult> & { ticker: string }): BacktestResult {
+  const curve = over.equityCurve ?? []
+  const dates = over.equityDates ?? weekdaysEnding(curve.length)
   return {
+    equityDates: dates,
+    positionValueCurve: curve.map(() => 0),
+    lastBarDate: dates.length > 0 ? dates[dates.length - 1] : null,
     sector: 'Technology',
     initialPrice: 100, finalPrice: 110,
     totalReturn: 0.1, annualizedReturn: 0.05,
@@ -80,8 +104,11 @@ describe('aggregatePortfolio — end-aligned combine goldens', () => {
     expect(s.initialCapital).toBe(300_000)
     expect(s.finalCapital).toBe(321_000)
     expect(s.totalReturn).toBeCloseTo(21_000 / 300_000, 12)
-    // years = 39/252 (both equities → 252d calendar)
-    expect(s.annualizedReturn).toBeCloseTo(Math.pow(1.07, 252 / 39) - 1, 10)
+    // Q-167 MIGRATION: was years = 39/252 (a bar count whose divisor flipped
+    // to 365 with any crypto member). Now elapsed calendar days / 365.25 over
+    // the dated common window — the last 40 of the shared weekday calendar.
+    const years = elapsedYears(weekdaysEnding(40))
+    expect(s.annualizedReturn).toBeCloseTo(Math.pow(1.07, 1 / years) - 1, 10)
     // peak 310k, trough 299k on the dip bar
     expect(s.maxDrawdown).toBeCloseTo(11_000 / 310_000, 12)
     expect(s.totalInstruments).toBe(2)
@@ -94,9 +121,13 @@ describe('aggregatePortfolio — end-aligned combine goldens', () => {
     for (let i = 1; i < combined.length; i++) rets.push(combined[i] / combined[i - 1] - 1)
     const mean = rets.reduce((a, b) => a + b, 0) / rets.length
     const sd = Math.sqrt(rets.reduce((x, r) => x + (r - mean) ** 2, 0) / (rets.length - 1))
-    const rfD = 0.045 / 252 // cold-cache constant / portfolio calendar
+    // Q-167 MIGRATION: periodicity was the constant 252; it is now the
+    // OBSERVED number of return intervals per elapsed year on the dated
+    // window, so membership cannot flip it. The Sharpe formula is unchanged.
+    const q = 39 / elapsedYears(weekdaysEnding(40))
+    const rfD = 0.045 / q // cold-cache constant / observed periodicity
     expect(s.sharpeRatio).not.toBeNull()
-    expect(s.sharpeRatio!).toBeCloseTo(((mean - rfD) / sd) * Math.sqrt(252), 10)
+    expect(s.sharpeRatio!).toBeCloseTo(((mean - rfD) / sd) * Math.sqrt(q), 10)
     expect(s.sortinoRatio).not.toBeNull()
   })
 
@@ -156,11 +187,15 @@ describe('aggregatePortfolio — end-aligned combine goldens', () => {
     })
   })
 
-  it('any crypto constituent flips the portfolio calendar to 365d', () => {
+  // Q-167 MIGRATION: this test was "any crypto constituent flips the portfolio
+  // calendar to 365d" and asserted Math.pow(1.07, 365 / 39) - 1 — it pinned
+  // EX-6, the defect. A crypto label no longer changes anything.
+  it('a crypto constituent does NOT change the portfolio calendar', () => {
     const r2c = mkResult({ ...r2, ticker: 'BTC', sector: 'Crypto', equityCurve: c2, bnhCurve: bnh2 })
     const sc = aggregatePortfolio([r1, r2c])
-    expect(sc.annualizedReturn).toBeCloseTo(Math.pow(1.07, 365 / 39) - 1, 10)
-    expect(sc.totalReturn).toBeCloseTo(s.totalReturn, 12) // unannualized unchanged
+    expect(sc.annualizedReturn).toBe(s.annualizedReturn)
+    expect(sc.sharpeRatio).toBe(s.sharpeRatio)
+    expect(sc.totalReturn).toBeCloseTo(s.totalReturn, 12)
   })
 })
 
@@ -194,7 +229,8 @@ describe('aggregatePortfolio — stub exclusion and fallbacks', () => {
     expect(s.bnhAvg).toBe(0)
     expect(s.alpha).toBe(0)
     expect(s.excludedTickers).toEqual(['S1'])
-    expect(s.winRate).toBe(0)
+    // Q-167 MIGRATION (QV-2): was toBe(0) — no trades is not a 0% win rate.
+    expect(s.winRate).toBeNull()
     expect(s.profitFactor).toBe(0)
   })
 
