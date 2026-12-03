@@ -133,7 +133,7 @@ export function drawdownBreakerRule(positionFraction: number, maxDrawdownCap: nu
   return trigger +
     `Each position is ${pct(positionFraction)}% of cash, so one position falling to zero from its entry price ` +
     `costs at most ${pctCeil(r.maxLossFromEntry)}% of the equity it was opened with: ` +
-    'a single position cannot trigger it by falling from its entry price. It can trigger only after ' +
+    'on its own, a single position cannot trigger it by falling from its entry price. It can trigger only after ' +
     'earlier losses since the peak, or when one position first gains at least ' +
     `${pctFloor1(r.minGainToTrip)}% (setting a new peak) and then falls back. ` +
     BREAKER_RESET_COPY
