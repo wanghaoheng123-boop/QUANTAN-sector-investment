@@ -396,7 +396,10 @@ members by date: B&H average 121.51% from 2022-07-20 vs 105.11% from 2022-06-01
 (−16.4pp from the start date, which falls before the June 2022 low), and 125.84% →
 121.51% (−4.3pp) from removing CAT and the one-session offset of the 21 open-at-end
 members. The B&H comparator fell; the strategy's own return barely moved
-(3.61% → 3.55%).
+(3.61% → 3.55%). The Sharpe move is the combine itself (EX-4 measured the same
+direction at `a63199e`, −7.48 → −5.60) plus the window change; it is not decomposed
+further here, and the idle-cash hurdle that makes it negative is unchanged (Q-143 is
+stage 2).
 
 Per-instrument results are unchanged except `winRate` 0 → null for WELL and BTC
 (zero closed trades). New fields on the same run: engine-horizon base rate 58.50%
