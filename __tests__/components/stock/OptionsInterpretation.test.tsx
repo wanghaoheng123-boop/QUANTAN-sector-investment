@@ -121,7 +121,12 @@ describe('/api/options — the payload (real route, real chain enrichment)', () 
 
   it('the zero-gamma level is computed with the SAME T, r and q as the chain\'s gammas', async () => {
     const gex = (await routePayload()).gex as Record<string, unknown>
-    expect(gex.zeroGammaReason).not.toBe('inputs_inconsistent')
+    // Reached and passed: a level, not merely "not refused". This fixture has
+    // a crossing, so a null here means the consistency check (or anything
+    // before it) refused the level.
+    expect(gex.zeroGammaReason).toBeNull()
+    expect(typeof gex.zeroGammaLevel).toBe('number')
+    expect(Number.isFinite(gex.zeroGammaLevel)).toBe(true)
     expect(gex).not.toHaveProperty('flipPoint')
     expect(gex).not.toHaveProperty('flipPoints')
   })
