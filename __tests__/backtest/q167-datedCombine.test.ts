@@ -234,6 +234,14 @@ describe('U1 combine: an open position at the end no longer shifts its member by
     expect(flat.closedTrades[0].exitReason).toBe('time_exit')
     expect(open.equityCurve.length).toBe(flat.equityCurve.length + 1)
 
+    const s = aggregatePortfolio([open, flat])
+    // Both 150-share positions lose $1,500 on the dip date, together: the
+    // drawdown is the SUM (≈ 3,000 / 199,967). End-aligned by index, the
+    // open member's dip landed one mark earlier than the flat one's, so the
+    // two halves never coincided (measured on fd803af: 0.0075, about half).
+    expect(s.maxDrawdown).toBeGreaterThan(2 * 1_500 / 200_100)
+    expect(s.annualisationBasis?.endDate).toBe(dateOf(L - 2))
+
     // Oracle: sum the two curves on matching DATES.
     const byDate = (r: BacktestResult) => new Map(r.equityDates.map((d, k) => [d, r.equityCurve[k]]))
     const mo = byDate(open)
@@ -244,13 +252,7 @@ describe('U1 combine: an open position at the end no longer shifts its member by
     let dd = 0
     for (const v of combined) { peak = Math.max(peak, v); dd = Math.max(dd, (peak - v) / peak) }
 
-    const s = aggregatePortfolio([open, flat])
-    expect(s.annualisationBasis?.endDate).toBe(dateOf(L - 2))
     expect(s.maxDrawdown).toBeCloseTo(dd, 12)
-    // Both 150-share positions lose $1,500 on the dip date, together: the
-    // drawdown is the SUM. End-aligned, the open member's dip landed one
-    // index earlier than the flat one's and the drawdown was about half.
-    expect(s.maxDrawdown).toBeGreaterThan(2 * 1_500 / 200_100)
     expect(s.finalCapital).toBe(mo.get(dateOf(L - 2))! + mf.get(dateOf(L - 2))!)
   })
 })
