@@ -207,8 +207,16 @@ describe('zeroCrossings — grid scan + bisection', () => {
     expect(roots[1]).toBeCloseTo(110, 4)
   })
 
-  it('crossings at the range endpoints themselves count', () => {
-    expect(zeroCrossings((x) => x - 85, 85, 115)).toEqual([85])
-    expect(zeroCrossings((x) => x - 115, 85, 115)).toEqual([115])
+  it('a zero exactly AT a range end is not reported (nothing beyond it was evaluated)', () => {
+    expect(zeroCrossings((x) => x - 85, 85, 115)).toEqual([])
+    expect(zeroCrossings((x) => x - 115, 85, 115)).toEqual([])
+    // …but a root one grid step inside the end is.
+    expect(zeroCrossings((x) => x - 85.125, 85, 115)).toEqual([85.125])
+  })
+
+  it('a non-finite value breaks the bracket instead of being bridged', () => {
+    // −1 below 99.9, NaN on [99.9, 100.1], +1 above: the sign change is
+    // across a hole and is not reported as a root.
+    expect(zeroCrossings((x) => (x < 99.9 ? -1 : x <= 100.1 ? NaN : 1), 85, 115)).toEqual([])
   })
 })

@@ -1,6 +1,7 @@
 'use client'
 
-import type { GexResult } from '@/lib/options/gex'
+import type { GexResult, ZeroGammaNullReason } from '@/lib/options/gex'
+import { ZERO_GAMMA_RANGE_FRACTION } from '@/lib/options/gex'
 import { MetricTooltip } from '@/components/MetricTooltip'
 
 interface Props {
@@ -16,8 +17,35 @@ function fmtGex(v: number): string {
   return v.toFixed(0)
 }
 
+/**
+ * Q-165 (DV-3): the panel states the scope and the positioning assumption every
+ * bar depends on. Open interest does not say who holds which side; the sign of
+ * every number here follows from this assumption, not from the data.
+ */
+const SCOPE_NOTE = 'front expiry only'
+const ASSUMPTION_NOTE =
+  "assumes customers net sell calls and buy puts, so dealers are long calls and short puts; open interest as of the vendor's last update"
+
+const RANGE_PCT = Math.round(ZERO_GAMMA_RANGE_FRACTION * 100)
+
+/** Why the zero-gamma flip reads "—". */
+const NULL_REASON: Record<ZeroGammaNullReason, string> = {
+  no_crossing_in_range: `no crossing within ±${RANGE_PCT}%`,
+  inputs_inconsistent: 'not computed: pricing inputs do not reproduce the chain\u2019s gammas',
+  no_gamma: 'no gamma in this expiry',
+  invalid_spot: 'spot unavailable',
+}
+
 export default function GexChart({ gex, spot }: Props) {
-  const { strikeGex, totalGex, flipPoint } = gex
+  const { strikeGex, totalGex } = gex
+  // Defensive: a payload from an older deployment (or a malformed one) may
+  // lack the field — that is "not computed", never a number.
+  const flip = typeof gex.zeroGammaLevel === 'number' && Number.isFinite(gex.zeroGammaLevel)
+    ? gex.zeroGammaLevel
+    : null
+  const flipReason = flip == null
+    ? (gex.zeroGammaReason != null ? NULL_REASON[gex.zeroGammaReason] : undefined) ?? 'not computed'
+    : null
   if (strikeGex.length === 0) {
     return <p className="text-xs text-gray-500">No GEX data available.</p>
   }
@@ -75,17 +103,17 @@ export default function GexChart({ gex, spot }: Props) {
         <span className={totalGex >= 0 ? 'text-emerald-400' : 'text-red-400'}>
           {totalGex >= 0 ? '+' : ''}{fmtGex(totalGex)}
         </span>
-        {/* Phase 14 wave 41 (UX-F4): finite-guard every .toFixed. flipPoint
-            and spot are both nominally `number` but can arrive as NaN from
-            halted symbols or degenerate compute. The prior unconditional
-            `.toFixed` crashed the chart. */}
-        {flipPoint != null && Number.isFinite(flipPoint) && (
-          <>
-            <span className="text-gray-400 inline-flex items-center">
-              Flip:<MetricTooltip metricKey="gammaFlip" compact />
-            </span>
-            <span className="text-yellow-400">${flipPoint.toFixed(2)}</span>
-          </>
+        {/* Q-165 (DV-3): the zero-gamma level — the spot at which modelled
+            dealer gamma, RE-EVALUATED at that spot, changes sign — or "—" with
+            the reason. It replaces the strike at which the running sum of
+            per-strike GEX changed sign, which is not a price level at all.
+            No glossary tooltip: the gammaFlip entry describes that old
+            quantity (owned by the glossary PR; follow-up recorded). */}
+        <span className="text-gray-400">Zero-gamma flip:</span>
+        {flip != null ? (
+          <span className="text-yellow-400">${flip.toFixed(2)}</span>
+        ) : (
+          <span className="text-gray-400">— ({flipReason})</span>
         )}
         <span className="text-gray-400">Spot:</span>
         <span className="text-gray-300">
@@ -103,7 +131,7 @@ export default function GexChart({ gex, spot }: Props) {
           aria-label={
             `Gamma exposure by strike — ${strikeGex.length} strikes from ${minStrike} to ${maxStrike}, ` +
             `total GEX ${fmtGex(totalGex)}` +
-            (flipPoint != null && Number.isFinite(flipPoint) ? `, gamma flip at ${flipPoint.toFixed(2)}` : '') +
+            (flip != null ? `, zero-gamma flip at ${flip.toFixed(2)}` : `, zero-gamma flip: ${flipReason}`) +
             (Number.isFinite(spot) && spot > 0 ? `. Spot ${spot.toFixed(2)}.` : '.')
           }
         >
@@ -173,31 +201,33 @@ export default function GexChart({ gex, spot }: Props) {
               (`y = i × (BAR_HEIGHT + 2)`), and strikes are typically NON-uniformly spaced
               (e.g. $5 below $100, $10 to $500, $25 above). Result: the flip-point line
               pointed at a completely different bar from the one it should annotate.
-              Fix: locate the index brackets that contain flipPoint among the sorted strikes,
+              Fix: locate the index brackets that contain the level among the sorted strikes,
               interpolate the within-bracket fraction, and convert THAT to a y-pixel. */}
-          {flipPoint != null && (() => {
-            // Find the index brackets that contain flipPoint in the sorted strikes.
+          {flip != null && flip >= minStrike && flip <= maxStrike && (() => {
+            // Find the index brackets that contain the level in the sorted strikes.
+            // A level outside the charted strikes is not drawn: clamping it to
+            // the first or last bar would point at a strike it is not near.
             // strikeGex is in ascending strike order (sorted in computeGex).
             const n = strikeGex.length
             let y: number
             if (n === 0) {
               y = 0
-            } else if (flipPoint <= strikeGex[0].strike) {
+            } else if (flip <= strikeGex[0].strike) {
               y = 0  // above first bar — clamp to top
-            } else if (flipPoint >= strikeGex[n - 1].strike) {
+            } else if (flip >= strikeGex[n - 1].strike) {
               y = (n - 1) * (BAR_HEIGHT + 2)  // below last bar — clamp to bottom
             } else {
               // Binary search for upper bound to keep the lookup O(log n) for large chains.
               let lo = 0, hi = n - 1
               while (lo + 1 < hi) {
                 const mid = (lo + hi) >> 1
-                if (strikeGex[mid].strike <= flipPoint) lo = mid
+                if (strikeGex[mid].strike <= flip) lo = mid
                 else hi = mid
               }
-              // Now strikes[lo] <= flipPoint < strikes[hi]; lo + 1 === hi.
+              // Now strikes[lo] <= flip < strikes[hi]; lo + 1 === hi.
               const sLo = strikeGex[lo].strike
               const sHi = strikeGex[hi].strike
-              const frac = sHi > sLo ? (flipPoint - sLo) / (sHi - sLo) : 0
+              const frac = sHi > sLo ? (flip - sLo) / (sHi - sLo) : 0
               y = (lo + frac) * (BAR_HEIGHT + 2)
             }
             return (
@@ -217,10 +247,20 @@ export default function GexChart({ gex, spot }: Props) {
       </div>
 
       <div className="flex gap-4 text-xs text-gray-500">
-        <span className="flex items-center gap-1"><span className="w-3 h-2 bg-emerald-500 inline-block rounded" /> Long gamma (stabilising)</span>
-        <span className="flex items-center gap-1"><span className="w-3 h-2 bg-red-500 inline-block rounded" /> Short gamma (amplifying)</span>
-        {flipPoint != null && <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-yellow-400 inline-block" /> Flip point</span>}
+        <span className="flex items-center gap-1"><span className="w-3 h-2 bg-emerald-500 inline-block rounded" /> Positive: modelled dealer long gamma</span>
+        <span className="flex items-center gap-1"><span className="w-3 h-2 bg-red-500 inline-block rounded" /> Negative: modelled dealer short gamma</span>
+        {flip != null && <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-yellow-400 inline-block" /> Zero-gamma flip</span>}
       </div>
+
+      {/* Q-165 (DV-3): scope, assumption, units and definition — on the panel,
+          not only in a tooltip. */}
+      <p className="text-[11px] leading-snug text-gray-500">
+        GEX for the {SCOPE_NOTE}. It {ASSUMPTION_NOTE}. Values are dollars of
+        underlying delta per 1% move. The zero-gamma flip is the spot, within
+        ±{RANGE_PCT}% of today&apos;s, at which this modelled gamma, recomputed at
+        that spot with each contract&apos;s implied volatility and open interest
+        held fixed, changes sign; where there are several, the nearest is shown.
+      </p>
     </div>
   )
 }
