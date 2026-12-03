@@ -437,11 +437,40 @@ describe('Q-164 — calibration: glossary text matches the code it describes', (
     expect(delay).toBeGreaterThan(0)
     expect(cache).not.toBeNull()
     const cachedMin = (Number(cache![1]) + Number(cache![2])) / 60
+    // Red-team re-gate: the CDN bound is not the page's bound. The stock page
+    // loads the chain once and never refetches, so the copy must say the
+    // panel can be older still — never imply a ~30-minute ceiling.
+    const page = read('app/stock/[ticker]/page.tsx')
+    expect(page).toMatch(/if \(optionsChain\) return/)
     for (const k of ['iv', 'volumeToOI', 'flowSentiment']) {
       expect(text(k)).toContain(`delayed by at least ${delay} minutes`)
       expect(text(k)).toContain(`up to ${cachedMin} minutes older`)
+      expect(text(k)).toMatch(/loads once and does not refresh/)
+      expect(text(k)).toMatch(/older still/)
       expect(text(k)).not.toMatch(/\d+-minute delayed/)
     }
+  })
+
+  it('multiTfScore describes the stored alignment score, not a ±1 trend reading (red-team re-gate)', () => {
+    const signals = read('lib/backtest/signals.ts')
+    expect(signals).toMatch(/mtf\.alignmentScore \/ 3\.0/)
+    const m = getMetric('multiTfScore')!
+    expect(m.range).toMatch(/−3 to \+3/)
+    expect(m.range).not.toMatch(/^-1 to \+1/)
+    expect(m.howToUse).toMatch(/does not mean that timeframe is trending up/)
+  })
+
+  it('vwap describes the chart\'s cumulative VWAP, not a session-reset one (red-team re-gate)', () => {
+    const hook = read('hooks/useKLineChart.ts')
+    expect(hook).toMatch(/vwapArray\(highs, lows, closes, volumes\)/) // no anchor → cumulative from bar 0
+    const v = getMetric('vwap')!
+    expect(v.definition).toMatch(/accumulated from the first bar loaded/)
+    expect(v.definition).not.toMatch(/Resets each session/)
+    expect(v.howToUse).not.toMatch(/during the session/)
+  })
+
+  it('volumeToOI definition is a well-formed sentence (red-team re-gate)', () => {
+    expect(getMetric('volumeToOI')!.definition).not.toMatch(/which is open interest is/)
   })
 
   it('no entry dates open interest "as of the prior close"', () => {
