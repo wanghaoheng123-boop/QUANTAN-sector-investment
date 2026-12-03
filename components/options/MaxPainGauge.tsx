@@ -11,6 +11,16 @@ interface Props {
   spot: number
 }
 
+/**
+ * Q-165: a definition, not a forecast. The gauge used to say "Stocks sometimes
+ * gravitate toward max pain near expiration" (untested here), colour the
+ * max-pain-vs-spot gap green above spot and red below, and draw a red→green
+ * gradient under the markers — each a directional reading of a property of
+ * the open-interest distribution. All three are removed.
+ */
+const DEFINITION =
+  "Max pain is the strike that minimises the total open-interest-weighted payout to option holders at expiry: the in-the-money amount × open interest × 100, summed over every call and put, if the underlying settled at that strike. Computed for the front expiry only; open interest as of the vendor's last update. It describes where open interest sits, not where the price will go."
+
 export default function MaxPainGauge({ maxPain, spot }: Props) {
   // Phase 14 wave 7: defensive guard. Without this, spot=0 → range=0 →
   // (price-min)/(max-min) = 0/0 = NaN → invisible markers + a NaN-position
@@ -42,16 +52,13 @@ export default function MaxPainGauge({ maxPain, spot }: Props) {
       <div className="flex items-center justify-between text-xs">
         <span className="text-gray-400">Max Pain</span>
         <span className="text-yellow-400 font-mono font-bold">${maxPain.toFixed(2)}</span>
-        <span className={`${diff > 0 ? 'text-emerald-400' : diff < 0 ? 'text-red-400' : 'text-gray-400'} text-xs`}>
+        <span className="text-gray-400 text-xs">
           {direction === 'at' ? 'At spot' : `${Math.abs(diff).toFixed(1)}% ${direction} spot`}
         </span>
       </div>
 
       {/* Gauge bar */}
       <div className="relative h-5 bg-gray-800 rounded-full overflow-hidden">
-        {/* Background gradient */}
-        <div className="absolute inset-0 bg-gradient-to-r from-red-900/30 via-gray-700/20 to-emerald-900/30 rounded-full" />
-
         {/* Max pain marker */}
         <div
           className="absolute top-0 bottom-0 w-0.5 bg-yellow-400"
@@ -79,10 +86,7 @@ export default function MaxPainGauge({ maxPain, spot }: Props) {
         <span>${max.toFixed(0)}</span>
       </div>
 
-      <p className="text-xs text-gray-500">
-        Max Pain is the strike where aggregate option holders lose the most at expiry.
-        Stocks sometimes gravitate toward max pain near expiration.
-      </p>
+      <p className="text-xs text-gray-500">{DEFINITION}</p>
     </div>
   )
 }
