@@ -5,7 +5,7 @@ import { MetricTooltip } from '@/components/MetricTooltip'
 import { toIsoDate } from '@/lib/format'
 
 const HEADER_TOOLTIPS: Record<string, string> = {
-  Volume: 'volSma',
+  Volume: 'volume',
   OI: 'openInterest',
   'Vol/OI': 'volumeToOI',
   IV: 'iv',
