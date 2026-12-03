@@ -238,7 +238,7 @@ describe('U1 combine: an open position at the end no longer shifts its member by
     // Both 150-share positions lose $1,500 on the dip date, together: the
     // drawdown is the SUM (≈ 3,000 / 199,967). End-aligned by index, the
     // open member's dip landed one mark earlier than the flat one's, so the
-    // two halves never coincided (measured on fd803af: 0.0075, about half).
+    // two halves never coincided (measured against the fd803af engine: 0.007665, about half).
     expect(s.maxDrawdown).toBeGreaterThan(2 * 1_500 / 200_100)
     expect(s.annualisationBasis?.endDate).toBe(dateOf(L - 2))
 
