@@ -144,7 +144,7 @@ export function drawdownBreakerSummary(positionFraction: number, maxDrawdownCap:
   const r = breakerReachability(positionFraction, maxDrawdownCap, costPerSide)
   return r.reachableFromEntry
     ? `${pct(maxDrawdownCap)}% per instrument`
-    : `${pct(maxDrawdownCap)}% per instrument; cannot trigger from entry on one position`
+    : `${pct(maxDrawdownCap)}% per instrument; one position alone cannot trigger it from entry`
 }
 
 /**

@@ -11,7 +11,7 @@
  * is a pure move — body identical, only imports differ.
  */
 
-import type { BacktestResult } from '@/lib/backtest/engine'
+import type { BacktestResult, ExcludedMember } from '@/lib/backtest/engine'
 import { formatProfitFactor } from '@/lib/backtest/formatMetrics'
 import { PeriodSplitPanel } from './PeriodSplitPanel'
 import { isUntradeable } from '@/lib/backtest/resultFlags'
@@ -25,12 +25,22 @@ interface SectorRow {
   tickers: string[]
 }
 
-export function AnalysisTab({ results: all, sectorColors }: { results: BacktestResult[]; sectorColors: Record<string, string> }) {
+export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }: {
+  results: BacktestResult[]
+  sectorColors: Record<string, string>
+  /** Q-167: optional so a cached response from before the field existed still renders. */
+  excludedMembers?: readonly ExcludedMember[]
+}) {
   // Q-136 red-team F2: this tab re-averaged EVERY result in the browser, so an
   // instrument that never opened a position (BTC) came back as a "Crypto 0.0%"
   // sector row, a 0.0% risk/return row beside a -59.5% excess, and a choice in
   // the period panel — after the server had excluded it. One rule, shared.
-  const results = all.filter((r) => !isUntradeable(r))
+  // Q-167: the same applies to a member the server excluded from the dated
+  // combine (stale data). The Overview heatmap renders the server's
+  // sectorSummary, which already excludes it; re-averaging it in here would
+  // show a different sector figure on the next tab.
+  const excludedTickers = new Set(excludedMembers.map((m) => m.ticker))
+  const results = all.filter((r) => !isUntradeable(r) && !excludedTickers.has(r.ticker))
   const omitted = all.filter(isUntradeable).map((r) => r.ticker)
 
   // ── Sector performance table ──────────────────────────────────────────────
@@ -59,6 +69,12 @@ export function AnalysisTab({ results: all, sectorColors }: { results: BacktestR
       {omitted.length > 0 && (
         <p role="status" data-testid="analysis-omitted" className="text-[11px] text-amber-300">
           Not shown here: {omitted.join(', ')} — never opened a position (one unit costs more than a position&apos;s allocation).
+        </p>
+      )}
+      {excludedMembers.length > 0 && (
+        <p role="status" data-testid="analysis-excluded-members" className="text-[11px] text-amber-300">
+          Not shown here: {excludedMembers.map((m) => `${m.ticker} (data ends ${m.lastBarDate ?? 'unknown'})`).join(', ')} — its
+          price history stops before the dates the rest of the portfolio covers, so it is left out of the portfolio figures.
         </p>
       )}
       {/* Sector Performance Table */}

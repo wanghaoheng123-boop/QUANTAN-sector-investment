@@ -390,7 +390,7 @@ export default function BacktestPage() {
         )}
 
         {activeTab === 'analysis' && (
-          <AnalysisTab results={results} sectorColors={sectorColors} />
+          <AnalysisTab results={results} sectorColors={sectorColors} excludedMembers={portfolio.excludedMembers ?? []} />
         )}
       </div>
     </div>
