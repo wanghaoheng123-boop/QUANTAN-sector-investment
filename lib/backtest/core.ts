@@ -21,7 +21,15 @@ export const TX_COST_PCT_PER_SIDE = TX_COST_BPS_PER_SIDE / 10000
 export interface OhlcvRow extends OhlcBar {
   time: number
   volume: number
-  /** Optional cash dividend per bar (Q-021). Yahoo split-adjusted close embeds most dividend effect. */
+  /**
+   * Optional cash dividend per share on its ex-date bar (Q-021). The fixtures
+   * store yahoo-finance2's `close` — split-adjusted, NOT dividend-adjusted —
+   * and attach each cash dividend here separately, so the close series carries
+   * no dividend effect and the engine credits dividends from this field
+   * (Q-125 strategy cash, Q-126 B&H reinvestment). Q-167 corrected this
+   * comment, which said the close "embeds most dividend effect"; the
+   * behaviour was already right.
+   */
   dividend?: number
 }
 
@@ -157,7 +165,13 @@ export interface BacktestResult {
   sharpeRatio: number | null
   sortinoRatio: number | null
   maxDrawdown: number
-  winRate: number
+  /**
+   * Share of closed trades that are net-cash winners. MIGRATION (Q-167, QV-2):
+   * null when there are no closed trades — it was 0, a measured-looking 0%
+   * for an instrument that never traded. A real 0 now means "traded and lost
+   * every time".
+   */
+  winRate: number | null
   profitFactor: number
   avgTradeReturn: number
   totalTrades: number
@@ -165,6 +179,30 @@ export interface BacktestResult {
   openTrade: Trade | null
   dailyReturns: number[]
   equityCurve: number[]
+  /**
+   * Q-167 (QV-5/EX-4): UTC calendar date (YYYY-MM-DD) of each equityCurve
+   * mark, index-aligned with equityCurve, bnhCurve and positionValueCurve.
+   * The seed mark is dated at the last warm-up bar (rows[W-1]); the mark
+   * pushed while processing signal bar i is dated rows[i] — including the
+   * entry/exit marks, which are valued at bar i+1's open fill; the
+   * end-of-data close is dated at the final bar. So a position still open at
+   * the end adds one mark dated at the final bar, and a flat-at-end curve's
+   * last mark is the penultimate bar. The portfolio combine aligns on these
+   * dates instead of array position. Empty on < 252-bar stubs.
+   */
+  equityDates: string[]
+  /**
+   * Q-167 (EX-2): market value of the open position at each mark (0 when
+   * flat), index-aligned with equityCurve; equity = cash + this. Feeds the
+   * exposure profile. Empty on < 252-bar stubs.
+   */
+  positionValueCurve: number[]
+  /**
+   * Q-167: date of the LAST LOADED BAR (YYYY-MM-DD), null with no rows. Not
+   * the last equity mark — a flat-at-end curve stops one bar earlier — so
+   * staleness is judged on the data, not on whether a position was open.
+   */
+  lastBarDate: string | null
   /**
    * Buy-and-hold value curve (dividends reinvested, scale-free) pushed at the
    * SAME cadence as equityCurve — bnhCurve[k] and equityCurve[k] mark the same
@@ -191,6 +229,10 @@ interface PortfolioState {
   avgCost: number
   peakEquity: number
   equityHistory: number[]
+  /** Q-167: index-aligned with equityHistory; written only by pushMark. */
+  positionValueHistory: number[]
+  /** Q-167: index-aligned with equityHistory; written only by pushMark. */
+  markDates: string[]
   dailyReturns: number[]
   closedTrades: Trade[]
   openTrade: Trade | null
@@ -205,11 +247,18 @@ interface PortfolioState {
   unaffordableEntries: number
 }
 
-function newPortfolio(initialCapital: number): PortfolioState {
+/** UTC calendar day of a bar's unix-seconds timestamp — the date key of every mark. */
+function dayKey(time: number): string {
+  return new Date(time * 1000).toISOString().split('T')[0]
+}
+
+function newPortfolio(initialCapital: number, seedDate: string): PortfolioState {
   return {
     capital: initialCapital, position: 0, avgCost: 0,
     peakEquity: initialCapital,
     equityHistory: [initialCapital],
+    positionValueHistory: [0],
+    markDates: [seedDate],
     dailyReturns: [],
     closedTrades: [],
     openTrade: null,
@@ -238,10 +287,29 @@ function newPortfolio(initialCapital: number): PortfolioState {
  *                      Omit (or pass undefined) only when position is flat.
  */
 function currentEquity(state: PortfolioState, currentPrice?: number): number {
-  const positionValue = state.position > 0 && currentPrice != null && Number.isFinite(currentPrice)
+  return state.capital + currentPositionValue(state, currentPrice)
+}
+
+/** The position term of `currentEquity` — split out so each mark can record it (Q-167). */
+function currentPositionValue(state: PortfolioState, currentPrice?: number): number {
+  return state.position > 0 && currentPrice != null && Number.isFinite(currentPrice)
     ? state.position * currentPrice
     : state.position * state.avgCost
-  return state.capital + positionValue
+}
+
+/**
+ * Append one equity mark — Q-167. The ONLY writer of equityHistory,
+ * positionValueHistory and markDates after the seed, so the three stay
+ * index-aligned by construction (five push sites used to write equity alone).
+ *
+ * @param markTime  Unix seconds of the bar the mark is DATED at (see
+ *                  BacktestResult.equityDates for the convention).
+ * @param price     Mark-to-market price for an open position; omit when flat.
+ */
+function pushMark(state: PortfolioState, markTime: number, price?: number): void {
+  state.equityHistory.push(currentEquity(state, price))
+  state.positionValueHistory.push(currentPositionValue(state, price))
+  state.markDates.push(dayKey(markTime))
 }
 
 function isFinitePositivePrice(price: number): boolean {
@@ -298,13 +366,15 @@ function requireFiniteAmount(value: number, context: string): void {
  *                   `evaluateStopHit` where applicable).
  * @param exitReason Q-133: which of the engine's exits closed it.
  * @param fillTime   Unix seconds of the bar whose price filled the exit.
+ * @param markTime   Q-167: unix seconds the post-exit equity mark is dated at
+ *                   (the signal bar for T+1 exits; the final bar at end of data).
  * @returns true when an exit happened; false if there was no open trade
  *                (defensive — callers gate on state.openTrade before calling).
  * @throws RangeError if an open position's required exit has no valid fill.
  *         Q-122: validate before mutating any accounting; postponing an exit
  *         would invent a different holding policy from incomplete price data.
  */
-function closePosition(state: PortfolioState, fillPrice: number, exitReason: EngineExitReason, fillTime: number): boolean {
+function closePosition(state: PortfolioState, fillPrice: number, exitReason: EngineExitReason, fillTime: number, markTime: number): boolean {
   const open = state.openTrade
   if (!open) return false
   requirePrice(fillPrice, `exit for ${open.ticker}`)
@@ -341,13 +411,13 @@ function closePosition(state: PortfolioState, fillPrice: number, exitReason: Eng
   open.exitPrice = fillPrice
   open.pnlPct = pnlPct
   open.exitReason = exitReason
-  open.exitDate = new Date(fillTime * 1000).toISOString().split('T')[0]
+  open.exitDate = dayKey(fillTime)
   open.netPnl = netCash
   state.closedTrades.push({ ...open })
   state.position = 0
   state.avgCost = 0
   state.openTrade = null
-  state.equityHistory.push(currentEquity(state))
+  pushMark(state, markTime)
   return true
 }
 
@@ -376,21 +446,25 @@ export function backtestInstrument(
   // returning a short-history stub. Empty histories retain their zero-price stub.
   const finalPrice = rows[rows.length - 1]?.close ?? 0
   if (rows.length > 0) requirePrice(finalPrice, `terminal for ${ticker}`)
+  const lastBarDate = rows.length > 0 ? dayKey(rows[rows.length - 1].time) : null
 
   if (rows.length < 252) {
     return {
       ticker, sector,
       initialPrice: rows[0]?.close ?? 0, finalPrice,
       totalReturn: 0, annualizedReturn: 0, sharpeRatio: null, sortinoRatio: null,
-      maxDrawdown: 0, winRate: 0, profitFactor: 0, avgTradeReturn: 0,
+      maxDrawdown: 0, winRate: null, profitFactor: 0, avgTradeReturn: 0,
       totalTrades: 0, closedTrades: [], openTrade: null,
       dailyReturns: [], equityCurve: [initialCapital],
+      equityDates: [], positionValueCurve: [], lastBarDate,
       days: rows.length, confidenceAvg: 0,
       bnhReturn: 0, excessReturn: 0, unaffordableEntries: 0,
     }
   }
 
-  const state = newPortfolio(initialCapital)
+  // Q-167: the seed mark (initial capital, before any fill) is dated at the
+  // last warm-up bar, so it never shares a date with signal bar W's mark.
+  const state = newPortfolio(initialCapital, dayKey(rows[BACKTEST_WARMUP_BARS - 1].time))
   const closes = rows.map(r => r.close)
   const bars: OhlcBar[] = rows.map(({ open, high, low, close }) => ({ open, high, low, close }))
 
@@ -430,7 +504,7 @@ export function backtestInstrument(
       bnhShares = reinvestDividend(bnhShares, rows[i].dividend ?? 0, rows[i].close)
     }
     bnhCurve.push(bnhShares * rows[i].close)
-    const signalDate = new Date(rows[i].time * 1000).toISOString().split('T')[0]
+    const signalDate = dayKey(rows[i].time)
     // Use today's close for signal generation (data available at close)
     const signalPrice = rows[i].close
     // Execute at TOMORROW's open price (realistic execution model)
@@ -494,7 +568,7 @@ export function backtestInstrument(
     if (state.openTrade && entryFillBar >= 0 &&
         i - entryFillBar >= DEFAULT_TIME_EXIT_CONFIG.maxHoldDays) {
       // Q-122: all required exits share the fail-closed price contract.
-      closePosition(state, nextOpen, 'time_exit', rows[i + 1].time)
+      closePosition(state, nextOpen, 'time_exit', rows[i + 1].time, rows[i].time)
       entryFillBar = -1
       continue
     }
@@ -509,7 +583,7 @@ export function backtestInstrument(
       // above uses signalPrice), but the exit FILL is at TOMORROW's open
       // (nextOpen) — exactly like BUY entries. A same-bar close fill would be
       // look-ahead: you cannot transact at a close you have only just observed.
-      closePosition(state, nextOpen, 'max_drawdown', rows[i + 1].time)
+      closePosition(state, nextOpen, 'max_drawdown', rows[i + 1].time, rows[i].time)
       // Q-137: RE-ARM. The peak used to persist, so after one trip a later
       // position was typically still ≥25% below it and was closed at its first
       // check — a slow drain of round-trip costs behind a rule described as a
@@ -539,7 +613,7 @@ export function backtestInstrument(
       // poisons `capital` and the entire equity curve / totalReturn with NaN. A bar
       // that can't be priced can't be traded: mark-to-market at today's close and skip.
       if (!isFinitePositivePrice(entryPrice)) {
-        state.equityHistory.push(currentEquity(state, signalPrice))
+        pushMark(state, rows[i].time, signalPrice)
         continue
       }
       // Q-130: `shares <= 0` misses Infinity and NaN. A legal but denormal
@@ -555,7 +629,7 @@ export function backtestInstrument(
       if (!Number.isFinite(shares) || shares <= 0) {
         // Q-136: count the signal the sizing rule could not fill.
         if (shares === 0) state.unaffordableEntries++
-        state.equityHistory.push(currentEquity(state))
+        pushMark(state, rows[i].time)
         continue
       }
       const costBasis = shares * entryPrice
@@ -585,7 +659,7 @@ export function backtestInstrument(
       // D2: fill bar for the label-matched time exit (entry fills at open i+1).
       entryFillBar = i + 1
       // Q1-C-1: pass entryPrice — position just opened at this price (mark-to-market = cost basis).
-      state.equityHistory.push(currentEquity(state, entryPrice))
+      pushMark(state, rows[i].time, entryPrice)
 
     } else {
       // Q1-C-1: HOLD (and, since D4 2026-07-11, SELL) — pass signalPrice so
@@ -598,17 +672,27 @@ export function backtestInstrument(
       // before rebounds; retiring it is no-regression (R4). The SELL signal
       // remains published for display/alerting; it just no longer drives the
       // engine's exits.
-      state.equityHistory.push(currentEquity(state, signalPrice))
+      pushMark(state, rows[i].time, signalPrice)
     }
   }
 
   // ── Close remaining open position at final price ──
   // Phase 14 wave 35: bookkeeping via the shared closePosition primitive.
   if (state.openTrade) {
-    closePosition(state, finalPrice, 'end_of_data', rows[rows.length - 1].time)
+    closePosition(state, finalPrice, 'end_of_data', rows[rows.length - 1].time, rows[rows.length - 1].time)
     // Mirror closePosition's equityHistory push so bnhCurve stays index-aligned.
     bnhShares = reinvestDividend(bnhShares, rows[rows.length - 1].dividend ?? 0, finalPrice)
     bnhCurve.push(bnhShares * finalPrice)
+  }
+
+  // Q-167: pushMark is the only writer, so this cannot fire unless a future
+  // edit appends to one series directly — which would silently re-date marks.
+  if (state.markDates.length !== state.equityHistory.length ||
+      state.positionValueHistory.length !== state.equityHistory.length ||
+      bnhCurve.length !== state.equityHistory.length) {
+    throw new Error(`backtestInstrument(${ticker}): mark series out of alignment ` +
+      `(equity ${state.equityHistory.length}, dates ${state.markDates.length}, ` +
+      `position ${state.positionValueHistory.length}, bnh ${bnhCurve.length})`)
   }
 
   const finalEquity = state.capital
@@ -668,7 +752,8 @@ export function backtestInstrument(
 
   // Win rate
   const closed = state.closedTrades
-  const winRate = closed.length > 0 ? state.tradeWins / closed.length : 0
+  // Q-167 (QV-2): null, not 0, when nothing closed — see BacktestResult.winRate.
+  const winRate = closed.length > 0 ? state.tradeWins / closed.length : null
   const profitFactor = state.grossLoss > 0 ? state.grossProfit / state.grossLoss : state.grossProfit > 0 ? Infinity : 0
   const avgTradeReturn = closed.length > 0 ? closed.reduce((s, t) => s + (t.pnlPct ?? 0), 0) / closed.length : 0
 
@@ -704,6 +789,9 @@ export function backtestInstrument(
     openTrade: null,
     dailyReturns,
     equityCurve: state.equityHistory,
+    equityDates: state.markDates,
+    positionValueCurve: state.positionValueHistory,
+    lastBarDate,
     bnhCurve,
     days, confidenceAvg: state.confidenceCount > 0 ? state.confidenceSum / state.confidenceCount : 0,
     bnhReturn, excessReturn: totalReturn - bnhReturn,

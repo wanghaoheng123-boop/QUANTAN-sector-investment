@@ -36,7 +36,8 @@ interface BacktestData {
     sharpeRatio: number | null
     sortinoRatio: number | null
     maxPortfolioDd: number
-    winRate: number
+    /** Q-167 (QV-2): null when no trade closed (was 0). */
+    winRate: number | null
     profitFactor: number
     avgTradeReturn: number
     totalTrades: number
@@ -48,6 +49,9 @@ interface BacktestData {
     // Q-136: never opened a position (one unit > allocation); optional for
     // cached responses from before the field existed.
     untradeableTickers?: string[]
+    // Q-167: outside the dated combine (stale data / no usable dates);
+    // optional for cached responses from before the field existed.
+    excludedMembers?: { ticker: string; reason: 'stale' | 'undated'; lastBarDate: string | null; sessionsBehind: number | null }[]
   }
   /**
    * I2 (Q110-P2, 2026-09-05) — /api/backtest holds a ONE-HOUR module-level
@@ -328,6 +332,26 @@ export default function BacktestPage() {
             {portfolio.untradeableTickers.join(', ')} — never opened a position, because one unit costs more
             than a position&apos;s allocation and positions are whole units. Their rows in the Instruments tab
             are marked; the portfolio return, Sharpe and drawdown above exclude them.
+          </div>
+        )}
+
+        {/* Q-167 (QV-5): a member whose data stops early is no longer shifted
+            into the others' dates — it is left out of the portfolio figures,
+            and this is where that is said, with the date its data ends. */}
+        {portfolio.excludedMembers && portfolio.excludedMembers.length > 0 && (
+          <div
+            role="status"
+            data-testid="excluded-members-disclosure"
+            className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-[11px] leading-relaxed text-amber-200"
+          >
+            <span className="font-medium text-amber-300">Not in the portfolio figures:</span>{' '}
+            {portfolio.excludedMembers.map((m) => (
+              m.reason === 'stale'
+                ? `${m.ticker} (data ends ${m.lastBarDate ?? 'unknown'}, ${m.sessionsBehind} sessions behind the others)`
+                : `${m.ticker} (no usable dates)`
+            )).join(', ')}. These cannot be lined up with the dates the rest of the portfolio covers without
+            inventing prices, so every portfolio figure above (return, Sharpe, drawdown, trades, win rate)
+            excludes them. Their own rows in the Instruments tab are unchanged.
           </div>
         )}
 

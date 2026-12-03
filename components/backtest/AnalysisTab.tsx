@@ -165,8 +165,13 @@ export function AnalysisTab({ results: all, sectorColors }: { results: BacktestR
                           ? r.sortinoRatio.toFixed(2)
                           : <span className="text-slate-500" title="No position was ever opened, so there is no return series to grade">{r.totalTrades === 0 ? 'no trades' : '—'}</span>}
                       </td>
-                      <td className={`px-3 py-2 font-mono ${r.winRate >= 0.5 ? 'text-emerald-400' : 'text-slate-400'}`}>
-                        {(r.winRate * 100).toFixed(0)}%
+                      {/* Q-167 (QV-2): a zero-trade row rendered "0%" here — a
+                          measured-looking loss rate for an instrument that never
+                          traded. winRate is now null, shown like the Sharpe cells. */}
+                      <td className={`px-3 py-2 font-mono ${r.winRate != null && r.winRate >= 0.5 ? 'text-emerald-400' : 'text-slate-400'}`}>
+                        {r.winRate != null
+                          ? `${(r.winRate * 100).toFixed(0)}%`
+                          : <span className="text-slate-500" title="No position was ever closed, so there is no win rate">no trades</span>}
                       </td>
                       <td className="px-3 py-2 font-mono text-slate-400">
                         {formatProfitFactor(r.profitFactor)}

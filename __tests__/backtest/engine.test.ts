@@ -179,8 +179,13 @@ describe('Portfolio Aggregation', () => {
 
     expect(portfolio.totalInstruments).toBe(2)
     expect(portfolio.totalTrades).toBe(r1.totalTrades + r2.totalTrades)
-    expect(portfolio.winRate).toBeGreaterThanOrEqual(0)
-    expect(portfolio.winRate).toBeLessThanOrEqual(1)
+    // Q-167 (QV-2): null, not 0, when neither instrument closed a trade.
+    if (portfolio.totalTrades === 0) {
+      expect(portfolio.winRate).toBeNull()
+    } else {
+      expect(portfolio.winRate).toBeGreaterThanOrEqual(0)
+      expect(portfolio.winRate).toBeLessThanOrEqual(1)
+    }
   })
 
   it('sector returns are grouped correctly', () => {
@@ -379,19 +384,30 @@ describe('F-9 / F-2 regression (2026-07-06)', () => {
     }
   })
 
-  it('F-2: portfolio bnhAvg is measured over the SAME end-aligned common window', () => {
+  // Q-167 MIGRATION: this fixture gave both instruments the SAME start date
+  // and different lengths, so they ENDED 180 days apart — and the old test
+  // end-aligned them anyway, pinning exactly the QV-5 defect (a member whose
+  // data stops early, shifted into the other's final dates). The histories are
+  // now unequal but end on the same day, and the oracle looks the window up
+  // by DATE.
+  it('F-2: portfolio bnhAvg is measured over the SAME dated common window', () => {
     // Unequal histories: the combine window is the SHORTER curve; B&H must be
     // measured over that window too, not each instrument's full history.
     const r1 = backtestInstrument('AAPL', 'Technology', generateRows(600, 100, 0.0008, 0.02))
-    const r2 = backtestInstrument('MSFT', 'Technology', generateRows(420, 80, 0.0004, 0.02))
+    const shift = 180 * 86_400
+    const r2 = backtestInstrument('MSFT', 'Technology',
+      generateRows(420, 80, 0.0004, 0.02).map((row) => ({ ...row, time: row.time + shift })))
+    expect(r2.lastBarDate).toBe(r1.lastBarDate)
     const portfolio = aggregatePortfolio([r1, r2])
+    expect(portfolio.excludedMembers).toEqual([])
 
-    const minLen = Math.min(r1.equityCurve.length, r2.equityCurve.length)
-    const tailReturn = (curve: number[]) => {
-      const start = curve[curve.length - minLen]
-      return (curve[curve.length - 1] - start) / start
+    const common = r2.equityDates.filter((d) => r1.equityDates.includes(d))
+    const windowReturn = (r: typeof r1) => {
+      const b = r.bnhCurve as number[]
+      const start = b[r.equityDates.indexOf(common[0])]
+      return (b[r.equityDates.indexOf(common[common.length - 1])] - start) / start
     }
-    const expected = (tailReturn(r1.bnhCurve as number[]) + tailReturn(r2.bnhCurve as number[])) / 2
+    const expected = (windowReturn(r1) + windowReturn(r2)) / 2
     expect(portfolio.bnhAvg).toBeCloseTo(expected, 10)
     expect(portfolio.alpha).toBeCloseTo(portfolio.totalReturn - expected, 10)
   })

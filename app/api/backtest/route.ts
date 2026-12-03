@@ -11,7 +11,16 @@ import { NextResponse } from 'next/server'
 import { SECTORS } from '@/lib/sectors'
 import { canonicalSecurityId } from '@/lib/data/securityId'
 import { loadStockHistory, loadBtcHistory, availableTickers } from '@/lib/backtest/dataLoader'
-import { backtestInstrument, aggregatePortfolio } from '@/lib/backtest/engine'
+import {
+  backtestInstrument,
+  aggregatePortfolio,
+  type AnnualisationBasis,
+  type ClusteredWinRateInterval,
+  type EngineBaseRateCounts,
+  type ExcludedMember,
+  type PortfolioExposure,
+} from '@/lib/backtest/engine'
+import { engineBaseRate } from '@/lib/backtest/engineBaseRate'
 import { enhancedSignalEnabled } from '@/lib/featureFlags'
 import type { SignalPath } from '@/lib/backtest/strategyDescription'
 import { validateCsrf } from '@/lib/api/csrf'
@@ -57,12 +66,19 @@ let computing: ReturnType<typeof runBacktest> | null = null
  * only 1.32 kB per result, and a tab named "trades" warrants stronger evidence
  * than a click sweep before its data is removed.
  */
-type OmittedFromWire = 'bnhCurve' | 'dailyReturns'
+// Q-167: `equityDates` and `positionValueCurve` are server-side intermediates
+// of the dated combine and the exposure profile, the same kind as bnhCurve —
+// as date strings they would add ~700 kB to the response and undo Q-121.
+type OmittedFromWire = 'bnhCurve' | 'dailyReturns' | 'equityDates' | 'positionValueCurve'
 
 type WireResult = Omit<ReturnType<typeof backtestInstrument>, OmittedFromWire>
 
 function toWireResult(r: ReturnType<typeof backtestInstrument>): WireResult {
-  const { bnhCurve: _bnhCurve, dailyReturns: _dailyReturns, ...wire } = r
+  const {
+    bnhCurve: _bnhCurve, dailyReturns: _dailyReturns,
+    equityDates: _equityDates, positionValueCurve: _positionValueCurve,
+    ...wire
+  } = r
   return wire
 }
 
@@ -84,7 +100,8 @@ async function runBacktest(filterTickers?: string[]): Promise<{
     sharpeRatio: number | null
     sortinoRatio: number | null
     maxPortfolioDd: number
-    winRate: number
+    /** MIGRATION (Q-167, QV-2): null when no included instrument closed a trade (was 0). */
+    winRate: number | null
     profitFactor: number
     avgTradeReturn: number
     totalTrades: number
@@ -94,10 +111,25 @@ async function runBacktest(filterTickers?: string[]): Promise<{
     finalCapital: number
     excludedTickers: string[]
     untradeableTickers: string[]
+    /** Q-167: members outside the dated combine (stale data / no usable dates), with last bar date. */
+    excludedMembers: ExcludedMember[]
+    /** Q-167: elapsed-calendar-time annualisation of the portfolio figures; null if the combine did not run. */
+    annualisationBasis: AnnualisationBasis | null
+    /** Q-167: share of capital actually in positions, on the dated combine; null if unavailable. */
+    exposure: PortfolioExposure | null
+    /** Q-167: unconditional same-mechanics win rate on the included members — the null for winRate. */
+    baseRateWinRate: number | null
+    /** Q-167: the counts behind baseRateWinRate (overlapping holds: a count, not an independent sample). */
+    baseRateSample: EngineBaseRateCounts | null
+    /** Q-167: iid and month-cluster-adjusted Wilson interval on winRate, with n and n_eff. */
+    winRateInterval: ClusteredWinRateInterval | null
   }
 }> {
   const instruments: { ticker: string; sector: string; candles: number }[] = []
   const results: ReturnType<typeof backtestInstrument>[] = []
+  // Q-167 U3: the engine-horizon base rate needs the rows, which only exist
+  // here; the aggregator pools these counts over the members it includes.
+  const baseRateByTicker = new Map<string, EngineBaseRateCounts>()
 
   // Check what's available locally
   const localTickers = availableTickers()
@@ -114,6 +146,7 @@ async function runBacktest(filterTickers?: string[]): Promise<{
       instruments.push({ ticker, sector: sector.name, candles: rows.length })
       if (rows.length >= 100) {
         results.push(backtestInstrument(ticker, sector.name, rows))
+        baseRateByTicker.set(ticker, engineBaseRate(rows))
       }
     }
   }
@@ -124,10 +157,11 @@ async function runBacktest(filterTickers?: string[]): Promise<{
     instruments.push({ ticker: 'BTC', sector: 'Crypto', candles: btcRows.length })
     if (btcRows.length >= 100) {
       results.push(backtestInstrument('BTC', 'Crypto', btcRows))
+      baseRateByTicker.set('BTC', engineBaseRate(btcRows))
     }
   }
 
-  const portfolio = aggregatePortfolio(results)
+  const portfolio = aggregatePortfolio(results, { baseRateByTicker })
 
   // Reshape to what the frontend expects. bnhAvg now comes from the aggregator so
   // it stays consistent with `alpha` (both averaged over the same combinable set,
@@ -159,6 +193,12 @@ async function runBacktest(filterTickers?: string[]): Promise<{
       finalCapital: portfolio.finalCapital,
       excludedTickers: portfolio.excludedTickers,
       untradeableTickers: portfolio.untradeableTickers,
+      excludedMembers: portfolio.excludedMembers,
+      annualisationBasis: portfolio.annualisationBasis,
+      exposure: portfolio.exposure,
+      baseRateWinRate: portfolio.baseRateWinRate,
+      baseRateSample: portfolio.baseRateSample,
+      winRateInterval: portfolio.winRateInterval,
     },
   }
 }

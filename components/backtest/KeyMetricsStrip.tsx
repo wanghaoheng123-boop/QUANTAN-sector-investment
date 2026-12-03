@@ -19,7 +19,8 @@ interface PortfolioSummary {
   bnhAvg: number
   alpha: number
   maxPortfolioDd: number
-  winRate: number
+  /** Q-167 (QV-2): null when no trade closed. */
+  winRate: number | null
   totalTrades: number
 }
 
@@ -108,9 +109,9 @@ export function KeyMetricsStrip({ portfolio, instrumentCount }: KeyMetricsStripP
       />
       <BacktestMetricCard
         label="Win Rate"
-        value={`${(portfolio.winRate * 100).toFixed(1)}%`}
-        sub={`${portfolio.totalTrades} total trades`}
-        color={portfolio.winRate > 0.5 ? 'text-emerald-400' : 'text-slate-400'}
+        value={portfolio.winRate != null ? `${(portfolio.winRate * 100).toFixed(1)}%` : '—'}
+        sub={portfolio.winRate != null ? `${portfolio.totalTrades} total trades` : 'no trades'}
+        color={portfolio.winRate != null && portfolio.winRate > 0.5 ? 'text-emerald-400' : 'text-slate-400'}
       />
       <BacktestMetricCard
         label="Instruments"

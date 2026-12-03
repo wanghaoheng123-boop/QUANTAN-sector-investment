@@ -5,7 +5,15 @@
 
 import { sortinoRatio } from '@/lib/quant/indicators'
 import { getRiskFreeRateSync } from '@/lib/quant/riskFreeRate'
-import { tradingDaysPerYear, netCashPnl } from './core'
+import { meanPairwiseCorrelation } from '@/lib/quant/effectiveSampleSize'
+import {
+  clusteredWinRateInterval,
+  monthClusterSizes,
+  type ClusteredWinRateInterval,
+} from '@/lib/quant/winRateInterval'
+import { netCashPnl } from './core'
+import { exposureProfile } from './exposure'
+import { poolEngineBaseRates, type EngineBaseRateCounts } from './engineBaseRate'
 
 export {
   TX_COST_BPS_PER_SIDE,
@@ -16,11 +24,88 @@ export {
   tradingDaysPerYear,
 } from './core'
 export type { OhlcvRow, Trade, BacktestResult } from './core'
+export type { EngineBaseRateCounts } from './engineBaseRate'
+export type { ClusteredWinRateInterval } from '@/lib/quant/winRateInterval'
 
 import type { BacktestResult } from './core'
 import { isUntradeable } from './resultFlags'
 
 // ─── Portfolio aggregator ─────────────────────────────────────────────────────
+
+/**
+ * Q-167 (QV-5): a combinable member whose LAST LOADED BAR is more than this
+ * many sessions behind the reference last date is excluded from every
+ * portfolio figure and disclosed in `excludedMembers`.
+ *
+ * Why 3: a member inside the tolerance is NOT forward-filled — it truncates the
+ * common window to its own last date instead — so the cost of tolerance is a
+ * few sessions of window, and the cost of zero tolerance is dropping a member
+ * for one late print. Three sessions covers a weekend's worth of 7-day-calendar
+ * dates (if crypto is ever combinable) plus one exchange holiday. A member
+ * 5 sessions stale (CAT at a63199e) or 34 (CAT at fd803af) is well past it.
+ * Sessions are counted on the union of the members' own dated calendars — the
+ * repo has no exchange holiday calendar (CLAUDE.md I2), so none is assumed.
+ */
+export const STALE_MEMBER_MAX_SESSIONS = 3
+
+/**
+ * Days per year for annualising by elapsed calendar time: the Julian year,
+ * the actuarial convention for day-count-free annualisation (it averages the
+ * leap-year cycle).
+ */
+export const DAYS_PER_YEAR = 365.25
+
+const DAY_MS = 86_400_000
+
+/** Why a combinable member is outside the dated combine (Q-167). */
+export interface ExcludedMember {
+  ticker: string
+  /**
+   * 'stale'   — its last bar is more than STALE_MEMBER_MAX_SESSIONS sessions
+   *             behind the reference last date.
+   * 'undated' — it carries no usable dated series (equityDates missing,
+   *             misaligned with equityCurve/positionValueCurve, or not strictly
+   *             increasing), so it cannot be placed on the calendar at all.
+   */
+  reason: 'stale' | 'undated'
+  lastBarDate: string | null
+  /** Sessions behind the reference last date; null when undated. */
+  sessionsBehind: number | null
+}
+
+/** How the portfolio's figures were annualised (Q-167, EX-6). */
+export interface AnnualisationBasis {
+  method: 'elapsed-calendar-days'
+  /** First and last date of the dated common window. */
+  startDate: string
+  endDate: string
+  elapsedDays: number
+  /** elapsedDays / DAYS_PER_YEAR. */
+  years: number
+  /**
+   * Observed return intervals per elapsed year on the common window — the
+   * periodicity Sharpe/Sortino are annualised with. Measured, so membership
+   * (a crypto member's 7-day calendar) cannot switch it.
+   */
+  periodsPerYear: number
+  /** The date staleness is measured against (see aggregatePortfolio). */
+  referenceLastDate: string
+}
+
+/** Capital actually at risk on the dated combine (Q-167 U4, EX-2). */
+export interface PortfolioExposure {
+  /** Mean over dated marks of Σ position value / Σ equity. */
+  avgGross: number
+  maxGross: number
+  /** Share of dated marks on which ANY member held a position. */
+  anyPositionShare: number
+  /** Mean over members of each member's share of marks with a position open. */
+  timeInMarket: number
+  timeInMarketByTicker: Record<string, number>
+  /** Mean and max of Σ position value, in the curves' currency. */
+  avgDeployed: number
+  maxDeployed: number
+}
 
 export interface PortfolioSummary {
   totalReturn: number
@@ -28,7 +113,8 @@ export interface PortfolioSummary {
   sharpeRatio: number | null
   sortinoRatio: number | null
   maxDrawdown: number
-  winRate: number
+  /** MIGRATION (Q-167, QV-2): null when no included member closed a trade (was 0). */
+  winRate: number | null
   profitFactor: number
   avgTradeReturn: number
   totalTrades: number
@@ -38,11 +124,11 @@ export interface PortfolioSummary {
   initialCapital: number
   finalCapital: number
   alpha: number  // Portfolio return minus B&H return
-  /** Equal-weight average buy-and-hold return across the combinable constituents. */
+  /** Equal-weight average buy-and-hold return across the included members, over the dated common window. */
   bnhAvg: number
   /**
    * Tickers dropped from the portfolio aggregation because their equity curve is
-   * too short to join the common-window combine (≤ MIN_COMBINE_LEN points) —
+   * too short to join the combine (≤ MIN_COMBINE_LEN points) —
    * typically recently-listed instruments that core.ts returned as a < 252-bar
    * STUB. Surfaced so callers can disclose them instead of the summary silently
    * collapsing to zeros. See aggregatePortfolio.
@@ -56,59 +142,143 @@ export interface PortfolioSummary {
    * reason from `excludedTickers`, so a different list.
    */
   untradeableTickers: string[]
+  /**
+   * Q-167: members that could not be placed on the dated common calendar —
+   * stale data or no usable dates. A third reason, so a third list, as with
+   * `untradeableTickers`. Excluded from EVERY figure in this summary.
+   */
+  excludedMembers: ExcludedMember[]
+  /** Q-167: null when the dated combine did not run (too few common dates). */
+  annualisationBasis: AnnualisationBasis | null
+  /** Q-167: null when the combine did not run or a series was unusable. */
+  exposure: PortfolioExposure | null
+  /**
+   * Q-167 (QV-2/EX-1): pooled engine-horizon base rate over the included
+   * members (engineBaseRate.ts) — the null the strategy win rate is compared
+   * with. Null (MISSING) when counts were not supplied for every included
+   * member.
+   */
+  baseRateWinRate: number | null
+  baseRateSample: EngineBaseRateCounts | null
+  /**
+   * Q-167: Wilson interval on the win rate, iid and adjusted for calendar-month
+   * entry clustering (Kish DEFF with ρ = mean pairwise correlation of the
+   * members' date-aligned daily buy-and-hold returns). Null with no trades.
+   */
+  winRateInterval: ClusteredWinRateInterval | null
+}
+
+export interface AggregateOptions {
+  /**
+   * Per-ticker engine-horizon base-rate counts (engineBaseRate). Pooled over
+   * the included members only; absent ⇒ baseRateWinRate is null.
+   */
+  baseRateByTicker?: ReadonlyMap<string, EngineBaseRateCounts>
 }
 
 /**
  * Minimum equity-curve length for a result to participate in the portfolio
- * combine. Matches the `minLen > MIN_COMBINE_LEN` window gate below. core.ts
- * emits a length-1 stub curve for < 252-bar instruments, so this also filters
- * those out — any real backtest (≥ 252 bars) yields ≫ 30 curve points.
+ * combine. Matches the `commonDates.length > MIN_COMBINE_LEN` window gate below.
+ * core.ts emits a length-1 stub curve for < 252-bar instruments, so this also
+ * filters those out — any real backtest (≥ 252 bars) yields ≫ 30 curve points.
  */
 const MIN_COMBINE_LEN = 30
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
+
+/** A result whose marks can be placed on the calendar (Q-167). */
+function isDated(r: BacktestResult): boolean {
+  const d = r.equityDates
+  if (!Array.isArray(d) || d.length !== r.equityCurve.length) return false
+  if (!Array.isArray(r.positionValueCurve) || r.positionValueCurve.length !== r.equityCurve.length) return false
+  if (typeof r.lastBarDate !== 'string' || !ISO_DAY.test(r.lastBarDate)) return false
+  for (let k = 0; k < d.length; k++) {
+    if (typeof d[k] !== 'string' || !ISO_DAY.test(d[k])) return false
+    if (k > 0 && !(d[k] > d[k - 1])) return false
+  }
+  return d.length === 0 || r.lastBarDate >= d[d.length - 1]
+}
+
+const elapsedDaysBetween = (a: string, b: string): number =>
+  (Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY_MS
 
 // Takes no capital argument: the summary's initial and final capital are read
 // off the combined equity curves, which already start at whatever capital each
 // instrument was run with. (Q-093 removed an `initialCapital` parameter that was
 // accepted and ignored — a caller passing 1_000_000 got the curves' figure.)
-export function aggregatePortfolio(results: BacktestResult[]): PortfolioSummary {
+export function aggregatePortfolio(results: BacktestResult[], options: AggregateOptions = {}): PortfolioSummary {
   // ── Exclude stub / short-history results before ANY aggregation ─────────────
   // The route's inclusion gate is only `rows.length >= 100`
   // (app/api/backtest/route.ts), but core.ts returns a length-1 STUB equityCurve
   // (`[initialCapital]`) for any instrument with < 252 bars. Such a stub cannot
-  // join the end-aligned equity-curve combine — previously its length-1 curve
-  // dragged `minLen` down to 1, failed the `minLen > 30` gate, and silently
-  // collapsed the ENTIRE portfolio summary to zeros (totalReturn / finalCapital
-  // = 0, Sharpe/Sortino null, alpha = -bnhAvg). We drop those results here and
-  // DISCLOSE them via `excludedTickers`, so one recently-listed ticker can no
-  // longer zero the portfolio. This makes the route's >=100 gate and the
-  // engine's 252-bar stub threshold agree. For a full-history universe the
-  // partition is a no-op (every curve ≫ MIN_COMBINE_LEN) → published WR /
-  // benchmark numbers are unchanged.
+  // join the combine — previously its length-1 curve dragged the window down to
+  // 1 point and silently collapsed the ENTIRE portfolio summary to zeros. We
+  // drop those results here and DISCLOSE them via `excludedTickers`.
   const longEnough = results.filter(r => r.equityCurve.length > MIN_COMBINE_LEN)
   const excludedTickers = results
     .filter(r => r.equityCurve.length <= MIN_COMBINE_LEN)
     .map(r => r.ticker)
   // Q-136 (MIGRATION NOTE, 2026-10-16). An instrument whose every BUY was
   // unaffordable contributed a flat $100,000 curve and a 0% return to the
-  // equal-weight combine, as if "the strategy earned nothing on BTC". It also
-  // set the WHOLE portfolio's annualization to 365 days (below), although it
-  // never traded — so 55 equity curves were annualized on a crypto calendar.
+  // equal-weight combine, as if "the strategy earned nothing on BTC".
   // Before/after on the committed fixtures: reviews/q133-backtest-engine-honesty-2026-10-16.md.
   const combinable = longEnough.filter(r => !isUntradeable(r))
   const untradeableTickers = longEnough.filter(isUntradeable).map(r => r.ticker)
 
-  const allTrades = combinable.flatMap(r => r.closedTrades)
+  // ── Q-167 (QV-5/EX-4): place members on the calendar, refuse the stale ──────
+  // MIGRATION NOTE (2026-12-03). The combine summed curves by ARRAY POSITION
+  // from the end. On the committed fixtures that put CAT (data ending weeks
+  // early) in the other members' final slots for its whole history, and put
+  // every member still holding at the end one session off, because core.ts
+  // adds a mark for the end-of-data close. Members are now combined on the
+  // DATES of their marks, with no forward fill, and a stale member is
+  // excluded and named instead of being shifted.
+  //
+  // Reference last date: the latest last-bar date reached by at least half of
+  // the dated members (the upper median). Not the maximum, so one member
+  // refreshed ahead of the rest cannot make everyone else "stale"; not the
+  // minimum, so one stale member cannot drag the reference back to itself.
+  const excludedMembers: ExcludedMember[] = []
+  const dated: BacktestResult[] = []
+  for (const r of combinable) {
+    if (isDated(r)) dated.push(r)
+    else excludedMembers.push({ ticker: r.ticker, reason: 'undated', lastBarDate: typeof r.lastBarDate === 'string' ? r.lastBarDate : null, sessionsBehind: null })
+  }
+  const included: BacktestResult[] = []
+  let referenceLastDate: string | null = null
+  if (dated.length > 0) {
+    const lastDesc = dated.map(r => r.lastBarDate as string).sort().reverse()
+    referenceLastDate = lastDesc[Math.floor((lastDesc.length - 1) / 2)]
+    const calendarSet = new Set<string>()
+    for (const r of dated) {
+      for (const d of r.equityDates) calendarSet.add(d)
+      calendarSet.add(r.lastBarDate as string)
+    }
+    const calendar = [...calendarSet]
+    for (const r of dated) {
+      const last = r.lastBarDate as string
+      const ref = referenceLastDate
+      const behind = calendar.filter(d => d > last && d <= ref).length
+      if (behind > STALE_MEMBER_MAX_SESSIONS) {
+        excludedMembers.push({ ticker: r.ticker, reason: 'stale', lastBarDate: last, sessionsBehind: behind })
+      } else {
+        included.push(r)
+      }
+    }
+  }
+  // Disclosure order follows the input order, whatever the reason.
+  const order = new Map(results.map((r, i) => [r.ticker, i]))
+  excludedMembers.sort((a, b) => (order.get(a.ticker) ?? 0) - (order.get(b.ticker) ?? 0))
+
+  // ── Trade statistics over the INCLUDED members only ──────────────────────────
+  const allTrades = included.flatMap(r => r.closedTrades)
   // F-4 (2026-07-06): a "win" clears the round-trip transaction cost
-  // (2 × 11 bps/side), matching core.ts closePosition and the page copy
-  // ("net-profitable after those costs").
-  // Q-123/Q-124: one shared definition with core.ts, so aggregating a single
-  // result reproduces that result's own metrics. Previously this filtered on a
-  // price-return approximation and excluded gross-positive sub-threshold
-  // trades from BOTH sums, while core.ts put them in grossLoss — the same
-  // trades gave profitFactor 100 here and Infinity there.
+  // (2 × 11 bps/side). Q-123/Q-124: one shared definition with core.ts
+  // (netCashPnl), so aggregating a single result reproduces its own metrics.
   const cash = allTrades.map(t => netCashPnl(t))
   const winningTrades = allTrades.filter((_, i) => cash[i] > 0)
-  const winRate = allTrades.length > 0 ? winningTrades.length / allTrades.length : 0
+  // Q-167 (QV-2): no trades → null, not a measured-looking 0%.
+  const winRate = allTrades.length > 0 ? winningTrades.length / allTrades.length : null
   const grossProfit = cash.reduce((s, v) => (v > 0 ? s + v : s), 0)
   const grossLoss = Math.abs(cash.reduce((s, v) => (v < 0 ? s + v : s), 0))
   const profitFactor = grossLoss > 0 ? grossProfit / grossLoss : grossProfit > 0 ? Infinity : 0
@@ -116,7 +286,7 @@ export function aggregatePortfolio(results: BacktestResult[]): PortfolioSummary 
 
   // Sector aggregation
   const sectorMap: Record<string, { sumRet: number; sumAnn: number; tickers: string[]; count: number }> = {}
-  for (const r of combinable) {
+  for (const r of included) {
     if (!sectorMap[r.sector]) sectorMap[r.sector] = { sumRet: 0, sumAnn: 0, tickers: [], count: 0 }
     sectorMap[r.sector].sumRet += r.totalReturn
     sectorMap[r.sector].sumAnn += r.annualizedReturn
@@ -132,23 +302,16 @@ export function aggregatePortfolio(results: BacktestResult[]): PortfolioSummary 
     }
   }
 
-  // Combine per-instrument equity curves over their COMMON window by END-alignment.
-  // BacktestResult.equityCurve is a bare number[] (no dates), and every curve runs
-  // through its final bar ("now"), so the k-th-from-last points line up by calendar
-  // for same-exchange instruments. Using the common (min-length) window is the correct
-  // equal-weight portfolio semantics — the portfolio only exists once ALL constituents
-  // are tradeable — and it fixes the prior bug of forward-padding shorter curves with a
-  // flat (zero-volatility) tail, which understated portfolio vol and inflated Sharpe.
-  // RESIDUAL (documented follow-up): exact per-date alignment across MIXED trading
-  // calendars (crypto 7d/wk vs equity 5d/wk) needs dated equity curves — add an
-  // `equityDates` field to BacktestResult. Annualization below uses the portfolio calendar.
-  const minLen = combinable.length > 0
-    ? Math.min(...combinable.map(r => r.equityCurve.length))
-    : 0
-
-  // Portfolio annualization: 365 if ANY constituent trades 7 days/wk (crypto), else 252.
-  // Mirrors runPortfolioBacktest; replaces the prior hardcoded 252.
-  const annDays = combinable.some(r => tradingDaysPerYear(r.ticker, r.sector) === 365) ? 365 : 252
+  // ── Dated common window: dates on which EVERY included member has a mark ────
+  // Intersection, not union: a member without a mark on a date is not given
+  // one (no forward fill). A crypto member is therefore sampled on the equity
+  // members' dates, never summed weekend-against-weekday.
+  let commonDates: string[] = []
+  const indexOf: Map<string, number>[] = included.map(r => new Map(r.equityDates.map((d, k) => [d, k])))
+  if (included.length > 0) {
+    commonDates = included[0].equityDates.filter(d => indexOf.every(m => m.has(d)))
+  }
+  const idx = (m: number, k: number): number => indexOf[m].get(commonDates[k]) as number
 
   let sharpe: number | null = null
   let sortino: number | null = null
@@ -158,30 +321,52 @@ export function aggregatePortfolio(results: BacktestResult[]): PortfolioSummary 
   let combinedInitialEquity = 0
   let portfolioMaxDdFromCurve = 0
   let portfolioMaxDdComputed = false
+  let annualisationBasis: AnnualisationBasis | null = null
+  let exposure: PortfolioExposure | null = null
+  let rho: number | null = null
+  const K = commonDates.length
 
-  if (minLen > MIN_COMBINE_LEN && combinable.length > 0) {
-    // End-aligned sum over the common window → combinedEquity is strictly positive
-    // (sum of positive equities) at every point, so no findIndex/padding needed.
-    const combinedEquity: number[] = new Array(minLen).fill(0)
-    for (const r of combinable) {
-      const curve = r.equityCurve
-      const offset = curve.length - minLen
-      for (let k = 0; k < minLen; k++) {
-        combinedEquity[k] += curve[offset + k]
+  if (K > MIN_COMBINE_LEN && included.length > 0) {
+    const combinedEquity: number[] = new Array(K).fill(0)
+    const combinedPosition: number[] = new Array(K).fill(0)
+    for (let m = 0; m < included.length; m++) {
+      const r = included[m]
+      for (let k = 0; k < K; k++) {
+        const j = idx(m, k)
+        combinedEquity[k] += r.equityCurve[j]
+        combinedPosition[k] += r.positionValueCurve[j]
       }
     }
 
     const initialCombined = combinedEquity[0]
-    const finalCombined = combinedEquity[minLen - 1]
+    const finalCombined = combinedEquity[K - 1]
     combinedInitialEquity = initialCombined
     combinedFinalEquity = finalCombined
     truePortfolioReturn = initialCombined > 0 ? (finalCombined - initialCombined) / initialCombined : 0
-    const years = (minLen - 1) / annDays
+
+    // Q-167 (EX-6) MIGRATION: was `(minLen - 1) / annDays` with annDays = 365
+    // if ANY member traded 7 days a week, else 252 — so admitting one crypto
+    // member re-annualised the whole equity book on a 365-bar year. Now
+    // elapsed calendar time over the dated window, independent of membership.
+    const elapsedDays = elapsedDaysBetween(commonDates[0], commonDates[K - 1])
+    const years = elapsedDays / DAYS_PER_YEAR
+    const periodsPerYear = years > 0 ? (K - 1) / years : 0
     truePortfolioAnnReturn = years > 0 ? ((1 + truePortfolioReturn) ** (1 / years) - 1) : 0
+    if (years > 0) {
+      annualisationBasis = {
+        method: 'elapsed-calendar-days',
+        startDate: commonDates[0],
+        endDate: commonDates[K - 1],
+        elapsedDays,
+        years,
+        periodsPerYear,
+        referenceLastDate: referenceLastDate as string,
+      }
+    }
 
     let peak = combinedEquity[0]
     let maxDd = 0
-    for (let i = 0; i < minLen; i++) {
+    for (let i = 0; i < K; i++) {
       if (combinedEquity[i] > peak) peak = combinedEquity[i]
       if (peak > 0) {
         const dd = (peak - combinedEquity[i]) / peak
@@ -192,54 +377,125 @@ export function aggregatePortfolio(results: BacktestResult[]): PortfolioSummary 
     portfolioMaxDdComputed = true
 
     const portfolioDailyReturns: number[] = []
-    for (let i = 1; i < minLen; i++) {
+    for (let i = 1; i < K; i++) {
       if (combinedEquity[i - 1] > 0) {
         const ret = (combinedEquity[i] - combinedEquity[i - 1]) / combinedEquity[i - 1]
         if (Number.isFinite(ret)) portfolioDailyReturns.push(ret)
       }
     }
 
-    if (portfolioDailyReturns.length > 30) {
+    // Sharpe/Sortino: the FORMULA is unchanged (idle-cash hurdle; the Q-143
+    // excess-return construction is a separate, owner-gated stage). Only the
+    // periodicity input moved from the 252/365 switch to the observed
+    // `periodsPerYear` above.
+    if (portfolioDailyReturns.length > 30 && periodsPerYear > 0) {
       const n = portfolioDailyReturns.length
       const mean = portfolioDailyReturns.reduce((a, b) => a + b, 0) / n
       const variance = portfolioDailyReturns.reduce((s, x) => s + (x - mean) ** 2, 0) / Math.max(1, n - 1)
       const sd = Math.sqrt(Math.max(variance, 0))
-      const rfD = getRiskFreeRateSync() / annDays
+      const rfD = getRiskFreeRateSync() / periodsPerYear
       if (sd > 1e-10) {
-        sharpe = ((mean - rfD) / sd) * Math.sqrt(annDays)
+        sharpe = ((mean - rfD) / sd) * Math.sqrt(periodsPerYear)
       }
-      sortino = sortinoRatio(portfolioDailyReturns, rfD, annDays)
+      sortino = sortinoRatio(portfolioDailyReturns, rfD, periodsPerYear)
     }
+
+    // Q-167 U4 (EX-2): how much of that capital was ever at risk.
+    const combinedProfile = exposureProfile(combinedEquity, combinedPosition)
+    const byTicker: Record<string, number> = {}
+    let memberProfilesOk = combinedProfile != null
+    for (let m = 0; m < included.length && memberProfilesOk; m++) {
+      const r = included[m]
+      const eq: number[] = []
+      const pv: number[] = []
+      for (let k = 0; k < K; k++) {
+        const j = idx(m, k)
+        eq.push(r.equityCurve[j])
+        pv.push(r.positionValueCurve[j])
+      }
+      const p = exposureProfile(eq, pv)
+      if (p == null) memberProfilesOk = false
+      else byTicker[r.ticker] = p.timeInMarket
+    }
+    if (combinedProfile != null && memberProfilesOk) {
+      const tims = Object.values(byTicker)
+      exposure = {
+        avgGross: combinedProfile.avgGross,
+        maxGross: combinedProfile.maxGross,
+        anyPositionShare: combinedProfile.timeInMarket,
+        timeInMarket: tims.reduce((a, b) => a + b, 0) / tims.length,
+        timeInMarketByTicker: byTicker,
+        avgDeployed: combinedProfile.avgDeployed,
+        maxDeployed: combinedProfile.maxDeployed,
+      }
+    }
+
+    // ρ for the win-rate design effect: mean pairwise correlation of the
+    // members' date-aligned daily buy-and-hold returns (the estimator
+    // documented in lib/quant/effectiveSampleSize.ts). Underlying returns, not
+    // strategy equity, which is cash — and so zero-return — most of the time.
+    const series: number[][] = []
+    for (let m = 0; m < included.length; m++) {
+      const b = included[m].bnhCurve
+      if (b == null || b.length !== included[m].equityCurve.length) continue
+      const rets: number[] = []
+      let ok = true
+      for (let k = 1; k < K && ok; k++) {
+        const prev = b[idx(m, k - 1)]
+        const cur = b[idx(m, k)]
+        if (!(prev > 0) || !Number.isFinite(cur)) ok = false
+        else rets.push(cur / prev - 1)
+      }
+      if (ok) series.push(rets)
+    }
+    rho = meanPairwiseCorrelation(series)
   }
 
   const maxDrawdown = portfolioMaxDdComputed
     ? portfolioMaxDdFromCurve
-    : Math.max(...combinable.map(r => r.maxDrawdown), 0)
+    : Math.max(...included.map(r => r.maxDrawdown), 0)
 
-  // F-2: measure B&H over the SAME end-aligned common window as the combine
-  // above. The old full-history per-instrument bnhReturn average compared
-  // MISMATCHED windows (each instrument's entire history — warmup included —
-  // vs the portfolio's common min-length window), skewing alpha whenever
-  // histories have unequal lengths. Falls back to the legacy full-history
-  // average when aligned curves are unavailable (synthetic fixtures / stubs)
-  // or the combine didn't run.
+  // F-2: measure B&H over the SAME dated common window as the combine above.
+  // Q-167: endpoints are looked up by DATE (they were read by array position
+  // from the end, with the same one-session/stale-member offset as the
+  // equity combine). Falls back to the per-instrument `bnhReturn` average
+  // when aligned curves are unavailable (synthetic fixtures) or the combine
+  // didn't run.
   let bnhAvgAligned: number | null = null
-  if (minLen > MIN_COMBINE_LEN && combinable.length > 0 &&
-      combinable.every(r => r.bnhCurve != null && r.bnhCurve.length === r.equityCurve.length)) {
+  if (K > MIN_COMBINE_LEN && included.length > 0 &&
+      included.every(r => r.bnhCurve != null && r.bnhCurve.length === r.equityCurve.length)) {
     let sum = 0
     let ok = true
-    for (const r of combinable) {
-      const curve = r.bnhCurve as number[]
-      const start = curve[curve.length - minLen]
-      const end = curve[curve.length - 1]
+    for (let m = 0; m < included.length; m++) {
+      const curve = included[m].bnhCurve as number[]
+      const start = curve[idx(m, 0)]
+      const end = curve[idx(m, K - 1)]
       if (!(start > 0) || !Number.isFinite(end)) { ok = false; break }
       sum += (end - start) / start
     }
-    if (ok) bnhAvgAligned = sum / combinable.length
+    if (ok) bnhAvgAligned = sum / included.length
   }
-  const bnhAvg = bnhAvgAligned ?? (combinable.reduce((s, r) => s + r.bnhReturn, 0) / Math.max(combinable.length, 1))
+  const bnhAvg = bnhAvgAligned ?? (included.reduce((s, r) => s + r.bnhReturn, 0) / Math.max(included.length, 1))
   const alpha = truePortfolioReturn - bnhAvg
   const finalCapital = combinedFinalEquity
+
+  // ── Q-167 U3: the null the win rate is compared with, on the same members ──
+  let baseRateWinRate: number | null = null
+  let baseRateSample: EngineBaseRateCounts | null = null
+  const counts = options.baseRateByTicker
+  if (counts != null && included.length > 0 && included.every(r => counts.has(r.ticker))) {
+    const pooled = poolEngineBaseRates(included.map(r => counts.get(r.ticker) as EngineBaseRateCounts))
+    baseRateWinRate = pooled.winRate
+    baseRateSample = { n: pooled.n, netWins: pooled.netWins, unpriced: pooled.unpriced }
+  }
+
+  // Calendar-month clusters of ENTRY decisions (Trade.date is the signal date).
+  const winRateInterval = clusteredWinRateInterval({
+    wins: winningTrades.length,
+    n: allTrades.length,
+    clusterSizes: monthClusterSizes(allTrades.map(t => t.date)),
+    rho,
+  })
 
   return {
     totalReturn: truePortfolioReturn,
@@ -251,7 +507,7 @@ export function aggregatePortfolio(results: BacktestResult[]): PortfolioSummary 
     profitFactor,
     avgTradeReturn,
     totalTrades: allTrades.length,
-    totalInstruments: combinable.length,
+    totalInstruments: included.length,
     sectorReturns,
     instruments: results,
     initialCapital: combinedInitialEquity,
@@ -260,5 +516,11 @@ export function aggregatePortfolio(results: BacktestResult[]): PortfolioSummary 
     bnhAvg,
     excludedTickers,
     untradeableTickers,
+    excludedMembers,
+    annualisationBasis,
+    exposure,
+    baseRateWinRate,
+    baseRateSample,
+    winRateInterval,
   }
 }

@@ -34,9 +34,10 @@ vi.mock('@/lib/backtest/engine', async (importOriginal) => {
   const mod = await importOriginal<typeof import('@/lib/backtest/engine')>()
   return {
     ...mod,
-    aggregatePortfolio: (results: Parameters<typeof mod.aggregatePortfolio>[0]) => {
-      seen.aggregatorInput = results as unknown as Record<string, unknown>[]
-      return mod.aggregatePortfolio(results)
+    // Q-167: forward the options too — the route now passes base-rate counts.
+    aggregatePortfolio: (...args: Parameters<typeof mod.aggregatePortfolio>) => {
+      seen.aggregatorInput = args[0] as unknown as Record<string, unknown>[]
+      return mod.aggregatePortfolio(...args)
     },
   }
 })
