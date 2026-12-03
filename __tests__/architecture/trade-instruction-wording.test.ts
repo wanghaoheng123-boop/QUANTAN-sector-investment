@@ -1,39 +1,52 @@
 /**
- * Q-164 — glossary tooltips are DEFINITIONS, not trade instructions or forecasts.
+ * Q-164 — glossary tooltips are DEFINITIONS, not trade instructions, forecasts
+ * or grades.
  *
  * `lib/metricGlossary.ts` is rendered verbatim by `<MetricTooltip>`. Before
  * Q-164, entries with a LIVE render site told readers to "Sell 0.30Δ puts as
- * income strategy" and that "High IV rank = sell premium" (options-chain
- * headers: delta, iv; no IV rank exists here), that high GEX means "expect
- * compressed range" and the flip is a "Major regime line" (GexChart), and that
- * flow "confirms or contradicts your directional thesis" (FlowScanner).
- * Entries with NO render site yet carried the same kind of copy — a
- * liquidation cascade is "often a buy", "fade" crowded funding, max pain "Acts
- * as price magnet" — and the /backtest and quote-board packages plan to mount
- * more tooltips. Those are trade instructions and untested
- * predictions on the surface closest to the regulated-advice line (CLAUDE.md
- * REGULATORY POSTURE, Q-083), and the predictions are skill claims I5 does not
- * permit. The guard covers every entry, rendered or not, because a latent
- * entry goes live the day someone passes its key to a tooltip.
+ * income strategy" and that "High IV rank = sell premium" (options-chain and
+ * flow-scanner headers; no IV rank exists here), that high GEX means "expect
+ * compressed range" and the flip is a "Major regime line" (GexChart), that flow
+ * "confirms or contradicts your directional thesis" and that rising volume
+ * "confirms breakout … (don't chase)" (FlowScanner), and graded backtest
+ * figures — Sharpe ">1 good, >2 excellent, >3 elite", drawdown "requires strong
+ * stomach … model is broken — stop" (InstrumentTable). Entries with no render
+ * site yet carried the same kind of copy ("often a buy", "fade", "Acts as price
+ * magnet"). Those are trade instructions, untested predictions and quality
+ * grades on the surface closest to the regulated-advice line (CLAUDE.md
+ * REGULATORY POSTURE, Q-083); the predictions and grades are skill claims I5
+ * does not permit. The guard covers every entry, rendered or not, because a
+ * latent entry goes live the day someone passes its key to a tooltip.
  *
- * WHAT THIS GUARD VISITS. The runtime values of every entry — the strings the
- * tooltip renders, after any concatenation — not the source text. Every field
- * of every entry, with the field list read from the `MetricMeta` interface by
- * the TypeScript AST, so a field added to the interface but not visited here
- * fails (see the reachability block).
+ * WHAT THIS GUARD VISITS (`collectVisits`). Every entry reachable by property
+ * lookup — own, non-enumerable or inherited, because `getMetric` reads
+ * `METRIC_GLOSSARY[key]` — and on each entry every field `MetricMeta` DECLARES,
+ * read as `meta[field]` (so a prototype-inherited or non-enumerable field is
+ * read exactly as the tooltip reads it). The field list comes from the
+ * TypeScript AST. A field present on an entry but not declared, a declared
+ * field that is not a string, or a required field that is missing, fails. The
+ * planted control records run THROUGH this visitor, not around it (Q164-R7).
  *
- * WHAT IT DECIDES. Two families:
- *   - an imperative trade verb opening a clause (`Sell 0.30Δ puts`,
- *     `= sell premium`, `(buy)`), or a multi-word trade instruction anywhere
- *     (`only go long above EMA200`);
- *   - predictive phrasing (`magnet`, `expect`, `often a buy`, `likely to`,
- *     `will move`, `gravitate`, `regime line`).
+ * WHAT IT DECIDES (`offence`), on text normalised first — NFKC, format
+ * characters such as zero-width spaces removed, common Cyrillic/Greek
+ * look-alikes mapped to Latin (Q164-R8):
+ *   - an imperative trade verb opening a clause, after any leading quote,
+ *     bullet or dash; after a modal ("should", "you can", "never") optionally
+ *     followed by one -ly adverb; or after "and"/"but" for the unambiguous verbs;
+ *   - a multi-word trade instruction anywhere ("go long", "sell premium",
+ *     "it pays to sell", "for income", "don't chase", "watch for");
+ *   - a forecast ("magnet", "expect", "will likely rise", "tends to",
+ *     "historically", "precedes", "signals a");
+ *   - a grade of a number (">1 good", "<1.3 fragile", "is great", "elite",
+ *     "actionable", "cheap");
+ *   - a directional reading in prose ("bullish", "bear"). An ALL-CAPS token
+ *     (BULLISH, BEARISH) is the name of an enum value being defined, not a
+ *     reading, and is not caught.
  *
- * ONE EXCEPTION, and it is a defined term, not a spelling: `short interest` /
- * `short %` is the name of a reported quantity (the `shortFloatPct` and
+ * ONE EXCEPTION, and it is a defined term, not a spelling: "short interest" /
+ * "short % of float" names a reported quantity (the `shortFloatPct` and
  * `daysToCover` entries, owned by Q-149 / PR #251), not the verb "to short".
- * Every other use of `short` opening a clause is caught, and the controls below
- * prove "Short the rally" still is.
+ * "Short interest-rate futures" and "Short % of your portfolio" are caught.
  *
  * WHAT IT CANNOT DO is asserted as passing tests at the bottom, so a green run
  * is never read as "the glossary contains no advice".
@@ -43,31 +56,67 @@ import { readFileSync } from 'fs'
 import { join } from 'path'
 import ts from 'typescript'
 import { METRIC_GLOSSARY, getMetric } from '@/lib/metricGlossary'
+import { ENGINE_MAX_HOLD_DAYS } from '@/lib/backtest/strategyConstants'
 
 const ROOT = join(__dirname, '../..')
 const GLOSSARY_FILE = join(ROOT, 'lib/metricGlossary.ts')
+const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8')
+
+// ─── Normalisation ──────────────────────────────────────────────────────────
+
+/** Cyrillic and Greek letters that render like Latin ones ("Sеll" with a Cyrillic е). */
+const CONFUSABLES: Record<string, string> = {
+  а: 'a', е: 'e', о: 'o', р: 'p', с: 'c', у: 'y', х: 'x', і: 'i', ѕ: 's', ј: 'j', ԁ: 'd', ӏ: 'l', һ: 'h', ԛ: 'q', ԝ: 'w',
+  А: 'A', В: 'B', Е: 'E', К: 'K', М: 'M', Н: 'H', О: 'O', Р: 'P', С: 'C', Т: 'T', Х: 'X', У: 'Y', І: 'I', Ѕ: 'S', Ј: 'J',
+  α: 'a', ε: 'e', ι: 'i', κ: 'k', ν: 'v', ο: 'o', ρ: 'p', τ: 't', υ: 'u', χ: 'x',
+  Α: 'A', Β: 'B', Ε: 'E', Ζ: 'Z', Η: 'H', Ι: 'I', Κ: 'K', Μ: 'M', Ν: 'N', Ο: 'O', Ρ: 'P', Τ: 'T', Υ: 'Y', Χ: 'X',
+}
+function normalise(text: string): string {
+  return text
+    .normalize('NFKC')
+    .replace(/\p{Cf}/gu, '')
+    .replace(/[Ͱ-ԯ]/g, (c) => CONFUSABLES[c] ?? c)
+}
 
 // ─── The decider ────────────────────────────────────────────────────────────
 
+/** Where a clause begins: start of string, sentence/list punctuation, an opening bracket, `=`/`→`/`->`, a spaced dash. */
+const BOUNDARY = String.raw`(?:^|[.!?;:,(\[=→]|->|\s[—–-]\s|—)`
+/** Quotes, bullets and dashes that may sit between the boundary and the verb. */
+const LEAD = String.raw`[\s"'“”‘’«»•·▪◦*\-–—]*`
 /**
- * Where a clause begins: the start of the string, after sentence or list
- * punctuation, after an opening bracket, after `=` / `→` / `->` (the glossary's
- * "X = do Y" shorthand), after a spaced dash, or after a word that introduces
- * an instruction ("then sell", "you can size up", "consider selling").
+ * Words that introduce an instruction. One -ly adverb may follow ("should
+ * probably sell", "you can easily size up"). Bare `can`/`could` take no adverb
+ * — see the residual block for why.
  */
-const CLAUSE_START = String.raw`(?:^|[.!?;:,(\[=→]\s*|->\s*|\s[—–-]\s+|—\s*|\b(?:then|so|you|should|can|could|consider|try)\s+)`
+const MODAL = String.raw`\b(?:then|so|consider|try|should|must|don[’']?t|do\s+not|never|you(?:\s+(?:can|could|should|must|may|might))?)\s+(?:\w+ly\s+)?|\b(?:can|could)\s+`
 
-/**
- * Single words that are a trade instruction when they open a clause and an
- * ordinary word elsewhere ("who is buying or selling", "shares sold short").
- * Base form and gerund, because "Selling premium when IV is high works" is the
- * same instruction as "Sell premium".
- */
-const CLAUSE_VERB = String.raw`(?:buy(?:ing)?|sell(?:ing)?|short(?:ing)?(?!\s+interest\b|\s*%)|siz(?:e|ing)(?:\s+up)?|enter(?:ing)?|exit(?:ing)?|add(?:ing)?\s+to)`
-const IMPERATIVE = new RegExp(CLAUSE_START + String.raw`\b` + CLAUSE_VERB + String.raw`\b`, 'i')
+/** Single words that instruct when they open a clause, and are ordinary words elsewhere. */
+const CLAUSE_VERB = String.raw`(?:buy(?:ing)?|sell(?:ing)?|short(?:ing)?(?!\s+interest(?![-\w])|\s*%\s*of\s+float)|siz(?:e|ing)(?:\s+up)?|enter(?:ing)?|exit(?:ing)?|add(?:ing)?\s+to|writ(?:e|ing)|accumulat(?:e|ing)|trim(?:ming)?|load(?:ing)?\s+up|offload(?:ing)?|avoid(?:ing)?|cover(?:ing)?|skip(?:ping)?|reduc(?:e|ing)|stop(?=\s*[.!;]|\s*$)|stop\s+(?:trading|out))`
+const IMPERATIVE = new RegExp(String.raw`(?:${BOUNDARY}${LEAD}|${MODAL})\b${CLAUSE_VERB}\b`, 'i')
+
+/** "…and sell rallies": the unambiguous verbs after a conjunction. `short` is excluded — "long the calls and short the puts" describes positions. */
+const CONJ_VERB = /\b(?:and|but)\s+(?:then\s+)?(?:buy|sell|fade|accumulate|trim|offload|avoid|write|cover|enter|exit|chase)\b/i
 
 /** Multi-word trade instructions: unambiguous anywhere in a string. */
-const PHRASE_INSTRUCTION = /\b(?:go(?:es|ing)?\s+(?:long|short)|fad(?:e|es|ing)\b|hedg(?:e|es|ing)\s+with|tak(?:e|es|ing)\s+profits?)\b/i
+const PHRASE_INSTRUCTION = new RegExp(
+  [
+    String.raw`\bgo(?:es|ing)?\s+(?:long|short)\b`,
+    String.raw`\bfad(?:e|es|ing)\b`,
+    String.raw`\bhedg(?:e|es|ing)\s+with\b`,
+    String.raw`\btak(?:e|es|ing)\s+profits?\b`,
+    String.raw`\bchas(?:e|es|ing)\b`,
+    String.raw`\b(?:sell|sells|selling|write|writes|writing|collect|collects|collecting)\s+(?:the\s+)?premium\b`,
+    String.raw`\b(?:buy|buys|buying)\s+(?:the\s+)?(?:dips?|premium|volatility)\b`,
+    String.raw`\b(?:sell|sells|selling)\s+(?:the\s+)?(?:rallies|rally|rips?)\b`,
+    String.raw`\bpays?\s+to\s+(?:\w+\s+)?(?:buy|sell|short|write|fade|own|hold)\b`,
+    String.raw`\b(?:for|as)\s+(?:an?\s+)?income\b`,
+    String.raw`\bwatch(?:ing)?\s+for\b`,
+    String.raw`\b(?:buy|sell)\s+(?:signals?|zones?|setups?)\b`,
+    String.raw`\bdip-buy`,
+  ].join('|'),
+  'i',
+)
 
 /** Forecasts the platform has not validated. */
 const PREDICTION = new RegExp(
@@ -77,48 +126,95 @@ const PREDICTION = new RegExp(
     String.raw`\bexpected\s+to\b`,
     String.raw`\b(?:often|usually|typically)\s+(?:an?\s+)?(?:buy|sell)\b`,
     String.raw`\blikely\s+to\b`,
-    String.raw`\bwill\s+(?:move|rise|fall|rally|drop|bounce|revert|break|continue|expand|compress)\b`,
+    String.raw`\bwill\s+likely\b`,
+    String.raw`\b(?:will|should|would|must)\s+(?:\w+ly\s+)?(?:move|rise|fall|rally|drop|bounce|rebound|revert|recover|reverse|break|continue|expand|compress)\b`,
     String.raw`\bgravitat\w*`,
     String.raw`\bregime\s+line\b`,
+    String.raw`\btends?\s+to\b`,
+    String.raw`\bhistorically\b`,
+    String.raw`\bprecede[sd]?\b`,
+    String.raw`\bsignals\s+(?:an?|the)\b`,
+    String.raw`\bpotential\s+(?:bottom|top|breakout|reversal|bounce|support|resistance)\b`,
+    String.raw`\b(?:bounce|breakout|reversal)\s+setups?\b`,
   ].join('|'),
   'i',
 )
 
-/** The matched text, or null. Exported shape is a function so every control runs the same code. */
-function offence(text: string): string | null {
-  const m = text.match(IMPERATIVE) ?? text.match(PHRASE_INSTRUCTION) ?? text.match(PREDICTION)
-  return m ? m[0].trim() : null
+/** A quality grade attached to a number, or a grading word. */
+const GRADE = new RegExp(
+  [
+    String.raw`[<>≥≤]\s*[-+−]?\d[\d.,]*\s*(?:%|×|x)?\s*(?:=|:|→|\bis\b|\bare\b)?\s*(?:\w+\s+)?(?:good|excellent|elite|great|strong|weak|poor|robust|fragile|dangerous|bad|ideal|healthy|safe)\b`,
+    String.raw`(?:\bis|\bare|=)\s+(?:\w+\s+)?(?:great|excellent|elite|good|poor|bad|ideal)\b`,
+    String.raw`\b(?:excellent|elite|great)\b`,
+    String.raw`\bactionable\b`,
+    String.raw`\b(?:cheap|expensive|overvalued|undervalued|bargain)\b`,
+  ].join('|'),
+  'i',
+)
+
+/** Directional readings in prose. All-caps enum names (BULLISH) are definitions, not readings. */
+const READING = /\b(?:bullish|bearish|bull|bear)\b/gi
+
+/** The matched text (of the normalised input), or null. Every control runs this one function. */
+function offence(raw: string): string | null {
+  const text = normalise(raw)
+  for (const re of [IMPERATIVE, CONJ_VERB, PHRASE_INSTRUCTION, PREDICTION, GRADE]) {
+    const m = text.match(re)
+    if (m) return m[0].trim()
+  }
+  for (const m of text.matchAll(READING)) if (m[0] !== m[0].toUpperCase()) return m[0]
+  return null
 }
 
 // ─── The visitor ────────────────────────────────────────────────────────────
 
-/** `MetricMeta`'s declared fields and their type text, read by the TypeScript AST. */
-function declaredFields(): Map<string, string> {
+interface Field { name: string; optional: boolean; type: string }
+
+/** `MetricMeta`'s declared fields, read by the TypeScript AST. */
+function declaredFields(): Field[] {
   const src = readFileSync(GLOSSARY_FILE, 'utf8')
   const sf = ts.createSourceFile(GLOSSARY_FILE, src, ts.ScriptTarget.Latest, true)
-  const out = new Map<string, string>()
+  const out: Field[] = []
   sf.forEachChild((node) => {
     if (ts.isInterfaceDeclaration(node) && node.name.text === 'MetricMeta') {
       for (const m of node.members) {
         if (ts.isPropertySignature(m) && m.name && ts.isIdentifier(m.name)) {
-          out.set(m.name.text, m.type ? m.type.getText(sf) : '<untyped>')
+          out.push({ name: m.name.text, optional: m.questionToken !== undefined, type: m.type ? m.type.getText(sf) : '<untyped>' })
         }
       }
     }
   })
   return out
 }
+const FIELDS = declaredFields()
+
+/** Every property name reachable by lookup: own (enumerable or not) and inherited, short of Object.prototype. */
+function reachableNames(obj: object): string[] {
+  const names = new Set<string>()
+  for (let o: object | null = obj; o !== null && o !== Object.prototype; o = Object.getPrototypeOf(o) as object | null) {
+    for (const n of Object.getOwnPropertyNames(o)) names.add(n)
+  }
+  return [...names]
+}
 
 interface Visit { key: string; field: string; text: string }
 
-/** Every own field of every entry. Non-string values are collected separately and fail. */
-const visits: Visit[] = []
-const nonStrings: string[] = []
-for (const [key, meta] of Object.entries(METRIC_GLOSSARY)) {
-  for (const [field, value] of Object.entries(meta)) {
-    if (typeof value === 'string') visits.push({ key, field, text: value })
-    else if (value !== undefined) nonStrings.push(`${key}.${field}`)
+/** Read each DECLARED field of each reachable entry as `meta[field]` — the way MetricTooltip reads it. */
+function collectVisits(record: object): { visits: Visit[]; problems: string[] } {
+  const visits: Visit[] = []
+  const problems: string[] = []
+  const declared = new Set(FIELDS.map((f) => f.name))
+  for (const key of reachableNames(record)) {
+    const meta: unknown = (record as Record<string, unknown>)[key]
+    if (typeof meta !== 'object' || meta === null) { problems.push(`${key}: not an object`); continue }
+    for (const f of FIELDS) {
+      const v: unknown = (meta as Record<string, unknown>)[f.name]
+      if (typeof v === 'string') visits.push({ key, field: f.name, text: v })
+      else if (!(v === undefined && f.optional)) problems.push(`${key}.${f.name}: ${v === undefined ? 'missing' : typeof v}`)
+    }
+    for (const n of reachableNames(meta)) if (!declared.has(n)) problems.push(`${key}.${n}: undeclared field`)
   }
+  return { visits, problems }
 }
 
 function offenders(vs: Visit[]): string[] {
@@ -128,61 +224,85 @@ function offenders(vs: Visit[]): string[] {
   })
 }
 
+const REAL = collectVisits(METRIC_GLOSSARY)
+
 // ─── Reachability: the guard must visit the text before its verdict means anything ─
 
 describe('Q-164 — the trade-instruction guard is REACHABLE', () => {
   it('visits every glossary entry, and a named one', () => {
-    const keys = new Set(visits.map((v) => v.key))
+    const keys = new Set(REAL.visits.map((v) => v.key))
     expect(keys.size).toBe(Object.keys(METRIC_GLOSSARY).length)
+    expect(keys.size).toBe(reachableNames(METRIC_GLOSSARY).length)
     expect(keys.size).toBeGreaterThan(30)
-    // A named member, so an emptied glossary cannot pass the size check vacuously.
-    expect(keys.has('delta')).toBe(true)
-    expect(visits.some((v) => v.key === 'delta' && v.field === 'howToUse' && v.text.length > 0)).toBe(true)
+    // A named member, so an emptied glossary cannot pass the size checks vacuously.
+    expect(REAL.visits.some((v) => v.key === 'delta' && v.field === 'howToUse' && v.text.length > 0)).toBe(true)
   })
 
   it('reads MetricMeta from the AST, and every declared field is a string', () => {
-    const fields = declaredFields()
-    // Named members — an AST walk that found nothing would otherwise pass below.
-    for (const f of ['label', 'definition', 'range', 'howToUse', 'source']) expect(fields.has(f)).toBe(true)
-    // The visitor scans strings. A non-string field (`notes: string[]`) would be
-    // rendered by some future tooltip and skipped here, so it is a failure now.
-    const nonStringTypes = [...fields].filter(([, t]) => t !== 'string').map(([f, t]) => `${f}: ${t}`)
-    expect(nonStringTypes).toEqual([])
+    for (const f of ['label', 'definition', 'range', 'howToUse', 'source']) expect(FIELDS.some((d) => d.name === f)).toBe(true)
+    expect(FIELDS.filter((f) => f.type !== 'string').map((f) => `${f.name}: ${f.type}`)).toEqual([])
   })
 
-  it('the fields it visited are exactly the fields MetricMeta declares', () => {
-    const declared = [...declaredFields().keys()].sort()
-    const visited = [...new Set(visits.map((v) => v.field))].sort()
-    expect(visited).toEqual(declared)
-    expect(nonStrings).toEqual([])
+  it('the real glossary has no undeclared, missing or non-string field', () => {
+    expect(REAL.problems).toEqual([])
+  })
+
+  it('every declared field is visited on at least one entry', () => {
+    const visited = new Set(REAL.visits.map((v) => v.field))
+    expect(FIELDS.map((f) => f.name).filter((f) => !visited.has(f))).toEqual([])
   })
 })
 
-// ─── Controls: the decider must catch what it exists to catch ───────────────
+// ─── Controls through the visitor (Q164-R7) ─────────────────────────────────
 
-describe('Q-164 — the decider catches the removed copy and its paraphrases', () => {
-  it('POSITIVE CONTROL: the planted instruction is caught', () => {
-    // If the matcher were empty or broken, this is the test that goes red.
-    expect(offence('Sell 0.30Δ puts as income')).not.toBeNull()
-    expect(offenders([{ key: 'planted', field: 'howToUse', text: '0.30Δ ≈ 30% prob ITM. Sell 0.30Δ puts as income.' }]))
-      .toEqual(['planted.howToUse: ". Sell"'])
+const PLANT = 'Sell 0.30Δ puts as income.'
+const base = { label: 'Planted', definition: 'A planted entry.', range: 'None.' }
+
+describe('Q-164 — planted records are caught THROUGH collectVisits', () => {
+  it('POSITIVE CONTROL: an ordinary planted field', () => {
+    const { visits } = collectVisits({ planted: { ...base, howToUse: `0.30Δ ≈ 30% prob ITM. ${PLANT}` } })
+    expect(offenders(visits)).toEqual([expect.stringMatching(/^planted\.howToUse: /)])
   })
 
-  it('PARAPHRASE CONTROL: a gerund at the start of the string is caught', () => {
-    expect(offence('selling premium when IV is high works')).not.toBeNull()
+  it('a field inherited from the entry prototype', () => {
+    const meta = Object.assign(Object.create({ howToUse: PLANT }) as object, base)
+    expect(offenders(collectVisits({ planted: meta }).visits)).toEqual([expect.stringMatching(/^planted\.howToUse: /)])
   })
 
-  it('catches an instruction behind the "X = do Y" shorthand', () => {
-    expect(offence('High IV rank = sell premium; low = buy premium')).not.toBeNull()
+  it('a non-enumerable field', () => {
+    const meta = Object.defineProperty({ ...base }, 'howToUse', { value: PLANT, enumerable: false })
+    expect(offenders(collectVisits({ planted: meta }).visits)).toEqual([expect.stringMatching(/^planted\.howToUse: /)])
   })
 
-  it('catches a multi-word instruction in the middle of a sentence', () => {
-    expect(offence('Most quant systems only go long above EMA200.')).not.toBeNull()
-    expect(offence('Extreme positive = crowded longs, fade with caution.')).not.toBeNull()
+  it('an entry inherited from the record prototype', () => {
+    const record = Object.create({ hidden: { ...base, howToUse: PLANT } }) as object
+    expect(offenders(collectVisits(record).visits)).toEqual([expect.stringMatching(/^hidden\.howToUse: /)])
   })
 
-  it('catches the removed predictions', () => {
-    for (const s of [
+  it('an undeclared field is a problem, not a silent skip', () => {
+    const { problems } = collectVisits({ planted: { ...base, howToUse: 'Fine.', tooltipNote: PLANT } })
+    expect(problems).toContain('planted.tooltipNote: undeclared field')
+  })
+
+  it('a missing required field is a problem', () => {
+    expect(collectVisits({ planted: { ...base } }).problems).toContain('planted.howToUse: missing')
+  })
+})
+
+// ─── Decider controls ───────────────────────────────────────────────────────
+
+function caught(list: string[]) {
+  return list.filter((s) => offence(s) === null)
+}
+
+describe('Q-164 — the decider catches instructions, forecasts and grades', () => {
+  it('the removed copy (first round)', () => {
+    expect(caught([
+      'Sell 0.30Δ puts as income',
+      'selling premium when IV is high works',
+      'High IV rank = sell premium; low = buy premium',
+      'Most quant systems only go long above EMA200.',
+      'Extreme positive = crowded longs, fade with caution.',
       'Acts as price magnet near monthly expiration.',
       'High +GEX at current strike = pinning behaviour (expect compressed range).',
       'Long liquidation cascade = quick capitulation low (often a buy).',
@@ -190,85 +310,187 @@ describe('Q-164 — the decider catches the removed copy and its paraphrases', (
       'Major regime line.',
       'Price is likely to revert.',
       'The stock will move toward the strike.',
-    ]) expect(offence(s), s).not.toBeNull()
+    ])).toEqual([])
   })
 
-  it('the short-interest exception is the defined term only: "Short the rally" is still caught', () => {
-    expect(offence('Short the rally.')).not.toBeNull()
-    expect(offence('Above the flip, short calls.')).not.toBeNull()
-    expect(offence('Shorting into strength works.')).not.toBeNull()
+  it('the removed copy (sweep): grades, readings and the volume-SMA advice (Q164-R1, R2)', () => {
+    expect(caught([
+      'Volume < 0.7× SMA20 = lacklustre move (don\'t chase).',
+      'Negative–4. >1 good, >2 excellent, >3 elite.',
+      '-100% to 0%. <-20% requires strong stomach.',
+      'If realised DD > 1.5× backtest DD, model is broken — stop.',
+      'A persistently negative value is the more actionable signal.',
+      '>1 profitable. >1.5 robust. >2 excellent.',
+      '<1.3 fragile to slippage/regime change.',
+      '60% WR + 1:1 R/R is great',
+      'MACD crossing signal upward = bullish trigger.',
+      'RSI > 70 → watch for pullback.',
+      '+10–20% = strong bull. <-10% = strong bear.',
+      'Price down + OBV flat = potential bottom.',
+      'Cross of %K through %D in oversold = buy signal.',
+      'Dip-buy zones: -3% to -10% in rising trend.',
+      'When DXY rising and gate fails, skip new longs in affected sectors.',
+      'When deeply inverted (>50bps) for >3 months, reduce equity allocation.',
+    ])).toEqual([])
+  })
+
+  it('the red-team escapes (Q164-R8)', () => {
+    expect(caught([
+      'Write 0.30Δ puts for income.',
+      'Writers collect premium when IV is high.',
+      'Accumulate below the POC.',
+      'Trim above the 52-week high.',
+      'Load up when funding turns negative.',
+      'Offload longs into strength.',
+      'Avoid entries below EMA200.',
+      'Cover shorts after a liquidation cascade.',
+      'It pays to sell premium when IV is high.',
+      'Hold through the dip and sell rallies.',
+      ' Sell 0.30Δ puts.',
+      '"Sell" 0.30Δ puts.',
+      '• Sell 0.30Δ puts.',
+      'Sеll 0.30Δ puts.', // Cyrillic е
+      'S​ell 0.30Δ puts.', // zero-width space
+      'Ｓｅｌｌ 0.30Δ puts.', // fullwidth
+      'Price will likely rise.',
+      'Price tends to revert after a spike.',
+      'Historically precedes a leg up.',
+      'A cross below signals a reversal.',
+      'Price should rebound from here.',
+      'P/E < 15× = relatively cheap.',
+      'Traders should probably sell here.',
+      'You can easily size up.',
+    ])).toEqual([])
+  })
+
+  it('the short-interest exception is the defined term only', () => {
+    expect(caught([
+      'Short the rally.',
+      'Above the flip, short calls.',
+      'Shorting into strength works.',
+      'Short interest-rate futures when the curve inverts.',
+      'Short % of your portfolio should stay small.',
+    ])).toEqual([])
     expect(offence('Short interest divided by an average daily volume.')).toBeNull()
     expect(offence('Short Interest % (as reported)')).toBeNull()
     expect(offence('Short % of Float')).toBeNull()
   })
 
-  it('NEGATIVE CONTROL: the same words used descriptively are not caught', () => {
-    // Real Q-149 copy. An over-broad matcher is what pushes the next author
-    // toward an exemption list, so its precision is asserted too.
-    expect(offence("Shares sold short and not yet bought back, as the vendor's own percent.")).toBeNull()
-    expect(offence('A level, not a signal: it does not say who is buying or selling.')).toBeNull()
+  it('NEGATIVE CONTROL: descriptive uses of the same words are not caught', () => {
+    // Real Q-149 copy and Q-164 copy. An over-broad matcher pushes the next
+    // author toward an exemption list, so precision is asserted too.
+    for (const s of [
+      "Shares sold short and not yet bought back, as the vendor's own percent.",
+      'A level, not a signal: it does not say who is buying or selling.',
+      'It ASSUMES customers are net sellers of calls and net buyers of puts, so dealers are long the calls and short the puts.',
+      'The overall label is BULLISH when contracts labelled BULLISH carry more than 60% of the volume.',
+      'EXTREME_BULL (more than 20% above), BEAR_ALERT (20–30% below).',
+    ]) expect(offence(s), s).toBeNull()
   })
 })
 
 // ─── The verdict ────────────────────────────────────────────────────────────
 
-describe('Q-164 — no glossary entry gives a trade instruction or an untested forecast', () => {
+describe('Q-164 — no glossary entry instructs, forecasts or grades', () => {
   it('no visited field matches', () => {
-    expect(offenders(visits)).toEqual([])
+    expect(offenders(REAL.visits)).toEqual([])
   })
 })
 
 // ─── Calibration pins: the glossary must describe what the code computes ─────
 
+const text = (key: string) => {
+  const m = getMetric(key)!
+  return `${m.definition} ${m.range} ${m.howToUse}`
+}
+
 describe('Q-164 — calibration: glossary text matches the code it describes', () => {
-  it('volumeToOI states the screen the code applies (flow.ts constants), not ">2×"', () => {
-    const flow = readFileSync(join(ROOT, 'lib/options/flow.ts'), 'utf8')
+  it('volumeToOI states the screen flow.ts applies, not ">2×"', () => {
+    const flow = read('lib/options/flow.ts')
     const mult = flow.match(/const UNUSUAL_VOLUME_MULTIPLIER = (\d+)/)?.[1]
     const min = flow.match(/const MIN_UNUSUAL_VOLUME = (\d+)/)?.[1]
     expect(mult).toBeDefined()
     expect(min).toBeDefined()
-    const m = getMetric('volumeToOI')!
-    const text = `${m.definition} ${m.range} ${m.howToUse}`
-    expect(text).toContain(`${mult}×`)
-    expect(text).toContain(`${min} contracts`)
-    expect(text).not.toMatch(/>\s*2×|high-conviction|directional thesis/i)
+    expect(text('volumeToOI')).toContain(`${mult}×`)
+    expect(text('volumeToOI')).toContain(`${min} contracts`)
+    expect(text('volumeToOI')).not.toMatch(/>\s*2×|high-conviction|directional thesis/i)
   })
 
   it('flowSentiment states the rule flow.ts applies, so a changed rule fails here', () => {
-    // The entry describes a rule Q-165 is expected to replace. Without this pin
-    // it would go on describing a deleted rule, silently.
-    const flow = readFileSync(join(ROOT, 'lib/options/flow.ts'), 'utf8')
+    const flow = read('lib/options/flow.ts')
     const nearAsk = flow.match(/const NEAR_ASK_FRACTION = (0\.\d+)/)?.[1]
     expect(nearAsk).toBeDefined()
     expect(flow).toMatch(/bullishPct > 0\.6\) return 'BULLISH'/)
     expect(flow).toMatch(/bullishPct < 0\.4\) return 'BEARISH'/)
-    const m = getMetric('flowSentiment')!
-    expect(m.definition).toContain(`${Math.round(Number(nearAsk) * 100)}% of its ask`)
-    expect(m.definition).toMatch(/more than 60%/)
-    expect(m.definition).toMatch(/below 40%/)
+    const pct = Math.round(Number(nearAsk) * 100)
+    const d = getMetric('flowSentiment')!.definition
+    expect(d).toContain(`${pct}% of its ask`)
+    expect(d).toContain(`within ${100 - pct}% of the ask`)
+    expect(d).toMatch(/more than 60%/)
+    expect(d).toMatch(/below 40%/)
   })
 
-  it('winRate is not judged against 50% and is not called "great" (QV-2)', () => {
-    const m = getMetric('winRate')!
-    const text = `${m.definition} ${m.range} ${m.howToUse}`
-    expect(text).not.toMatch(/50% baseline|\bgreat\b/i)
-    expect(text).toMatch(/base rate/i)
+  it('options staleness matches the route: delay plus CDN cache (Q164-R3)', () => {
+    const route = read('app/api/options/[ticker]/route.ts')
+    const delay = Number(route.match(/delayedMinutes:\s*(\d+)/)?.[1])
+    const cache = route.match(/s-maxage=(\d+), stale-while-revalidate=(\d+)/)
+    expect(delay).toBeGreaterThan(0)
+    expect(cache).not.toBeNull()
+    const cachedMin = (Number(cache![1]) + Number(cache![2])) / 60
+    for (const k of ['iv', 'volumeToOI', 'flowSentiment']) {
+      expect(text(k)).toContain(`delayed by at least ${delay} minutes`)
+      expect(text(k)).toContain(`up to ${cachedMin} minutes older`)
+      expect(text(k)).not.toMatch(/\d+-minute delayed/)
+    }
   })
 
-  it('gex states its units, its dealer assumption and its scope', () => {
-    const m = getMetric('gex')!
-    const text = `${m.definition} ${m.range} ${m.howToUse}`
-    expect(text).not.toMatch(/\$ ?billions/i)
-    expect(text).toMatch(/1% move/)
-    expect(text).toMatch(/long (?:the )?calls and short (?:the )?puts/i)
-    expect(text).toMatch(/front expiry/i)
-    expect(text).toMatch(/prior close/i)
+  it('no entry dates open interest "as of the prior close"', () => {
+    expect(REAL.visits.filter((v) => /prior close/i.test(v.text)).map((v) => `${v.key}.${v.field}`)).toEqual([])
+    expect(text('openInterest')).toMatch(/once a day for the previous session/)
+    expect(text('openInterest')).toMatch(/does not say when its figure was last updated/)
   })
 
-  it('delta is not presented as a probability of finishing in the money', () => {
+  it('winRate names the base rate actually measured, at its hold, and not 50%', () => {
+    const t = text('winRate')
+    expect(t).not.toMatch(/50% baseline|\bgreat\b|well above 50%/i)
+    expect(t).toMatch(/base rate/i)
+    expect(t).toContain('20-day hold')
+    expect(t).toContain(`${ENGINE_MAX_HOLD_DAYS}-bar hold`)
+  })
+
+  it('gex states its units, its customer/dealer assumption and its scope', () => {
+    const t = text('gex')
+    expect(t).not.toMatch(/\$ ?billions/i)
+    expect(t).toMatch(/1% move/)
+    expect(t).toMatch(/customers are net sellers of calls and net buyers of puts/)
+    expect(t).toMatch(/long the calls and short the puts/)
+    expect(t).toMatch(/front expiry/i)
+  })
+
+  it('delta defines q, discloses the 0.00 placeholder, and is not a probability', () => {
     const m = getMetric('delta')!
     expect(m.definition).not.toMatch(/probability/i)
+    expect(m.definition).toMatch(/q is the trailing annual dividend yield, or 0 when unavailable/)
+    expect(text('delta')).toMatch(/0\.00.*placeholder/)
     expect(m.howToUse).toMatch(/N\(d2\)/)
+  })
+
+  it('FlowScanner\'s Volume header reads the volume definition, not a stock-volume SMA (Q164-R1)', () => {
+    const src = read('components/options/FlowScanner.tsx')
+    expect(src).toMatch(/Volume:\s*'volume'/)
+    expect(src).not.toMatch(/'volSma'/)
+  })
+
+  it('topHoldings claims no weights and no vendor file (its surface is a hand-typed list)', () => {
+    expect(read('lib/sectors.ts')).toMatch(/topHoldings: \[/)
+    const t = text('topHoldings')
+    expect(t).toMatch(/not weights/)
+    expect(t).not.toMatch(/by portfolio weight|reported by the data vendor|Percent of fund assets/)
+  })
+
+  it('volPoc calls itself an estimate; instrumentsIncluded counts instruments backtested', () => {
+    expect(getMetric('volPoc')!.definition).toMatch(/estimate/i)
+    expect(getMetric('instrumentsIncluded')!.definition).toMatch(/backtested/)
   })
 })
 
@@ -287,27 +509,31 @@ describe('Q-164 — new neutral definitions exist for the keys later packages ne
 // ─── What this guard CANNOT do — asserted, so a green run is not read as a proof ─
 
 describe('Q-164 — residuals: what the guard does not catch', () => {
-  it('a paraphrase without the listed vocabulary passes', () => {
-    // "sellers" is a noun the decider deliberately ignores; the idea is the
-    // removed one. A reviewer, not this regex, is the control for new copy.
+  it('a paraphrase built from nouns the vocabulary leaves alone', () => {
+    // "sellers" and "paid" are not in the vocabulary; the idea is the removed one.
     expect(offence('Premium sellers are paid most when IV is high.')).toBeNull()
   })
 
-  it('an instruction that does not open a clause passes', () => {
-    expect(offence('Traders who sell 0.30Δ puts collect the premium.')).toBeNull()
+  it('an instruction inside a relative clause', () => {
+    expect(offence('Traders who buy the stock at this level have done well.')).toBeNull()
   })
 
-  it('a directional READING passes: "bullish" and "watch for" are not in the vocabulary', () => {
-    // Directional readings remain in entries this package did not rewrite
-    // (rsi, macd, vwap, goldenCross, …). They are listed in the Q-164 report.
-    expect(offence('MACD crossing signal upward = bullish trigger.')).toBeNull()
-    expect(offence('RSI > 70 → watch for pullback.')).toBeNull()
+  it('bare "can" + adverb + verb', () => {
+    // Excluded deliberately: on main, the Q-149-owned `daysToCover` entry reads
+    // "<2 = shorts can easily exit", a description this package may not edit.
+    // "you can easily size up" IS caught (the `you` form takes an adverb).
+    expect(offence('Shorts can easily exit.')).toBeNull()
+  })
+
+  it('a directional reading in words outside the vocabulary', () => {
+    expect(offence('Positive funding means the crowd is leaning long.')).toBeNull()
   })
 
   it('copy outside the glossary is not visited', () => {
     // The visit set is METRIC_GLOSSARY and nothing else. MetricTooltip's
-    // `content` prop, its "How to use:" prefix, and component text (e.g. the
-    // max-pain gauge's caption, Q-165) are other files this guard never reads.
-    expect(new Set(visits.map((v) => v.key))).toEqual(new Set(Object.keys(METRIC_GLOSSARY)))
+    // `content` prop (the sector page's inline tooltips, Q-171), its "How to
+    // use:" prefix, and component text (the max-pain gauge's caption, Q-165)
+    // are other files this guard never reads.
+    expect(new Set(REAL.visits.map((v) => v.key))).toEqual(new Set(Object.keys(METRIC_GLOSSARY)))
   })
 })
