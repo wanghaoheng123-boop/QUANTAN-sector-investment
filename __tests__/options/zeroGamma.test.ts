@@ -110,6 +110,18 @@ describe('zero-gamma level — the re-evaluation uses the chain\'s own gammas', 
     expect(r.zeroGammaReason).toBe('inputs_inconsistent')
   })
 
+  it('the consistency tolerance is 1e-3 relative L1: 0.2% off is refused, 0.05% off is accepted', () => {
+    // Scaling every stored gamma by (1 + ε) makes Σ OI·|Γ_re − Γ_stored| /
+    // Σ OI·|Γ_stored| exactly ε, so these two cases bracket the tolerance.
+    const { calls, puts } = chain(OI_C)
+    const scaled = (eps: number) => (c: (typeof calls)[number]) => ({ ...c, gamma: c.gamma * (1 + eps) })
+    const off = computeGex(calls.map(scaled(2e-3)), puts.map(scaled(2e-3)), SPOT, PRICING)
+    expect(off.zeroGammaReason).toBe('inputs_inconsistent')
+    const near = computeGex(calls.map(scaled(5e-4)), puts.map(scaled(5e-4)), SPOT, PRICING)
+    expect(near.zeroGammaReason).toBeNull()
+    expect(near.zeroGammaLevel).not.toBeNull()
+  })
+
   it('the dividend yield the chain DID use is consistent and moves Γ', () => {
     const q = 0.03
     const calls = [contract(SPOT, 95, 'call', 1000, { q }), contract(SPOT, 105, 'call', 1000, { q })]
