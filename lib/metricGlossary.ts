@@ -139,8 +139,8 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     label: 'Multi-TF Score',
     definition: 'Composite trend alignment across daily / weekly / monthly timeframes.',
     // Q-164 R2: was "+0.6 or higher = high-conviction long … day-trade only".
-    range: '-1 to +1. +1 when every timeframe reads as trending up, −1 when every timeframe reads as trending down.',
-    howToUse: 'A summary of how trend direction lines up across timeframes at this moment. It is a description, not a forecast or a holding-period rule.',
+    range: '−3 to +3: the sum of three timeframe scores of −1, 0 or +1; a timeframe without enough data scores 0. The signal\'s weighted score uses this sum divided by 3.',
+    howToUse: 'Each timeframe\'s score combines price against its 21-period EMA, an RSI term whose direction depends on the volatility regime (by default oversold adds), and MACD direction, so +1 does not mean that timeframe is trending up. A description, not a forecast.',
   },
   // Q-105: this described a seven-state bull/bear/euphoria classifier the
   // platform does not have. Its only render site is the backtest trade log,
@@ -372,10 +372,10 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
   },
   vwap: {
     label: 'VWAP',
-    definition: 'Volume-Weighted Average Price — running average of price weighted by volume. Resets each session.',
+    definition: 'Volume-weighted average of each bar\'s typical price, (high + low + close) ÷ 3, accumulated from the first bar loaded on the chart. It does not reset each session.',
     range: 'Same units as price.',
     // Q-164 R2: was "= bullish intraday … bouncing off VWAP common".
-    howToUse: 'The average price paid during the session, weighted by size; it is widely used as a benchmark for execution quality. Price above or below it is a description, not a signal this platform has tested.',
+    howToUse: 'Built from bars rather than trades, so it approximates the average price paid; on a daily chart covering many months the earliest bars dominate it. Price above or below it is a description, not a signal this platform has tested.',
   },
   fibonacci: {
     label: 'Fibonacci Retracement',
@@ -455,7 +455,7 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     label: 'Implied Volatility (IV)',
     definition: 'The annualised volatility that, put into an option-pricing model, reproduces the option\'s quoted price. Each strike and expiry has its own.',
     range: 'Annualised percentage. Varies widely by underlying, strike and expiry.',
-    howToUse: 'The market\'s price of volatility, not a forecast this platform has validated. The platform computes no IV rank or percentile, so there is no history here to say whether a given IV is high or low for this name. Quotes are delayed by at least 15 minutes, and the page can show a cached copy up to 15 minutes older.',
+    howToUse: 'The market\'s price of volatility, not a forecast this platform has validated. The platform computes no IV rank or percentile, so there is no history here to say whether a given IV is high or low for this name. Quotes are delayed by at least 15 minutes at the vendor, the response can come from a cache up to 15 minutes older, and the panel loads once and does not refresh while you stay on the page, so the figures can be older still.',
   },
   delta: {
     label: 'Delta (Δ)',
@@ -466,8 +466,8 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     // a real-world forecast.
     // R2: q comes from the route (trailingAnnualDividendYield, 0 outside
     // [0, 0.20]); a missing vendor IV becomes sigma 0 and renders 0.00 (Q-166).
-    definition: 'Change in the option\'s model price for a $1 move in the underlying, holding volatility and time fixed. Computed here as Black-Scholes-Merton delta: e^(−qT)·N(d1) for calls, e^(−qT)·(N(d1) − 1) for puts, where q is the trailing annual dividend yield, or 0 when unavailable.',
-    range: 'Calls 0 to 1, puts −1 to 0. At the money, near ±0.5. When the vendor\'s implied volatility is missing, the platform currently shows 0.00, which is a placeholder, not a measurement.',
+    definition: 'Change in the option\'s model price for a $1 move in the underlying, holding volatility and time fixed. Computed here as Black-Scholes-Merton delta: e^(−qT)·N(d1) for calls, e^(−qT)·(N(d1) − 1) for puts, where q is the trailing annual dividend yield, or 0 when unavailable or above 20%.',
+    range: 'Calls 0 to 1, puts −1 to 0. At the money, near ±0.5. When the vendor\'s implied volatility is missing or implausible (above 500%), the platform currently shows 0.00, which is a placeholder, not a measurement.',
     howToUse: 'A sensitivity, not a probability. It is often quoted as the chance of finishing in the money, but under the same model that chance is N(d2) for a call and N(−d2) for a put, not delta — and both are risk-neutral quantities, not estimates of the real-world chance.',
     source: 'Black & Scholes (1973); Merton (1973)',
   },
@@ -483,9 +483,9 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     // AND (OI = 0 OR volume/OI ≥ 3). The old copy said ">2× flagged" and
     // ">5× = high-conviction directional flow". The calibration pin in
     // trade-instruction-wording.test.ts reads both constants from flow.ts.
-    definition: 'Today\'s traded volume on a contract divided by its open interest, which is open interest is normally published once a day for the previous session, and the vendor does not say when its figure was last updated.',
+    definition: 'Today\'s traded volume on a contract divided by its open interest. Open interest is normally published once a day for the previous session; the vendor does not say when its figure was last updated.',
     range: '0 upward. The unusual-flow screen lists a contract when its volume is at least 3× its open interest and at least 500 contracts; when open interest is 0 the ratio is shown as a capped placeholder.',
-    howToUse: 'A screen, not a reading of intent. Quotes are delayed by at least 15 minutes, and the page can show a cached copy up to 15 minutes older. The data carries no trade side, so it cannot say whether contracts were bought or sold, or opened or closed. A high ratio says today\'s volume was large relative to prior open interest, and nothing about direction.',
+    howToUse: 'A screen, not a reading of intent. Quotes are delayed by at least 15 minutes at the vendor, the response can come from a cache up to 15 minutes older, and the panel loads once and does not refresh while you stay on the page, so the figures can be older still. The data carries no trade side, so it cannot say whether contracts were bought or sold, or opened or closed. A high ratio says today\'s volume was large relative to prior open interest, and nothing about direction.',
   },
   flowSentiment: {
     label: 'Flow Sentiment',
@@ -495,7 +495,7 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     // unsigned data. The label still renders until Q-165 removes it.
     definition: 'The output of a mechanical rule over the contracts on the unusual-flow screen. A contract whose last price is at or above 98% of its ask is counted as bought, anything else as sold — so when the bid is within 2% of the ask, a trade at the bid also counts as bought; a bought call or sold put is labelled BULLISH, a bought put or sold call BEARISH, and NEUTRAL when there is no valid two-sided quote. The overall label is BULLISH when contracts labelled BULLISH carry more than 60% of the volume labelled BULLISH or BEARISH, BEARISH below 40%, otherwise NEUTRAL.',
     range: 'BULLISH / BEARISH / NEUTRAL',
-    howToUse: 'Not a measurement of market direction or of anyone\'s intent. Quotes are delayed by at least 15 minutes, and the page can show a cached copy up to 15 minutes older; the whole day\'s volume is classified from a single last price, and the data carries no trade side and no opening/closing flag. The rule has not been validated on this data.',
+    howToUse: 'Not a measurement of market direction or of anyone\'s intent. Quotes are delayed by at least 15 minutes at the vendor, the response can come from a cache up to 15 minutes older, and the panel loads once and does not refresh while you stay on the page, so the figures can be older still; the whole day\'s volume is classified from a single last price, and the data carries no trade side and no opening/closing flag. The rule has not been validated on this data.',
   },
 
   // -------- Volume / Flow --------
