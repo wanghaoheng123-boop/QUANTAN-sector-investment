@@ -388,6 +388,16 @@ recorded. Measured on the committed fixtures at `fd803af` (regime-only path,
 | initialCapital / finalCapital | 5,503,088 / 5,702,013 | 5,400,000 / 5,591,893 |
 | sectorSummary.Industrials | 4.8309% (5 names incl. CAT) | 4.8921% (4 names) |
 
+**Attribution of the flattering-looking moves** (alpha −122.2pp → −101.6pp, Sharpe
+−7.17 → −5.45): neither is a strategy improvement. CAT's curve, 34 marks short, set the
+end-aligned common window, so every member's window started at 2022-07-20; with CAT
+excluded the window starts at the shared seed date 2022-06-01. Measured on the same 54
+members by date: B&H average 121.51% from 2022-07-20 vs 105.11% from 2022-06-01
+(−16.4pp from the start date, which falls before the June 2022 low), and 125.84% →
+121.51% (−4.3pp) from removing CAT and the one-session offset of the 21 open-at-end
+members. The B&H comparator fell; the strategy's own return barely moved
+(3.61% → 3.55%).
+
 Per-instrument results are unchanged except `winRate` 0 → null for WELL and BTC
 (zero closed trades). New fields on the same run: engine-horizon base rate 58.50%
 (33,641 / 57,510 complete 61-bar holds), win-rate Wilson 95% iid [55.02%, 67.30%] and
