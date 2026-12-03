@@ -1,6 +1,7 @@
 'use client'
 
-import type { UnusualFlowItem, FlowSentimentLabel } from '@/lib/options/flow'
+import type { UnusualFlowItem } from '@/lib/options/flow'
+import { UNUSUAL_VOLUME_MULTIPLIER, MIN_UNUSUAL_VOLUME } from '@/lib/options/flow'
 import { MetricTooltip } from '@/components/MetricTooltip'
 import { toIsoDate } from '@/lib/format'
 
@@ -9,13 +10,21 @@ const HEADER_TOOLTIPS: Record<string, string> = {
   OI: 'openInterest',
   'Vol/OI': 'volumeToOI',
   IV: 'iv',
-  Sentiment: 'flowSentiment',
 }
 
 interface Props {
   items: UnusualFlowItem[]
-  sentiment: FlowSentimentLabel
 }
+
+/**
+ * Q-165 (DV-1): the screen, stated as a fact. The panel used to add a
+ * BULLISH / BEARISH label per row and overall, from one delayed last price
+ * against the ask; the data carries no trade side, so it is gone.
+ */
+const SCREEN_NOTE =
+  `Contracts with volume at least ${UNUSUAL_VOLUME_MULTIPLIER}× open interest and at least ${MIN_UNUSUAL_VOLUME} contracts, ` +
+  "front expiry only. Volume is the day's total so far, from a feed delayed by at least 15 minutes; open interest as of the vendor's " +
+  'last update. The data carries no trade side, so it does not say whether contracts were bought or sold, or opened or closed.'
 
 // Phase 14 wave 41 — defensive numeric guards. The function previously
 // assumed `v: number` matched the TS type, but JSON.parse can deliver
@@ -35,19 +44,20 @@ function fmtFixed(v: unknown, digits = 2, fallback = '—'): string {
   return v.toFixed(digits)
 }
 
-function SentimentBadge({ label }: { label: FlowSentimentLabel }) {
-  const cls =
-    label === 'BULLISH' ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' :
-    label === 'BEARISH' ? 'bg-red-500/20 text-red-400 border-red-500/30' :
-    'bg-gray-500/20 text-gray-400 border-gray-500/30'
-  return (
-    <span className={`text-xs px-1.5 py-0.5 rounded border ${cls}`}>
-      {label}
-    </span>
-  )
+/**
+ * Vol/OI cell. Q-165 (DV-4): open interest 0 used to come through as the
+ * sentinel 9_999 and render "9999.0x"; the ratio is undefined there, so the
+ * cell says what is true instead. The old `=== Infinity` branch was dead —
+ * the sentinel had already replaced Infinity, and JSON cannot carry it.
+ */
+function fmtVolumeToOI(item: UnusualFlowItem): string {
+  if (item.oiZero) return 'new (OI 0)'
+  return typeof item.volumeToOI === 'number' && Number.isFinite(item.volumeToOI)
+    ? `${item.volumeToOI.toFixed(1)}x`
+    : '—'
 }
 
-export default function FlowScanner({ items, sentiment }: Props) {
+export default function FlowScanner({ items }: Props) {
   if (items.length === 0) {
     return (
       <div className="text-center py-6 text-gray-500 text-sm">
@@ -58,20 +68,15 @@ export default function FlowScanner({ items, sentiment }: Props) {
 
   return (
     <div className="space-y-3">
-      {/* Overall sentiment */}
-      <div className="flex items-center gap-2 text-xs">
-        <span className="text-gray-400 inline-flex items-center">
-          Overall flow sentiment:<MetricTooltip metricKey="flowSentiment" compact />
-        </span>
-        <SentimentBadge label={sentiment} />
-        <span className="text-gray-500">({items.length} unusual contracts)</span>
-      </div>
+      <p className="text-[11px] leading-snug text-gray-500">
+        {SCREEN_NOTE} <span className="text-gray-400">({items.length} listed)</span>
+      </p>
 
       {/* Flow table */}
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
           {/* F6.4 (Phase 13 S2): caption + scope for screen readers — WCAG 1.3.1. */}
-          <caption className="sr-only">Unusual options flow — contract symbol, side (call or put), strike, expiry, volume, open interest, volume-over-OI ratio, implied volatility, last price, and aggregated sentiment.</caption>
+          <caption className="sr-only">Unusual options flow — contract symbol, side (call or put), strike, expiry, volume, open interest, volume-over-OI ratio, implied volatility and last price.</caption>
           <thead>
             <tr className="border-b border-gray-700 text-gray-500">
               <th scope="col" className="text-left py-1 px-2">Contract</th>
@@ -86,11 +91,6 @@ export default function FlowScanner({ items, sentiment }: Props) {
                 </th>
               ))}
               <th scope="col" className="text-right py-1 px-2">Last</th>
-              <th scope="col" className="text-center py-1 px-2">
-                <span className="inline-flex items-center justify-center">
-                  Sentiment<MetricTooltip metricKey="flowSentiment" compact />
-                </span>
-              </th>
             </tr>
           </thead>
           <tbody>
@@ -98,11 +98,9 @@ export default function FlowScanner({ items, sentiment }: Props) {
               <tr key={item.contractSymbol} className="border-b border-gray-800/50 hover:bg-gray-800/30">
                 <td className="py-1 px-2 font-mono text-gray-400 text-xs">{item.contractSymbol}</td>
                 <td className="py-1 px-2 text-center">
-                  <span className={`text-xs px-1.5 py-0.5 rounded ${
-                    item.side === 'CALL'
-                      ? 'bg-emerald-900/40 text-emerald-400'
-                      : 'bg-red-900/40 text-red-400'
-                  }`}>
+                  {/* Neutral styling: call/put is the contract's type, not a
+                      direction (it used to be green/red). */}
+                  <span className="text-xs px-1.5 py-0.5 rounded bg-slate-700/40 text-slate-300">
                     {item.side}
                   </span>
                 </td>
@@ -119,9 +117,7 @@ export default function FlowScanner({ items, sentiment }: Props) {
                   {item.openInterest > 0 ? fmtVol(item.openInterest) : '—'}
                 </td>
                 <td className="py-1 px-2 text-right font-mono text-yellow-400">
-                  {item.volumeToOI === Infinity
-                    ? '∞'
-                    : `${fmtFixed(item.volumeToOI, 1)}x`}
+                  {fmtVolumeToOI(item)}
                 </td>
                 <td className="py-1 px-2 text-right font-mono text-gray-400">
                   {/* Defensive guard for malformed Yahoo IV (null/NaN). */}
@@ -131,9 +127,6 @@ export default function FlowScanner({ items, sentiment }: Props) {
                 </td>
                 <td className="py-1 px-2 text-right font-mono text-gray-300">
                   ${fmtFixed(item.lastPrice, 2)}
-                </td>
-                <td className="py-1 px-2 text-center">
-                  <SentimentBadge label={item.sentiment} />
                 </td>
               </tr>
             ))}

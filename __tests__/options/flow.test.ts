@@ -68,6 +68,19 @@ describe('unusualFlow — the screen (volume ≥ 3× open interest and ≥ 500 c
     expect(JSON.parse(JSON.stringify(result[0])).volumeToOI).toBeNull()
   })
 
+  it('a malformed volume or open interest (NaN, negative) is not screened in', () => {
+    expect(unusualFlow([makeContract(100, NaN, 10, 1, 0.9, 1.1, 'call')], [])).toHaveLength(0)
+    expect(unusualFlow([makeContract(100, 5000, NaN, 1, 0.9, 1.1, 'call')], [])).toHaveLength(0)
+    expect(unusualFlow([makeContract(100, 5000, -1, 1, 0.9, 1.1, 'call')], [])).toHaveLength(0)
+  })
+
+  it('a missing open interest is treated as 0 (unchanged pre-Q-165 behaviour)', () => {
+    const r = unusualFlow([makeContract(100, 5000, undefined, 1, 0.9, 1.1, 'call')], [])
+    expect(r).toHaveLength(1)
+    expect(r[0].oiZero).toBe(true)
+    expect(r[0].volumeToOI).toBeNull()
+  })
+
   it('ignores contracts below min volume threshold', () => {
     const calls = [makeContract(100, 200, 0, 1.0, 0.9, 1.1, 'call')]
     expect(unusualFlow(calls, [])).toHaveLength(0)

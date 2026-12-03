@@ -53,7 +53,7 @@ import { ChartErrorBoundary } from '@/components/ChartErrorBoundary'
 import { PanelSpinner } from '@/components/PanelSpinner'
 import type { EnrichedChain } from '@/lib/options/chain'
 import type { GexResult } from '@/lib/options/gex'
-import type { UnusualFlowItem, FlowSentimentLabel } from '@/lib/options/flow'
+import type { UnusualFlowItem } from '@/lib/options/flow'
 import { formatCompactNumber, formatCurrency, formatFreshness } from '@/lib/format'
 
 type VisKey = ChartEmaKey | 'vwap' | 'bollingerBands' | 'fibonacci' | 'volSma'
@@ -100,7 +100,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
   const [optionsChain, setOptionsChain] = useState<EnrichedChain | null>(null)
   const [optionsGex, setOptionsGex] = useState<GexResult | null>(null)
   const [optionsFlow, setOptionsFlow] = useState<UnusualFlowItem[]>([])
-  const [optionsSentiment, setOptionsSentiment] = useState<{ flowLabel: FlowSentimentLabel; maxPain: number | null; putCallVolumeRatio: number | null; putCallOiRatio: number | null } | null>(null)
+  const [optionsSentiment, setOptionsSentiment] = useState<{ maxPain: number | null; putCallVolumeRatio: number | null; putCallOiRatio: number | null } | null>(null)
   const [optionsLoading, setOptionsLoading] = useState(false)
   /** Q-140 red-team B2: an outage is not "no options data". */
   const [optionsError, setOptionsError] = useState<string | null>(null)
@@ -649,10 +649,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                       <ChartErrorBoundary label="Unusual Flow Scanner" fallbackHeight={280}>
                         <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
                           <h3 className="text-sm font-semibold text-white mb-4">Unusual Flow Scanner</h3>
-                          <FlowScanner
-                            items={optionsFlow}
-                            sentiment={optionsSentiment?.flowLabel ?? 'NEUTRAL'}
-                          />
+                          <FlowScanner items={optionsFlow} />
                         </div>
                       </ChartErrorBoundary>
                     </>

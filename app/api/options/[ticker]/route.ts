@@ -3,7 +3,7 @@ import YahooFinance from 'yahoo-finance2'
 import { fetchOptionsChain } from '@/lib/options/chain'
 import { putCallRatio, maxPain } from '@/lib/options/sentiment'
 import { computeGex } from '@/lib/options/gex'
-import { unusualFlow, flowSentiment } from '@/lib/options/flow'
+import { unusualFlow } from '@/lib/options/flow'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 import { getRiskFreeRateSync } from '@/lib/quant/riskFreeRate'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
@@ -68,8 +68,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
       dividendYield,
       riskFreeRate: getRiskFreeRateSync,
     })
+    // Q-165 (DV-1): no flow direction label. The aggregate `flowLabel`
+    // (BULLISH / BEARISH / NEUTRAL) is removed from the payload: the vendor
+    // data carries no trade side and is delayed by at least 15 minutes.
     const flow = unusualFlow(chain.calls, chain.puts)
-    const sentiment = flowSentiment(flow)
 
     return NextResponse.json(
       {
@@ -83,7 +85,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
           putCallVolumeRatio: pcRatio.volumeRatio,
           putCallOiRatio: pcRatio.oiRatio,
           maxPain: mp,
-          flowLabel: sentiment,
         },
         gex,
         unusualFlow: flow,

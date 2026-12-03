@@ -1,14 +1,31 @@
 /**
- * Unusual options flow detection and sentiment scoring.
+ * Unusual options volume screen.
  *
- * "Unusual" = volume significantly exceeds open interest, suggesting a new,
- * aggressive directional position rather than routine hedging.
+ * A contract is listed when today's volume is at least 3× its open interest
+ * and at least 500 contracts. That is a statement about the size of today's
+ * volume relative to open interest — nothing more.
+ *
+ * Q-165 (DV-1): this module used to label every listed contract BULLISH /
+ * BEARISH / NEUTRAL from whether `lastPrice ≥ 0.98 × ask` ("near ask" =
+ * bought, anything else = sold), and to aggregate the labels into an overall
+ * flow sentiment. That is removed, not repaired:
+ *   - the vendor's options data is delayed by at least 15 minutes and carries
+ *     no trade side and no opening/closing flag;
+ *   - the whole day's cumulative volume was classified from ONE last price
+ *     against a quote taken at a different time;
+ *   - the rule's comment said "98% of the spread" while the code used 98% of
+ *     the ask PRICE, so where the threshold fell inside the spread depended on
+ *     the price level, and every print below it — including mid-market fills —
+ *     was called a sale.
+ * Any future trade-side column needs a three-state quote rule with an
+ * UNCLASSIFIED bucket, applied only to prints whose timestamp falls inside the
+ * quote's window, and never extrapolated to the day's volume (diagnosis DV-1;
+ * wording owner-gated by Q-083).
  */
 
 import type { CallOrPut } from './chain'
 
 export type FlowSide = 'CALL' | 'PUT'
-export type FlowSentimentLabel = 'BULLISH' | 'BEARISH' | 'NEUTRAL'
 
 export interface UnusualFlowItem {
   contractSymbol: string
@@ -17,75 +34,40 @@ export interface UnusualFlowItem {
   expiration: Date
   volume: number
   openInterest: number
-  /** Ratio of volume to OI. Infinity when OI is 0. */
-  volumeToOI: number
+  /**
+   * volume / openInterest. Null when open interest is 0 — the ratio is
+   * undefined, and `oiZero` says so. (Pre-Q-165 this was the sentinel 9_999,
+   * which rendered as "9999.0x".)
+   */
+  volumeToOI: number | null
+  /** True when open interest is 0, so today's volume is all the contract has. */
+  oiZero: boolean
   impliedVolatility: number
   lastPrice: number
   bid: number | null
   ask: number | null
-  /** True when last trade was near the ask (aggressive buyer). */
-  nearAsk: boolean
-  /** BULLISH = aggressive call buy or put sell; BEARISH = aggressive put buy or call sell */
-  sentiment: FlowSentimentLabel
 }
 
-/** Volume must exceed OI by this multiplier to qualify as unusual. */
-const UNUSUAL_VOLUME_MULTIPLIER = 3
+/**
+ * Volume must be at least this multiple of open interest to be listed.
+ * A screen threshold chosen by convention; it has not been validated as
+ * separating any kind of trading activity from any other.
+ */
+export const UNUSUAL_VOLUME_MULTIPLIER = 3
+/**
+ * Minimum volume, in contracts, to be listed — so that small contracts with
+ * near-zero open interest do not fill the screen on a handful of trades.
+ * Like the multiplier, a convention, not a validated threshold.
+ */
+export const MIN_UNUSUAL_VOLUME = 500
 
 /**
- * Phase 14 wave 41 (F6) — JSON-safe sentinel for "vol >> OI" cases.
+ * Returns contracts whose volume is at least UNUSUAL_VOLUME_MULTIPLIER × open
+ * interest (or whose open interest is 0) and at least MIN_UNUSUAL_VOLUME
+ * contracts, sorted by volume descending.
  *
- * When openInterest == 0 but volume meets the unusual threshold (line 88),
- * the raw ratio is Infinity. JSON.stringify(Infinity) === "null", which then
- * appears as `null` in the API response and crashes any downstream arithmetic
- * (e.g. UI .toFixed). 9_999 is large enough to dominate any percentile sort
- * AND serialises cleanly. UI components can test against this sentinel to
- * render an "∞" badge instead of a numeric value.
- */
-export const MAX_VOL_OI_RATIO = 9_999
-/**
- * Minimum absolute volume to avoid noise on near-zero-OI contracts.
- *
- * Phase 14 (Q3-M-3): The vol/OI > 3 gate alone produces false positives
- * on legitimate multi-leg structures. A 200-contract vertical spread or
- * iron condor opening fresh appears as "unusual" call/put activity on
- * each leg even though no directional opinion is implied — both legs
- * inflate volume relative to (often small) prior OI on those strikes.
- * Natenberg (2015, "Option Volatility and Pricing," ch. 23) cautions
- * that single-leg volume signals on contracts with low absolute volume
- * lack the statistical power to distinguish flow from noise; he
- * recommends ignoring volume signals below a meaningful absolute floor.
- *
- * We use 500 (above the requested floor of 100) because most spread
- * trades clear in lots of 100-200, and 500 reliably filters retail
- * single-legged "lottery ticket" buys from institutional flow.
- */
-const MIN_UNUSUAL_VOLUME = 500
-
-/**
- * Fraction of the bid–ask range at which a trade is classified as "near ask"
- * (aggressor-side buy). The conventional Lee-Ready / EMO trade-classification
- * threshold is the quote midpoint (50%); we tighten to 98% of the spread
- * because retail brokers commonly route to internalizers that fill at
- * mid-or-better, so a fill at "near the ask" is a much stronger signal of
- * aggressive lifting than a fill above mid.
- *
- * Phase 14 (Q3-H-1): hoisted out of the inline expression so the threshold
- * is explicit and tunable. Adjusting this materially shifts the BULLISH /
- * BEARISH split for unusual flow — coordinate with the back-test in
- * `__tests__/options/flow.test.ts` before changing.
- *
- * References:
- *   • Lee & Ready (1991, J. Finance) — original tick / midpoint rule.
- *   • Ellis, Michaely, O'Hara (2000, J. Fin. Quant. Anal.) — EMO rule that
- *     prefers quote-based classification when the trade is at or near a
- *     standing quote.
- */
-const NEAR_ASK_FRACTION = 0.98
-
-/**
- * Returns contracts where volume is unusually high relative to open interest.
- * Sorted by volume descending.
+ * A missing `openInterest` is treated as 0, as before Q-165 (whether the
+ * vendor omits the field only when it is zero has not been verified).
  */
 export function unusualFlow(calls: CallOrPut[], puts: CallOrPut[]): UnusualFlowItem[] {
   const items: UnusualFlowItem[] = []
@@ -94,61 +76,13 @@ export function unusualFlow(calls: CallOrPut[], puts: CallOrPut[]): UnusualFlowI
     for (const c of contracts) {
       const vol = c.volume ?? 0
       const oi  = c.openInterest ?? 0
-      if (vol < MIN_UNUSUAL_VOLUME) continue
-      const ratio = oi > 0 ? vol / oi : Infinity
-      if (oi > 0 && ratio < UNUSUAL_VOLUME_MULTIPLIER) continue
-
-      const bid = c.bid ?? null
-      const ask = c.ask ?? null
-      // "Near ask" = last price ≥ NEAR_ASK_FRACTION · ask. Prior bugs in this
-      // gate:
-      //   (a) the `mid != null` fallback was dead code — `mid = (bid+ask)/2`
-      //       requires BOTH bid and ask, so when ask is null mid is also
-      //       null and the branch never fired.
-      //   (b) ask === 0 (illiquid contract with zero quoted spread) made
-      //       `lastPrice >= 0 * 0.98 = 0` always true, marking every
-      //       illiquid trade as a near-ask buy → false BULLISH/BEARISH
-      //       sentiment. Now we require ask > 0 explicitly.
-      //   (c) Phase 14 (Q3-H-1): a closed / crossed book (bid >= ask) cannot
-      //       be classified — the trade-classification literature explicitly
-      //       skips trades when no valid two-sided quote exists (Lee-Ready
-      //       1991 §III, Ellis-Michaely-O'Hara 2000 §IV.B). We now also
-      //       refuse classification when (ask - bid) <= 0, defaulting to
-      //       NEUTRAL via `nearAsk = false`. This matters most around the
-      //       open/close where bids briefly cross asks during the matching
-      //       process and stale prints would otherwise be mis-tagged.
-      const spreadValid = bid != null && ask != null && ask - bid > 0
-
-      // Phase 14 wave 41 (F4): three-state classification, NOT binary.
-      //
-      // Prior code forced `nearAsk = false` when the spread couldn't be
-      // classified (single-sided quote, halted symbol, after-hours).
-      // Falling through to the binary sentiment branch then flipped the
-      // sign — call → BEARISH and put → BULLISH — i.e. the OPPOSITE of
-      // a truly ambiguous classification. The function had no NEUTRAL
-      // output, so every unclassifiable item became a confident wrong
-      // signal.
-      //
-      // Now: tri-state. When the quote is missing/crossed/zero-spread,
-      // sentiment is NEUTRAL and downstream `flowSentiment` ignores it.
-      // Reference: Lee-Ready (1991) §III, Ellis-Michaely-O'Hara (2000) §IV.B
-      // — when no valid two-sided quote exists, trade-direction is undefined.
-      let sentiment: FlowSentimentLabel
-      let nearAsk: boolean
-      if (!spreadValid || ask == null || ask <= 0) {
-        nearAsk = false
-        sentiment = 'NEUTRAL'
-      } else {
-        nearAsk = c.lastPrice >= ask * NEAR_ASK_FRACTION
-        // Near-ask call buy = BULLISH; near-ask put buy = BEARISH.
-        // Far from ask (near bid) suggests closing / selling: call sell
-        // = BEARISH, put sell = BULLISH.
-        if (side === 'CALL') {
-          sentiment = nearAsk ? 'BULLISH' : 'BEARISH'
-        } else {
-          sentiment = nearAsk ? 'BEARISH' : 'BULLISH'
-        }
-      }
+      // A malformed (NaN / negative) volume or open interest cannot be
+      // screened; `NaN < 500` is false, so without this it slipped through.
+      if (!Number.isFinite(vol) || vol < MIN_UNUSUAL_VOLUME) continue
+      if (!Number.isFinite(oi) || oi < 0) continue
+      const oiZero = oi === 0
+      const ratio = oiZero ? null : vol / oi
+      if (ratio != null && ratio < UNUSUAL_VOLUME_MULTIPLIER) continue
 
       items.push({
         contractSymbol: c.contractSymbol,
@@ -157,17 +91,12 @@ export function unusualFlow(calls: CallOrPut[], puts: CallOrPut[]): UnusualFlowI
         expiration: c.expiration instanceof Date ? c.expiration : new Date(c.expiration),
         volume: vol,
         openInterest: oi,
-        // Phase 14 wave 41 (F6): cap Infinity at a documented sentinel.
-        // JSON serialises Infinity as null, which breaks any downstream
-        // arithmetic. MAX_VOL_OI_RATIO is a sentinel "extreme" value that
-        // serialises cleanly and is easy to test against in the UI.
-        volumeToOI: ratio === Infinity ? MAX_VOL_OI_RATIO : ratio,
+        volumeToOI: ratio,
+        oiZero,
         impliedVolatility: c.impliedVolatility,
         lastPrice: c.lastPrice,
-        bid,
-        ask,
-        nearAsk,
-        sentiment,
+        bid: c.bid ?? null,
+        ask: c.ask ?? null,
       })
     }
   }
@@ -176,28 +105,4 @@ export function unusualFlow(calls: CallOrPut[], puts: CallOrPut[]): UnusualFlowI
   process(puts,  'PUT')
 
   return items.sort((a, b) => b.volume - a.volume)
-}
-
-/**
- * Aggregates individual flow items into an overall sentiment signal.
- * Uses volume-weighted majority vote.
- */
-export function flowSentiment(items: UnusualFlowItem[]): FlowSentimentLabel {
-  if (items.length === 0) return 'NEUTRAL'
-
-  let bullishVol = 0
-  let bearishVol = 0
-
-  for (const item of items) {
-    if (item.sentiment === 'BULLISH') bullishVol += item.volume
-    else if (item.sentiment === 'BEARISH') bearishVol += item.volume
-  }
-
-  const total = bullishVol + bearishVol
-  if (total === 0) return 'NEUTRAL'
-
-  const bullishPct = bullishVol / total
-  if (bullishPct > 0.6) return 'BULLISH'
-  if (bullishPct < 0.4) return 'BEARISH'
-  return 'NEUTRAL'
 }
