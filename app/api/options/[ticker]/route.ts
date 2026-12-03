@@ -82,8 +82,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
         calls: chain.calls,
         puts: chain.puts,
         sentiment: {
+          // Q-165 (DV-4): null with a reason on a zero denominator (was 99).
           putCallVolumeRatio: pcRatio.volumeRatio,
+          putCallVolumeRatioReason: pcRatio.volumeRatioReason,
           putCallOiRatio: pcRatio.oiRatio,
+          putCallOiRatioReason: pcRatio.oiRatioReason,
           maxPain: mp,
         },
         gex,

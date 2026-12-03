@@ -622,10 +622,11 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                                 <div>
                                   <span className="text-gray-500">P/C Vol Ratio: </span>
                                   <span className="text-gray-300 font-mono">
-                                    {/* Phase 14 wave 41 (UX-F2): explicit Number.isFinite guard.
-                                        The prior `?.toFixed(2) ?? '—'` did NOT catch NaN or
-                                        Infinity (PCR_MAX = 99 from the sentiment.ts F1 fix,
-                                        plus pre-fix Infinity slip-through). */}
+                                    {/* Phase 14 wave 41 (UX-F2): explicit Number.isFinite guard
+                                        for NaN / Infinity. Q-165 correction: this guard never
+                                        caught the old PCR_MAX = 99 sentinel (99 is finite, so the
+                                        page printed "99.00"); putCallRatio now returns null on a
+                                        zero call denominator, which this guard renders as "—". */}
                                     {Number.isFinite(optionsSentiment.putCallVolumeRatio)
                                       ? (optionsSentiment.putCallVolumeRatio as number).toFixed(2)
                                       : '—'}
