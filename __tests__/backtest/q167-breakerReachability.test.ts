@@ -93,7 +93,9 @@ describe('the disclosed copy says so', () => {
 
   it('the summary carries the qualifier too', () => {
     expect(summary).toContain('25% per instrument')
-    expect(summary).toContain('cannot trigger from entry on one position')
+    // 'alone': after earlier losses since the peak, one position falling from
+    // entry CAN trip it, so the summary may not state the bound unconditionally.
+    expect(summary).toContain('one position alone cannot trigger it from entry')
   })
 
   it('the wording is derived: a fraction at or above the cap does not get the qualifier', () => {
