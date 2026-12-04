@@ -152,7 +152,7 @@ describe('unusualFlow — no direction is inferred from the quote', () => {
       expect(r).toHaveLength(1)
       expect(r[0]).not.toHaveProperty('sentiment')
       expect(r[0]).not.toHaveProperty('nearAsk')
-      expect(JSON.stringify(r)).not.toMatch(/BULLISH|BEARISH|NEUTRAL/)
+      expect(JSON.stringify(r)).not.toMatch(/bullish|bearish|neutral/i)
     })
   }
 
@@ -162,7 +162,7 @@ describe('unusualFlow — no direction is inferred from the quote', () => {
       [makeContract(190, 1000, 100, 1.05, 1.0, 1.1, 'put')],
     )
     expect(r).toHaveLength(3)
-    expect(JSON.stringify(r)).not.toMatch(/BULLISH|BEARISH/)
+    expect(JSON.stringify(r)).not.toMatch(/bullish|bearish/i)
   })
 
   it('the module no longer exports an aggregate direction or the 9_999 sentinel', () => {

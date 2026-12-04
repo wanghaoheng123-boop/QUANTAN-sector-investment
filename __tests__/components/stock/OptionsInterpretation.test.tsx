@@ -111,7 +111,7 @@ describe('/api/options — the payload (real route, real chain enrichment)', () 
 
   it('carries no flow direction label, per row or aggregate', async () => {
     const p = await routePayload()
-    expect(JSON.stringify(p)).not.toMatch(/BULLISH|BEARISH/)
+    expect(JSON.stringify(p)).not.toMatch(/bullish|bearish/i)
     expect((p.sentiment as Record<string, unknown>).flowLabel).toBeUndefined()
     const flow = p.unusualFlow as Record<string, unknown>[]
     expect(flow).toHaveLength(1)
@@ -151,9 +151,16 @@ describe('/stock/[ticker] Options tab — what the page renders', () => {
     await waitFor(() => expect(document.body.textContent).toContain('P/C Vol Ratio:'))
     await waitFor(() => expect(screen.getByText('Unusual Flow Scanner')).toBeInTheDocument())
     await waitFor(() => expect(document.body.textContent).toContain('TESTP95'))
-    const body = document.body.textContent ?? ''
+    // Red-team R2: scoped to the options panel, case-insensitive. The Dark
+    // Pool panel's synthetic "Bullish Prints" (Q-089) is another tab's
+    // content and out of scope; an upper-case-only page-wide pattern let a
+    // per-row 'Bullish' / 'Bearish' in FlowScanner through.
+    const panel = document.getElementById('panel-options')
+    expect(panel).not.toBeNull()
+    const body = panel!.textContent ?? ''
+    expect(body).toContain('TESTP95')
     expect(body).toMatch(/P\/C Vol Ratio:\s*—/)
     expect(body).not.toContain('99.00')
-    expect(body).not.toMatch(/BULLISH|BEARISH/)
+    expect(body).not.toMatch(/bullish|bearish/i)
   })
 })

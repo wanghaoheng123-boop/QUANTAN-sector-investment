@@ -31,7 +31,9 @@ const text = () => html().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
 describe('FlowScanner — no BULLISH / BEARISH anywhere', () => {
   it('the mid-filled call-heavy fixture renders no direction label', () => {
-    expect(html()).not.toMatch(/BULLISH|BEARISH/)
+    // Red-team R2: case-insensitive — a per-row 'Bullish' / 'Bearish' passed
+    // the upper-case-only pattern with every test green.
+    expect(html()).not.toMatch(/bullish|bearish/i)
     expect(text()).not.toMatch(/sentiment/i)
   })
 
