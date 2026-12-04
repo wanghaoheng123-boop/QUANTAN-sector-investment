@@ -135,6 +135,26 @@ export interface StalenessAssessment {
   maxSessionsBehind: number
 }
 
+/**
+ * The dated window the portfolio figures cover, and what set its end
+ * (Q-167 R9). A lagging member that is not excluded — staleness not assessed,
+ * or within tolerance, or the reference itself — truncates the window to its
+ * own last date rather than being filled forward; this says so.
+ */
+export interface PortfolioWindow {
+  /** First and last date of the dated common window (strategy equity). */
+  startDate: string
+  endDate: string
+  /** First date of the buy-and-hold comparator: the first common date that is no member's seed (R7). */
+  bnhStartDate: string
+  /** Latest last-bar date among the included members. */
+  newestLastBarDate: string
+  /** Sessions from endDate to newestLastBarDate, on the same session calendar as staleness. */
+  endSessionsBehindNewest: number
+  /** Included members whose last mark is the window end — the ones that set it. */
+  endSetBy: string[]
+}
+
 /** `ClusteredWinRateInterval` plus what the clusters and rho are (Q-167 F1). */
 export type PortfolioWinRateInterval = ClusteredWinRateInterval & {
   /** e.g. 'holding-period-block-61': blocks of 61 bars on the trading-day axis. */
@@ -211,6 +231,8 @@ export interface PortfolioSummary {
   staleness: StalenessAssessment
   /** Q-167: null when the dated combine did not run (too few common dates). */
   annualisationBasis: AnnualisationBasis | null
+  /** Q-167 R9: the window the figures cover and what set its end; null when the combine did not run. */
+  portfolioWindow: PortfolioWindow | null
   /** Q-167: null when the combine did not run or a series was unusable. */
   exposure: PortfolioExposure | null
   /**
@@ -266,6 +288,29 @@ const isWeekendDay = (d: string): boolean => {
   const wd = new Date(`${d}T00:00:00Z`).getUTCDay()
   return wd === 0 || wd === 6
 }
+
+/**
+ * Session calendar for counting "sessions behind" (staleness and window end):
+ * the dates of the regular-weekday members (no weekend marks) plus their last
+ * bars, or of all members when none trades weekdays only (Q-167 F5).
+ */
+function sessionCalendarOf(members: readonly BacktestResult[]): {
+  dates: string[]
+  kind: 'regular-weekday-members' | 'all-members'
+} {
+  const weekdayMembers = members.filter(r => !r.equityDates.some(isWeekendDay))
+  const from = weekdayMembers.length > 0 ? weekdayMembers : members
+  const set = new Set<string>()
+  for (const r of from) {
+    for (const d of r.equityDates) set.add(d)
+    if (typeof r.lastBarDate === 'string') set.add(r.lastBarDate)
+  }
+  return { dates: [...set], kind: weekdayMembers.length > 0 ? 'regular-weekday-members' : 'all-members' }
+}
+
+/** Sessions d on the calendar with after < d <= upTo. */
+const sessionsBetween = (calendar: readonly string[], after: string, upTo: string): number =>
+  calendar.filter(d => d > after && d <= upTo).length
 
 const elapsedDaysBetween = (a: string, b: string): number =>
   (Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY_MS
@@ -328,25 +373,17 @@ export function aggregatePortfolio(results: BacktestResult[], options: Aggregate
   } else {
     const lastDesc = dated.map(r => r.lastBarDate as string).sort().reverse()
     const referenceLastDate = lastDesc[Math.floor((lastDesc.length - 1) / 2)]
-    const weekdayMembers = dated.filter(r => !r.equityDates.some(isWeekendDay))
-    const calendarMembers = weekdayMembers.length > 0 ? weekdayMembers : dated
+    const calendar = sessionCalendarOf(dated)
     staleness = {
       assessed: true,
       notAssessedReason: null,
       referenceLastDate,
-      sessionCalendar: weekdayMembers.length > 0 ? 'regular-weekday-members' : 'all-members',
+      sessionCalendar: calendar.kind,
       maxSessionsBehind: STALE_MEMBER_MAX_SESSIONS,
     }
-    const calendarSet = new Set<string>()
-    for (const r of calendarMembers) {
-      for (const d of r.equityDates) calendarSet.add(d)
-      calendarSet.add(r.lastBarDate as string)
-    }
-    const calendar = [...calendarSet]
     for (const r of dated) {
       const last = r.lastBarDate as string
-      const ref = referenceLastDate
-      const behind = calendar.filter(d => d > last && d <= ref).length
+      const behind = sessionsBetween(calendar.dates, last, referenceLastDate)
       if (behind > STALE_MEMBER_MAX_SESSIONS) {
         excludedMembers.push({ ticker: r.ticker, reason: 'stale', lastBarDate: last, sessionsBehind: behind })
       } else {
@@ -410,6 +447,7 @@ export function aggregatePortfolio(results: BacktestResult[], options: Aggregate
   let portfolioMaxDdFromCurve = 0
   let portfolioMaxDdComputed = false
   let annualisationBasis: AnnualisationBasis | null = null
+  let portfolioWindow: PortfolioWindow | null = null
   let exposure: PortfolioExposure | null = null
   let rho: number | null = null
   const K = commonDates.length
@@ -559,14 +597,27 @@ export function aggregatePortfolio(results: BacktestResult[], options: Aggregate
   // equity combine). Falls back to the per-instrument `bnhReturn` average
   // when aligned curves are unavailable (synthetic fixtures) or the combine
   // didn't run.
+  //
+  // Q-167 R7: the comparator starts at the first common date that is NO
+  // member's seed date — the first signal-bar close. The seed mark is initial
+  // capital before any session the strategy could act on (core.ts Q110-Q1: B&H
+  // starts at the first signal bar); since F7 priced bnhCurve[0] at its own
+  // date, starting there added the seed→first-bar move (+1.88% on average at
+  // fd803af) to the comparator only. When members share a window, bnhAvg is
+  // now the mean of their per-instrument `bnhReturn` (tested).
+  const seedDates = new Set(included.map(r => r.equityDates[0]))
+  let bnhStartK = -1
+  for (let k = 0; k < K; k++) {
+    if (!seedDates.has(commonDates[k])) { bnhStartK = k; break }
+  }
   let bnhAvgAligned: number | null = null
-  if (K > MIN_COMBINE_LEN && included.length > 0 &&
+  if (K > MIN_COMBINE_LEN && included.length > 0 && bnhStartK >= 0 && bnhStartK < K - 1 &&
       included.every(r => r.bnhCurve != null && r.bnhCurve.length === r.equityCurve.length)) {
     let sum = 0
     let ok = true
     for (let m = 0; m < included.length; m++) {
       const curve = included[m].bnhCurve as number[]
-      const start = curve[idx(m, 0)]
+      const start = curve[idx(m, bnhStartK)]
       const end = curve[idx(m, K - 1)]
       if (!(start > 0) || !Number.isFinite(end)) { ok = false; break }
       sum += (end - start) / start
@@ -578,6 +629,21 @@ export function aggregatePortfolio(results: BacktestResult[], options: Aggregate
     : bnhAvgAligned ?? (included.reduce((s, r) => s + r.bnhReturn, 0) / included.length)
   const totalReturn = combined ? truePortfolioReturn : null
   const alpha = totalReturn != null && bnhAvg != null ? totalReturn - bnhAvg : null
+
+  // Q-167 R9: which window the figures cover, and whether a lagging member
+  // cut it short of the newest data — rendered on the strip.
+  if (combined && annualisationBasis != null && bnhStartK >= 0) {
+    const endDate = commonDates[K - 1]
+    const newestLastBarDate = included.map(r => r.lastBarDate as string).sort()[included.length - 1]
+    portfolioWindow = {
+      startDate: commonDates[0],
+      endDate,
+      bnhStartDate: commonDates[bnhStartK],
+      newestLastBarDate,
+      endSessionsBehindNewest: sessionsBetween(sessionCalendarOf(included).dates, endDate, newestLastBarDate),
+      endSetBy: included.filter(r => r.equityDates[r.equityDates.length - 1] === endDate).map(r => r.ticker),
+    }
+  }
 
   // ── Q-167 U3: the null the win rate is compared with, on the same members ──
   let baseRateWinRate: number | null = null
@@ -632,6 +698,7 @@ export function aggregatePortfolio(results: BacktestResult[], options: Aggregate
     excludedMembers,
     staleness,
     annualisationBasis,
+    portfolioWindow,
     exposure: combined ? exposure : null,
     baseRateWinRate,
     baseRateSample,

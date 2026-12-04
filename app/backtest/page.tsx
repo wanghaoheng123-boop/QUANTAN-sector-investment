@@ -6,7 +6,7 @@ import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
 import { apiUrl } from '@/lib/apiBase'
 import InstrumentTable from '@/components/backtest/InstrumentTable'
 import { PortfolioTradeLog } from '@/components/backtest/PortfolioTradeLog'
-import type { BacktestResult, ExcludedMember } from '@/lib/backtest/engine'
+import type { BacktestResult, ExcludedMember, PortfolioWindow, StalenessAssessment } from '@/lib/backtest/engine'
 import { formatFreshness } from '@/lib/format'
 import { SECTOR_COLORS_BY_NAME } from '@/lib/sectorColors'
 // Q-054-NEW (Phase 16 S2): god-component decomposition. Previously
@@ -56,6 +56,9 @@ interface BacktestData {
     excludedMembers?: ExcludedMember[]
     // Q-167 F2: optional for cached responses from before the field existed.
     portfolioUnavailableReason?: string | null
+    // Q-167 R9: rendered by KeyMetricsStrip; optional for older cached responses.
+    portfolioWindow?: PortfolioWindow | null
+    staleness?: StalenessAssessment
   }
   /**
    * I2 (Q110-P2, 2026-09-05) — /api/backtest holds a ONE-HOUR module-level

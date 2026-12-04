@@ -18,6 +18,7 @@ import {
   type EngineBaseRateCounts,
   type ExcludedMember,
   type PortfolioExposure,
+  type PortfolioWindow,
   type PortfolioWinRateInterval,
   type StalenessAssessment,
 } from '@/lib/backtest/engine'
@@ -125,6 +126,8 @@ async function runBacktest(filterTickers?: string[]): Promise<{
     staleness: StalenessAssessment
     /** Q-167: elapsed-calendar-time annualisation of the portfolio figures; null if the combine did not run. */
     annualisationBasis: AnnualisationBasis | null
+    /** Q-167 R9: dated window of the figures, B&H start, and which member(s) set the window end. */
+    portfolioWindow: PortfolioWindow | null
     /** Q-167: share of capital actually in positions, on the dated combine; null if unavailable. */
     exposure: PortfolioExposure | null
     /** Q-167: unconditional same-mechanics win rate on the included members — the null for winRate. */
@@ -210,6 +213,7 @@ async function runBacktest(filterTickers?: string[]): Promise<{
       excludedMembers: portfolio.excludedMembers,
       staleness: portfolio.staleness,
       annualisationBasis: portfolio.annualisationBasis,
+      portfolioWindow: portfolio.portfolioWindow,
       exposure: portfolio.exposure,
       baseRateWinRate: portfolio.baseRateWinRate,
       baseRateSample: portfolio.baseRateSample,

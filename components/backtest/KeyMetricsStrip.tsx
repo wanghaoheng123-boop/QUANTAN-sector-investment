@@ -10,6 +10,7 @@
 
 import { BacktestMetricCard } from './BacktestMetricCard'
 import { formatPercent } from '@/lib/format'
+import type { PortfolioWindow, StalenessAssessment } from '@/lib/backtest/engine'
 
 interface PortfolioSummary {
   /** Instruments inside the aggregate (Q-136: untradeable ones are not). */
@@ -25,6 +26,9 @@ interface PortfolioSummary {
   totalTrades: number
   /** Q-167 F2: why the figures are null; optional for cached responses that predate it. */
   portfolioUnavailableReason?: string | null
+  /** Q-167 R9: optional for cached responses that predate them. */
+  portfolioWindow?: PortfolioWindow | null
+  staleness?: StalenessAssessment
 }
 
 interface KeyMetricsStripProps {
@@ -81,7 +85,16 @@ export function KeyMetricsStrip({ portfolio, instrumentCount }: KeyMetricsStripP
       ? avgAnnReturn / (maxPortfolioDd || 1)
       : null
 
+  // Q-167 R9 (I2): the window these figures cover was payload-only. A lagging
+  // member that is not excluded (staleness not assessed with < 3 members, or
+  // a stale pair setting the reference) silently ended the window early — on
+  // the committed fixtures `?tickers=CAT,AAPL` ended it on 2026-10-09.
+  const w = portfolio.portfolioWindow
+  const st = portfolio.staleness
+  const endIsBehind = w != null && st != null && w.endSessionsBehindNewest > st.maxSessionsBehind
+
   return (
+    <div className="space-y-2">
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
       <BacktestMetricCard
         label="Portfolio Return"
@@ -136,6 +149,24 @@ export function KeyMetricsStrip({ portfolio, instrumentCount }: KeyMetricsStripP
           : `In the portfolio figures, of ${instrumentCount} backtested`}
         color="text-slate-300"
       />
+    </div>
+    {w != null && (
+      <p data-testid="portfolio-window" className="text-[11px] text-slate-400">
+        Portfolio window: {w.startDate} → {w.endDate} (buy-and-hold from the first tradable close, {w.bnhStartDate}).
+      </p>
+    )}
+    {w != null && endIsBehind && (
+      <p role="status" data-testid="window-end-behind" className="text-[11px] text-amber-300">
+        The window ends {w.endDate}, {w.endSessionsBehindNewest} sessions before the newest data
+        ({w.newestLastBarDate}), because {w.endSetBy.join(', ')} {w.endSetBy.length === 1 ? 'has' : 'have'} no
+        data after it. The figures above cover only that window.
+      </p>
+    )}
+    {st != null && !st.assessed && (
+      <p role="status" data-testid="staleness-not-assessed" className="text-[11px] text-amber-300">
+        Stale-data check not run: {st.notAssessedReason ?? 'reason not given'}.
+      </p>
+    )}
     </div>
   )
 }
