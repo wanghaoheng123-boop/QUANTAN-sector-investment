@@ -318,7 +318,7 @@ export default function BacktestPage() {
             <span className="font-medium text-amber-300">Excluded from portfolio summary:</span>{' '}
             {portfolio.excludedTickers.join(', ')} — insufficient price history
             (&lt;&nbsp;252&nbsp;sessions) to backtest. These instruments are omitted from
-            the portfolio return, Sharpe, and drawdown figures above; their raw candle
+            the portfolio return and drawdown figures above; their raw candle
             counts still appear in the Instruments tab.
           </div>
         )}
@@ -335,7 +335,7 @@ export default function BacktestPage() {
             <span className="font-medium text-amber-300">Not in the portfolio figures:</span>{' '}
             {portfolio.untradeableTickers.join(', ')} — never opened a position, because one unit costs more
             than a position&apos;s allocation and positions are whole units. Their rows in the Instruments tab
-            are marked; the portfolio return, Sharpe and drawdown above exclude them.
+            are marked; the portfolio return and drawdown above exclude them.
           </div>
         )}
 
