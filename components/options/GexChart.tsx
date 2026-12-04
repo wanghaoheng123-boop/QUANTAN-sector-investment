@@ -19,12 +19,14 @@ function fmtGex(v: number): string {
 
 /**
  * Q-165 (DV-3): the panel states the scope and the positioning assumption every
- * bar depends on. Open interest does not say who holds which side; the sign of
+ * bar depends on. Worded as the gex glossary entry words it ("net sellers …
+ * net buyers"): "net sell calls and buy puts" reads as an instruction to the
+ * shared wording decider (R3). Open interest does not say who holds which side; the sign of
  * every number here follows from this assumption, not from the data.
  */
 const SCOPE_NOTE = 'front expiry only'
 const ASSUMPTION_NOTE =
-  "assumes customers net sell calls and buy puts, so dealers are long calls and short puts; open interest as of the vendor's last update"
+  "assumes customers are net sellers of calls and net buyers of puts, so dealers are long calls and short puts; open interest as of the vendor's last update"
 
 const RANGE_PCT = Math.round(ZERO_GAMMA_RANGE_FRACTION * 100)
 
