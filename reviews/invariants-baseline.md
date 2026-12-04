@@ -349,62 +349,76 @@ Test files:        21
 
 Any change to floors requires written C1+C2 approval and a dated amendment block.
 
-## 1f. Q-167 stage 1 — per-instrument engine aggregate combined by DATE (2026-12-03, appended)
+## 1f. Q-167 stage 1 — per-instrument engine aggregate combined by DATE (2026-12-03, appended; amended 2026-12-05 after red-team)
 
 **No floor changes.** §1b is byte-identical: `npm run benchmark` console output and
 `scripts/benchmark-results.json` (timestamp stripped) diffed empty, before (`fd803af`)
-vs after. This section exists because the §1d/§1e lines "Per-instrument engine (feeds
-/api/backtest) … eq-weight total return" are produced by `aggregatePortfolio`
+vs after (`bffb4f3`, and again after the red-team fixes, which also moved the
+benchmark's block-axis code into `lib/quant/effectiveSampleSize.ts`). This section
+exists because the §1d/§1e lines "Per-instrument engine (feeds /api/backtest) …
+eq-weight total return" are produced by `aggregatePortfolio`
 (`lib/backtest/engine.ts`), whose definition changed:
 
 - members are combined on the DATES of their equity marks (date intersection, no
   forward fill), not by array position from the end — that misaligned the members
   still holding at the end by one session, and shifted a stale member's whole curve;
-- a member whose last bar is more than `STALE_MEMBER_MAX_SESSIONS` (3) sessions behind
-  the upper-median last bar is excluded from every portfolio figure and named in
-  `excludedMembers`;
+- every curve's last mark is the final bar (a flat member's cash is marked there), and
+  `bnhCurve[k]` is priced at the close of the date it carries — so the dated window
+  runs seed date → final bar for strategy and buy-and-hold alike;
+- with at least 3 dated members, a member whose last bar is more than
+  `STALE_MEMBER_MAX_SESSIONS` (3) sessions behind the upper-median last bar — sessions
+  counted on the regular-weekday members' dates — is excluded from every portfolio
+  figure and named in `excludedMembers`; with fewer, staleness is not assessed and
+  `staleness.assessed` says so;
 - annualisation is elapsed calendar days / 365.25; Sharpe/Sortino periodicity is the
   observed return intervals per elapsed year (formula unchanged; Q-143 not applied);
-- `winRate` is `null`, not 0, with no closed trades (per instrument and aggregate).
+- curve-derived figures are `null` with `portfolioUnavailableReason` when the combine
+  cannot run (were 0); `winRate` is `null`, not 0, with no closed trades.
 
 The §1d/§1e figures are historical measurements on older fixtures and are left as
 recorded. Measured on the committed fixtures at `fd803af` (regime-only path,
-`QUANTAN_USE_ENHANCED_SIGNAL=0`, `/api/backtest` portfolio block), before → after:
+`QUANTAN_USE_ENHANCED_SIGNAL=0`, `/api/backtest` portfolio block). The middle column
+is the first version of this package (`bffb4f3`); the red-team round moved it.
 
-| field | before | after |
-|---|---|---|
-| totalInstruments | 55 | 54 (CAT excluded: last bar 2026-10-09, 34 sessions behind 2026-11-27) |
-| totalTrades | 242 | 238 |
-| winRate | 61.570% | 61.345% (146/238) |
-| profitFactor | 2.5355 | 2.5230 |
-| avgTradeReturn | 5.2389% | 5.2003% |
-| avgReturn (portfolio total return) | 3.6148% | 3.5536% |
-| avgAnnReturn | 0.8221% | 0.7817% |
-| bnhAvg | 125.84% | 105.11% |
-| alpha | −122.23pp | −101.55pp |
-| sharpeRatio | −7.174 | −5.452 |
-| sortinoRatio | −7.478 | −6.348 |
-| maxPortfolioDd | 0.6916% | 0.7595% |
-| initialCapital / finalCapital | 5,503,088 / 5,702,013 | 5,400,000 / 5,591,893 |
-| sectorSummary.Industrials | 4.8309% (5 names incl. CAT) | 4.8921% (4 names) |
+| field | before (fd803af) | bffb4f3 | after (red-team fixes) |
+|---|---|---|---|
+| totalInstruments | 55 | 54 | 54 (CAT excluded: last bar 2026-10-09, 34 sessions behind 2026-11-27) |
+| totalTrades | 242 | 238 | 238 |
+| winRate | 61.570% | 61.345% | 61.345% (146/238) |
+| profitFactor | 2.5355 | 2.5230 | 2.5230 |
+| avgTradeReturn | 5.2389% | 5.2003% | 5.2003% |
+| avgReturn (portfolio total return) | 3.6148% | 3.5536% | 3.6561% |
+| avgAnnReturn | 0.8221% | 0.7817% | 0.8029% |
+| bnhAvg | 125.84% | 105.11% | 112.51% |
+| alpha | −122.23pp | −101.55pp | −108.85pp |
+| sharpeRatio | −7.174 | −5.452 | −5.413 |
+| sortinoRatio | −7.478 | −6.348 | −6.315 |
+| maxPortfolioDd | 0.6916% | 0.7595% | 0.7595% |
+| initialCapital / finalCapital | 5,503,088 / 5,702,013 | 5,400,000 / 5,591,893 | 5,400,000 / 5,597,427 |
+| sectorSummary.Industrials | 4.8309% (5 names incl. CAT) | 4.8921% (4 names) | 4.8921% (4 names) |
 
-**Attribution of the flattering-looking moves** (alpha −122.2pp → −101.6pp, Sharpe
-−7.17 → −5.45): neither is a strategy improvement. CAT's curve, 34 marks short, set the
-end-aligned common window, so every member's window started at 2022-07-20; with CAT
-excluded the window starts at the shared seed date 2022-06-01. Measured on the same 54
-members by date: B&H average 121.51% from 2022-07-20 vs 105.11% from 2022-06-01
-(−16.4pp from the start date, which falls before the June 2022 low), and 125.84% →
-121.51% (−4.3pp) from removing CAT and the one-session offset of the 21 open-at-end
-members. The B&H comparator fell; the strategy's own return barely moved
-(3.61% → 3.55%). The Sharpe move is the combine itself (EX-4 measured the same
+**Attribution of the B&H comparator and alpha** (125.84% → 112.51%; alpha −122.2pp →
+−108.9pp): not a strategy improvement — the comparator moved. The end-aligned window
+started at 2022-07-20 for the 33 members flat at the end, 2022-07-21 for the 21 holding
+at the end (the one-session offset), and 2022-06-01 for CAT itself, whose 34-mark-short
+curve set the window length. Chain, each step measured by date on the same 54 members:
+125.84% (end-aligned, with CAT) → 121.51% (dated, from 2022-07-20) → 105.11% (window
+starts at the shared seed date; B&H then priced at 2022-06-02's close) → 108.07% (window
+ends at the final bar 2026-11-27, not 11-25) → 112.51% (the seed B&H mark priced at its
+own date, 2022-06-01: the 06-01 → 06-02 move averaged +1.88%). The strategy's own return
+moved 3.61% → 3.66%. The Sharpe move is the combine itself (EX-4 measured the same
 direction at `a63199e`, −7.48 → −5.60) plus the window change; it is not decomposed
-further here, and the idle-cash hurdle that makes it negative is unchanged (Q-143 is
-stage 2).
+further, and the idle-cash hurdle that makes it negative is unchanged (Q-143 is stage 2).
 
-Per-instrument results are unchanged except `winRate` 0 → null for WELL and BTC
-(zero closed trades). New fields on the same run: engine-horizon base rate 58.50%
-(33,641 / 57,510 complete 61-bar holds), win-rate Wilson 95% iid [55.02%, 67.30%] and
-month-cluster-adjusted [51.71%, 70.16%] at n = 238, n_eff = 103.4 (ρ = 0.238,
-DEFF 2.30); average gross exposure 3.50% (max 8.26%; some position open on 98.1% of
-dated marks; per-instrument time in market 22.8%); window 2022-06-01 → 2026-11-25,
-1,638 days, 4.485 years, 251.1 periods/year. These move with the weekly data refresh.
+Per-instrument results: `winRate` 0 → null for WELL and BTC (zero closed trades); the 34
+curves that end flat gain one final-bar mark, so their `equityCurve` is one longer and the
+32 of them with a Sharpe/Sortino move by one appended zero return (max |Δ| 0.0032 /
+0.0028); every other per-instrument scalar is unchanged. New fields on the same run:
+engine-horizon base rate 58.50% (33,641 / 57,510 complete 61-bar holds); win-rate Wilson
+95% iid [55.02%, 67.30%] and adjusted for clustering in 61-trading-bar blocks
+[48.33%, 72.92%] at n = 238, 19 blocks, m̄ 14.45, ρ = 0.238 (a proxy: mean pairwise
+correlation of daily B&H returns), DEFF 4.20, n_eff = 56.6 (bffb4f3 clustered by calendar
+month: 51 clusters, DEFF 2.30, n_eff 103.4, [51.71%, 70.16%] — too narrow); average gross
+exposure 3.50% (max 8.26%; some position open on 98.0% of dated marks; per-instrument
+time in market 22.8%); window 2022-06-01 → 2026-11-27, 1,640 days, 4.490 years,
+251.0 periods/year. These move with the weekly data refresh.
