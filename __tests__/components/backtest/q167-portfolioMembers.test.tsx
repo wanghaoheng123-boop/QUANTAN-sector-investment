@@ -93,6 +93,46 @@ describe('F6: the Analysis tab names WHY a member is out', () => {
   })
 })
 
+describe('R9: the strip says what window its figures cover, and when that is not the whole data', () => {
+  const base = {
+    totalInstruments: 2, avgReturn: 0.03, avgAnnReturn: 0.008, bnhAvg: 1.08, alpha: -1.04,
+    maxPortfolioDd: 0.0076, winRate: 0.61, totalTrades: 238, portfolioUnavailableReason: null,
+  }
+  const assessed = { assessed: true, notAssessedReason: null, referenceLastDate: '2026-11-27', sessionCalendar: 'regular-weekday-members' as const, maxSessionsBehind: 3 }
+  const window = {
+    startDate: '2022-06-01', bnhStartDate: '2022-06-02', endDate: '2026-11-27',
+    newestLastBarDate: '2026-11-27', endSessionsBehindNewest: 0, endSetBy: ['AAPL', 'MSFT'],
+  }
+
+  it('renders the window start → end', () => {
+    const html = renderToStaticMarkup(<KeyMetricsStrip instrumentCount={2} portfolio={{ ...base, portfolioWindow: window, staleness: assessed }} />)
+    expect(html).toContain('data-testid="portfolio-window"')
+    expect(html).toContain('2022-06-01 → 2026-11-27')
+    expect(html).not.toContain('data-testid="window-end-behind"')
+    expect(html).not.toContain('data-testid="staleness-not-assessed"')
+  })
+
+  it('says when the stale-data check was not run, and why', () => {
+    const html = renderToStaticMarkup(<KeyMetricsStrip instrumentCount={2} portfolio={{
+      ...base, portfolioWindow: window,
+      staleness: { assessed: false, notAssessedReason: 'fewer than 3 dated members (2): a reference last date would be set by one member', referenceLastDate: null, sessionCalendar: null, maxSessionsBehind: 3 },
+    }} />)
+    expect(html).toContain('data-testid="staleness-not-assessed"')
+    expect(html).toContain('fewer than 3 dated members (2)')
+  })
+
+  it('names the member(s) that end the window early', () => {
+    const html = renderToStaticMarkup(<KeyMetricsStrip instrumentCount={2} portfolio={{
+      ...base, staleness: assessed,
+      portfolioWindow: { ...window, endDate: '2026-10-09', endSessionsBehindNewest: 34, endSetBy: ['CAT'] },
+    }} />)
+    expect(html).toContain('data-testid="window-end-behind"')
+    expect(html).toContain('2026-10-09')
+    expect(html).toContain('34 sessions')
+    expect(html).toContain('CAT')
+  })
+})
+
 describe('F2: no portfolio figure renders as +0.00% when the combine could not run', () => {
   it('KeyMetricsStrip shows the reason instead of figures', () => {
     const html = renderToStaticMarkup(

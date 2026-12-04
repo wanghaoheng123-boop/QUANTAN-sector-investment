@@ -404,12 +404,22 @@ describe('F-9 / F-2 regression (2026-07-06)', () => {
     const portfolio = aggregatePortfolio([r1, r2])
     expect(portfolio.excludedMembers).toEqual([])
 
+    // Q-167 R7 MIGRATION: this oracle read B&H from common[0] — r2's SEED date,
+    // a session neither strategy can trade (core.ts Q110-Q1: B&H starts at the
+    // first signal bar). It now starts at the first common date that is no
+    // member's seed: r2's first signal-bar close.
     const common = r2.equityDates.filter((d) => r1.equityDates.includes(d))
+    const seeds = new Set([r1.equityDates[0], r2.equityDates[0]])
+    const startDate = common.find((d) => !seeds.has(d))!
+    expect(startDate).toBe(r2.equityDates[1])
+    expect(portfolio.portfolioWindow?.bnhStartDate).toBe(startDate)
     const windowReturn = (r: typeof r1) => {
       const b = r.bnhCurve as number[]
-      const start = b[r.equityDates.indexOf(common[0])]
+      const start = b[r.equityDates.indexOf(startDate)]
       return (b[r.equityDates.indexOf(common[common.length - 1])] - start) / start
     }
+    // r2 spans the whole window, so its share is exactly its own bnhReturn.
+    expect(windowReturn(r2)).toBeCloseTo(r2.bnhReturn, 12)
     const expected = (windowReturn(r1) + windowReturn(r2)) / 2
     expect(portfolio.bnhAvg).toBeCloseTo(expected, 10)
     expect(portfolio.alpha).toBeCloseTo(portfolio.totalReturn! - expected, 10)

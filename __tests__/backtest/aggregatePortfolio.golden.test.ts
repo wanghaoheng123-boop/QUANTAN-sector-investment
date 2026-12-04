@@ -258,9 +258,11 @@ describe('aggregatePortfolio — stub exclusion and fallbacks', () => {
 
   it('corrupt aligned-B&H window (non-positive start) falls back too', () => {
     const good = mkResult({ ticker: 'G', equityCurve: c1, bnhCurve: Array(40).fill(100), bnhReturn: 0.4 })
-    const bad = mkResult({ ticker: 'Z', equityCurve: c1, bnhCurve: [0, ...Array(39).fill(100)], bnhReturn: 0.2 })
+    // Q-167 R7 MIGRATION: the comparator now starts at the first common date
+    // that is no member's seed (index 1 here), so the corrupt value moved there.
+    const bad = mkResult({ ticker: 'Z', equityCurve: c1, bnhCurve: [100, 0, ...Array(38).fill(100)], bnhReturn: 0.2 })
     const s = aggregatePortfolio([good, bad])
-    // bad's window start is curve[0] = 0 → aligned path aborts → field average
+    // bad's window start is curve[1] = 0 → aligned path aborts → field average
     expect(s.bnhAvg).toBeCloseTo(0.3, 12)
   })
 

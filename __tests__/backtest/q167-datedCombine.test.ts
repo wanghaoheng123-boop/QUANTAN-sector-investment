@@ -317,6 +317,55 @@ describe('U1 combine: an open position at the end no longer shifts its member by
   })
 })
 
+describe('R7: the B&H comparator starts at the first signal bar, not the seed session', () => {
+  it('when members share a window, headline bnhAvg equals the mean per-instrument bnhReturn', () => {
+    const L = W + 150
+    const series = (base: number, g: number, divEvery: number): Row[] => Array.from({ length: L }, (_, i) => {
+      const p = base * (1 + g) ** i
+      return { time: T0 + i * DAY, open: p, high: p, low: p, close: p, volume: 1_000, ...(i % divEvery === 7 ? { dividend: 0.5 } : {}) }
+    })
+    BUY_BARS.add(W + 10)
+    const rs = [
+      backtestInstrument('AAA', 'Test', series(100, 0.001, 30)),
+      backtestInstrument('BBB', 'Test', series(50, -0.0005, 45)),
+      backtestInstrument('CCC', 'Test', series(20, 0.002, 60)),
+    ]
+    const s = aggregatePortfolio(rs)
+    const mean = rs.reduce((acc, r) => acc + r.bnhReturn, 0) / rs.length
+    expect(s.bnhAvg).toBeCloseTo(mean, 12)
+    expect(s.alpha).toBeCloseTo(s.totalReturn! - mean, 12)
+    expect(s.portfolioWindow).toMatchObject({ startDate: dateOf(W - 1), bnhStartDate: dateOf(W), endDate: dateOf(L - 1) })
+  })
+})
+
+describe('R9: the window end, and who set it, are reported', () => {
+  const aDates = weekdays(100, END)
+  const a = dated({ ticker: 'AAA', equityCurve: aDates.map(() => 100_000), equityDates: aDates })
+
+  it('2 members, one 34 sessions behind: not assessed, and the window end names the member that set it', () => {
+    const bDates = aDates.slice(0, 66)
+    const s = aggregatePortfolio([a, dated({ ticker: 'BBB', equityCurve: bDates.map(() => 100_000), equityDates: bDates })])
+    expect(s.staleness.assessed).toBe(false)
+    expect(s.portfolioWindow).toMatchObject({
+      endDate: bDates[65], newestLastBarDate: END, endSessionsBehindNewest: 34, endSetBy: ['BBB'],
+    })
+  })
+
+  it('1 fresh + 2 stale: the stale pair set the reference, so nothing is excluded — and the window end says so', () => {
+    const st = aDates.slice(0, 95)
+    const s = aggregatePortfolio([
+      a,
+      dated({ ticker: 'BBB', equityCurve: st.map(() => 100_000), equityDates: st }),
+      dated({ ticker: 'CCC', equityCurve: st.map(() => 100_000), equityDates: st }),
+    ])
+    expect(s.staleness).toMatchObject({ assessed: true, referenceLastDate: st[94] })
+    expect(s.excludedMembers).toEqual([])
+    expect(s.portfolioWindow).toMatchObject({
+      endDate: st[94], newestLastBarDate: END, endSessionsBehindNewest: 5, endSetBy: ['BBB', 'CCC'],
+    })
+  })
+})
+
 describe('U1/EX-6 annualisation: elapsed calendar time, not a membership-dependent bar count', () => {
   const eDates = weekdays(60, END)
   const cDates = calendarDays(elapsedDays(eDates[0], END) + 1, END)
