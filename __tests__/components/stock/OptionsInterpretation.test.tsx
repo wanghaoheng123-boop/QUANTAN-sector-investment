@@ -159,6 +159,10 @@ describe('/stock/[ticker] Options tab — what the page renders', () => {
     expect(panel).not.toBeNull()
     const body = panel!.textContent ?? ''
     expect(body).toContain('TESTP95')
+    // R4: the flow note's delay is the route's dataProvenance.delayedMinutes.
+    const delay = (payload.dataProvenance as { delayedMinutes: number }).delayedMinutes
+    expect(delay).toBeGreaterThan(0)
+    expect(body).toContain(`Volume is the latest session's total as of the vendor's update, delayed by at least ${delay} minutes;`)
     expect(body).toMatch(/P\/C Vol Ratio:\s*—/)
     expect(body).not.toContain('99.00')
     expect(body).not.toMatch(/bullish|bearish/i)

@@ -54,9 +54,11 @@ function visibleText(el: ReactElement): string[] {
 }
 
 const SURFACES: [string, ReactElement, string[]][] = [
-  ['FlowScanner', <FlowScanner key="f" items={unusualFlow([mk('C1', 3000, 100), mk('C0', 3000, 0), mk('CM', 900, undefined)], [])} />,
+  ['FlowScanner', <FlowScanner key="f" items={unusualFlow([mk('C1', 3000, 100), mk('C0', 3000, 0), mk('CM', 900, undefined)], [])} delayedMinutes={15} />,
     ['volume at least 3× open interest', 'carries no trade side', 'could not be applied', 'new (OI 0)', 'OI n/a']],
-  ['FlowScanner (empty)', <FlowScanner key="fe" items={[]} />, ['No unusual flow']],
+  ['FlowScanner (empty)', <FlowScanner key="fe" items={[]} delayedMinutes={15} />, ['No unusual flow']],
+  ['FlowScanner (delay unknown)', <FlowScanner key="fn" items={unusualFlow([mk('C1', 3000, 100)], [])} delayedMinutes={null} />,
+    ['delay is not stated']],
   ['GexChart (level)', <GexChart key="g1" gex={gex(OI_C)} spot={SPOT} />,
     ['front expiry only', 'dealers are long calls and short puts', 'zero-gamma flip is the spot', 'modelled dealer long gamma']],
   ['GexChart (no crossing)', <GexChart key="g2" gex={gex(OI_CALLS_ONLY)} spot={SPOT} />, ['no crossing within ±15%']],

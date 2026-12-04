@@ -26,7 +26,7 @@ const midFilledCallHeavy = () => unusualFlow(
   [mk('P1', 190, 1.05, 1.0, 1.1, 1000, 100)],
 )
 
-const html = () => renderToStaticMarkup(<FlowScanner items={midFilledCallHeavy()} />)
+const html = () => renderToStaticMarkup(<FlowScanner items={midFilledCallHeavy()} delayedMinutes={15} />)
 const text = () => html().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
 describe('FlowScanner — no BULLISH / BEARISH anywhere', () => {
@@ -71,7 +71,7 @@ describe('FlowScanner — missing open interest is shown as missing (red-team R1
     const div = document.createElement('div')
     div.innerHTML = renderToStaticMarkup(<FlowScanner items={unusualFlow(
       [mk('CZERO', 215, 1.05, 1.0, 1.1, 3000, 0), mk('CMISS', 220, 1.05, 1.0, 1.1, 900, undefined)], [],
-    )} />)
+    )} delayedMinutes={15} />)
     const byContract = new Map<string, string[]>()
     for (const tr of div.querySelectorAll('tbody tr')) {
       const cells = [...tr.querySelectorAll('td')].map((td) => (td.textContent ?? '').trim())
@@ -96,5 +96,33 @@ describe('FlowScanner — missing open interest is shown as missing (red-team R1
 
   it('the panel says why a row without open interest is listed', () => {
     expect(rows().text).toContain('Rows marked OI n/a came from the vendor without open interest, so the 3× test could not be applied to them.')
+  })
+})
+
+/**
+ * Red-team R4: the note said "the day's total so far" — false outside the
+ * session, and the panel loads once and never refreshes — and hand-typed
+ * "15 minutes" instead of reading the route's dataProvenance.delayedMinutes.
+ */
+describe('FlowScanner — volume timing and the vendor delay come from the payload (R4)', () => {
+  const note = (delayedMinutes: number | null) =>
+    renderToStaticMarkup(<FlowScanner items={midFilledCallHeavy()} delayedMinutes={delayedMinutes} />)
+      .replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ')
+
+  it('says the latest session\'s total as of the vendor\'s update, not "the day\'s total so far"', () => {
+    const t = note(15)
+    expect(t).toContain("Volume is the latest session's total as of the vendor's update, delayed by at least 15 minutes;")
+    expect(t).not.toMatch(/so far/)
+  })
+
+  it('renders the delay it is given, not a hard-coded 15', () => {
+    expect(note(30)).toContain('delayed by at least 30 minutes')
+    expect(note(30)).not.toContain('15 minutes')
+  })
+
+  it('an unknown delay is said to be unknown, not assumed', () => {
+    const t = note(null)
+    expect(t).toContain("the vendor's delay is not stated")
+    expect(t).not.toMatch(/\d+ minutes/)
   })
 })
