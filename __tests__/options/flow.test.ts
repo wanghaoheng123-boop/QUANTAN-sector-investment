@@ -68,17 +68,39 @@ describe('unusualFlow — the screen (volume ≥ 3× open interest and ≥ 500 c
     expect(JSON.parse(JSON.stringify(result[0])).volumeToOI).toBeNull()
   })
 
-  it('a malformed volume or open interest (NaN, negative) is not screened in', () => {
+  it('a malformed volume (NaN) is not screened in — volume is what the screen is built on', () => {
     expect(unusualFlow([makeContract(100, NaN, 10, 1, 0.9, 1.1, 'call')], [])).toHaveLength(0)
-    expect(unusualFlow([makeContract(100, 5000, NaN, 1, 0.9, 1.1, 'call')], [])).toHaveLength(0)
-    expect(unusualFlow([makeContract(100, 5000, -1, 1, 0.9, 1.1, 'call')], [])).toHaveLength(0)
   })
 
-  it('a missing open interest is treated as 0 (unchanged pre-Q-165 behaviour)', () => {
-    const r = unusualFlow([makeContract(100, 5000, undefined, 1, 0.9, 1.1, 'call')], [])
-    expect(r).toHaveLength(1)
+  // Red-team R1 (I2) — rewritten. This test used to pin "a missing open
+  // interest is treated as 0": a row the vendor sent WITHOUT open interest
+  // rendered exactly like a genuinely new contract ("new (OI 0)") while its
+  // own OI cell said "—". Unknown is not zero. Missing (absent, NaN or
+  // negative) open interest is now carried as null with oiMissing: true; the
+  // row is listed — its volume passed the 500-contract floor and whether the
+  // vendor omits the field only when OI is 0 is unverified, so dropping it
+  // could hide a genuinely new contract — and the panel says the 3× screen
+  // could not be applied to it.
+  it('missing open interest is null + oiMissing, never coerced to 0', () => {
+    for (const oi of [undefined, NaN, -1]) {
+      const r = unusualFlow([makeContract(100, 5000, oi, 1, 0.9, 1.1, 'call')], [])
+      expect(r).toHaveLength(1)
+      expect(r[0].openInterest).toBeNull()
+      expect(r[0].oiMissing).toBe(true)
+      expect(r[0].oiZero).toBe(false)
+      expect(r[0].volumeToOI).toBeNull()
+    }
+  })
+
+  it('missing open interest still needs the 500-contract floor', () => {
+    expect(unusualFlow([makeContract(100, 499, undefined, 1, 0.9, 1.1, 'call')], [])).toHaveLength(0)
+  })
+
+  it('a genuine open interest of 0 is 0: oiZero, not oiMissing', () => {
+    const r = unusualFlow([makeContract(100, 5000, 0, 1, 0.9, 1.1, 'call')], [])
+    expect(r[0].openInterest).toBe(0)
     expect(r[0].oiZero).toBe(true)
-    expect(r[0].volumeToOI).toBeNull()
+    expect(r[0].oiMissing).toBe(false)
   })
 
   it('ignores contracts below min volume threshold', () => {

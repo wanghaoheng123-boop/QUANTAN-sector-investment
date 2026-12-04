@@ -15,7 +15,7 @@ import FlowScanner from '@/components/options/FlowScanner'
 import { unusualFlow } from '@/lib/options/flow'
 import type { CallOrPut } from '@/lib/options/chain'
 
-const mk = (sym: string, strike: number, last: number, bid: number, ask: number, vol: number, oi: number): CallOrPut => ({
+const mk = (sym: string, strike: number, last: number, bid: number, ask: number, vol: number, oi: number | undefined): CallOrPut => ({
   contractSymbol: sym, strike, lastPrice: last, change: 0, volume: vol, openInterest: oi, bid, ask,
   contractSize: 'REGULAR', expiration: new Date(Date.UTC(2026, 10, 20)), lastTradeDate: new Date(Date.UTC(2026, 10, 13)),
   impliedVolatility: 0.3, inTheMoney: false,
@@ -61,5 +61,38 @@ describe('FlowScanner — Vol/OI when open interest is 0', () => {
 
   it('a finite ratio still renders as a multiple', () => {
     expect(text()).toContain('30.0x') // 3000 / 100
+  })
+})
+
+describe('FlowScanner — missing open interest is shown as missing (red-team R1)', () => {
+  const rows = () => {
+    const div = document.createElement('div')
+    div.innerHTML = renderToStaticMarkup(<FlowScanner items={unusualFlow(
+      [mk('CZERO', 215, 1.05, 1.0, 1.1, 3000, 0), mk('CMISS', 220, 1.05, 1.0, 1.1, 900, undefined)], [],
+    )} />)
+    const byContract = new Map<string, string[]>()
+    for (const tr of div.querySelectorAll('tbody tr')) {
+      const cells = [...tr.querySelectorAll('td')].map((td) => (td.textContent ?? '').trim())
+      byContract.set(cells[0], cells)
+    }
+    return { byContract, text: div.textContent ?? '' }
+  }
+  const OI = 5
+  const VOL_OI = 6
+
+  it('a row without open interest reads "n/a" / "OI n/a", not "—" / "new (OI 0)"', () => {
+    const r = rows().byContract.get('CMISS')!
+    expect(r[OI]).toBe('n/a')
+    expect(r[VOL_OI]).toBe('OI n/a')
+  })
+
+  it('a genuine open interest of 0 reads "0" / "new (OI 0)"', () => {
+    const r = rows().byContract.get('CZERO')!
+    expect(r[OI]).toBe('0')
+    expect(r[VOL_OI]).toBe('new (OI 0)')
+  })
+
+  it('the panel says why a row without open interest is listed', () => {
+    expect(rows().text).toContain('Rows marked OI n/a came from the vendor without open interest, so the 3× test could not be applied to them.')
   })
 })
