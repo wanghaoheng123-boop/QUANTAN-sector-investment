@@ -4069,5 +4069,56 @@
       "npm run benchmark"
     ],
     "notes_2026_11_29": "LIVE on the backtest Kelly path (lib/backtest/portfolioBacktest.ts). Found by the risk diagnosis (RP-7) and re-confirmed by both Q-163 red-team rounds; out of Q-163 scope because it needs the benchmark."
+  },
+  {
+    "id": "Q-180",
+    "title": "Backtest engine cost is super-linear: every bar slices the whole history and recomputes indicators from scratch (3.7 s production path, 28-37 s enhanced, 14.3 s cold on Vercel)",
+    "domain": "Quant/Backtest",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/backtest/core.ts",
+      "lib/backtest/signals.ts",
+      "lib/backtest/regimeSignal.ts",
+      "lib/quant/indicators.ts"
+    ],
+    "acceptance_criteria": [
+      "Causal indicators are computed once per series; the value at bar i uses only bars <= i (no look-ahead), asserted by a test that perturbs bars > i and checks bar i unchanged",
+      "An equality test runs the old and new engine on every committed fixture and asserts identical trades, equity curves and summary fields (byte-identical JSON)",
+      "npm run benchmark output byte-identical",
+      "Run time on AAPL scales linearly (1,300 bars within ~2.2x of 650 bars); the 56-instrument production path completes in well under 1 s locally"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/backtest",
+      "npm run typecheck",
+      "npm run lint",
+      "npm run benchmark"
+    ],
+    "blocked_by": [
+      "Q-167"
+    ],
+    "notes_2026_12_05": "Measured 2026-12-05 (reviews/optimisation-program-2026-11-19/decision-rust-2026-12-05.md). Owner asked to consider a Rust rewrite; the measured cost is algorithmic (O(n^2) from per-bar slice + recompute at core.ts:477-478, 529), so the fix stays in TypeScript and is proven byte-identical. Sequenced after Q-167 because both edit core.ts."
+  },
+  {
+    "id": "Q-181",
+    "title": "CAT has been frozen since 2026-10-09 and the weekly data refresh has failed six weeks running: the vendor restated CAT 2026-10-09 volume +21.8% (prices unchanged) and the vintage guard quarantines it",
+    "domain": "Data/Integrity",
+    "priority": "P1",
+    "status": "pending",
+    "owner_role": "Owner (PM)",
+    "files": [
+      "scripts/lib/acceptedRevisions.json",
+      "scripts/fetchBacktestData.mjs"
+    ],
+    "acceptance_criteria": [
+      "Owner decides: adopt the vendor revision through the PR #252 recorded-revision mechanism, or keep CAT quarantined",
+      "Either way the weekly refresh is green or red only for a new event, and the backtest page names any excluded member with its last date (Q-167 does this)"
+    ],
+    "verify_commands": [
+      "gh run list --workflow refresh-data.yml --limit 3"
+    ],
+    "human_blocker": "Owner decision on PR #252 (adopt CAT 2026-10-09 volume revision as policy, or not). PR #252 also carries uncommitted saved work in .claude/worktrees/q144b from an earlier session.",
+    "notes_2026_12_05": "Refresh runs 2026-10-25 .. 2026-11-30 all failed with QUARANTINED: CAT; log: REFUSED to save CAT: VENDOR RESTATEMENT: 2026-10-09 volume moved up to 2.2e-1. Surfaced by Q-167 stage 1, which now excludes CAT from the dated portfolio combine as 34 sessions stale and names it."
   }
 ]
