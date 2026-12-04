@@ -184,11 +184,14 @@ export interface BacktestResult {
    * mark, index-aligned with equityCurve, bnhCurve and positionValueCurve.
    * The seed mark is dated at the last warm-up bar (rows[W-1]); the mark
    * pushed while processing signal bar i is dated rows[i] — including the
-   * entry/exit marks, which are valued at bar i+1's open fill; the
-   * end-of-data close is dated at the final bar. So a position still open at
-   * the end adds one mark dated at the final bar, and a flat-at-end curve's
-   * last mark is the penultimate bar. The portfolio combine aligns on these
-   * dates instead of array position. Empty on < 252-bar stubs.
+   * entry/exit marks, which are valued at bar i+1's open fill; and the LAST
+   * mark is dated at the final bar for every curve — the end-of-data close
+   * when a position is still open, otherwise the cash, which is an
+   * observation at that bar, not a forward fill (Q-167 F3; the flat curve
+   * used to stop one bar early, so the portfolio window ended a session
+   * before the data). Every non-stub curve therefore has
+   * rows.length − W + 1 marks. The portfolio combine aligns on these dates
+   * instead of array position. Empty on < 252-bar stubs.
    */
   equityDates: string[]
   /**
@@ -206,8 +209,10 @@ export interface BacktestResult {
   /**
    * Buy-and-hold value curve (dividends reinvested, scale-free) pushed at the
    * SAME cadence as equityCurve — bnhCurve[k] and equityCurve[k] mark the same
-   * bar. Lets the portfolio aggregator compare strategy vs B&H over the SAME
-   * end-aligned common window (F-2). Absent on < 252-bar stubs.
+   * bar, and bnhCurve[k] is priced at the close of equityDates[k] (Q-167 F7:
+   * the seed was dated rows[W-1] but priced at rows[W]). Lets the portfolio
+   * aggregator compare strategy vs B&H over the SAME dated window (F-2).
+   * Absent on < 252-bar stubs.
    */
   bnhCurve?: number[]
   days: number
@@ -488,11 +493,17 @@ export function backtestInstrument(
   // once) after its [initialCapital] seed — so pushing the B&H mark once at the
   // top of each iteration keeps bnhCurve[k] ↔ equityHistory[k] by construction.
   // Dividends from the warmup are accumulated into the starting shares.
+  // Q-167 F7 (MIGRATION): the seed mark is dated at the last warm-up bar, so it
+  // is now PRICED there too — shares accrued through rows[W-1] × that close.
+  // It was rows[W]'s value, so bnhCurve[0] === bnhCurve[1] and a dated window
+  // starting at the seed silently skipped the W-1 → W move. Bar W's dividend is
+  // now reinvested inside the loop like every later bar's; bnhCurve[k ≥ 1] is
+  // unchanged.
   let bnhShares = 1
-  for (let k = 1; k <= BACKTEST_WARMUP_BARS; k++) {
+  for (let k = 1; k < BACKTEST_WARMUP_BARS; k++) {
     bnhShares = reinvestDividend(bnhShares, rows[k].dividend ?? 0, rows[k].close)
   }
-  const bnhCurve: number[] = [bnhShares * rows[BACKTEST_WARMUP_BARS].close]
+  const bnhCurve: number[] = [bnhShares * rows[BACKTEST_WARMUP_BARS - 1].close]
 
   // D2 (2026-07-11): row index of the open position's entry FILL bar (i+1 at
   // the signal bar), for the label-matched time exit below. −1 when flat.
@@ -500,9 +511,7 @@ export function backtestInstrument(
   let entryFillBar = -1
 
   for (let i = BACKTEST_WARMUP_BARS; i < rows.length - 1; i++) {
-    if (i > BACKTEST_WARMUP_BARS) {
-      bnhShares = reinvestDividend(bnhShares, rows[i].dividend ?? 0, rows[i].close)
-    }
+    bnhShares = reinvestDividend(bnhShares, rows[i].dividend ?? 0, rows[i].close)
     bnhCurve.push(bnhShares * rows[i].close)
     const signalDate = dayKey(rows[i].time)
     // Use today's close for signal generation (data available at close)
@@ -676,14 +685,24 @@ export function backtestInstrument(
     }
   }
 
-  // ── Close remaining open position at final price ──
+  // ── Final bar: close a remaining open position, or mark the cash ──
   // Phase 14 wave 35: bookkeeping via the shared closePosition primitive.
+  // Q-167 F3 (MIGRATION): a curve that ended flat used to stop at the
+  // penultimate bar's mark, so the dated portfolio window ended one session
+  // before the data while every open-at-end member had a final-bar mark. A
+  // flat member's equity at the final bar is its cash — observed, not filled
+  // forward — so it is marked there too. It equals the previous mark, so it
+  // adds one zero return to `dailyReturns` (per-instrument Sharpe/Sortino move
+  // by that one observation for instruments that end flat).
+  const lastTime = rows[rows.length - 1].time
   if (state.openTrade) {
-    closePosition(state, finalPrice, 'end_of_data', rows[rows.length - 1].time, rows[rows.length - 1].time)
-    // Mirror closePosition's equityHistory push so bnhCurve stays index-aligned.
-    bnhShares = reinvestDividend(bnhShares, rows[rows.length - 1].dividend ?? 0, finalPrice)
-    bnhCurve.push(bnhShares * finalPrice)
+    closePosition(state, finalPrice, 'end_of_data', lastTime, lastTime)
+  } else {
+    pushMark(state, lastTime)
   }
+  // Mirror the final equity mark so bnhCurve stays index-aligned.
+  bnhShares = reinvestDividend(bnhShares, rows[rows.length - 1].dividend ?? 0, finalPrice)
+  bnhCurve.push(bnhShares * finalPrice)
 
   // Q-167: pushMark is the only writer, so this cannot fire unless a future
   // edit appends to one series directly — which would silently re-date marks.
@@ -723,12 +742,14 @@ export function backtestInstrument(
   // worst NFLX −230.87pp, and 2 instruments (UNH, PEP) had excess of the WRONG
   // SIGN — displayed orange/underperforming when they outperformed.
   //
-  // Why the slice and not the bnhCurve endpoints: `bnhCurve`'s last mark tracks
-  // `equityCurve`, so it lands on bar len-2 when the strategy ends flat and bar
-  // len-1 when a position is still open (3 of 56 fixtures). Deriving the scalar
-  // from it would let the BENCHMARK's end date float with the STRATEGY's final
-  // holding — a smaller instance of the very defect being fixed. Slicing spans
-  // [200, len-1] unconditionally, which is exactly `totalReturn`'s window.
+  // Why the slice and not the bnhCurve endpoints: `bnhCurve`'s last mark used to
+  // track `equityCurve`, landing on bar len-2 when the strategy ended flat and
+  // len-1 when a position was still open, so the BENCHMARK's end date floated
+  // with the STRATEGY's final holding. Q-167 F3 ended every curve at len-1, and
+  // F7 starts bnhCurve at bar W-1 (its seed date); the slice still spans
+  // [200, len-1] unconditionally, which is exactly `totalReturn`'s window —
+  // the curve's window starts one bar earlier (the dated portfolio window's
+  // seed date), so the two are deliberately not interchangeable.
   //
   // `engine.ts` F-2 already made this correction for the PORTFOLIO aggregate and
   // named this field as the mismatched-window legacy it routed around; the

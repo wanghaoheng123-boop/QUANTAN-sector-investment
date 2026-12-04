@@ -5,15 +5,19 @@
 
 import { sortinoRatio } from '@/lib/quant/indicators'
 import { getRiskFreeRateSync } from '@/lib/quant/riskFreeRate'
-import { meanPairwiseCorrelation } from '@/lib/quant/effectiveSampleSize'
+import {
+  meanPairwiseCorrelation,
+  tradingDayOrdinals,
+  holdingPeriodBlockSizes,
+} from '@/lib/quant/effectiveSampleSize'
 import {
   clusteredWinRateInterval,
-  monthClusterSizes,
   type ClusteredWinRateInterval,
 } from '@/lib/quant/winRateInterval'
 import { netCashPnl } from './core'
 import { exposureProfile } from './exposure'
 import { poolEngineBaseRates, type EngineBaseRateCounts } from './engineBaseRate'
+import { ENGINE_MAX_HOLD_DAYS } from './strategyConstants'
 
 export {
   TX_COST_BPS_PER_SIDE,
@@ -40,13 +44,42 @@ import { isUntradeable } from './resultFlags'
  * Why 3: a member inside the tolerance is NOT forward-filled — it truncates the
  * common window to its own last date instead — so the cost of tolerance is a
  * few sessions of window, and the cost of zero tolerance is dropping a member
- * for one late print. Three sessions covers a weekend's worth of 7-day-calendar
- * dates (if crypto is ever combinable) plus one exchange holiday. A member
- * 5 sessions stale (CAT at a63199e) or 34 (CAT at fd803af) is well past it.
- * Sessions are counted on the union of the members' own dated calendars — the
- * repo has no exchange holiday calendar (CLAUDE.md I2), so none is assumed.
+ * for one late print. Three sessions allows a late print plus an exchange
+ * holiday. A member 5 sessions stale (CAT at a63199e) or 34 (CAT at fd803af)
+ * is well past it.
+ *
+ * Sessions are counted on the union of the dates of the REGULAR-WEEKDAY
+ * members (those with no weekend marks), or of all members if there are none
+ * — so a 7-day (crypto) member's Saturday and Sunday cannot turn a 2-session
+ * equity lag into 4 (Q-167 red-team F5). The repo has no exchange holiday
+ * calendar (CLAUDE.md I2), so none is assumed.
  */
 export const STALE_MEMBER_MAX_SESSIONS = 3
+
+/**
+ * Q-167 F5: staleness is judged against a reference last date only when at
+ * least this many dated members exist. The reference is the upper median of
+ * the members' last dates; with two members the upper median IS the maximum,
+ * so the fresher of the two would decide — one member refreshed a week ahead
+ * would make the other "stale". With fewer, nothing is excluded for staleness
+ * (a lagging member truncates the common window instead, no forward fill) and
+ * `staleness.assessed` is false with the reason.
+ */
+export const STALENESS_MIN_MEMBERS = 3
+
+/**
+ * Q-167 F1: the win-rate interval's clusters are blocks of ONE HOLDING PERIOD
+ * on the trading-day axis — entry fill to exit fill is ENGINE_MAX_HOLD_DAYS + 1
+ * bars — the rule `lib/quant/effectiveSampleSize.ts` states and the benchmark
+ * applies (BLOCK_BARS = hold + 1). Calendar months were too small a block:
+ * trades in adjacent months still overlap most of their holds, and smaller
+ * clusters make n_eff too generous.
+ */
+export const WIN_RATE_CLUSTER_BARS = ENGINE_MAX_HOLD_DAYS + 1
+
+/** What the intra-cluster correlation in `winRateInterval` actually is. */
+export const WIN_RATE_RHO_ESTIMATOR =
+  'mean pairwise correlation of daily buy-and-hold returns — a proxy for trade-outcome correlation'
 
 /**
  * Days per year for annualising by elapsed calendar time: the Julian year,
@@ -88,8 +121,25 @@ export interface AnnualisationBasis {
    * (a crypto member's 7-day calendar) cannot switch it.
    */
   periodsPerYear: number
-  /** The date staleness is measured against (see aggregatePortfolio). */
-  referenceLastDate: string
+}
+
+/** Whether, and against what, members were tested for stale data (Q-167 F5). */
+export interface StalenessAssessment {
+  assessed: boolean
+  /** Why it was not assessed; null when it was. */
+  notAssessedReason: string | null
+  /** Upper median of the dated members' last-bar dates; null when not assessed. */
+  referenceLastDate: string | null
+  /** Which dates sessions were counted on; null when not assessed. */
+  sessionCalendar: 'regular-weekday-members' | 'all-members' | null
+  maxSessionsBehind: number
+}
+
+/** `ClusteredWinRateInterval` plus what the clusters and rho are (Q-167 F1). */
+export type PortfolioWinRateInterval = ClusteredWinRateInterval & {
+  /** e.g. 'holding-period-block-61': blocks of 61 bars on the trading-day axis. */
+  clusterUnit: string
+  rhoEstimator: string
 }
 
 /** Capital actually at risk on the dated combine (Q-167 U4, EX-2). */
@@ -108,11 +158,18 @@ export interface PortfolioExposure {
 }
 
 export interface PortfolioSummary {
-  totalReturn: number
-  annualizedReturn: number
+  /**
+   * MIGRATION (Q-167 F2): every figure read off the combined curve —
+   * totalReturn, annualizedReturn, maxDrawdown, initialCapital, finalCapital,
+   * bnhAvg, alpha — is null when the dated combine could not run, with the
+   * reason in `portfolioUnavailableReason`. They were 0, which rendered as
+   * "+0.00%" wherever a surface checked only the instrument count.
+   */
+  totalReturn: number | null
+  annualizedReturn: number | null
   sharpeRatio: number | null
   sortinoRatio: number | null
-  maxDrawdown: number
+  maxDrawdown: number | null
   /** MIGRATION (Q-167, QV-2): null when no included member closed a trade (was 0). */
   winRate: number | null
   profitFactor: number
@@ -121,11 +178,13 @@ export interface PortfolioSummary {
   totalInstruments: number
   sectorReturns: Record<string, { totalReturn: number; annReturn: number; tickers: string[] }>
   instruments: BacktestResult[]
-  initialCapital: number
-  finalCapital: number
-  alpha: number  // Portfolio return minus B&H return
+  initialCapital: number | null
+  finalCapital: number | null
+  alpha: number | null  // Portfolio return minus B&H return
   /** Equal-weight average buy-and-hold return across the included members, over the dated common window. */
-  bnhAvg: number
+  bnhAvg: number | null
+  /** Q-167 F2: why the curve-derived figures are null; null when they were computed. */
+  portfolioUnavailableReason: string | null
   /**
    * Tickers dropped from the portfolio aggregation because their equity curve is
    * too short to join the combine (≤ MIN_COMBINE_LEN points) —
@@ -148,6 +207,8 @@ export interface PortfolioSummary {
    * `untradeableTickers`. Excluded from EVERY figure in this summary.
    */
   excludedMembers: ExcludedMember[]
+  /** Q-167 F5: whether members were tested for stale data, and against what. */
+  staleness: StalenessAssessment
   /** Q-167: null when the dated combine did not run (too few common dates). */
   annualisationBasis: AnnualisationBasis | null
   /** Q-167: null when the combine did not run or a series was unusable. */
@@ -161,11 +222,13 @@ export interface PortfolioSummary {
   baseRateWinRate: number | null
   baseRateSample: EngineBaseRateCounts | null
   /**
-   * Q-167: Wilson interval on the win rate, iid and adjusted for calendar-month
-   * entry clustering (Kish DEFF with ρ = mean pairwise correlation of the
-   * members' date-aligned daily buy-and-hold returns). Null with no trades.
+   * Q-167: Wilson interval on the win rate, iid and adjusted for clustering of
+   * entries in blocks of one holding period on the trading-day axis (Kish
+   * DEFF; rho = mean pairwise correlation of the members' date-aligned daily
+   * buy-and-hold returns, a PROXY for the correlation of trade outcomes).
+   * Null with no trades.
    */
-  winRateInterval: ClusteredWinRateInterval | null
+  winRateInterval: PortfolioWinRateInterval | null
 }
 
 export interface AggregateOptions {
@@ -197,6 +260,11 @@ function isDated(r: BacktestResult): boolean {
     if (k > 0 && !(d[k] > d[k - 1])) return false
   }
   return d.length === 0 || r.lastBarDate >= d[d.length - 1]
+}
+
+const isWeekendDay = (d: string): boolean => {
+  const wd = new Date(`${d}T00:00:00Z`).getUTCDay()
+  return wd === 0 || wd === 6
 }
 
 const elapsedDaysBetween = (a: string, b: string): number =>
@@ -234,10 +302,13 @@ export function aggregatePortfolio(results: BacktestResult[], options: Aggregate
   // DATES of their marks, with no forward fill, and a stale member is
   // excluded and named instead of being shifted.
   //
-  // Reference last date: the latest last-bar date reached by at least half of
-  // the dated members (the upper median). Not the maximum, so one member
-  // refreshed ahead of the rest cannot make everyone else "stale"; not the
-  // minimum, so one stale member cannot drag the reference back to itself.
+  // Reference last date: the upper median of the dated members' last-bar dates,
+  // used only with at least STALENESS_MIN_MEMBERS members. With three or more
+  // it is not the maximum, so one member refreshed ahead of the rest cannot
+  // make everyone else "stale", and not the minimum, so one stale member cannot
+  // drag the reference back to itself. With two members the upper median IS
+  // the maximum (Q-167 F5 corrected this comment, which claimed otherwise), so
+  // staleness is not assessed and the fact is disclosed.
   const excludedMembers: ExcludedMember[] = []
   const dated: BacktestResult[] = []
   for (const r of combinable) {
@@ -245,12 +316,29 @@ export function aggregatePortfolio(results: BacktestResult[], options: Aggregate
     else excludedMembers.push({ ticker: r.ticker, reason: 'undated', lastBarDate: typeof r.lastBarDate === 'string' ? r.lastBarDate : null, sessionsBehind: null })
   }
   const included: BacktestResult[] = []
-  let referenceLastDate: string | null = null
-  if (dated.length > 0) {
+  let staleness: StalenessAssessment = {
+    assessed: false,
+    notAssessedReason: `fewer than ${STALENESS_MIN_MEMBERS} dated members (${dated.length}): a reference last date would be set by one member`,
+    referenceLastDate: null,
+    sessionCalendar: null,
+    maxSessionsBehind: STALE_MEMBER_MAX_SESSIONS,
+  }
+  if (dated.length < STALENESS_MIN_MEMBERS) {
+    included.push(...dated)
+  } else {
     const lastDesc = dated.map(r => r.lastBarDate as string).sort().reverse()
-    referenceLastDate = lastDesc[Math.floor((lastDesc.length - 1) / 2)]
+    const referenceLastDate = lastDesc[Math.floor((lastDesc.length - 1) / 2)]
+    const weekdayMembers = dated.filter(r => !r.equityDates.some(isWeekendDay))
+    const calendarMembers = weekdayMembers.length > 0 ? weekdayMembers : dated
+    staleness = {
+      assessed: true,
+      notAssessedReason: null,
+      referenceLastDate,
+      sessionCalendar: weekdayMembers.length > 0 ? 'regular-weekday-members' : 'all-members',
+      maxSessionsBehind: STALE_MEMBER_MAX_SESSIONS,
+    }
     const calendarSet = new Set<string>()
-    for (const r of dated) {
+    for (const r of calendarMembers) {
       for (const d of r.equityDates) calendarSet.add(d)
       calendarSet.add(r.lastBarDate as string)
     }
@@ -360,7 +448,6 @@ export function aggregatePortfolio(results: BacktestResult[], options: Aggregate
         elapsedDays,
         years,
         periodsPerYear,
-        referenceLastDate: referenceLastDate as string,
       }
     }
 
@@ -451,9 +538,20 @@ export function aggregatePortfolio(results: BacktestResult[], options: Aggregate
     rho = meanPairwiseCorrelation(series)
   }
 
-  const maxDrawdown = portfolioMaxDdComputed
-    ? portfolioMaxDdFromCurve
-    : Math.max(...included.map(r => r.maxDrawdown), 0)
+  // Q-167 F2: when the dated combine did not run, every curve-derived figure
+  // is MISSING with a reason. It used to be 0 (and maxDrawdown the largest
+  // per-instrument drawdown, a different quantity under the same label), which
+  // rendered as "+0.00%" on any surface that checked only the member count.
+  const portfolioUnavailableReason: string | null =
+    included.length === 0
+      ? 'no instrument could be included in the portfolio'
+      : K <= MIN_COMBINE_LEN
+        ? `the included instruments share only ${K} common dates (at least ${MIN_COMBINE_LEN + 1} are needed)`
+        : annualisationBasis == null
+          ? 'the common dates span no elapsed time'
+          : null
+  const combined = portfolioUnavailableReason == null
+  const maxDrawdown = combined && portfolioMaxDdComputed ? portfolioMaxDdFromCurve : null
 
   // F-2: measure B&H over the SAME dated common window as the combine above.
   // Q-167: endpoints are looked up by DATE (they were read by array position
@@ -475,9 +573,11 @@ export function aggregatePortfolio(results: BacktestResult[], options: Aggregate
     }
     if (ok) bnhAvgAligned = sum / included.length
   }
-  const bnhAvg = bnhAvgAligned ?? (included.reduce((s, r) => s + r.bnhReturn, 0) / Math.max(included.length, 1))
-  const alpha = truePortfolioReturn - bnhAvg
-  const finalCapital = combinedFinalEquity
+  const bnhAvg = !combined
+    ? null
+    : bnhAvgAligned ?? (included.reduce((s, r) => s + r.bnhReturn, 0) / included.length)
+  const totalReturn = combined ? truePortfolioReturn : null
+  const alpha = totalReturn != null && bnhAvg != null ? totalReturn - bnhAvg : null
 
   // ── Q-167 U3: the null the win rate is compared with, on the same members ──
   let baseRateWinRate: number | null = null
@@ -489,19 +589,31 @@ export function aggregatePortfolio(results: BacktestResult[], options: Aggregate
     baseRateSample = { n: pooled.n, netWins: pooled.netWins, unpriced: pooled.unpriced }
   }
 
-  // Calendar-month clusters of ENTRY decisions (Trade.date is the signal date).
-  const winRateInterval = clusteredWinRateInterval({
+  // Q-167 F1: clusters are blocks of ONE HOLDING PERIOD (WIN_RATE_CLUSTER_BARS)
+  // on the trading-day axis of the included members' marks — the axis and
+  // block rule the benchmark uses (shared code, lib/quant/effectiveSampleSize).
+  // Trade.date is the signal date, which is always a mark date. If a trade
+  // date were ever missing from the axis, the adjusted interval is MISSING
+  // (one cluster of n with unknown rho) rather than silently narrower.
+  const ordinals = tradingDayOrdinals(included.flatMap(r => r.equityDates))
+  const blocks = holdingPeriodBlockSizes(allTrades.map(t => t.date), ordinals, WIN_RATE_CLUSTER_BARS)
+  const interval = clusteredWinRateInterval({
     wins: winningTrades.length,
     n: allTrades.length,
-    clusterSizes: monthClusterSizes(allTrades.map(t => t.date)),
-    rho,
+    clusterSizes: blocks.unmapped > 0 ? [allTrades.length] : blocks.sizes,
+    rho: blocks.unmapped > 0 ? null : rho,
   })
+  const winRateInterval: PortfolioWinRateInterval | null = interval == null ? null : {
+    ...interval,
+    clusterUnit: `holding-period-block-${WIN_RATE_CLUSTER_BARS}`,
+    rhoEstimator: WIN_RATE_RHO_ESTIMATOR,
+  }
 
   return {
-    totalReturn: truePortfolioReturn,
-    annualizedReturn: truePortfolioAnnReturn,
-    sharpeRatio: sharpe,
-    sortinoRatio: sortino,
+    totalReturn,
+    annualizedReturn: combined ? truePortfolioAnnReturn : null,
+    sharpeRatio: combined ? sharpe : null,
+    sortinoRatio: combined ? sortino : null,
     maxDrawdown,
     winRate,
     profitFactor,
@@ -510,15 +622,17 @@ export function aggregatePortfolio(results: BacktestResult[], options: Aggregate
     totalInstruments: included.length,
     sectorReturns,
     instruments: results,
-    initialCapital: combinedInitialEquity,
-    finalCapital,
+    initialCapital: combined ? combinedInitialEquity : null,
+    finalCapital: combined ? combinedFinalEquity : null,
     alpha,
     bnhAvg,
+    portfolioUnavailableReason,
     excludedTickers,
     untradeableTickers,
     excludedMembers,
+    staleness,
     annualisationBasis,
-    exposure,
+    exposure: combined ? exposure : null,
     baseRateWinRate,
     baseRateSample,
     winRateInterval,

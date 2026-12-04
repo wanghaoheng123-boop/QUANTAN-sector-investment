@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest'
 import {
   wilsonInterval,
   clusteredWinRateInterval,
-  monthClusterSizes,
 } from '@/lib/quant/winRateInterval'
 
 describe('wilsonInterval (Wilson 1927)', () => {
@@ -32,15 +31,8 @@ describe('wilsonInterval (Wilson 1927)', () => {
   })
 })
 
-describe('monthClusterSizes', () => {
-  it('counts entries per calendar month', () => {
-    expect(monthClusterSizes(['2025-03-03', '2025-03-31', '2025-04-01', '2024-03-15']).sort())
-      .toEqual([1, 1, 2])
-  })
-})
-
 describe('clusteredWinRateInterval (Kish 1965 design effect)', () => {
-  it('is strictly wider than plain Wilson when trades share calendar months', () => {
+  it('is strictly wider than plain Wilson when trades share a cluster', () => {
     const r = clusteredWinRateInterval({ wins: 12, n: 20, clusterSizes: [5, 5, 5, 5], rho: 0.3 })
     expect(r).not.toBeNull()
     expect(r!.nEff).toBeLessThan(20)
@@ -52,14 +44,14 @@ describe('clusteredWinRateInterval (Kish 1965 design effect)', () => {
     expect(r!.nEff).toBeCloseTo(20 / 2.2, 12)
   })
 
-  it('equals plain Wilson when each trade is in its own month', () => {
+  it('equals plain Wilson when each trade is in its own cluster', () => {
     const r = clusteredWinRateInterval({ wins: 12, n: 20, clusterSizes: Array(20).fill(1), rho: 0.3 })
     expect(r!.nEff).toBe(20)
     expect(r!.lo).toBe(r!.iidLo)
     expect(r!.hi).toBe(r!.iidHi)
   })
 
-  it('an unknown correlation with shared months is MISSING, not silently iid', () => {
+  it('an unknown correlation with shared clusters is MISSING, not silently iid', () => {
     const r = clusteredWinRateInterval({ wins: 12, n: 20, clusterSizes: [10, 10], rho: null })
     expect(r!.iidLo).toBeGreaterThan(0)
     expect(r!.lo).toBeNull()

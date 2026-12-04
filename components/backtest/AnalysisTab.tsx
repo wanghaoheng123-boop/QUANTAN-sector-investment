@@ -14,7 +14,7 @@
 import type { BacktestResult, ExcludedMember } from '@/lib/backtest/engine'
 import { formatProfitFactor } from '@/lib/backtest/formatMetrics'
 import { PeriodSplitPanel } from './PeriodSplitPanel'
-import { isUntradeable } from '@/lib/backtest/resultFlags'
+import { isUntradeable, withoutExcludedMembers } from '@/lib/backtest/resultFlags'
 
 interface SectorRow {
   sector: string
@@ -39,8 +39,7 @@ export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }
   // combine (stale data). The Overview heatmap renders the server's
   // sectorSummary, which already excludes it; re-averaging it in here would
   // show a different sector figure on the next tab.
-  const excludedTickers = new Set(excludedMembers.map((m) => m.ticker))
-  const results = all.filter((r) => !isUntradeable(r) && !excludedTickers.has(r.ticker))
+  const results = withoutExcludedMembers(all, excludedMembers).filter((r) => !isUntradeable(r))
   const omitted = all.filter(isUntradeable).map((r) => r.ticker)
 
   // ── Sector performance table ──────────────────────────────────────────────
@@ -73,8 +72,13 @@ export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }
       )}
       {excludedMembers.length > 0 && (
         <p role="status" data-testid="analysis-excluded-members" className="text-[11px] text-amber-300">
-          Not shown here: {excludedMembers.map((m) => `${m.ticker} (data ends ${m.lastBarDate ?? 'unknown'})`).join(', ')} — its
-          price history stops before the dates the rest of the portfolio covers, so it is left out of the portfolio figures.
+          {/* Q-167 F6: the reason decides the sentence — an 'undated' member
+              has no history that "stops before" anything. */}
+          Not shown here:{' '}
+          {excludedMembers.map((m) => (m.reason === 'stale'
+            ? `${m.ticker} (data ends ${m.lastBarDate ?? 'unknown'})`
+            : `${m.ticker} (no usable dates)`)).join(', ')} — left out of the portfolio figures, because
+          their dates cannot be lined up with the rest of the portfolio&apos;s.
         </p>
       )}
       {/* Sector Performance Table */}

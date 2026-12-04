@@ -5,8 +5,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
 import { apiUrl } from '@/lib/apiBase'
 import InstrumentTable from '@/components/backtest/InstrumentTable'
-import TradeLog from '@/components/backtest/TradeLog'
-import type { BacktestResult } from '@/lib/backtest/engine'
+import { PortfolioTradeLog } from '@/components/backtest/PortfolioTradeLog'
+import type { BacktestResult, ExcludedMember } from '@/lib/backtest/engine'
 import { formatFreshness } from '@/lib/format'
 import { SECTOR_COLORS_BY_NAME } from '@/lib/sectorColors'
 // Q-054-NEW (Phase 16 S2): god-component decomposition. Previously
@@ -29,13 +29,15 @@ interface BacktestData {
   /** Q-134: optional — a cached response from before the field existed lacks it. */
   signalPath?: SignalPath
   portfolio: {
-    avgReturn: number
-    avgAnnReturn: number
-    bnhAvg: number
-    alpha: number
+    // Q-167 F2: null (was 0) when the dated combine could not run; see
+    // portfolioUnavailableReason.
+    avgReturn: number | null
+    avgAnnReturn: number | null
+    bnhAvg: number | null
+    alpha: number | null
     sharpeRatio: number | null
     sortinoRatio: number | null
-    maxPortfolioDd: number
+    maxPortfolioDd: number | null
     /** Q-167 (QV-2): null when no trade closed (was 0). */
     winRate: number | null
     profitFactor: number
@@ -51,7 +53,9 @@ interface BacktestData {
     untradeableTickers?: string[]
     // Q-167: outside the dated combine (stale data / no usable dates);
     // optional for cached responses from before the field existed.
-    excludedMembers?: { ticker: string; reason: 'stale' | 'undated'; lastBarDate: string | null; sessionsBehind: number | null }[]
+    excludedMembers?: ExcludedMember[]
+    // Q-167 F2: optional for cached responses from before the field existed.
+    portfolioUnavailableReason?: string | null
   }
   /**
    * I2 (Q110-P2, 2026-09-05) — /api/backtest holds a ONE-HOUR module-level
@@ -350,8 +354,9 @@ export default function BacktestPage() {
                 ? `${m.ticker} (data ends ${m.lastBarDate ?? 'unknown'}, ${m.sessionsBehind} sessions behind the others)`
                 : `${m.ticker} (no usable dates)`
             )).join(', ')}. These cannot be lined up with the dates the rest of the portfolio covers without
-            inventing prices, so every portfolio figure above (return, Sharpe, drawdown, trades, win rate)
-            excludes them. Their own rows in the Instruments tab are unchanged.
+            inventing prices, so every portfolio figure above (return, excess vs B&amp;H, drawdown, win rate and
+            trade count) excludes them, and so do the equity chart, the Trades tab and the Analysis tab. Their own
+            rows in the Instruments tab are unchanged.
           </div>
         )}
 
@@ -374,6 +379,7 @@ export default function BacktestPage() {
             sectorSummary={sectorSummary}
             initialCapital={INITIAL_CAPITAL}
             signalPath={data.signalPath}
+            excludedMembers={portfolio.excludedMembers ?? []}
           />
         )}
 
@@ -382,7 +388,7 @@ export default function BacktestPage() {
         )}
 
         {activeTab === 'trades' && (
-          <TradeLog trades={results.flatMap(r => r.closedTrades)} />
+          <PortfolioTradeLog results={results} excludedMembers={portfolio.excludedMembers ?? []} />
         )}
 
         {activeTab === 'signals' && (

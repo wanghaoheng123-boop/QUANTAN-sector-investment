@@ -5,10 +5,11 @@
  * WHY
  * ---
  * The portfolio win rate pools trades from ~55 instruments that trade the same
- * calendar. Trades entered in the same month ride the same market, so they are
- * not independent Bernoulli draws; an interval on the raw trade count is too
- * narrow (QV-2 measured iid Wilson 55.7–68.1% on n = 232 with 14 entries in
- * the busiest month). The interval here is Wilson's on a Kish effective sample.
+ * calendar. Trades whose holds overlap in time ride the same market, so they
+ * are not independent Bernoulli draws; an interval on the raw trade count is
+ * too narrow (QV-2 measured iid Wilson 55.7–68.1% on n = 232). The interval
+ * here is Wilson's on a Kish effective sample; the caller chooses the cluster
+ * (lib/backtest/engine.ts uses one holding period on the trading-day axis).
  *
  * METHOD
  * ------
@@ -60,23 +61,13 @@ export function wilsonInterval(wins: number, n: number, sampleSize: number = n, 
   }
 }
 
-/** Number of entries per calendar month (YYYY-MM of an ISO date), in no particular order. */
-export function monthClusterSizes(isoDates: readonly string[]): number[] {
-  const counts = new Map<string, number>()
-  for (const d of isoDates) {
-    const k = d.slice(0, 7)
-    counts.set(k, (counts.get(k) ?? 0) + 1)
-  }
-  return [...counts.values()]
-}
-
 export interface ClusteredWinRateInterval {
   /** Trades (closed round trips) the win rate is computed on. */
   n: number
   wins: number
   /** Size-weighted mean trades per cluster (Σm²/Σm). 1 ⇔ no two trades share a cluster. */
   meanClusterSize: number
-  /** Number of clusters (calendar months with at least one entry). */
+  /** Number of occupied clusters. */
   clusters: number
   /** Intra-cluster correlation used; null when it could not be estimated. */
   rho: number | null

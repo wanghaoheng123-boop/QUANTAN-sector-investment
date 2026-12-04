@@ -15,10 +15,11 @@ import {
   backtestInstrument,
   aggregatePortfolio,
   type AnnualisationBasis,
-  type ClusteredWinRateInterval,
   type EngineBaseRateCounts,
   type ExcludedMember,
   type PortfolioExposure,
+  type PortfolioWinRateInterval,
+  type StalenessAssessment,
 } from '@/lib/backtest/engine'
 import { engineBaseRate } from '@/lib/backtest/engineBaseRate'
 import { enhancedSignalEnabled } from '@/lib/featureFlags'
@@ -93,13 +94,18 @@ async function runBacktest(filterTickers?: string[]): Promise<{
   instruments: { ticker: string; sector: string; candles: number }[]
   results: WireResult[]
   portfolio: {
-    avgReturn: number
-    avgAnnReturn: number
-    bnhAvg: number
-    alpha: number
+    /**
+     * MIGRATION (Q-167 F2): avgReturn, avgAnnReturn, bnhAvg, alpha,
+     * maxPortfolioDd, initialCapital and finalCapital are null (were 0) when
+     * the dated combine could not run; `portfolioUnavailableReason` says why.
+     */
+    avgReturn: number | null
+    avgAnnReturn: number | null
+    bnhAvg: number | null
+    alpha: number | null
     sharpeRatio: number | null
     sortinoRatio: number | null
-    maxPortfolioDd: number
+    maxPortfolioDd: number | null
     /** MIGRATION (Q-167, QV-2): null when no included instrument closed a trade (was 0). */
     winRate: number | null
     profitFactor: number
@@ -107,12 +113,16 @@ async function runBacktest(filterTickers?: string[]): Promise<{
     totalTrades: number
     totalInstruments: number
     sectorSummary: Record<string, { totalReturn: number; annReturn: number; tickers: string[] }>
-    initialCapital: number
-    finalCapital: number
+    initialCapital: number | null
+    finalCapital: number | null
+    /** Q-167 F2: why the curve-derived figures above are null; null when computed. */
+    portfolioUnavailableReason: string | null
     excludedTickers: string[]
     untradeableTickers: string[]
     /** Q-167: members outside the dated combine (stale data / no usable dates), with last bar date. */
     excludedMembers: ExcludedMember[]
+    /** Q-167 F5: whether members were tested for stale data (needs >= 3), and against what. */
+    staleness: StalenessAssessment
     /** Q-167: elapsed-calendar-time annualisation of the portfolio figures; null if the combine did not run. */
     annualisationBasis: AnnualisationBasis | null
     /** Q-167: share of capital actually in positions, on the dated combine; null if unavailable. */
@@ -121,8 +131,11 @@ async function runBacktest(filterTickers?: string[]): Promise<{
     baseRateWinRate: number | null
     /** Q-167: the counts behind baseRateWinRate (overlapping holds: a count, not an independent sample). */
     baseRateSample: EngineBaseRateCounts | null
-    /** Q-167: iid and month-cluster-adjusted Wilson interval on winRate, with n and n_eff. */
-    winRateInterval: ClusteredWinRateInterval | null
+    /**
+     * Q-167: iid and cluster-adjusted Wilson interval on winRate, with n and
+     * n_eff; `clusterUnit` and `rhoEstimator` say what the clusters and rho are.
+     */
+    winRateInterval: PortfolioWinRateInterval | null
   }
 }> {
   const instruments: { ticker: string; sector: string; candles: number }[] = []
@@ -191,9 +204,11 @@ async function runBacktest(filterTickers?: string[]): Promise<{
       sectorSummary: portfolio.sectorReturns,
       initialCapital: portfolio.initialCapital,
       finalCapital: portfolio.finalCapital,
+      portfolioUnavailableReason: portfolio.portfolioUnavailableReason,
       excludedTickers: portfolio.excludedTickers,
       untradeableTickers: portfolio.untradeableTickers,
       excludedMembers: portfolio.excludedMembers,
+      staleness: portfolio.staleness,
       annualisationBasis: portfolio.annualisationBasis,
       exposure: portfolio.exposure,
       baseRateWinRate: portfolio.baseRateWinRate,

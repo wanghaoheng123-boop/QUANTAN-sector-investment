@@ -1,7 +1,9 @@
 /**
  * Engine-horizon base rate — Q-167 U3 (QV-2, EX-1).
  *
- * The strategy's win rate was rendered against 50%. The relevant null is the
+ * The strategy's win rate is still rendered against 50% (the Win Rate card is
+ * green above 0.5; Q-168 changes the card — this stage only computes and
+ * ships the comparator). The relevant null is the
  * win rate of an UNCONDITIONAL entry with the engine's own mechanics on the
  * same names over the same window: if buying on every bar wins ~59% of the
  * time, a 62% strategy win rate is a ~3pp selection effect, not a 12pp one.

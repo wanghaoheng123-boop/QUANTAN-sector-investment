@@ -195,7 +195,7 @@ describe('aggregatePortfolio — end-aligned combine goldens', () => {
     const sc = aggregatePortfolio([r1, r2c])
     expect(sc.annualizedReturn).toBe(s.annualizedReturn)
     expect(sc.sharpeRatio).toBe(s.sharpeRatio)
-    expect(sc.totalReturn).toBeCloseTo(s.totalReturn, 12)
+    expect(sc.totalReturn).toBeCloseTo(s.totalReturn!, 12)
   })
 })
 

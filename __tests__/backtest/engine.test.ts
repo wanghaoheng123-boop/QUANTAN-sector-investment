@@ -236,13 +236,15 @@ describe('Portfolio Aggregation', () => {
 
     // The stub must not perturb ANY equity-curve-derived figure — it is simply
     // dropped, so the mixed portfolio matches the full-only portfolio exactly.
-    expect(mixed.finalCapital).toBeCloseTo(fullOnly.finalCapital, 6)
-    expect(mixed.initialCapital).toBeCloseTo(fullOnly.initialCapital, 6)
-    expect(mixed.totalReturn).toBeCloseTo(fullOnly.totalReturn, 10)
-    expect(mixed.annualizedReturn).toBeCloseTo(fullOnly.annualizedReturn, 10)
-    expect(mixed.maxDrawdown).toBeCloseTo(fullOnly.maxDrawdown, 10)
-    expect(mixed.bnhAvg).toBeCloseTo(fullOnly.bnhAvg, 10)
-    expect(mixed.alpha).toBeCloseTo(fullOnly.alpha, 10)
+    // Q-167 F2: figures are nullable now; both portfolios computed them.
+    expect(fullOnly.portfolioUnavailableReason).toBeNull()
+    expect(mixed.finalCapital).toBeCloseTo(fullOnly.finalCapital!, 6)
+    expect(mixed.initialCapital).toBeCloseTo(fullOnly.initialCapital!, 6)
+    expect(mixed.totalReturn).toBeCloseTo(fullOnly.totalReturn!, 10)
+    expect(mixed.annualizedReturn).toBeCloseTo(fullOnly.annualizedReturn!, 10)
+    expect(mixed.maxDrawdown).toBeCloseTo(fullOnly.maxDrawdown!, 10)
+    expect(mixed.bnhAvg).toBeCloseTo(fullOnly.bnhAvg!, 10)
+    expect(mixed.alpha).toBeCloseTo(fullOnly.alpha!, 10)
     expect(mixed.sharpeRatio).toStrictEqual(fullOnly.sharpeRatio)
     expect(mixed.sortinoRatio).toStrictEqual(fullOnly.sortinoRatio)
 
@@ -410,7 +412,7 @@ describe('F-9 / F-2 regression (2026-07-06)', () => {
     }
     const expected = (windowReturn(r1) + windowReturn(r2)) / 2
     expect(portfolio.bnhAvg).toBeCloseTo(expected, 10)
-    expect(portfolio.alpha).toBeCloseTo(portfolio.totalReturn - expected, 10)
+    expect(portfolio.alpha).toBeCloseTo(portfolio.totalReturn! - expected, 10)
   })
 })
 
