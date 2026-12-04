@@ -218,25 +218,29 @@ describe('aggregatePortfolio — stub exclusion and fallbacks', () => {
     expect(s.instruments).toHaveLength(4)
   })
 
-  it('all-stub input collapses to explicit zeros, not NaN', () => {
+  // Q-167 F2 MIGRATION: this was "collapses to explicit zeros" and asserted
+  // toBe(0) on every figure. A figure nobody could compute is MISSING, not 0 —
+  // zeros render as "+0.00%" on any surface that forgets to check the count.
+  it('all-stub input has NO portfolio figures (null, with a reason), not zeros and not NaN', () => {
     const s = aggregatePortfolio([mkResult({ ticker: 'S1', equityCurve: [1] })])
-    expect(s.totalReturn).toBe(0)
-    expect(s.annualizedReturn).toBe(0)
+    expect(s.totalReturn).toBeNull()
+    expect(s.annualizedReturn).toBeNull()
     expect(s.sharpeRatio).toBeNull()
     expect(s.sortinoRatio).toBeNull()
-    expect(s.maxDrawdown).toBe(0)
-    expect(s.finalCapital).toBe(0)
-    expect(s.bnhAvg).toBe(0)
-    expect(s.alpha).toBe(0)
+    expect(s.maxDrawdown).toBeNull()
+    expect(s.finalCapital).toBeNull()
+    expect(s.bnhAvg).toBeNull()
+    expect(s.alpha).toBeNull()
+    expect(s.portfolioUnavailableReason).toMatch(/no instrument/)
     expect(s.excludedTickers).toEqual(['S1'])
     // Q-167 MIGRATION (QV-2): was toBe(0) — no trades is not a 0% win rate.
     expect(s.winRate).toBeNull()
     expect(s.profitFactor).toBe(0)
   })
 
-  it('empty input yields the same explicit-zero shape', () => {
+  it('empty input yields the same MISSING shape (Q-167 F2: was explicit zeros)', () => {
     const s = aggregatePortfolio([])
-    expect(s.totalReturn).toBe(0)
+    expect(s.totalReturn).toBeNull()
     expect(s.totalInstruments).toBe(0)
     expect(s.excludedTickers).toEqual([])
   })
@@ -322,7 +326,9 @@ describe('backtestInstrument — dividend-reinvested B&H goldens (production pat
     // Reachability: the corrected window really is a different number, so the
     // identity above is not accidentally equivalent to the old one.
     expect(res.bnhReturn).not.toBeCloseTo(computeBuyAndHoldReturn(rows), 3)
-    expect(res.bnhCurve).toHaveLength(180)
+    // Q-167 F3 MIGRATION: 180 → 181. A member flat at the end is now marked at
+    // the final bar too (its cash, and B&H at the final close).
+    expect(res.bnhCurve).toHaveLength(181)
     // These three are DELIBERATELY unchanged by Q110-Q1. bnhCurve's contract is
     // index-alignment with equityCurve for charting and the engine.ts F-2
     // combine, so its endpoint should track the strategy's last mark; the
@@ -332,9 +338,14 @@ describe('backtestInstrument — dividend-reinvested B&H goldens (production pat
     // bnhCurve[0] = shares-after-200-bar-warmup × close[200]: four ex-dates
     // (25/75/125/175) accrued before the walk begins
     // Q-126 migration, all three independently recomputed with compounding.
-    expect(res.bnhCurve![0]).toBeCloseTo(234.673547, 5)   // was 234.423281
+    // Q-167 F7 MIGRATION: 234.673547 → 233.738593. bnhCurve[0] is DATED at the
+    // last warm-up bar (rows[199]) and was PRICED at rows[200]; it is now
+    // shares accrued through bar 199 × close[199]. Independently recomputed
+    // (Python ledger of the same series: dividends at 25/75/125/175 compounded).
+    expect(res.bnhCurve![0]).toBeCloseTo(233.738593, 5)   // was 234.673547 (Q-126: 234.423281)
     expect(res.bnhCurve![50]).toBeCloseTo(287.699760, 5)  // was 287.271853
     expect(res.bnhCurve![179]).toBeCloseTo(340.244837, 5) // was 339.263227
+    expect(res.bnhCurve![180]).toBeCloseTo(341.946061, 5) // Q-167 F3: the final bar (rows[379])
     // Q-125 MIGRATION (2026-09-21): 0.052381 -> 0.053781.
     //
     // The comment that stood here said "dividends touch only the B&H side —

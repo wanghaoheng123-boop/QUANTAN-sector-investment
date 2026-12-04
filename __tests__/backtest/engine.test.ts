@@ -268,8 +268,9 @@ describe('Portfolio Aggregation', () => {
 
     expect(portfolio.excludedTickers.sort()).toEqual(['AAA', 'BBB'])
     expect(portfolio.totalInstruments).toBe(0)
-    expect(portfolio.finalCapital).toBe(0)
-    expect(portfolio.totalReturn).toBe(0)
+    // Q-167 F2 MIGRATION: was toBe(0) — uncomputable is MISSING, not zero.
+    expect(portfolio.finalCapital).toBeNull()
+    expect(portfolio.totalReturn).toBeNull()
     expect(portfolio.sharpeRatio).toBeNull()
   })
 })

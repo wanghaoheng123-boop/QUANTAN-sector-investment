@@ -86,6 +86,9 @@ describe('Q-121 — the wire payload drops what the browser never reads', () => 
     expect(p).toHaveProperty('exposure')
     expect(p.excludedMembers).toEqual([])
     expect(p.annualisationBasis).toMatchObject({ method: 'elapsed-calendar-days' })
+    // Q-167 F2/F5: the reason a figure is missing, and whether staleness was assessed.
+    expect(p).toHaveProperty('portfolioUnavailableReason', null)
+    expect(p.staleness).toMatchObject({ assessed: false })
   })
 
   it('KEEPS every field the page was measured reading', async () => {
