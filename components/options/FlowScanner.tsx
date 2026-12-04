@@ -14,6 +14,12 @@ const HEADER_TOOLTIPS: Record<string, string> = {
 
 interface Props {
   items: UnusualFlowItem[]
+  /**
+   * The vendor delay the route declares (`dataProvenance.delayedMinutes`);
+   * null when the payload does not state one. Red-team R4: this was
+   * hand-typed as "15 minutes" in the note.
+   */
+  delayedMinutes: number | null
 }
 
 /**
@@ -21,11 +27,21 @@ interface Props {
  * BULLISH / BEARISH label per row and overall, from one delayed last price
  * against the ask; the data carries no trade side, so it is gone.
  */
-const SCREEN_NOTE =
-  `Contracts with volume at least ${UNUSUAL_VOLUME_MULTIPLIER}× open interest and at least ${MIN_UNUSUAL_VOLUME} contracts, ` +
-  "front expiry only. Volume is the day's total so far, from a feed delayed by at least 15 minutes; open interest as of the vendor's " +
-  'last update. The data carries no trade side, so it does not say whether contracts were bought or sold, or opened or closed. ' +
-  `Rows marked OI n/a came from the vendor without open interest, so the ${UNUSUAL_VOLUME_MULTIPLIER}× test could not be applied to them.`
+function screenNote(delayedMinutes: number | null): string {
+  // R4: "the latest session's total as of the vendor's update" — the panel
+  // loads once and does not refresh, and outside the session the figure is
+  // the previous session's, so "the day's total so far" was false.
+  const delay = typeof delayedMinutes === 'number' && Number.isFinite(delayedMinutes) && delayedMinutes > 0
+    ? `, delayed by at least ${delayedMinutes} minutes`
+    : "; the vendor's delay is not stated"
+  return (
+    `Contracts with volume at least ${UNUSUAL_VOLUME_MULTIPLIER}× open interest and at least ${MIN_UNUSUAL_VOLUME} contracts, ` +
+    `front expiry only. Volume is the latest session's total as of the vendor's update${delay}; open interest as of the ` +
+    "vendor's last update. The data carries no trade side, so it does not say whether contracts were bought or sold, or " +
+    `opened or closed. Rows marked OI n/a came from the vendor without open interest, so the ${UNUSUAL_VOLUME_MULTIPLIER}× ` +
+    'test could not be applied to them.'
+  )
+}
 
 // Phase 14 wave 41 — defensive numeric guards. The function previously
 // assumed `v: number` matched the TS type, but JSON.parse can deliver
@@ -61,7 +77,7 @@ function fmtVolumeToOI(item: UnusualFlowItem): string {
     : '—'
 }
 
-export default function FlowScanner({ items }: Props) {
+export default function FlowScanner({ items, delayedMinutes }: Props) {
   if (items.length === 0) {
     return (
       <div className="text-center py-6 text-gray-500 text-sm">
@@ -73,7 +89,7 @@ export default function FlowScanner({ items }: Props) {
   return (
     <div className="space-y-3">
       <p className="text-[11px] leading-snug text-gray-500">
-        {SCREEN_NOTE} <span className="text-gray-400">({items.length} listed)</span>
+        {screenNote(delayedMinutes)} <span className="text-gray-400">({items.length} listed)</span>
       </p>
 
       {/* Flow table */}

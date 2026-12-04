@@ -650,7 +650,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                       <ChartErrorBoundary label="Unusual Flow Scanner" fallbackHeight={280}>
                         <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
                           <h3 className="text-sm font-semibold text-white mb-4">Unusual Flow Scanner</h3>
-                          <FlowScanner items={optionsFlow} />
+                          <FlowScanner items={optionsFlow} delayedMinutes={optionsDelayedMinutes} />
                         </div>
                       </ChartErrorBoundary>
                     </>
