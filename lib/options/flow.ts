@@ -33,15 +33,21 @@ export interface UnusualFlowItem {
   strike: number
   expiration: Date
   volume: number
-  openInterest: number
+  /** Open interest as the vendor reported it; null when it did not (missing, NaN or negative). */
+  openInterest: number | null
   /**
-   * volume / openInterest. Null when open interest is 0 — the ratio is
-   * undefined, and `oiZero` says so. (Pre-Q-165 this was the sentinel 9_999,
-   * which rendered as "9999.0x".)
+   * volume / openInterest. Null when open interest is 0 (`oiZero`) or missing
+   * (`oiMissing`) — the ratio is undefined. (Pre-Q-165 a zero OI gave the
+   * sentinel 9_999, rendered "9999.0x".)
    */
   volumeToOI: number | null
-  /** True when open interest is 0, so today's volume is all the contract has. */
+  /** True when the vendor reported open interest of exactly 0. */
   oiZero: boolean
+  /**
+   * True when the vendor sent no usable open interest. The 3× test cannot be
+   * applied; the row is listed on its volume alone and must say so.
+   */
+  oiMissing: boolean
   impliedVolatility: number
   lastPrice: number
   bid: number | null
@@ -66,8 +72,13 @@ export const MIN_UNUSUAL_VOLUME = 500
  * interest (or whose open interest is 0) and at least MIN_UNUSUAL_VOLUME
  * contracts, sorted by volume descending.
  *
- * A missing `openInterest` is treated as 0, as before Q-165 (whether the
- * vendor omits the field only when it is zero has not been verified).
+ * A missing (absent, NaN or negative) `openInterest` is NOT treated as 0
+ * (red-team R1, I2): it is carried as null with `oiMissing: true`, and the
+ * row is listed on the 500-contract floor alone. Listing rather than dropping
+ * it, because whether the vendor omits the field only when open interest is 0
+ * is unverified — dropping could hide a genuinely new contract, and coercing
+ * to 0 asserts a value nobody measured. The panel marks such rows and says
+ * the 3× test could not be applied to them.
  */
 export function unusualFlow(calls: CallOrPut[], puts: CallOrPut[]): UnusualFlowItem[] {
   const items: UnusualFlowItem[] = []
@@ -75,13 +86,14 @@ export function unusualFlow(calls: CallOrPut[], puts: CallOrPut[]): UnusualFlowI
   function process(contracts: CallOrPut[], side: FlowSide) {
     for (const c of contracts) {
       const vol = c.volume ?? 0
-      const oi  = c.openInterest ?? 0
-      // A malformed (NaN / negative) volume or open interest cannot be
-      // screened; `NaN < 500` is false, so without this it slipped through.
+      // A malformed (NaN / negative) volume cannot be screened; `NaN < 500`
+      // is false, so without this it slipped through.
       if (!Number.isFinite(vol) || vol < MIN_UNUSUAL_VOLUME) continue
-      if (!Number.isFinite(oi) || oi < 0) continue
+      const rawOi = c.openInterest
+      const oi = typeof rawOi === 'number' && Number.isFinite(rawOi) && rawOi >= 0 ? rawOi : null
+      const oiMissing = oi === null
       const oiZero = oi === 0
-      const ratio = oiZero ? null : vol / oi
+      const ratio = oi === null || oi === 0 ? null : vol / oi
       if (ratio != null && ratio < UNUSUAL_VOLUME_MULTIPLIER) continue
 
       items.push({
@@ -93,6 +105,7 @@ export function unusualFlow(calls: CallOrPut[], puts: CallOrPut[]): UnusualFlowI
         openInterest: oi,
         volumeToOI: ratio,
         oiZero,
+        oiMissing,
         impliedVolatility: c.impliedVolatility,
         lastPrice: c.lastPrice,
         bid: c.bid ?? null,

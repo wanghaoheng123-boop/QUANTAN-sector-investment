@@ -24,7 +24,8 @@ interface Props {
 const SCREEN_NOTE =
   `Contracts with volume at least ${UNUSUAL_VOLUME_MULTIPLIER}× open interest and at least ${MIN_UNUSUAL_VOLUME} contracts, ` +
   "front expiry only. Volume is the day's total so far, from a feed delayed by at least 15 minutes; open interest as of the vendor's " +
-  'last update. The data carries no trade side, so it does not say whether contracts were bought or sold, or opened or closed.'
+  'last update. The data carries no trade side, so it does not say whether contracts were bought or sold, or opened or closed. ' +
+  `Rows marked OI n/a came from the vendor without open interest, so the ${UNUSUAL_VOLUME_MULTIPLIER}× test could not be applied to them.`
 
 // Phase 14 wave 41 — defensive numeric guards. The function previously
 // assumed `v: number` matched the TS type, but JSON.parse can deliver
@@ -51,6 +52,9 @@ function fmtFixed(v: unknown, digits = 2, fallback = '—'): string {
  * the sentinel had already replaced Infinity, and JSON cannot carry it.
  */
 function fmtVolumeToOI(item: UnusualFlowItem): string {
+  // Red-team R1 (I2): missing is not zero. Older payloads lack the flag, so a
+  // null open interest also reads as missing.
+  if (item.oiMissing || item.openInterest == null) return 'OI n/a'
   if (item.oiZero) return 'new (OI 0)'
   return typeof item.volumeToOI === 'number' && Number.isFinite(item.volumeToOI)
     ? `${item.volumeToOI.toFixed(1)}x`
@@ -114,7 +118,8 @@ export default function FlowScanner({ items }: Props) {
                 </td>
                 <td className="py-1 px-2 text-right font-mono text-gray-200">{fmtVol(item.volume)}</td>
                 <td className="py-1 px-2 text-right font-mono text-gray-400">
-                  {item.openInterest > 0 ? fmtVol(item.openInterest) : '—'}
+                  {/* R1: a genuine 0 is "0"; a missing value is "n/a", never "—" or 0. */}
+                  {item.openInterest == null ? 'n/a' : fmtVol(item.openInterest)}
                 </td>
                 <td className="py-1 px-2 text-right font-mono text-yellow-400">
                   {fmtVolumeToOI(item)}
