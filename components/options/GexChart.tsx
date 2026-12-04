@@ -107,9 +107,10 @@ export default function GexChart({ gex, spot }: Props) {
             dealer gamma, RE-EVALUATED at that spot, changes sign — or "—" with
             the reason. It replaces the strike at which the running sum of
             per-strike GEX changed sign, which is not a price level at all.
-            No glossary tooltip: the gammaFlip entry describes that old
-            quantity (owned by the glossary PR; follow-up recorded). */}
-        <span className="text-gray-400">Zero-gamma flip:</span>
+            The gammaFlip glossary entry describes this level (Q-165). */}
+        <span className="text-gray-400 inline-flex items-center">
+          Zero-gamma flip:<MetricTooltip metricKey="gammaFlip" compact />
+        </span>
         {flip != null ? (
           <span className="text-yellow-400">${flip.toFixed(2)}</span>
         ) : (

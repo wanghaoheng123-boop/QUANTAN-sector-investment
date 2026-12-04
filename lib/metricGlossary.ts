@@ -443,13 +443,15 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     howToUse: 'A property of the open-interest distribution for the front expiry; open interest is normally published once a day for the previous session, and the vendor does not say when its figure was last updated. It is not a forecast: whether price ends near it at expiry has not been tested on this platform.',
   },
   gammaFlip: {
-    label: 'Gamma Flip Level',
-    // What lib/options/gex.ts reports as flipPoint. It is NOT the zero-gamma
-    // level (Q-165 replaces the computation); this entry describes the
-    // computation that ships.
-    definition: 'The price, interpolated between two strikes, at which the running total of per-strike GEX — added up from the lowest strike upward — first changes sign. It is not the zero-gamma level (the spot price at which total dealer gamma, recomputed at that price, would be zero), and the two can be far apart.',
-    range: 'Same units as price. There may be none, or several; the panel shows the first.',
-    howToUse: 'Carries every assumption of GEX: dealer positioning, once-a-day open interest of unstated vintage, front expiry only. Its location depends on far out-of-the-money strikes as well as those near spot. This platform has not tested whether price behaves differently on either side of it.',
+    label: 'Zero-Gamma Flip',
+    // Q-165 (DV-3): what lib/options/gex.ts reports as zeroGammaLevel. The
+    // previous entry described the strike at which a running total of
+    // per-strike GEX changed sign — the quantity Q-165 removed. The ±15%
+    // range is ZERO_GAMMA_RANGE_FRACTION; the calibration pin in
+    // trade-instruction-wording.test.ts reads it from gex.ts.
+    definition: 'The hypothetical underlying price, within ±15% of the current price, at which modelled dealer gamma changes sign when every contract\'s gamma is recomputed at that price: (call open interest × call gamma − put open interest × put gamma) × 100 × price² × 1%, summed over the expiry, with each contract\'s implied volatility, time to expiry and open interest held fixed. Where there are several such prices, the one nearest the current price is shown. It is not the strike at which a running total of per-strike GEX changes sign.',
+    range: 'Same units as price. Shown as "—" with the reason when modelled dealer gamma does not change sign within ±15%, or when the recomputed gammas do not reproduce the chain\'s own at the current price (the inputs are inconsistent).',
+    howToUse: 'Carries every assumption of GEX: customers are assumed to be net sellers of calls and net buyers of puts, open interest is normally published once a day for the previous session and the vendor does not say when its figure was last updated, and only the front expiry is included. Implied volatility and open interest do not stay fixed when the price moves, so this is a static calculation, not a forecast. This platform has not tested whether price behaves differently on either side of it.',
   },
   iv: {
     label: 'Implied Volatility (IV)',
@@ -483,19 +485,13 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     // AND (OI = 0 OR volume/OI ≥ 3). The old copy said ">2× flagged" and
     // ">5× = high-conviction directional flow". The calibration pin in
     // trade-instruction-wording.test.ts reads both constants from flow.ts.
+    // Q-165 (DV-4): OI 0 renders "new (OI 0)", no longer the 9_999 sentinel.
+    // The flowSentiment entry that followed is removed with the label it
+    // described (Q-165 DV-1): nothing on the platform classifies flow
+    // direction, because the vendor data carries no trade side.
     definition: 'Today\'s traded volume on a contract divided by its open interest. Open interest is normally published once a day for the previous session; the vendor does not say when its figure was last updated.',
-    range: '0 upward. The unusual-flow screen lists a contract when its volume is at least 3× its open interest and at least 500 contracts; when open interest is 0 the ratio is shown as a capped placeholder.',
+    range: '0 upward. The unusual-flow screen lists a contract when its volume is at least 3× its open interest and at least 500 contracts; when open interest is 0 the ratio is undefined and the contract is shown as "new (OI 0)".',
     howToUse: 'A screen, not a reading of intent. Quotes are delayed by at least 15 minutes at the vendor, the response can come from a cache up to 15 minutes older, and the panel loads once and does not refresh while you stay on the page, so the figures can be older still. The data carries no trade side, so it cannot say whether contracts were bought or sold, or opened or closed. A high ratio says today\'s volume was large relative to prior open interest, and nothing about direction.',
-  },
-  flowSentiment: {
-    label: 'Flow Sentiment',
-    // What lib/options/flow.ts does: per contract, lastPrice ≥ 98% of the ask
-    // counts as bought, anything else as sold; the aggregate is the
-    // volume-weighted share. DV-1: the rule is not supportable on delayed,
-    // unsigned data. The label still renders until Q-165 removes it.
-    definition: 'The output of a mechanical rule over the contracts on the unusual-flow screen. A contract whose last price is at or above 98% of its ask is counted as bought, anything else as sold — so when the bid is within 2% of the ask, a trade at the bid also counts as bought; a bought call or sold put is labelled BULLISH, a bought put or sold call BEARISH, and NEUTRAL when there is no valid two-sided quote. The overall label is BULLISH when contracts labelled BULLISH carry more than 60% of the volume labelled BULLISH or BEARISH, BEARISH below 40%, otherwise NEUTRAL.',
-    range: 'BULLISH / BEARISH / NEUTRAL',
-    howToUse: 'Not a measurement of market direction or of anyone\'s intent. Quotes are delayed by at least 15 minutes at the vendor, the response can come from a cache up to 15 minutes older, and the panel loads once and does not refresh while you stay on the page, so the figures can be older still; the whole day\'s volume is classified from a single last price, and the data carries no trade side and no opening/closing flag. The rule has not been validated on this data.',
   },
 
   // -------- Volume / Flow --------
