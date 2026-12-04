@@ -199,6 +199,23 @@ describe('zeroCrossings — grid scan + bisection', () => {
     expect(Math.abs(roots[0] - 100.0123)).toBeLessThan(30 * 1e-6)
   })
 
+  // Red-team R11: grid resolution checked by EFFECT. Two roots 0.2 apart on
+  // [85, 115] (0.2% of a spot of 100): the 240-step grid (0.125 per step)
+  // always puts a point strictly between them, wherever they sit; a 120-step
+  // grid misses the pair whenever both fall inside one 0.25-wide interval
+  // (offsets 0–4 here). Swept across 25 offsets so the pass cannot rest on
+  // one lucky alignment. computeGex uses the default step count.
+  it('resolves two crossings 0.2% of spot apart at every offset against the grid', () => {
+    for (let k = 0; k < 25; k++) {
+      const a = 100.003 + k * 0.01
+      const b = a + 0.2
+      const roots = zeroCrossings((x) => (x - a) * (x - b), 85, 115)
+      expect(roots, `offset ${k}`).toHaveLength(2)
+      expect(Math.abs(roots[0] - a), `offset ${k}`).toBeLessThan(1e-4)
+      expect(Math.abs(roots[1] - b), `offset ${k}`).toBeLessThan(1e-4)
+    }
+  })
+
   it('an exact zero ON a grid point is reported once, not twice', () => {
     // 85 + k·(30/240) hits 100 exactly at k = 120.
     expect(zeroCrossings((x) => x - 100, 85, 115)).toEqual([100])
