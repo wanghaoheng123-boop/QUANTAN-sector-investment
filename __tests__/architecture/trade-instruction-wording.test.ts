@@ -52,11 +52,12 @@
  * is never read as "the glossary contains no advice".
  */
 import { describe, it, expect } from 'vitest'
-import { readFileSync } from 'fs'
+import { readFileSync, readdirSync } from 'fs'
 import { join } from 'path'
 import ts from 'typescript'
 import { METRIC_GLOSSARY, getMetric } from '@/lib/metricGlossary'
 import { ENGINE_MAX_HOLD_DAYS } from '@/lib/backtest/strategyConstants'
+import { ZERO_GAMMA_RANGE_FRACTION } from '@/lib/options/gex'
 
 const ROOT = join(__dirname, '../..')
 const GLOSSARY_FILE = join(ROOT, 'lib/metricGlossary.ts')
@@ -416,18 +417,43 @@ describe('Q-164 — calibration: glossary text matches the code it describes', (
     expect(text('volumeToOI')).not.toMatch(/>\s*2×|high-conviction|directional thesis/i)
   })
 
-  it('flowSentiment states the rule flow.ts applies, so a changed rule fails here', () => {
+  // Q-165 (DV-1) replaced the pin that stood here ("flowSentiment states the
+  // rule flow.ts applies"): the near-ask rule and the BULLISH / BEARISH label
+  // are removed from flow.ts, the route and FlowScanner, so the entry that
+  // described them is removed too, and this asserts nothing brings it back.
+  it('flowSentiment is gone: no direction rule in flow.ts, no glossary entry, nothing renders it (Q-165)', () => {
     const flow = read('lib/options/flow.ts')
-    const nearAsk = flow.match(/const NEAR_ASK_FRACTION = (0\.\d+)/)?.[1]
-    expect(nearAsk).toBeDefined()
-    expect(flow).toMatch(/bullishPct > 0\.6\) return 'BULLISH'/)
-    expect(flow).toMatch(/bullishPct < 0\.4\) return 'BEARISH'/)
-    const pct = Math.round(Number(nearAsk) * 100)
-    const d = getMetric('flowSentiment')!.definition
-    expect(d).toContain(`${pct}% of its ask`)
-    expect(d).toContain(`within ${100 - pct}% of the ask`)
-    expect(d).toMatch(/more than 60%/)
-    expect(d).toMatch(/below 40%/)
+    expect(flow).not.toMatch(/const NEAR_ASK_FRACTION/)
+    expect(flow).not.toMatch(/'BULLISH'|'BEARISH'/)
+    expect(getMetric('flowSentiment')).toBeNull()
+    const referencing = ['components', 'app']
+      .flatMap((dir) =>
+        (readdirSync(join(ROOT, dir), { recursive: true }) as string[])
+          .filter((f) => /\.(tsx?|jsx?)$/.test(f))
+          .map((f) => join(dir, f)),
+      )
+      .filter((f) => read(f).includes('flowSentiment'))
+    expect(referencing).toEqual([])
+  })
+
+  it('gammaFlip describes the zero-gamma level gex.ts computes, and GexChart renders it (Q-165)', () => {
+    const t = text('gammaFlip')
+    const pct = Math.round(ZERO_GAMMA_RANGE_FRACTION * 100)
+    expect(t).toContain(`±${pct}%`)
+    expect(t).toMatch(/recomputed at that price/)
+    expect(t).toMatch(/nearest the current price/)
+    expect(t).toMatch(/implied volatility, time to expiry and open interest held fixed/)
+    expect(t).toMatch(/front expiry/)
+    expect(t).toMatch(/"—"/)
+    expect(t).toMatch(/inconsistent/)
+    expect(t).not.toMatch(/the panel shows the first/)
+    expect(read('components/options/GexChart.tsx')).toMatch(/metricKey="gammaFlip"/)
+  })
+
+  it('volumeToOI states open interest 0 as FlowScanner renders it, not as a capped placeholder (Q-165)', () => {
+    expect(text('volumeToOI')).toContain('"new (OI 0)"')
+    expect(text('volumeToOI')).not.toMatch(/capped placeholder/)
+    expect(read('components/options/FlowScanner.tsx')).toContain("'new (OI 0)'")
   })
 
   it('options staleness matches the route: delay plus CDN cache (Q164-R3)', () => {
@@ -442,7 +468,7 @@ describe('Q-164 — calibration: glossary text matches the code it describes', (
     // panel can be older still — never imply a ~30-minute ceiling.
     const page = read('app/stock/[ticker]/page.tsx')
     expect(page).toMatch(/if \(optionsChain\) return/)
-    for (const k of ['iv', 'volumeToOI', 'flowSentiment']) {
+    for (const k of ['iv', 'volumeToOI']) {
       expect(text(k)).toContain(`delayed by at least ${delay} minutes`)
       expect(text(k)).toContain(`up to ${cachedMin} minutes older`)
       expect(text(k)).toMatch(/loads once and does not refresh/)
