@@ -34,6 +34,11 @@ function makeResult(ticker: string): BacktestResult {
     excessReturn: 0.03,
     closedTrades: [],
     equityCurve: Array.from({ length: 252 }, (_, i) => 100000 * (1 + 0.0003 * i)),
+    // Q-143: the split is computed on the server and travels on the result.
+    periodSplit: [1, 2, 3, 4].map((index) => ({
+      index, bars: 63, totalReturn: 0.01, annualizedReturn: 0.04, comparatorTotalReturn: 0.02,
+      sharpe: 0.5, comparatorSharpe: 0.6, sharpeDiff: -0.1, sharpeDiffSE: 0.9, sharpeDiffZ: -0.11, avgGrossExposure: 0.03,
+    })),
   } as unknown as BacktestResult
 }
 

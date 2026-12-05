@@ -118,7 +118,9 @@ describe('R8-C-1: backtest engine — equity bookkeeping invariants', () => {
       expect(Number.isFinite(result.totalReturn)).toBe(true)
       expect(Number.isFinite(result.finalPrice)).toBe(true)
       expect(result.sharpeRatio === null || Number.isFinite(result.sharpeRatio)).toBe(true)
-      expect(Number.isFinite(result.winRate)).toBe(true)
+      // Q-167 (QV-2): winRate is null exactly when nothing closed; otherwise finite.
+      if (result.winRate === null) expect(result.totalTrades).toBe(0)
+      else expect(Number.isFinite(result.winRate)).toBe(true)
     })
   }
 

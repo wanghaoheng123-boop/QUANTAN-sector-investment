@@ -84,7 +84,9 @@ export const OPTIMIZATION_TARGETS = {
     maxSectorOSISGap: 0.08,
   },
   loop3: {
-    minPortfolioSharpe: 1.0,       // portfolio-level Sharpe ≥ 1.0
+    // Q-143: superseded — scripts/portfolio-backtest.ts now checks the excess
+    // Sharpe against buy-and-hold of the same names (z ≥ 2), not a bare level.
+    minPortfolioSharpe: 1.0,       // portfolio-level Sharpe ≥ 1.0 (legacy hurdle construction)
     maxPortfolioDrawdown: 0.20,    // max drawdown ≤ 20%
     minOOSWinRate: 0.62,           // OOS win rate ≥ 62%
     maxVaR99_10d: 0.08,            // VaR 99% 10-day ≤ 8%
