@@ -15,7 +15,6 @@ import {
   excessSharpe,
   sharpeDifference,
   compareExcessSharpe,
-  INDISTINGUISHABLE_Z,
   CLAIM_Z,
   LO_MAX_LAG,
 } from '@/lib/quant/excessSharpe'
@@ -181,7 +180,10 @@ describe('autocorrelations', () => {
   })
 })
 
-describe('ACCEPTANCE — headline = min(iid, Lo); an upward Lo factor never becomes the headline', () => {
+// Q-143 red-team R2: the title said "an upward Lo factor never becomes the
+// headline", which is false for negative Sharpes (there Lo below iid comes
+// from NEGATIVE autocorrelation). The rule is simply the numerically lower.
+describe('ACCEPTANCE — headline = min(iid, Lo): the numerically lower of the two', () => {
   function ar1(n: number, rho: number, drift: number, seed: number): number[] {
     const e = noise(n, 0.01, seed)
     const x = [e[0]]
@@ -266,13 +268,9 @@ describe('compareExcessSharpe — the pair that ships together', () => {
     expect(compareExcessSharpe(a, b.slice(5), Q)).toBeNull()
   })
 
-  it('names the band used to call a difference indistinguishable', () => {
-    expect(INDISTINGUISHABLE_Z).toBe(2)
-  })
-
   it('names the bar a difference must clear before it may be presented as one (colour): |z| ≥ 3', () => {
-    // Harvey, Liu & Zhu (2016), the I5 bar — not the 2-SE band, which across
-    // 54 simultaneous rows colours one by chance most refreshes.
+    // Harvey, Liu & Zhu (2016), the I5 bar. Since the red-team round it is the
+    // ONLY threshold: the words ("indistinguishable") and the colour share it.
     expect(CLAIM_Z).toBe(3)
   })
 })

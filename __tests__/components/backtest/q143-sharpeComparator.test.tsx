@@ -204,6 +204,40 @@ describe('PeriodSplitPanel — period Sharpes come from the server, beside B&H, 
   })
 })
 
+// Q-143 red-team R1(a): the rate every Sharpe pair was computed with travelled
+// in sharpeBasis and no surface read it, and the panel footnote that named it
+// was deleted. The comparator bears all of rf (w = 1), so z moves with it.
+describe('R1(a) — every Sharpe-pair surface states the risk-free rate and its source', () => {
+  const basis = { rfAnnual: 0.045, rfSource: 'static-constant', strategyBasis: 'iid', strategyIid: 0.94, comparatorBasis: 'iid', comparatorIid: 0.86 }
+  const periods = [1, 2, 3, 4].map((index) => ({
+    index, bars: 260, totalReturn: 0.01, annualizedReturn: 0.01, comparatorTotalReturn: 0.1,
+    sharpe: 0.3, sharpeBasisKind: 'iid', comparatorSharpe: 0.4, comparatorBasisKind: 'iid',
+    sharpeDiff: -0.1, sharpeDiffSE: 0.5, sharpeDiffZ: -0.2, avgGrossExposure: 0.03,
+  }))
+  const withRf = result({ sharpeBasis: basis, periodSplit: periods })
+  for (const [name, html] of [
+    ['InstrumentTable', renderToStaticMarkup(<InstrumentTable sectorColors={{}} results={[withRf]} />)],
+    ['AnalysisTab', renderToStaticMarkup(<AnalysisTab sectorColors={{}} results={[withRf]} />)],
+    ['PeriodSplitPanel', renderToStaticMarkup(<PeriodSplitPanel results={[withRf]} />)],
+  ] as const) {
+    it(`${name} renders "rf 4.50% (static constant)"`, () => {
+      expect(html).toContain('rf 4.50% (static constant)')
+    })
+  }
+  it('a response without the basis says the rate is not stated, rather than implying one', () => {
+    const html = renderToStaticMarkup(<InstrumentTable sectorColors={{}} results={[result({})]} />)
+    expect(html).toMatch(/rf —/)
+  })
+})
+
+describe('R6 — the panel footnote uses the claim bar: within 3 standard errors', () => {
+  it('says 3 standard errors, not two', () => {
+    const html = renderToStaticMarkup(<PeriodSplitPanel results={[result({ periodSplit: [] })]} />)
+    expect(html).toMatch(/within 3 standard errors is indistinguishable from holding the same name/)
+    expect(html).not.toMatch(/two standard errors/)
+  })
+})
+
 describe('glossary — the Sharpe tooltip describes the construction and points at the comparator', () => {
   const m = getMetric('sharpe')!
   it('drops the unsourced ">1 good, >2 excellent" scale', () => {
