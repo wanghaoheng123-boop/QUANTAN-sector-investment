@@ -6,6 +6,7 @@
  */
 
 import type { SharpeFields } from './sharpeReport'
+import { CLAIM_Z } from '@/lib/quant/excessSharpe'
 
 /**
  * Format a profit factor for display.
@@ -36,7 +37,7 @@ export type SharpePairFields = Pick<SharpeFields, 'sharpeRatio'> &
     ticker?: string
     /** Only the basis kinds and iid values are read; a cached response may lack them. */
     sharpeBasis?: Partial<Pick<NonNullable<SharpeFields['sharpeBasis']>,
-      'strategyBasis' | 'strategyIid' | 'comparatorBasis' | 'comparatorIid'>> | null
+      'strategyBasis' | 'strategyIid' | 'comparatorBasis' | 'comparatorIid' | 'rfAnnual'>> & { rfSource?: string } | null
   }
 
 /** Column label for the difference: it is the iid pair's, whatever basis the headlines are on. */
@@ -80,10 +81,46 @@ export function formatSharpeDiff(r: SharpePairFields): string {
   return `${r.sharpeDiff >= 0 ? '+' : '−'}${Math.abs(r.sharpeDiff).toFixed(2)} ± ${r.sharpeDiffSE.toFixed(2)}`
 }
 
-/** Tooltip for the difference cell; names the test and the band. */
-export function sharpeDiffTitle(r: SharpePairFields, indistinguishableZ: number): string | undefined {
+/**
+ * The words for a difference below the claim bar — one threshold (CLAIM_Z)
+ * for the words and the colour (Q-143 red-team R6).
+ */
+export const INDISTINGUISHABLE_TEXT = `Within ${CLAIM_Z} standard errors: indistinguishable from holding the same name.`
+
+/** Tooltip for the difference cell; names the test and the claim bar. */
+export function sharpeDiffTitle(r: SharpePairFields): string | undefined {
   if (pairedSharpe(r) == null || r.sharpeDiffZ == null || !Number.isFinite(r.sharpeDiffZ)) return undefined
   return `Difference of the unadjusted Sharpe ratios (strategy − buy-and-hold${r.ticker ? ` of ${r.ticker}` : ''}) ` +
     `and its standard error (Jobson & Korkie 1981, Memmel 2003); z = ${r.sharpeDiffZ.toFixed(2)}.` +
-    (Math.abs(r.sharpeDiffZ) < indistinguishableZ ? ' Within two standard errors: indistinguishable from holding the same name.' : '')
+    (Math.abs(r.sharpeDiffZ) < CLAIM_Z ? ` ${INDISTINGUISHABLE_TEXT}` : '')
+}
+
+const RF_SOURCE_LABEL: Record<string, string> = {
+  'static-constant': 'static constant',
+  // Values a CDN-cached response from the first Q-143 version may carry.
+  'fred-cache': 'FRED, latest value',
+  'static-fallback': 'static fallback',
+}
+
+/**
+ * Q-143 red-team R1: the risk-free rate the Sharpe pairs on a surface were
+ * computed with, e.g. "rf 4.50% (static constant)". The comparator bears all
+ * of it (w = 1), so z moves with it; a surface that shows the pair must say
+ * which rate. "rf —" when no result carries the basis; several rates are
+ * listed rather than one being picked.
+ */
+export function formatRiskFreeRate(bases: readonly (SharpePairFields['sharpeBasis'] | undefined)[]): string {
+  const seen = new Set<string>()
+  for (const b of bases) {
+    if (b?.rfAnnual == null || !Number.isFinite(b.rfAnnual)) continue
+    const src = b.rfSource != null ? RF_SOURCE_LABEL[b.rfSource] ?? b.rfSource : 'source not stated'
+    seen.add(`rf ${(b.rfAnnual * 100).toFixed(2)}% (${src})`)
+  }
+  return seen.size === 0 ? 'rf — (not in this response)' : [...seen].join('; ')
+}
+
+/** The sentence every Sharpe-pair surface carries under its table. */
+export function riskFreeNote(bases: readonly (SharpePairFields['sharpeBasis'] | undefined)[]): string {
+  return `Sharpe pairs use ${formatRiskFreeRate(bases)}: one annual rate applied to every day of the window, ` +
+    'not the rate that held on each day. Buy-and-hold bears all of it; the strategy only on the capital it had invested.'
 }

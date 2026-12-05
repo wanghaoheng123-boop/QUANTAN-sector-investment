@@ -141,7 +141,8 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     range: 'Unbounded, and on its own uninformative: it is a noisy estimate over a few years of data.',
     howToUse:
       'Read it beside buy-and-hold of the same name on the same basis, and the difference with its standard ' +
-      'error: within about two standard errors the result is indistinguishable from holding the same name. ' +
+      'error: within 3 standard errors the result is indistinguishable from holding the same name (the |t| > 3 ' +
+      'bar of Harvey, Liu & Zhu 2016). ' +
       'It says nothing about how little capital was invested — read it with the average invested share.',
     source: 'Sharpe (1994); Lo (2002); Jobson & Korkie (1981), Memmel (2003)',
   },

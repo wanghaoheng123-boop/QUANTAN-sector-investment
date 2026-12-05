@@ -26,8 +26,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { BacktestResult, PeriodStats } from '@/lib/backtest/engine'
 import { tradingDaysPerYear } from '@/lib/backtest/calendar'
-import { INDISTINGUISHABLE_Z } from '@/lib/quant/excessSharpe'
-import { formatHeadlineSharpe } from '@/lib/backtest/formatMetrics'
+import { CLAIM_Z } from '@/lib/quant/excessSharpe'
+import { INDISTINGUISHABLE_TEXT, formatHeadlineSharpe, riskFreeNote } from '@/lib/backtest/formatMetrics'
 
 const PERIODS = 4
 
@@ -107,8 +107,8 @@ export function PeriodSplitPanel({ results }: { results: BacktestResult[] }) {
                   <div
                     className="text-[10px] text-slate-400 mt-0.5"
                     title={`Difference of the unadjusted Sharpe ratios and its standard error (Jobson & Korkie 1981, Memmel 2003); z = ${ratio(p.sharpeDiffZ)}.${
-                      p.sharpeDiffZ != null && Math.abs(p.sharpeDiffZ) < INDISTINGUISHABLE_Z
-                        ? ' Within two standard errors: indistinguishable from holding the same name.'
+                      p.sharpeDiffZ != null && Math.abs(p.sharpeDiffZ) < CLAIM_Z
+                        ? ` ${INDISTINGUISHABLE_TEXT}`
                         : ''}`}
                   >
                     Δ (iid, unadjusted) {signed(p.sharpeDiff)} ± {p.sharpeDiffSE.toFixed(2)}
@@ -154,8 +154,10 @@ export function PeriodSplitPanel({ results }: { results: BacktestResult[] }) {
         comes from one stretch of the window. Idle cash earns nothing in this simulation. Sharpe here is the return
         in excess of the risk-free rate on the capital actually invested, so idle cash is neither charged that rate
         nor credited with it, and the figure does not change with position size. Each period&apos;s Sharpe is shown
-        beside buy-and-hold of the same name over the same period, on the same basis; a difference within about
-        two standard errors is indistinguishable from holding the same name.
+        beside buy-and-hold of the same name over the same period, on the same basis; a difference
+        within {CLAIM_Z} standard errors is indistinguishable from holding the same name.
+        {/* Q-143 red-team R1: this footnote named the rate before Q-143 and must again. */}
+        {' '}<span data-testid="sharpe-rf">{riskFreeNote([selected.sharpeBasis])}</span>
       </div>
     </div>
   )

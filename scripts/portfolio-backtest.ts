@@ -33,7 +33,7 @@ import type { PortfolioBacktestResult, PortfolioConfig } from '../lib/backtest/p
 import { DEFAULT_EXIT_CONFIG, LABEL_MATCHED_EXIT_CONFIG } from '../lib/backtest/exitRules'
 import type { ExitConfig } from '../lib/backtest/exitRules'
 import { OPTIMIZATION_TARGETS } from '../lib/optimize/parameterSets'
-import { INDISTINGUISHABLE_Z } from '../lib/quant/excessSharpe'
+import { CLAIM_Z } from '../lib/quant/excessSharpe'
 import { LABEL_HOLD_DAYS } from '../lib/backtest/benchmarkLabel'
 import type { OhlcvRow } from '../lib/backtest/dataLoader'
 
@@ -380,8 +380,10 @@ const checks = [
   // capital, which on this universe sits near the equal-weight hold's own
   // (~0.5–1.0 over 2021–2026), so a bare level of 1.0 would pass or fail on
   // the market, not the strategy. The bar is now the comparator: more than
-  // INDISTINGUISHABLE_Z standard errors above buy-and-hold of the same names.
-  { name: `Sharpe > B&H by ${INDISTINGUISHABLE_Z} SE`, pass: (br.sharpeDiffZ ?? -Infinity) >= INDISTINGUISHABLE_Z, val: br.sharpeRatio != null ? `${br.sharpeRatio.toFixed(3)} vs B&H ${br.comparatorSharpe?.toFixed(3) ?? 'N/A'} (z ${br.sharpeDiffZ?.toFixed(2) ?? 'N/A'})` : 'N/A' },
+  // CLAIM_Z (3) standard errors above buy-and-hold of the same names — the
+  // I5 bar; red-team R5: it was 2 SE, on a config SELECTED from an 8-config
+  // grid, which is the multiplicity the 3-SE bar exists for.
+  { name: `Sharpe > B&H by ${CLAIM_Z} SE`, pass: (br.sharpeDiffZ ?? -Infinity) >= CLAIM_Z, val: br.sharpeRatio != null ? `${br.sharpeRatio.toFixed(3)} vs B&H ${br.comparatorSharpe?.toFixed(3) ?? 'N/A'} (z ${br.sharpeDiffZ?.toFixed(2) ?? 'N/A'})` : 'N/A' },
   { name: 'Max Drawdown ≤ 20%',     pass: br.maxDrawdown <= t3.maxPortfolioDrawdown,       val: (br.maxDrawdown * 100).toFixed(1) + '%' },
   { name: 'Win Rate ≥ 62%',         pass: br.winRate >= t3.minOOSWinRate,                  val: (br.winRate * 100).toFixed(1) + '%' },
   { name: 'VaR99 10d ≤ 8%',         pass: (br.varMetrics.var99_1d ?? 0) * Math.sqrt(10) <= t3.maxVaR99_10d, val: br.varMetrics.var99_1d != null ? ((br.varMetrics.var99_1d * Math.sqrt(10)) * 100).toFixed(2) + '%' : 'N/A' },

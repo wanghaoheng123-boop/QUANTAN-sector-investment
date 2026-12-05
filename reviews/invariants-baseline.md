@@ -462,11 +462,15 @@ invested share (`lib/backtest/sharpeReport.ts`; structural test
 (dividends reinvested) from the first signal-bar mark; portfolio, the equal-weight basket of the
 included members from the comparator start (its total is `bnhAvg`); portfolio simulator,
 equal-weight price-only buy-and-hold (that engine credits no dividends to its own positions).
-rf: `describeRiskFreeRateSync()` — 0.045 `static-fallback` on every run below; the value and
-source travel in `sharpeBasis`. It is not point-in-time.
+rf: `backtestRiskFreeRate()` — the static `BACKTEST_RFR_ANNUAL` (0.045), source `static-constant`;
+the value and source travel in `sharpeBasis` and are rendered beside every Sharpe pair. It is not
+point-in-time. *(Amended after red-team R1: the first version read the FRED cache when warm and
+reported `static-fallback` otherwise; every run below was cold, i.e. 0.045, so no figure moves.)*
 
-The permitted reading of every pair below with |z| < 2: **indistinguishable from holding the same
-names.** No row here supports a claim of skill (I5).
+The permitted reading of every pair below with |z| < 3 — the |t| > 3 bar of Harvey, Liu & Zhu (2016)
+that I5 sets for a claim: **indistinguishable from holding the same names.** No row here supports a
+claim of skill (I5). *(Amended after red-team R6: this read "|z| < 2", citing a 2-SE band that
+CLAUDE.md does not contain; words and colour now share the 3-SE bar, `CLAIM_Z`.)*
 
 Measured on the committed fixtures at `68902f9` (data refresh 2026-11-30, last bar 2026-11-27/28),
 regime-only path (`QUANTAN_USE_ENHANCED_SIGNAL=0`).
@@ -493,7 +497,8 @@ in a weak tape could breach it without anything being wrong — re-measure befor
 have none — zero trades)**
 
 Median −1.990 → **+0.310** (own B&H median 0.377); Sharpe ≥ 0: 0 → 41; ≥ 1: 0 → 1 (own B&H ≥ 1: 4);
-above own B&H: 21 of 54; |z| ≥ 2: 1 (NVDA, z −2.56, below its B&H). The Lo figure is the headline
+above own B&H: 21 of 54; |z| ≥ 2: 1 (NVDA, z −2.56, below its B&H); |z| ≥ 3: 0, so no row is
+coloured. The Lo figure is the headline
 for 27 of 54 (where it is below the iid figure). Sortino median −2.655 → +0.441. Full table:
 
 | ticker | Sharpe before | Sharpe after (basis) | own B&H Sharpe | Δ ± SE (z) | Sortino before → after (B&H) | invested |
@@ -565,7 +570,8 @@ server; four consecutive periods over the comparator window)**
 | 3 | 48 | −1.71 → 0.18 | 0.39 | 4 → 27 |
 | 4 | 47 | −1.93 → 0.23 | 0.52 | 3 → 26 |
 
-164 period Sharpes before and after; 2 of 164 differ from their B&H by ≥ 2 SE.
+164 period Sharpes before and after; 2 of 164 differ from their B&H by ≥ 2 SE, 1 by ≥ 3 SE — no
+more than 164 comparisons give by chance (≈ 7.5 and ≈ 0.4 expected at those bars if independent).
 `PeriodSplitPanel`'s sentence "a strategy that is mostly flat shows a negative Sharpe against the
 4.5% risk-free rate" is false under this construction and was replaced in the same commit.
 
@@ -585,7 +591,8 @@ engine, after = this one; §2/§2b's recorded values are historical and not re-d
 | OOS 2025→ (IS-selected H60) | 0.0428 → 0.3794 | 0.0650 → 0.5792 | 0.3164 | 0.16 | 44.5% |
 
 The IS selection is unchanged (H60 first under both constructions; ranks 4 and 5 swap). The
-script's "Portfolio Sharpe ≥ 1.0" target line now reads "Sharpe > B&H by 2 SE" — a bare level of 1.0
+script's "Portfolio Sharpe ≥ 1.0" target line now reads "Sharpe > B&H by 3 SE" (`CLAIM_Z`; it read
+2 SE before red-team R5, on a config selected from an 8-config grid) — a bare level of 1.0
 would pass or fail on the market, not the strategy (`OPTIMIZATION_TARGETS.loop3.minPortfolioSharpe`
 is annotated as superseded). This engine still annualises on 365 periods when crypto is in the
 universe (EX-6, not changed here); the basket bears the same convention.
@@ -611,4 +618,4 @@ than H20 in every segment (position value / equity 33.4 vs 25.6, 35.4 vs 28.0, 3
 is recomputed by the script from the engine's daily returns and matches a run of the pre-change
 engine (`68902f9`) on the same fixtures in all four segments; it equals the July record for
 2023–2025, and 2026 differs because the segment now runs to November. Against holding the same universe, every excess Sharpe
-in the table is within 2 SE except H20 in 2024 (z −2.80, below).
+in the table is within 3 SE (the largest is H20 in 2024, z −2.80, below).

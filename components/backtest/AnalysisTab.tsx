@@ -13,9 +13,10 @@
 
 import type { BacktestResult, ExcludedMember } from '@/lib/backtest/engine'
 import {
-  SHARPE_DIFF_LABEL, formatHeadlineSharpe, formatProfitFactor, formatSharpeDiff, headlineSharpeTitle, pairedSharpe, sharpeDiffTitle,
+  SHARPE_DIFF_LABEL, formatHeadlineSharpe, formatProfitFactor, formatSharpeDiff, headlineSharpeTitle, pairedSharpe,
+  riskFreeNote, sharpeDiffTitle,
 } from '@/lib/backtest/formatMetrics'
-import { CLAIM_Z, INDISTINGUISHABLE_Z } from '@/lib/quant/excessSharpe'
+import { CLAIM_Z } from '@/lib/quant/excessSharpe'
 import { PeriodSplitPanel } from './PeriodSplitPanel'
 import { isUntradeable, withoutExcludedMembers } from '@/lib/backtest/resultFlags'
 
@@ -27,8 +28,9 @@ import { isUntradeable, withoutExcludedMembers } from '@/lib/backtest/resultFlag
  * null. The first Q-143 version coloured at 2 SE; across ~54 rows at once
  * that colours at least one row by chance on most refreshes (red-team R2), and
  * the committed fixtures coloured exactly that chance row (NVDA, z −2.56).
- * Below the bar the cell is neutral; inside 2 SE the title says the result is
- * indistinguishable from holding the same name (I5).
+ * Below the bar the cell is neutral and the title says the result is
+ * indistinguishable from holding the same name — one threshold for words and
+ * colour (red-team R6; there was a separate 2-SE wording band).
  */
 function sharpeTone(r: BacktestResult): string {
   const z = pairedSharpe(r) != null ? r.sharpeDiffZ : null
@@ -158,6 +160,8 @@ export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }
         <h2 className="text-sm font-semibold text-white mb-4 uppercase tracking-wider text-slate-400">
           Risk/Return Map
         </h2>
+        {/* Q-143 red-team R1: the rate the Sharpe pairs below were computed with. */}
+        <p data-testid="sharpe-rf" className="mb-3 text-[11px] text-slate-400">{riskFreeNote(results.map((r) => r.sharpeBasis))}</p>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <caption className="sr-only">Risk/return matrix — per-ticker annualised return, drawdown, Sharpe and Sortino each beside buy-and-hold of the same name, the Sharpe difference with its standard error, average invested share, win rate, and excess vs buy-and-hold</caption>
@@ -210,7 +214,7 @@ export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }
                         title={pairedSharpe(r) != null ? headlineSharpeTitle(r.sharpeBasis?.comparatorBasis, r.sharpeBasis?.comparatorIid) : undefined}>
                         {pairedSharpe(r) != null ? formatHeadlineSharpe(r.comparatorSharpe, r.sharpeBasis?.comparatorBasis) : '—'}
                       </td>
-                      <td className="px-3 py-2 font-mono text-slate-400" title={sharpeDiffTitle(r, INDISTINGUISHABLE_Z)}>
+                      <td className="px-3 py-2 font-mono text-slate-400" title={sharpeDiffTitle(r)}>
                         {formatSharpeDiff(r)}
                       </td>
                       {/* Q-143: Sortino has no standard error here, so it is

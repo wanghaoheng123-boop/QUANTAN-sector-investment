@@ -60,20 +60,18 @@ export const MIN_SHARPE_OBSERVATIONS = 31
 const FLAT_SD = 1e-10
 
 /**
- * |z| below this and the difference from the comparator is reported as
- * indistinguishable. Two standard errors ≈ the 95% two-sided normal critical
- * value (1.96), the "~2 SE" band of the permitted wording (CLAUDE.md I5).
- */
-export const INDISTINGUISHABLE_Z = 2
-
-/**
- * |z| at or above this before a difference from the comparator may be
- * PRESENTED as one — e.g. by colouring a table cell. The |t| > 3.0 bar of
+ * The one threshold for a difference from the comparator, in words AND in
+ * colour: |z| ≥ this before a difference may be presented as one (e.g. a
+ * coloured cell); below it the copy says "within 3 standard errors:
+ * indistinguishable from holding the same name(s)". The |t| > 3.0 bar of
  * Harvey, Liu & Zhu (2016), "…and the Cross-Section of Expected Returns",
- * RFS 29(1), which CLAUDE.md I5 sets for any claim. Not the 2-SE band: a
- * table of ~54 instruments makes ~54 comparisons at once, and at |z| ≥ 2 at
- * least one row clears it by chance with probability ≈ 1 − 0.954^54 ≈ 92%
- * (independent rows; correlated rows lower it, but not to safety).
+ * RFS 29(1), which CLAUDE.md I5 sets for a claim. A table of ~54 instruments
+ * makes ~54 comparisons at once; at |z| ≥ 2 at least one row would clear the
+ * bar by chance with probability ≈ 1 − 0.954^54 ≈ 92% (independent rows).
+ *
+ * Q-143 red-team R6: a separate 2-SE constant for the wording was removed —
+ * it cited a "~2 SE band" in CLAUDE.md I5 that does not exist, and two
+ * thresholds let the words and the colour disagree.
  */
 export const CLAIM_Z = 3
 
@@ -163,9 +161,11 @@ export interface ExcessSharpe {
   /** perPeriod × η(q) on LO_MAX_LAG sample autocorrelations; null when η is undefined. */
   lo: number | null
   /**
-   * min(iid, lo): an upward Lo factor (negative autocorrelation) never becomes
-   * the headline; a downward one (positive autocorrelation, e.g. overlapping
-   * holds) always does.
+   * min(iid, lo): the numerically LOWER of the two. For a positive Sharpe that
+   * is Lo when the series is positively autocorrelated; for a NEGATIVE Sharpe
+   * it is Lo when the series is negatively autocorrelated (Q-143 red-team R2 —
+   * the earlier "an upward Lo factor never becomes the headline" was false
+   * there). Either way the reported figure is the less flattering one.
    */
   headline: number
   basis: SharpeBasisKind

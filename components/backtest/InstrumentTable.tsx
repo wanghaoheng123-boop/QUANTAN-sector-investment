@@ -4,9 +4,8 @@ import { useState, useMemo } from 'react'
 import type { BacktestResult } from '@/lib/backtest/engine'
 import { isUntradeable } from '@/lib/backtest/resultFlags'
 import { MetricTooltip } from '@/components/MetricTooltip'
-import { INDISTINGUISHABLE_Z } from '@/lib/quant/excessSharpe'
 import {
-  SHARPE_DIFF_LABEL, formatHeadlineSharpe, formatSharpeDiff, headlineSharpeTitle, pairedSharpe, sharpeDiffTitle,
+  SHARPE_DIFF_LABEL, formatHeadlineSharpe, formatSharpeDiff, headlineSharpeTitle, pairedSharpe, riskFreeNote, sharpeDiffTitle,
 } from '@/lib/backtest/formatMetrics'
 
 interface Props {
@@ -92,6 +91,8 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
         </select>
         <span className="text-xs text-slate-400 self-center">{filtered.length} instruments</span>
       </div>
+      {/* Q-143 red-team R1: the rate the Sharpe pairs below were computed with. */}
+      <p data-testid="sharpe-rf" className="text-[11px] text-slate-400">{riskFreeNote(results.map((r) => r.sharpeBasis))}</p>
 
       <div className="overflow-x-auto rounded-xl border border-slate-800">
         <table className="w-full text-xs">
@@ -159,7 +160,7 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
                     title={pairedSharpe(r) != null ? headlineSharpeTitle(r.sharpeBasis?.comparatorBasis, r.sharpeBasis?.comparatorIid) : undefined}>
                     {pairedSharpe(r) != null ? formatHeadlineSharpe(r.comparatorSharpe, r.sharpeBasis?.comparatorBasis) : fmtRatio(null)}
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-right text-slate-400" title={sharpeDiffTitle(r, INDISTINGUISHABLE_Z)}>
+                  <td className="px-3 py-2.5 font-mono text-right text-slate-400" title={sharpeDiffTitle(r)}>
                     {formatSharpeDiff(r)}
                   </td>
                   <td className="px-3 py-2.5 font-mono text-right text-slate-400">

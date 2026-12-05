@@ -109,28 +109,24 @@ export function getRiskFreeRateSync(tenorDays = 365): number {
   return route.fallback
 }
 
-/** Where `getRiskFreeRateSync` took its value from (Q-143). */
-export type RiskFreeRateSource = 'fred-cache' | 'static-fallback'
+/** Where a backtest's risk-free rate came from (Q-143). */
+export type RiskFreeRateSource = 'static-constant'
 
 /**
- * The same value `getRiskFreeRateSync(tenorDays)` returns, with its series and
- * whether it came from the FRED cache or the static fallback — so a Sharpe
- * computed with it can say which. Q-143: the buy-and-hold comparator bears the
- * risk-free rate in full (w = 1), so a fallback rate moves it ~0.05 Sharpe per
- * percentage point while barely moving a mostly-idle strategy. Neither source
- * is point-in-time: one rate is applied to every day of the window.
+ * The risk-free rate every BACKTEST Sharpe/Sortino uses — Q-143 red-team R1.
+ *
+ * Always the static `BACKTEST_RFR_ANNUAL` (4.5% unless the deployment sets the
+ * `BACKTEST_RFR_ANNUAL` environment variable), never the FRED cache. The first
+ * Q-143 version read `getRiskFreeRateSync()`, so an instance started with
+ * `QUANTAN_FRED_PREWARM=1` would apply TODAY's DGS1 yield to every day of a
+ * 2022–2026 window, and the 1-hour `/api/backtest` cache would keep whichever
+ * rate the first request saw. The buy-and-hold comparator bears all of rf
+ * (w = 1), so z moves with it (measured: 0% → z 0.064, 4.5% → z 0.272). One
+ * constant is still not point-in-time — a dated T-bill series is the real fix
+ * (DV-8) — but it is the same rate on every run and it says what it is.
  */
-export function describeRiskFreeRateSync(tenorDays = 365): {
-  annual: number
-  seriesId: string
-  source: RiskFreeRateSource
-} {
-  const route = seriesForTenor(tenorDays)
-  const entry = cache.get(route.seriesId)
-  if (entry && Date.now() - entry.fetchedAt < CACHE_MS) {
-    return { annual: entry.annual, seriesId: route.seriesId, source: 'fred-cache' }
-  }
-  return { annual: route.fallback, seriesId: route.seriesId, source: 'static-fallback' }
+export function backtestRiskFreeRate(): { annual: number; source: RiskFreeRateSource } {
+  return { annual: BACKTEST_RFR_ANNUAL, source: 'static-constant' }
 }
 
 /**

@@ -188,9 +188,11 @@ describe('backtestInstrument — golden run (production signal path)', () => {
     expect(res.totalReturn).toBeCloseTo(-0.025148, 5)
     // MIGRATION NOTE — Q110-Q1: traded-window annualization (see the WIN golden).
     expect(res.annualizedReturn).toBeCloseTo(-0.035029, 5) // was -0.016748
-    // MIGRATION NOTE — Q-143 (see the WIN golden). Negative here, so the
-    // headline is the iid figure: Lo's factor would RAISE it to −2.732379, and
-    // an upward Lo factor never becomes the headline.
+    // MIGRATION NOTE — Q-143 (see the WIN golden). The headline is the
+    // numerically lower of iid and Lo: here Lo would RAISE the figure to
+    // −2.732379, so the iid figure is reported. (Red-team R2: this comment said
+    // "an upward Lo factor never becomes the headline", which is not the rule —
+    // for a negative Sharpe with negative autocorrelation Lo is the lower one.)
     expect(res.sharpeRatio).toBeCloseTo(-11.442424, 3) // Q-143: was -25.782650; Q-167 F3: was -25.811418
     expect(res.sharpeBasis?.strategyBasis).toBe('iid')
     expect(res.comparatorSharpe).toBeCloseTo(-0.756565, 3)
@@ -328,7 +330,7 @@ describe('runPortfolioBacktest — golden run (production signal path)', () => {
     // (portfolio engine). The idle-cash hurdle read −5.21958 on a book that
     // averaged 5.0% invested; the excess construction gives iid 2.323495 and
     // the Lo headline 0.601886, beside the equal-weight price-only B&H of the
-    // two instruments (−0.415230) and z 1.80 — inside two standard errors.
+    // two instruments (−0.415230) and z 1.80 — inside 3 standard errors.
     expect(res.sharpeRatio).toBeCloseTo(0.601886, 3) // Q-143: was -5.21958
     expect(res.comparatorSharpe).toBeCloseTo(-0.41523, 3)
     expect(res.sharpeDiffZ).toBeCloseTo(1.801558, 3)

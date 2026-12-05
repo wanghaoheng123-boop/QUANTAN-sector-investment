@@ -18,7 +18,7 @@ import { resolveBacktestSignal, DEFAULT_CONFIG } from '@/lib/backtest/signals'
 import type { BacktestConfig, SectorGateConfig } from '@/lib/backtest/signals'
 import { atrArray } from '@/lib/quant/indicators'
 import { maxCorrelationVsPeers, correlationAdjustedKelly } from '@/lib/quant/correlation'
-import { describeRiskFreeRateSync } from '@/lib/quant/riskFreeRate'
+import { backtestRiskFreeRate } from '@/lib/quant/riskFreeRate'
 import { excessReturns } from '@/lib/quant/excessSharpe'
 import { exposureProfile } from '@/lib/backtest/exposure'
 import { NO_SHARPE, pairedSharpeFields, type SharpeBasis } from '@/lib/backtest/sharpeReport'
@@ -670,12 +670,13 @@ export function runPortfolioBacktest(
   // exposure whatever the positions did (EX-5: the H-decision's Sharpe leg).
   // Now D_t = r_t − w_{t−1}·rf_d (Sharpe 1994; lib/quant/excessSharpe.ts),
   // from the first evaluated mark (index 1; index 0 is the seed), beside the
-  // basket above on the same construction with w = 1. F1.4 / Q-052-NEW: rf
-  // is the tenor-matched FRED-backed rate, cold-cache fallback 0.045, and its
-  // source is reported. Periodicity: one mark per union date, so
+  // basket above on the same construction with w = 1. rf is the static
+  // backtest constant (Q-143 red-team R1 — it was the tenor-matched FRED
+  // value when the cache was warm, so a prewarmed instance applied today's
+  // yield to the whole window); its value and source are reported. Periodicity: one mark per union date, so
   // `annualizationDays` (365 when crypto widens the calendar — EX-6, not
   // changed here).
-  const rf = describeRiskFreeRateSync(365)
+  const rf = backtestRiskFreeRate()
   const rfD = rf.annual / annualizationDays
   const eqW = equityHistory.slice(1)
   const pvW = positionValueHistory.slice(1)

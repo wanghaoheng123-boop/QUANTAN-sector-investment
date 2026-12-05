@@ -3,7 +3,7 @@
  * Single-instrument loop lives in `lib/backtest/core.ts` (breaks engine↔walkForward cycle).
  */
 
-import { describeRiskFreeRateSync } from '@/lib/quant/riskFreeRate'
+import { backtestRiskFreeRate } from '@/lib/quant/riskFreeRate'
 import { excessReturns } from '@/lib/quant/excessSharpe'
 import {
   meanPairwiseCorrelation,
@@ -602,7 +602,7 @@ export function aggregatePortfolio(results: BacktestResult[], options: Aggregate
         basket[k] += v
       }
     }
-    const rf = describeRiskFreeRateSync()
+    const rf = backtestRiskFreeRate() // Q-143 R1: the static constant, never a live FRED value
     const rfD = periodsPerYear > 0 ? rf.annual / periodsPerYear : NaN
     if (basketOk && periodsPerYear > 0 && exposure != null) {
       const eqW = combinedEquity.slice(bnhStartK)

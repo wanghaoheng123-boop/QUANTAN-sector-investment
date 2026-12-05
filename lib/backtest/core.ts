@@ -6,7 +6,7 @@
 import type { OhlcBar } from '@/lib/quant/indicators'
 import { resolveBacktestSignal, DEFAULT_CONFIG, type BacktestConfig } from './signals'
 import { atrArray as atr } from '@/lib/quant/indicators'
-import { describeRiskFreeRateSync } from '@/lib/quant/riskFreeRate'
+import { backtestRiskFreeRate } from '@/lib/quant/riskFreeRate'
 import { excessReturns } from '@/lib/quant/excessSharpe'
 import { exposureProfile } from './exposure'
 import { splitIntoPeriods, type PeriodStats } from './periodSplit'
@@ -830,7 +830,7 @@ export function backtestInstrument(
   // instrument's own calendar. The comparator is this instrument's B&H on the
   // same construction with w = 1, over the same intervals — the Sharpe is not
   // reported without it (lib/backtest/sharpeReport.ts).
-  const rf = describeRiskFreeRateSync()
+  const rf = backtestRiskFreeRate() // Q-143 R1: the static constant, never a live FRED value
   const rfDaily = rf.annual / annualization
   const eqW = state.equityHistory.slice(1)
   const pvW = state.positionValueHistory.slice(1)

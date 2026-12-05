@@ -103,7 +103,8 @@ describe('InstrumentTable — Sharpe beside B&H Sharpe, Δ ± SE and average inv
 // with nothing there is 1 − 0.954^54 ≈ 92% two-sided (≈ 70% one-sided), and
 // the committed fixtures colour exactly the chance count (NVDA, z −2.56).
 // Colour now needs |z| ≥ 3 — the |t| > 3.0 bar of Harvey, Liu & Zhu (2016)
-// that CLAUDE.md I5 sets for a claim. The 2-SE band survives only as words.
+// that CLAUDE.md I5 sets for a claim. Red-team R6: the words use the same
+// bar ("within 3 standard errors: indistinguishable"); there is no 2-SE band.
 describe('AnalysisTab — Sharpe colour compares against the instrument\'s own B&H, at |z| ≥ 3', () => {
   const html = renderToStaticMarkup(
     <AnalysisTab sectorColors={{}} results={[
