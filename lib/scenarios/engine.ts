@@ -1,64 +1,91 @@
 /**
- * Scenario stress engine (Phase 15 Q-043-NEW) — **LINEAR DELTA-ONLY STRESS;
- * NOT A FULL TAYLOR-EXPANSION P&L**.
+ * Scenario stress engine — a ONE-DAY SECOND-ORDER TAYLOR STRESS on hypothetical
+ * shocks. It is an illustration, not a measurement.
  *
- * ⚠️ Limitations to disclose before relying on `portfolioPnl`:
+ * What it computes. For each position, with dS = price × spotPct:
  *
- *   1. **`portfolioPnl` is delta × dS only.** The conventional stress P&L for
- *      an options portfolio is the second-order Taylor expansion:
- *          pnl_i = Δ_i × dS
- *                + 0.5 × Γ_i × dS²
- *                + ν_i × dVol
- *                + θ_i × dT
- *                + ρ_i × dR
- *      The current implementation only sums the first term. For long-equity
- *      portfolios this is a reasonable first-cut; for short-gamma /
- *      long-vega options books it materially under- or over-states P&L.
+ *     pnl_i = Δ_i·dS + ½·Γ_i·dS² + ν_i·dσ + θ_i·dt + ρ_i·dr
  *
- *   2. **Returned `.greeks` field mixes pre- and post-shock quantities.**
- *          g.delta += (delta ?? shares) × (1 + shock.spotPct)
- *          g.gamma += (gamma ?? 0) × shock.spotPct ** 2
- *      Neither is a clean Greek (no Γ-from-Δ adjustment) nor a clean P&L
- *      contribution (no 0.5 prefactor on gamma). Treat these numbers as
- *      directional indicators, not as portfolio Greeks.
+ * where dσ is in vol POINTS (ν is $ per 1 vol point), dt = 1/252 and
+ * dr = rateBps / 10 000. `portfolioPnl` is the sum over positions.
+ * (An earlier version of this comment said the P&L was delta × dS only; that
+ * was wrong — the full sum above has been computed all along.)
  *
- *   3. **Vega units assume per-1.0 IV change**, not per-1% (1 vol-point).
- *      Caller must pre-scale `shock.volPct` appropriately.
+ * What it does NOT do — disclose before relying on any number it emits:
  *
- * The canned scenarios (Fed +100bps, S&P -10%, etc.) and the dashboard
- * panel use this engine as a smoke-test for the API contract. Phase 16
- * acceptance: replace the loop body with the full Taylor expansion and
- * separate the "portfolio Greeks" output (Σ position Greeks, unmodified)
- * from the "scenario P&L" output (Taylor sum).
+ *   1. No rho is supplied for any position the page passes, so the rate leg is
+ *      zero: no rate sensitivity is modelled for those positions.
+ *   2. No beta mapping. Every holding takes the index shock `spotPct` 1:1.
+ *   3. One-day horizon (dt = 1/252) regardless of how the shock is described.
+ *   4. Deltas of different underlyings are not additive. Only dollar delta per
+ *      underlying is reported (`currentExposure`); there is no single "portfolio
+ *      delta" and no per-scenario Greeks output. The old `.greeks` field was the
+ *      plain unshocked sums, identical on every row, and has been removed.
+ *   5. The shocks are hand-typed hypotheticals (`source.kind === 'hypothetical'`).
+ *      They are not measured replays of the named episodes; the repo's own two
+ *      shock tables disagree (e.g. GFC equity −35% here vs −56.5% elsewhere).
+ *   6. P&L % is pnl / net NAV; it is null when net NAV <= 0.
+ *
+ * Units. `volPts` is in vol points (1 point = 0.01 of IV); position `vega` is
+ * $ per 1 vol point. (Before Q-173 the shock was a fraction applied under a
+ * per-1.0-IV vega, so "VIX +50%" was applied as +50 points, about 6× the
+ * ~8 points that label implied.)
  *
  * Citation: Jorion, P. (2006) "Value at Risk," 3rd ed., ch. 7 (stress
  * testing); Hull, J. (2017) "Options, Futures and Other Derivatives,"
  * §17.3 (Taylor-series approximation of position value).
  */
 
+/** Where a shock's magnitudes came from. Only `hypothetical` exists today. */
+export type ShockSource = { kind: 'hypothetical' }
+
 export interface ScenarioShock {
   id: string
   label: string
+  /** Spot move as a fraction (−0.10 = −10%). */
   spotPct: number
-  volPct: number
+  /** Implied-vol move in vol POINTS (+25 = +25 vol points). */
+  volPts: number
   rateBps: number
+  source: ShockSource
 }
 
+const fmtPct = (x: number): string => `${x < 0 ? '−' : '+'}${Math.abs(Math.round(x * 100))}%`
+
+/** Label generated from the numbers, so it cannot overstate them. */
+function hypothetical(id: string, spotPct: number, volPts: number, rateBps = 0): ScenarioShock {
+  const rates = rateBps === 0 ? '' : `, rates ${rateBps < 0 ? '−' : '+'}${Math.abs(rateBps)} bp`
+  return {
+    id,
+    label: `Hypothetical: equity ${fmtPct(spotPct)}, vol +${volPts} pts${rates}`,
+    spotPct,
+    volPts,
+    rateBps,
+    source: { kind: 'hypothetical' },
+  }
+}
+
+/**
+ * Hand-set magnitudes. Vol points are the old fractions ×100, except the old
+ * "VIX +50%" row, which is now +8 pts (about 50% of a ~16 VIX). "Fed +100bps"
+ * was dropped: no position carries rho, so it moved nothing but equity and vol.
+ */
 export const CANNED_SCENARIOS: ScenarioShock[] = [
-  { id: 'fed-100', label: 'Fed +100bps', spotPct: -0.03, volPct: 0.15, rateBps: 100 },
-  { id: 'sp-minus-10', label: 'S&P -10%', spotPct: -0.10, volPct: 0.25, rateBps: 0 },
-  { id: 'vix-plus-50', label: 'VIX +50%', spotPct: -0.05, volPct: 0.50, rateBps: 0 },
-  { id: 'gfc-2008', label: '2008-style', spotPct: -0.35, volPct: 0.80, rateBps: -200 },
-  { id: 'covid-2020', label: 'COVID crash', spotPct: -0.30, volPct: 1.0, rateBps: -150 },
-  { id: 'flash-crash', label: 'Flash crash', spotPct: -0.08, volPct: 0.60, rateBps: 0 },
+  hypothetical('equity-10', -0.10, 25),
+  hypothetical('vol-spike-8', -0.05, 8),
+  hypothetical('severe-35', -0.35, 80, -200),
+  hypothetical('severe-30', -0.30, 100, -150),
+  hypothetical('gap-8', -0.08, 60),
 ]
 
 export interface PositionStub {
   ticker: string
   shares: number
   price: number
+  /** Share-equivalent delta; defaults to `shares`. */
   delta?: number
   gamma?: number
+  /** $ per 1 vol point. */
   vega?: number
   theta?: number
   rho?: number
@@ -67,58 +94,64 @@ export interface PositionStub {
 export interface ScenarioResult {
   scenarioId: string
   label: string
+  source: ShockSource
   portfolioPnl: number
-  portfolioPnlPct: number
-  greeks: { delta: number; gamma: number; vega: number; theta: number; rho: number }
+  /** pnl / NAV; null when NAV <= 0 (see `pnlPctUnavailableReason`). */
+  portfolioPnlPct: number | null
+  pnlPctUnavailableReason?: string
 }
 
-/**
- * Position-level Taylor P&L (1 day horizon, vol in decimal IV space).
- * Greeks are assumed pre-weighted per contract × shares when provided;
- * equity-only rows use delta = shares (dollar delta per $1 move in spot).
- */
+export interface CurrentExposure {
+  /** delta × price, summed per underlying. */
+  dollarDeltaByUnderlying: Record<string, number>
+  /** $ per vol point summed over positions that carry vega; null if none do. */
+  totalVega: number | null
+}
+
+/** Position-level Taylor P&L (1 day horizon, vol in points). */
 function positionScenarioPnl(p: PositionStub, shock: ScenarioShock): number {
   const dS = p.price * shock.spotPct
-  const dVol = shock.volPct
   const dT = 1 / 252
   const dR = shock.rateBps / 10_000
   const delta = p.delta ?? p.shares
-  const gamma = p.gamma ?? 0
-  const vega = p.vega ?? 0
-  const theta = p.theta ?? 0
-  const rho = p.rho ?? 0
   return (
     delta * dS
-    + 0.5 * gamma * dS * dS
-    + vega * dVol
-    + theta * dT
-    + rho * dR
+    + 0.5 * (p.gamma ?? 0) * dS * dS
+    + (p.vega ?? 0) * shock.volPts
+    + (p.theta ?? 0) * dT
+    + (p.rho ?? 0) * dR
   )
 }
 
 export function runScenario(positions: PositionStub[], shock: ScenarioShock): ScenarioResult {
   let pnl = 0
   let nav = 0
-  const g = { delta: 0, gamma: 0, vega: 0, theta: 0, rho: 0 }
   for (const p of positions) {
-    const mv = p.shares * p.price
-    nav += mv
+    nav += p.shares * p.price
     pnl += positionScenarioPnl(p, shock)
-    g.delta += p.delta ?? p.shares
-    g.gamma += p.gamma ?? 0
-    g.vega += p.vega ?? 0
-    g.theta += p.theta ?? 0
-    g.rho += p.rho ?? 0
   }
-  return {
-    scenarioId: shock.id,
-    label: shock.label,
-    portfolioPnl: pnl,
-    portfolioPnlPct: nav > 0 ? pnl / nav : 0,
-    greeks: g,
-  }
+  const base = { scenarioId: shock.id, label: shock.label, source: shock.source, portfolioPnl: pnl }
+  return nav > 0
+    ? { ...base, portfolioPnlPct: pnl / nav }
+    : {
+        ...base,
+        portfolioPnlPct: null,
+        pnlPctUnavailableReason: 'NAV is zero or negative, so a percentage of NAV is undefined',
+      }
 }
 
 export function runAllScenarios(positions: PositionStub[]): ScenarioResult[] {
   return CANNED_SCENARIOS.map((s) => runScenario(positions, s))
+}
+
+/** Unshocked exposure: dollar delta per underlying, and total vega if any. */
+export function currentExposure(positions: PositionStub[]): CurrentExposure {
+  const dollarDeltaByUnderlying: Record<string, number> = {}
+  let totalVega: number | null = null
+  for (const p of positions) {
+    dollarDeltaByUnderlying[p.ticker] =
+      (dollarDeltaByUnderlying[p.ticker] ?? 0) + (p.delta ?? p.shares) * p.price
+    if (p.vega !== undefined) totalVega = (totalVega ?? 0) + p.vega
+  }
+  return { dollarDeltaByUnderlying, totalVega }
 }

@@ -29,6 +29,16 @@ export function formatCurrency(value: number | null | undefined, digits = 2): st
   return `$${value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
 }
 
+/**
+ * Signed currency with thousands separators: "+$1,234" / "−$1,234".
+ * `formatCurrency` renders a negative as "$-1,234", which reads as a typo.
+ */
+export function formatSignedCurrency(value: number | null | undefined, digits = 0): string {
+  if (value == null || !Number.isFinite(value)) return '—'
+  const body = Math.abs(value).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  return `${value < 0 ? '−' : '+'}$${body}`
+}
+
 export function formatPercent(value: number | null | undefined, digits = 2, signed = false): string {
   if (value == null || !Number.isFinite(value)) return '—'
   const sign = signed && value > 0 ? '+' : ''

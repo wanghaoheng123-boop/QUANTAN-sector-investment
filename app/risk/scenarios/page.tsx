@@ -1,45 +1,70 @@
-'use client'
+import {
+  CANNED_SCENARIOS,
+  currentExposure,
+  runAllScenarios,
+  type PositionStub,
+} from '@/lib/scenarios/engine'
+import { formatCurrency, formatPercent, formatSignedCurrency } from '@/lib/format'
 
-import { CANNED_SCENARIOS, runAllScenarios, type PositionStub } from '@/lib/scenarios/engine'
-
+/** Demo positions; `vega` is $ per 1 vol point. */
 const DEMO_POSITIONS: PositionStub[] = [
-  { ticker: 'SPY', shares: 100, price: 500, delta: 100, vega: -2000 },
-  { ticker: 'AAPL', shares: 50, price: 200, delta: 50, vega: 500 },
+  { ticker: 'SPY', shares: 100, price: 500, delta: 100, vega: -20 },
+  { ticker: 'AAPL', shares: 50, price: 200, delta: 50, vega: 5 },
 ]
 
 export default function ScenariosPage() {
   const results = runAllScenarios(DEMO_POSITIONS)
+  const exposure = currentExposure(DEMO_POSITIONS)
+  const deltaLine = Object.entries(exposure.dollarDeltaByUnderlying)
+    .map(([t, d]) => `${t} ${formatCurrency(d, 0)}`)
+    .join(' · ')
 
   return (
-    <main className="max-w-5xl mx-auto px-4 py-8 space-y-6">
-      <h1 className="text-2xl font-semibold text-slate-100">Stress scenarios</h1>
+    <div className="max-w-5xl mx-auto px-4 py-8 space-y-6">
+      <div className="flex items-center gap-3">
+        <h1 className="text-2xl font-semibold text-slate-100">Stress scenarios</h1>
+        <span className="rounded border border-amber-500/50 px-2 py-0.5 text-xs font-semibold text-amber-300">
+          ILLUSTRATIVE
+        </span>
+      </div>
       <p className="text-sm text-slate-400">
-        Six canned shocks ({CANNED_SCENARIOS.map((s) => s.label).join(', ')}). Demo portfolio — wire live positions in Phase 16.
+        Demo positions, not your book. The {CANNED_SCENARIOS.length} shocks are
+        hypothetical and hand-set, not measured replays of any past episode.
+        One-day horizon; every holding takes the equity shock 1:1; no rate
+        sensitivity is modelled for these positions.
+      </p>
+      <p className="text-sm text-slate-300" data-testid="current-exposure">
+        Current exposure (unshocked), dollar delta per underlying: {deltaLine}
+        {exposure.totalVega !== null && (
+          <> · total vega {formatSignedCurrency(exposure.totalVega)} per vol point</>
+        )}
       </p>
       <div className="overflow-x-auto rounded-lg border border-slate-800">
         <table className="min-w-full text-sm text-left">
           <thead className="bg-slate-900 text-slate-300">
             <tr>
               <th className="px-4 py-2">Scenario</th>
-              <th className="px-4 py-2">P&amp;L</th>
-              <th className="px-4 py-2">P&amp;L %</th>
-              <th className="px-4 py-2">Δ</th>
-              <th className="px-4 py-2">Vega</th>
+              <th className="px-4 py-2">Source</th>
+              <th className="px-4 py-2">P&amp;L (USD)</th>
+              <th className="px-4 py-2">P&amp;L % of NAV</th>
             </tr>
           </thead>
           <tbody>
             {results.map((r) => (
               <tr key={r.scenarioId} className="border-t border-slate-800 text-slate-200">
                 <td className="px-4 py-2">{r.label}</td>
-                <td className="px-4 py-2">{r.portfolioPnl.toFixed(0)}</td>
-                <td className="px-4 py-2">{(r.portfolioPnlPct * 100).toFixed(2)}%</td>
-                <td className="px-4 py-2">{r.greeks.delta.toFixed(1)}</td>
-                <td className="px-4 py-2">{r.greeks.vega.toFixed(0)}</td>
+                <td className="px-4 py-2" data-source={r.source.kind}>Hypothetical</td>
+                <td className="px-4 py-2">{formatSignedCurrency(r.portfolioPnl)}</td>
+                <td className="px-4 py-2">
+                  {r.portfolioPnlPct === null
+                    ? `— (${r.pnlPctUnavailableReason})`
+                    : formatPercent(r.portfolioPnlPct, 2, true)}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-    </main>
+    </div>
   )
 }

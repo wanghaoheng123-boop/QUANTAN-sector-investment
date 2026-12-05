@@ -21,7 +21,7 @@
  */
 export default function FactorAttributionPage() {
   return (
-    <main className="max-w-3xl mx-auto px-4 py-8 space-y-4">
+    <div className="max-w-3xl mx-auto px-4 py-8 space-y-4">
       <h1 className="text-2xl font-semibold text-slate-100">Factor attribution</h1>
 
       <p className="text-sm text-amber-200/90 border border-amber-500/40 rounded-lg p-3">
@@ -44,6 +44,6 @@ export default function FactorAttributionPage() {
           — only the measured input is missing.
         </p>
       </div>
-    </main>
+    </div>
   )
 }

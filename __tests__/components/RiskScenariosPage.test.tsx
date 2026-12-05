@@ -38,6 +38,6 @@ describe('/risk/scenarios — Q-173', () => {
     expect(html).not.toContain('Phase 16')
   })
   it('formats money with currency and thousands separators', () => {
-    expect(html).toMatch(/[+-−]?\$\d{1,3},\d{3}/)
+    expect(html).toMatch(/[+\-−]\$\d{1,3},\d{3}/)
   })
 })
