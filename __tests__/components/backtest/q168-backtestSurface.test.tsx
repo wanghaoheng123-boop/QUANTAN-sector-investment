@@ -433,3 +433,46 @@ describe('a selection that matched no instrument is not described as instruments
     expect(text).toMatch(/matched no backtested instrument/)
   })
 })
+
+describe('a comma-separated entry becomes one pill per ticker (the route splits on commas too)', () => {
+  it('"AAPL,MSFT" adds two pills and raises no unmatched notice when both come back', async () => {
+    stubFetch({
+      backtest: (url) => Promise.resolve(json(url.includes('tickers=')
+        ? backtestPayload({ instruments: [{ ticker: 'AAPL', sector: 'Technology', candles: 1300 }, { ticker: 'MSFT', sector: 'Technology', candles: 1300 }] })
+        : backtestPayload())),
+    })
+    const { container } = render(<BacktestPage />)
+    const input = screen.getByPlaceholderText('Search ticker (e.g. AAPL, NVDA)')
+    fireEvent.change(input, { target: { value: 'AAPL,MSFT' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(screen.getByRole('button', { name: 'Remove AAPL from the filter' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove MSFT from the filter' })).toBeInTheDocument()
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining('tickers=AAPL,MSFT'), expect.anything()))
+    await waitFor(() => expect(screen.queryByText('Loading backtest data…')).not.toBeInTheDocument())
+    expect(container.textContent).not.toMatch(/Not in the backtest universe/)
+  })
+})
+
+describe('per-instrument win rates are not green against 50% either (QV-2)', () => {
+  const res = (ticker: string, winRate: number) => ({
+    ticker, sector: 'Tech', initialPrice: 100, finalPrice: 110, totalReturn: 0.05, annualizedReturn: 0.012,
+    sharpeRatio: 0.9, sortinoRatio: 1.2, comparatorSharpe: 0.8, comparatorSortino: 1.1, sharpeDiff: 0.1,
+    sharpeDiffSE: 0.3, sharpeDiffZ: 0.3, avgGrossExposure: 0.03, maxDrawdown: 0.02, winRate,
+    profitFactor: 1.4, avgTradeReturn: 0.01, totalTrades: 4, closedTrades: [], openTrade: null,
+    dailyReturns: [], equityCurve: [1, 2], equityDates: ['2026-01-05', '2026-01-06'], positionValueCurve: [0, 0],
+    lastBarDate: '2026-01-06', days: 1200, confidenceAvg: 70, bnhReturn: 0.4, excessReturn: -0.35, unaffordableEntries: 0,
+  })
+
+  it('InstrumentTable and AnalysisTab colour 75% and 25% identically', async () => {
+    const { default: InstrumentTable } = await import('@/components/backtest/InstrumentTable')
+    const { AnalysisTab } = await import('@/components/backtest/AnalysisTab')
+    const results = [res('HIW', 0.75), res('LOW', 0.25)] as unknown as Parameters<typeof InstrumentTable>[0]['results']
+    for (const ui of [<InstrumentTable key="i" results={results} sectorColors={{}} />, <AnalysisTab key="a" results={results} sectorColors={{}} excludedMembers={[]} />]) {
+      const { unmount } = render(ui)
+      const hi = screen.getAllByText('75%').map((e) => e.className)
+      const lo = screen.getAllByText('25%').map((e) => e.className)
+      for (const c of [...hi, ...lo]) expect(c).not.toMatch(/emerald|green/)
+      unmount()
+    }
+  })
+})
