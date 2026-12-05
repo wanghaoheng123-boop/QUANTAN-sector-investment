@@ -3924,9 +3924,10 @@
       "npm run lint"
     ],
     "human_blocker": "Owner chose LABEL (2026-11-19). Remaining blocker: SiteNav.tsx is in open PR #254 - do the nav-hint part after #254 lands or stack on it.",
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Implementer",
-    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites.",
+    "notes_2026_12_05": "Draft PR #267, stacked on #256 (merge #256 first; reuses its formatSignedPercent). Red-team round 1 BLOCK (raw Sharpe under an out-of-sample header; count understated the search), round 2 APPROVE (mutations M1/M2/M5/M6/M7 fail; rows recomputed); R11-R13 fixed in 5d86692. Gates: typecheck 0, lint 0, 198 files / 2948. Coordinator decision within the owner's choice: the card shows n and an honest selection note but no performance statistic (I5). Open: Q173-R10 (latent, Q-083); nav hints wait for #254."
   },
   {
     "id": "Q-174",
