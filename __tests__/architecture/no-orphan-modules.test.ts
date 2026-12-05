@@ -53,9 +53,6 @@ const TEST_ONLY_PENDING: Record<string, string> = {
   // whose names no product file imported, so the guard counted it live. The
   // barrel is deleted and the tests import the module directly.
   'lib/backtest/walkForward.ts': 'embargo-0 walk-forward (CLAUDE.md I4: every invocation is in __tests__); the live OOS path is lib/optimize/gridSearch.ts',
-  // Q-161 ships shared UI primitives ahead of their consumers on purpose (the
-  // package may not edit pages). Remove each entry in the PR that adopts it.
-  'components/ui/SortableTh.tsx': 'Q-161 keyboard-operable sort header; adopted by Q-168 (LiveSignalsPanel <th onClick>) and Q-169',
 }
 
 const report = findOrphans(files, scriptEntries)

@@ -13,12 +13,34 @@
  */
 
 import { formatLocalTime, UI_LOCALE } from '@/lib/format'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
+import { MetricTooltip } from '@/components/MetricTooltip'
+import { SortableTh, type SortDirection } from '@/components/ui/SortableTh'
 import { apiUrl } from '@/lib/apiBase'
+import { LIVE_SIGNALS_RESPONSE_TTL_SEC } from '@/lib/backtest/responseTtl'
 import { DEFAULT_CONFIG } from '@/lib/backtest/signalTypes'
 
 type SortKey = 'ticker' | 'sector' | 'price' | 'changePct' | 'zone' | 'action' | 'confidence' | 'rsi14' | 'atrPct' | 'deviationPct' | 'slopePct'
+
+const STRING_KEYS = new Set<SortKey>(['ticker', 'sector', 'zone', 'action'])
+
+const SORT_COLUMNS: ReadonlyArray<readonly [SortKey, string]> = [
+  ['ticker', 'Ticker'], ['sector', 'Sector'], ['price', 'Price'], ['changePct', 'Chg%'], ['zone', 'Regime'],
+  ['action', 'Signal'], ['confidence', 'Conf%'], ['rsi14', 'RSI'], ['atrPct', 'ATR%'], ['deviationPct', '200SMA Dev'],
+  ['slopePct', 'Slope'],
+]
+
+/**
+ * Q-168 (QV-4): one class for every confidence value. On the production path
+ * confidence is a fixed label per zone (BUY 75–90, SELL 82–95, HOLD 20–55;
+ * lib/metricGlossary.ts `confidence`), so the old emerald-at-≥70 encoded the
+ * ACTION, not a measured strength — every BUY and SELL was green — and the
+ * realised win rate by value is mixed (75 sat below the base rate, 90 above,
+ * neither significant). Green said "act" where the glossary says "not a
+ * probability".
+ */
+const CONFIDENCE_CLASS = 'bg-slate-700/50 text-slate-300'
 
 /**
  * Q-105: the Size cell. Only a BUY opens a position, so only a BUY has a size.
@@ -40,43 +62,113 @@ export function LiveSignalsPanel() {
   const [signals, setSignals] = useState<Record<string, unknown> | null>(null)
   const [loading, setLoading] = useState(true)
   const [lastFetched, setLastFetched] = useState<string | null>(null)
-  const [sortKey, setSortKey] = useState<SortKey>('confidence')
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
+  // Q-168 (QV-4): the default sort was confidence, descending — which, with
+  // confidence a fixed label per action, put every SELL 95 at the top. Ticker
+  // order ranks nothing.
+  const [sortKey, setSortKey] = useState<SortKey>('ticker')
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [filterSector, setFilterSector] = useState<string>('All')
   const [filterAction, setFilterAction] = useState<string>('All')
+  const [refreshing, setRefreshing] = useState(false)
+  const [fetchError, setFetchError] = useState<string | null>(null)
+  const inFlight = useRef<AbortController | null>(null)
 
   // Phase 14 wave 9: signal-aware fetch with diagnostic logging on failure.
-  const fetchLive = useCallback(async (signal?: AbortSignal) => {
+  // Q-168: a failed fetch says so (it returned silently), and a refresh keeps
+  // the signals it failed to replace — their badge keeps counting their age.
+  const fetchLive = useCallback(async (signal: AbortSignal) => {
     try {
       const res = await fetch(apiUrl('/api/backtest/live'), { cache: 'no-store', signal })
-      if (!res.ok) return
+      if (!res.ok) {
+        if (!signal.aborted) setFetchError(`HTTP ${res.status}`)
+        return
+      }
       const json = await res.json()
-      if (signal?.aborted) return
+      if (signal.aborted) return
       setSignals(json)
+      setFetchError(null)
       setLastFetched(formatLocalTime(new Date()))
     } catch (err) {
-      if (signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) return
+      if (signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) return
       console.warn('[backtest/LiveSignalsPanel] fetch failed', err)
+      setFetchError(err instanceof Error ? err.message : 'request failed')
     } finally {
-      if (!signal?.aborted) setLoading(false)
+      if (!signal.aborted) {
+        setLoading(false)
+        setRefreshing(false)
+      }
     }
   }, [])
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    inFlight.current?.abort()
     const controller = new AbortController()
+    inFlight.current = controller
     void fetchLive(controller.signal)
-    return () => controller.abort()
+    return controller
   }, [fetchLive])
+
+  useEffect(() => {
+    const controller = load()
+    return () => controller.abort()
+  }, [load])
+
+  // Q-168: past its 60 s window the artifact badge says "consider
+  // refreshing"; this panel fetches once on mount, so without this button
+  // the only way to act on that was reloading the page.
+  const refresh = () => {
+    setRefreshing(true)
+    load()
+  }
+
+  // Q-168 (Q161-R3, Q161-R2): an ARTIFACT badge — `_cachedAt` is our compute
+  // clock, so quote mode read green "Live" for ~10 s after each compute. It
+  // is mounted from the first render, through loading, so a response that
+  // arrives (or a refresh that comes back) CACHED is an announced transition.
+  const cachedAt = typeof signals?._cachedAt === 'number' ? signals._cachedAt : null
+  const receipt = (
+    <div className="flex flex-wrap items-center gap-3">
+      <DataFreshnessIndicator
+        mode="artifact"
+        ttlSec={LIVE_SIGNALS_RESPONSE_TTL_SEC}
+        quoteTime={cachedAt}
+        cached={signals?._cached === true}
+        label="Signals"
+      />
+      {lastFetched && (
+        <span className="text-[10.5px] text-slate-500 font-mono">fetched {lastFetched}</span>
+      )}
+      <button
+        type="button"
+        onClick={refresh}
+        disabled={refreshing || loading}
+        className="px-2.5 py-1 min-h-6 bg-slate-800 text-slate-300 text-[11px] rounded border border-slate-700 hover:bg-slate-700 disabled:opacity-50"
+      >
+        {refreshing ? 'Refreshing…' : 'Refresh signals'}
+      </button>
+      {fetchError && (
+        <span role="status" className="text-[11px] text-amber-300">
+          {signals ? `Refresh failed (${fetchError}); the signals below are from the earlier fetch.` : `Fetch failed (${fetchError}).`}
+        </span>
+      )}
+    </div>
+  )
 
   if (loading) return (
     <div className="space-y-4">
+      {receipt}
       <div className="flex items-center gap-3 text-slate-400 text-sm py-8 justify-center">
-        <div className="w-5 h-5 border-2 border-slate-500 border-t-cyan-400 rounded-full animate-spin" />
+        <div className="w-5 h-5 border-2 border-slate-500 border-t-cyan-400 rounded-full motion-safe:animate-spin" />
         Loading live signals…
       </div>
     </div>
   )
-  if (!signals) return <div className="text-slate-400 text-sm py-8 text-center">No live signal data available.</div>
+  if (!signals) return (
+    <div className="space-y-4">
+      {receipt}
+      <div className="text-slate-400 text-sm py-8 text-center">No live signal data available.</div>
+    </div>
+  )
 
   const rawInsts = (signals.instruments as Array<Record<string, unknown>>) ?? []
   // Defensive: API can return a payload without `summary` (initial deploy,
@@ -107,21 +199,24 @@ export function LiveSignalsPanel() {
   let regimeColor = 'text-slate-400'
   let regimeDesc = ''
 
+  // Q-168 (UX-10): the descriptions told the reader what to do ("selective
+  // buying in corrections", "Awaiting setups", "Risk-off environment") from a
+  // count of the classifier's own labels. They now state the count.
   if (buyPct !== '0' && Number(buyPct) > 40) {
     marketRegimeLabel = 'BULL REGIME'
     regimeEmoji = '🟢'
     regimeColor = 'text-emerald-400'
-    regimeDesc = `${sectorWithBuy}/${totalSectors} sectors showing BUY signals — selective buying in corrections.`
+    regimeDesc = `${buyCount} of ${total} instruments carry a BUY label, in ${sectorWithBuy} of ${totalSectors} sectors.`
   } else if (sellCount > buyCount * 2) {
     marketRegimeLabel = 'BEAR REGIME'
     regimeEmoji = '🔴'
     regimeColor = 'text-red-400'
-    regimeDesc = `Broad weakness: ${sellCount} instruments in sell regime. Risk-off environment.`
+    regimeDesc = `${sellCount} of ${total} instruments carry a SELL label, more than twice the ${buyCount} with a BUY label.`
   } else if (holdCount > total * 0.7) {
     marketRegimeLabel = 'PAUSE / DISTRIBUTION'
     regimeEmoji = '⚠️'
     regimeColor = 'text-amber-400'
-    regimeDesc = `Market in digestion phase — ${holdCount} instruments on hold. Awaiting setups.`
+    regimeDesc = `${holdCount} of ${total} instruments carry a HOLD label.`
   } else {
     regimeDesc = `${buyCount} BUY / ${holdCount} HOLD / ${sellCount} SELL across ${total} instruments.`
   }
@@ -149,7 +244,6 @@ export function LiveSignalsPanel() {
   // Number columns: `typeof === 'number' && isFinite(v)` narrowing. NaN /
   // non-number falls to the null branch (sorted to the end regardless of
   // direction).
-  const STRING_KEYS = new Set<SortKey>(['ticker', 'sector', 'zone', 'action'])
   insts.sort((a, b) => {
     const av = a[sortKey]
     const bv = b[sortKey]
@@ -177,12 +271,12 @@ export function LiveSignalsPanel() {
     CRASH_ZONE: '#ef4444', INSUFFICIENT_DATA: '#64748b',
   }
 
-  const sortIcon = (key: SortKey) => sortKey === key ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''
-
-  const thClass = (key: SortKey) => `px-3 py-2 text-left text-slate-400 uppercase tracking-wider font-medium cursor-pointer hover:text-slate-300 select-none ${sortKey === key ? 'text-cyan-400' : ''}`
+  const ariaSort = (key: SortKey): SortDirection =>
+    sortKey === key ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
 
   return (
     <div className="space-y-4">
+      {receipt}
       {/* ── Market Intelligence Summary ── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
         {/* Market regime badge */}
@@ -192,6 +286,7 @@ export function LiveSignalsPanel() {
             <span className={`text-lg font-bold ${regimeColor}`}>{marketRegimeLabel}</span>
           </div>
           <p className="text-xs text-slate-400 leading-relaxed">{regimeDesc}</p>
+          <p className="text-[10px] text-slate-500 mt-1">A count of the model&apos;s current labels, not a forecast.</p>
         </div>
         {/* Breadth indicators */}
         <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
@@ -239,18 +334,9 @@ export function LiveSignalsPanel() {
             module-level cache and served the stored payload with nothing marking
             it, so a minute-old signal set rendered identically to a fresh one.
             `lastFetched` was ALSO set here and rendered by nobody, which is the
-            same dead-flag shape one level up; it now feeds the badge.
+            same dead-flag shape one level up. Q-168: both moved to `receipt`
+            above, which stays mounted while the panel loads.
           */}
-          <div className="mb-2">
-            <DataFreshnessIndicator
-              quoteTime={(signals._cachedAt as number | undefined) ?? null}
-              cached={signals._cached === true}
-              label="Signals"
-            />
-            {lastFetched && (
-              <span className="ml-2 text-[10.5px] text-slate-500 font-mono">fetched {lastFetched}</span>
-            )}
-          </div>
           {latestDataDate && (
             <div className="text-[10px] text-slate-400">
               Data through <span className="text-slate-400 font-mono">{latestDataDate}</span> · fixture refreshed weekly (Sun 22:00 UTC)
@@ -285,19 +371,30 @@ export function LiveSignalsPanel() {
         <table className="w-full text-xs">
           <thead className="bg-slate-900 border-b border-slate-800">
             <tr>
-              {[['ticker','Ticker'],['sector','Sector'],['price','Price'],['changePct','Chg%'],['zone','Regime'],['action','Signal'],['confidence','Conf%'],['rsi14','RSI'],['atrPct','ATR%'],['deviationPct','200SMA Dev'],['slopePct','Slope']].map(([k, h]) => (
-                <th key={k} className={thClass(k as SortKey)} aria-sort={sortKey === k ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'} onClick={() => {
-                  if (sortKey === k) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
-                  else { setSortKey(k as SortKey); setSortDir('desc') }
-                }}>{h}{sortIcon(k as SortKey)}</th>
+              {/* Q-168 (UX-9): these were <th onClick> — not focusable, so not
+                  operable without a mouse. SortableTh puts a real button in
+                  the header and aria-sort on the <th>. */}
+              {SORT_COLUMNS.map(([k, h]) => (
+                <SortableTh
+                  key={k}
+                  label={h}
+                  sort={ariaSort(k)}
+                  firstDirection={STRING_KEYS.has(k) ? 'ascending' : 'descending'}
+                  onSortChange={(next) => {
+                    setSortKey(k)
+                    setSortDir(next === 'ascending' ? 'asc' : 'desc')
+                  }}
+                >
+                  {k === 'confidence' && <MetricTooltip metricKey="confidence" compact />}
+                </SortableTh>
               ))}
               {/* Q-105: this column was headed "Kelly" and showed SELL at 100% and
                   every HOLD at 10% — the signal's KellyFraction field, which on
                   the production path is a fixed 15% for BUY and a placeholder
                   otherwise. The engine sizes only BUYs and SELL closes nothing,
                   so only a BUY has a size to show. */}
-              <th className="px-3 py-2 text-left text-slate-400 uppercase tracking-wider font-medium">Size</th>
-              <th className="px-3 py-2 text-left text-slate-400 uppercase tracking-wider font-medium">Last Data</th>
+              <th scope="col" className="px-3 py-2 text-left text-slate-400 uppercase tracking-wider font-medium">Size</th>
+              <th scope="col" className="px-3 py-2 text-left text-slate-400 uppercase tracking-wider font-medium">Last Data</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/50">
@@ -329,13 +426,7 @@ export function LiveSignalsPanel() {
               const zoneLabel = zone != null ? zone.replace(/_/g, ' ') : '—'
 
               const changePctColor = changePct == null ? 'text-slate-400' : changePct >= 0 ? 'text-emerald-400' : 'text-red-400'
-              const confidenceColor = confidence == null
-                ? 'bg-slate-700/50 text-slate-400'
-                : confidence >= 70
-                  ? 'bg-emerald-500/20 text-emerald-400'
-                  : confidence >= 55
-                    ? 'bg-amber-500/20 text-amber-400'
-                    : 'bg-slate-700/50 text-slate-400'
+              const confidenceColor = confidence == null ? 'bg-slate-700/50 text-slate-400' : CONFIDENCE_CLASS
               const deviationColor = deviationPct == null
                 ? 'text-slate-400'
                 : deviationPct < -20

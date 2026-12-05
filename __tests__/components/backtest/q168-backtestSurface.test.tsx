@@ -237,7 +237,7 @@ describe('the LiveSignalsPanel badge is an artifact badge with the 60 s TTL', ()
     stubFetch({ backtest: never, live: () => Promise.resolve(json(livePayload({ _cachedAt: Date.now() - 90_000 }))) })
     render(<LiveSignalsPanel />)
     await screen.findByText('ZZZ')
-    expect(badge(/^Signals:/).textContent).toMatch(/Stale · 1m 3\ds/)
+    expect(badge(/^Signals:/).textContent).toMatch(/Stale · 1m [23]\ds/) // the badge's clock ticks once a second, from its mount
   })
 
   it('a refresh that comes back cached is announced by the badge\'s own live region', async () => {
