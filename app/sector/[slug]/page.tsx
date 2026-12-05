@@ -510,8 +510,8 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
                     </div>
                   </div>
                   <div className="bg-slate-900/60 rounded-xl p-3.5 border border-slate-800">
-                    <div className="text-xs text-slate-400 mb-1">Prints tagged BULLISH</div>
-                    <div className="text-lg font-bold text-green-400 font-mono">
+                    <div className="text-xs text-slate-400 mb-1">Simulated prints tagged BULLISH (random)</div>
+                    <div className="text-lg font-bold text-slate-200 font-mono">
                       {darkPoolPrintRows.filter(p => p.sentiment === 'BULLISH').length}
                       <span className="text-slate-400 text-sm font-normal">/{darkPoolPrintRows.length}</span>
                     </div>
@@ -543,9 +543,10 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
           </div>
         </div>
 
-        {/* Q-171: the guide sits BELOW the data (as /desk does since Q-160). It used
-            to precede the tabs and chart, putting ~1.5 screens of prose between a
-            phone reader and the first number. */}
+        {/* Q-171: the guide sits BELOW the data, so it no longer puts ~1.5 screens of
+            prose between a phone reader and the first number. It is collapsed
+            until the user opens it. (/desk still has its guide above the table;
+            moving that is Q-160's job and is not done here.) */}
         {/* Onboarding guide for sector detail */}
         <DashboardGuide
           pageKey={`sector-${sector.slug}`}

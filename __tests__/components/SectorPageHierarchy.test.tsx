@@ -23,6 +23,29 @@ import { getMetric } from '@/lib/metricGlossary'
 import { DashboardGuide } from '@/components/DashboardGuide'
 import { offence } from '../architecture/wordingRules'
 
+const BLOCKS = 'p, li, td, th, h1, h2, h3, h4, h5, h6, button, [role="tooltip"]'
+const ATTRS = ['aria-label', 'title', 'alt']
+
+/** Three passes: text leaves, the JOINED text of each block element (a phrase split by <strong> is one clause), and accessible-name attributes. */
+function wordingOffenders(root: Element): { offenders: string[]; visited: number } {
+  const offenders: string[] = []
+  let visited = 0
+  const check = (kind: string, t: string) => {
+    t = t.replace(/\s+/g, ' ').trim()
+    if (!t) return
+    visited++
+    const o = offence(t)
+    if (o) offenders.push(`${kind} ${JSON.stringify(o)} in ${JSON.stringify(t.slice(0, 90))}`)
+  }
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) check('leaf', n.textContent ?? '')
+  for (const el of Array.from(root.querySelectorAll(BLOCKS))) check('block', el.textContent ?? '')
+  for (const el of Array.from(root.querySelectorAll('*'))) {
+    for (const a of ATTRS) { const v = el.getAttribute(a); if (v) check(a, v) }
+  }
+  return { offenders, visited }
+}
+
 vi.mock('@/hooks/useErrorToast', () => ({
   useErrorToast: () => ({ toasts: [], showToast: () => {}, dismissToast: () => {} }),
 }))
@@ -112,23 +135,40 @@ describe('/sector/[slug] tooltips are the guarded glossary definitions (Q-171)',
     expect(inline).toHaveLength(0)
   })
 
-  it("runs Q-164's decider over the page's visible text, tooltips open", async () => {
+  it("runs the shared decider over the page's visible text, attributes and joined blocks", async () => {
     await mountSector()
     openAllTooltips()
-    const offenders: string[] = []
-    // Visit every text-bearing leaf, not just the concatenation, so a clause
-    // boundary cannot be created or hidden by adjacent elements.
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
-    let visited = 0
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      const t = (n.textContent ?? '').trim()
-      if (!t) continue
-      visited++
-      const o = offence(t)
-      if (o) offenders.push(`${JSON.stringify(o)} in ${JSON.stringify(t.slice(0, 90))}`)
-    }
-    expect(visited).toBeGreaterThan(40) // the walk reached the page, guide and tooltips
+    // Reach BEFORE verdict: the guide is collapsed by default now, so expand it
+    // explicitly, and require the tooltips to be open. A walk that never saw
+    // the guide body or the tooltips would pass on a page full of advice.
+    const guideButton = document.querySelector<HTMLButtonElement>('section[aria-labelledby^="guide-sector-"] button[aria-expanded]')!
+    act(() => { fireEvent.click(guideButton) })
+    expect(document.querySelector('[id^="guide-sector-"][id$="-content"]')).toBeTruthy()
+    expect(document.querySelectorAll('[role="tooltip"]').length).toBeGreaterThanOrEqual(5)
+    const { offenders, visited } = wordingOffenders(document.body)
+    expect(visited).toBeGreaterThan(60)
     expect(offenders).toEqual([])
+  })
+
+  it('the walk catches a phrase SPLIT by inline markup and one in an attribute (plants)', () => {
+    const host = document.createElement('div')
+    host.innerHTML = '<p>Rated strong buy <strong>signal</strong> today</p><button aria-label="Sell premium now">x</button>'
+    // The leaf-only walk this replaces sees "Rated strong buy ", "signal", " today".
+    const leafOnly = Array.from(host.querySelectorAll('p *, p')).flatMap((el) =>
+      Array.from(el.childNodes).filter((n) => n.nodeType === 3).map((n) => offence((n.textContent ?? '').trim())))
+    expect(leafOnly.every((o) => o === null)).toBe(true)
+    const { offenders } = wordingOffenders(host)
+    expect(offenders.some((o) => o.includes('strong buy'))).toBe(true)
+    expect(offenders.some((o) => o.includes('aria-label'))).toBe(true)
+  })
+
+  it('the dark-pool tile says the tag is simulated and random, in a neutral colour', async () => {
+    await mountSector()
+    const label = Array.from(document.querySelectorAll('div')).find((d) => d.textContent === 'Simulated prints tagged BULLISH (random)')
+    expect(label).toBeTruthy()
+    const value = label!.nextElementSibling!
+    expect(value.className).toContain('text-slate-200')
+    expect(value.className).not.toContain('green')
   })
 })
 
@@ -145,7 +185,7 @@ describe('/sector/[slug] information order (Q-171)', () => {
 
 describe('DashboardGuide structure (Q-171)', () => {
   const props = {
-    pageKey: 'x', title: 'T', summary: 'S',
+    pageKey: 'x', title: 'T', summary: 'Summary-line',
     sections: [{ title: 'Sec', body: <p>Body text</p> }],
     legend: [{ color: '#fff', label: 'L', meaning: 'M' }],
   }
@@ -172,5 +212,31 @@ describe('DashboardGuide structure (Q-171)', () => {
     expect(heading.querySelector('button')).toBeTruthy()
     expect(heading.textContent).toContain('How to read this dashboard')
     expect(container.querySelector('button h1, button h2, button h3, button h4')).toBeNull()
+  })
+
+  it('a WIDE first visit stays collapsed after mount; only a stored "open" opens it (R2)', () => {
+    const storage = memoryStorage()
+    vi.stubGlobal('localStorage', storage)
+    Object.defineProperty(window, 'localStorage', { value: storage, configurable: true })
+    window.matchMedia = ((q: string) => ({ matches: false, media: q })) as typeof window.matchMedia
+    const first = render(<DashboardGuide {...props} />)
+    expect(first.container.querySelector('button')!.getAttribute('aria-expanded')).toBe('false')
+    first.unmount()
+    storage.setItem('quantan-guide-x', 'open')
+    const second = render(<DashboardGuide {...props} />)
+    expect(second.container.querySelector('button')!.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('the summary is a described-by paragraph AFTER the heading, not part of its name (R7)', () => {
+    const storage = memoryStorage()
+    vi.stubGlobal('localStorage', storage)
+    Object.defineProperty(window, 'localStorage', { value: storage, configurable: true })
+    const { container } = render(<DashboardGuide {...props} />)
+    const h2 = container.querySelector('h2')!
+    expect(h2.textContent).not.toContain('Summary-line')
+    const summary = container.querySelector('p[id$="-summary"]')!
+    expect(summary.textContent).toBe('Summary-line')
+    expect(h2.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(container.querySelector('button')!.getAttribute('aria-describedby')).toBe(summary.id)
   })
 })

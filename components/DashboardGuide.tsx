@@ -10,9 +10,8 @@
  * true: measured 2026-09-13 it is mounted on TWO of sixteen pages, /desk and
  * /sector/[slug]. Corrected rather than left, since a reader sizing a change to
  * this file would mis-scope it by a factor of eight.)
- * Stays collapsed by default after first visit (localStorage), open on first load
- * — on a wide viewport. On a narrow one it starts COLLAPSED even on a first
- * visit (Q-115).
+ * Collapsed by default everywhere (Q-171 R2); only a stored "open" — the
+ * user's own choice — restores it.
  *
  * Measured on production 2026-09-13 at 375x812: this panel was 2453px tall on
  * /desk, putting the first quote row 985px down — 1.21 screens of scrolling past
@@ -79,25 +78,18 @@ export function shouldStartCollapsed(win: Pick<Window, 'matchMedia'> | undefined
 
 export function DashboardGuide({ pageKey, title, summary, sections, legend }: Props) {
   const storageKey = `quantan-guide-${pageKey}`
-  // Q-171: the SERVER render is COLLAPSED. It used to render open and then
-  // collapse on a phone after hydration, shifting the whole page. Collapsed is
-  // the cheap wrong answer: a wide first-time visitor gets the Phase 12 open
-  // default from the effect below, but the guide now sits BELOW the data, so
-  // opening it moves nothing the reader was looking at.
+  // Q-171 R2: COLLAPSED by default on every viewport, on the server and after
+  // mount. The guide used to render open and collapse on phones after hydration
+  // (layout shift); collapsing-then-auto-opening on desktop only moved that
+  // shift to /desk, where the guide still sits above the heading and table.
+  // Nothing opens it but the user: only a stored "open" — their own earlier
+  // choice — restores it. (The Phase 12 "open on first visit" default is
+  // withdrawn; the collapsed header still carries the title and summary.)
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
     const seen = typeof window !== 'undefined' ? window.localStorage.getItem(storageKey) : null
-    if (seen === 'collapsed') {
-      setOpen(false)
-    } else if (seen === null && typeof window !== 'undefined' && shouldStartCollapsed(window)) {
-      // First visit on a narrow viewport. Deliberately NOT persisted: this is a
-      // default, not a choice the user made, so rotating to landscape or opening
-      // the same page on a desktop still gets the first-visit explanation.
-      setOpen(false)
-    } else {
-      setOpen(true)
-    }
+    setOpen(seen === 'open')
   }, [storageKey])
 
   const toggle = () => {
@@ -125,13 +117,11 @@ export function DashboardGuide({ pageKey, title, summary, sections, legend }: Pr
           className="w-full flex items-center gap-3 px-5 py-3 hover:bg-slate-800/30 transition-colors text-left"
           aria-expanded={isOpen}
           aria-controls={`guide-${pageKey}-content`}
+          aria-describedby={`guide-${pageKey}-summary`}
         >
           <BookOpen className="w-4 h-4 text-cyan-400 shrink-0" aria-hidden="true" />
-          <span className="flex-1 min-w-0 block">
-            <span className="block text-sm font-semibold text-cyan-200 leading-tight">
-              How to read this dashboard — <span className="text-slate-100">{title}</span>
-            </span>
-            <span className="block text-[11px] font-normal text-slate-400 leading-snug mt-0.5 truncate">{summary}</span>
+          <span className="flex-1 min-w-0 block text-sm font-semibold text-cyan-200 leading-tight">
+            How to read this dashboard — <span className="text-slate-100">{title}</span>
           </span>
           <ChevronDown
             className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${isOpen ? '' : '-rotate-90'}`}
@@ -139,6 +129,8 @@ export function DashboardGuide({ pageKey, title, summary, sections, legend }: Pr
           />
         </button>
       </h2>
+      {/* R7: the description is NOT part of the heading's (or section's) name. */}
+      <p id={`guide-${pageKey}-summary`} className="px-5 pb-3 -mt-1 pl-12 text-[11px] text-slate-400 leading-snug truncate">{summary}</p>
 
       {isOpen && (
         <div
