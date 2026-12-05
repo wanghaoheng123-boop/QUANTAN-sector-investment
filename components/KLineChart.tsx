@@ -363,7 +363,7 @@ export default function KLineChart({
       )}
 
       {/* ── Enhanced legend with price / change / volume ── */}
-      <div className={`absolute ${showBuiltinTimeframes ? 'top-[52px]' : 'top-2'} left-3 right-3 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs bg-slate-950/80 backdrop-blur-sm px-3 py-2 rounded-lg border border-slate-800/50 max-h-[min(40vh,220px)] overflow-y-auto`}>
+      <div data-testid="kline-legend" className={`relative mx-3 my-2 sm:absolute sm:m-0 ${showBuiltinTimeframes ? 'sm:top-[52px]' : 'sm:top-2'} sm:left-3 sm:right-3 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs bg-slate-950/80 backdrop-blur-sm px-3 py-2 rounded-lg border border-slate-800/50 max-h-[min(40vh,220px)] overflow-y-auto`}>
         {/* UX-37: hovering a bar swaps the last-bar summary for that bar's
             OHLCV — the interaction the on-page guide promises ("Hover crosshair
             shows OHLCV at any bar"). The hook has always computed this on every
@@ -418,14 +418,6 @@ export default function KLineChart({
               <span className="text-slate-400">{d.label}</span>
             </span>
           ))}
-        </span>
-        <span className="flex items-center gap-1.5 shrink-0">
-          <span className="text-blue-400 text-[10px]">●</span>
-          <span className="text-slate-400">Dark Pool</span>
-        </span>
-        <span className="flex items-center gap-1.5 shrink-0">
-          <span className="text-green-400 text-[10px]">▲</span>
-          <span className="text-slate-400">News</span>
         </span>
       </div>
 
