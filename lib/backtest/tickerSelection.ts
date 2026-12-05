@@ -13,7 +13,13 @@
  *
  * Identity goes through the same two functions, in the same order, as the
  * route's filter (`normalizeTicker`, then `canonicalSecurityId` — the I6 SSOT),
- * so `BRK-B` matches the universe's `BRK.B` here exactly as it does there.
+ * so `BRK-B` matches the universe's `BRK.B` here exactly as it does there. The
+ * route's FIRST step — splitting the parameter on commas — is the caller's:
+ * each element of `selected` must already be one token (the page splits an
+ * entry on commas and whitespace before it becomes a pill).
+ *
+ * Known gap: the route keeps only the first 100 tokens (MAX_FILTER_TICKERS);
+ * a valid ticker past that cap would be reported here as not in the universe.
  */
 import { normalizeTicker } from '@/lib/api/sanitize'
 import { canonicalSecurityId } from '@/lib/data/securityId'

@@ -181,10 +181,13 @@ export default function BacktestPage() {
     load(selectedTickers)
   }
 
+  // The route splits `tickers` on commas before it normalises each token, so
+  // "AAPL,MSFT" typed as one entry is two tickers there — and must be two
+  // pills here, or unmatchedSelection flags "AAPL,MSFT" beside their results.
   const addTicker = () => {
-    const t = tickerQuery.trim()
-    if (!t) return
-    if (!selectedTickers.includes(t)) setSelectedTickers((prev) => [...prev, t])
+    const tokens = tickerQuery.split(/[,\s]+/).map((t) => t.trim()).filter(Boolean)
+    if (tokens.length === 0) return
+    setSelectedTickers((prev) => [...prev, ...tokens.filter((t, i) => !prev.includes(t) && tokens.indexOf(t) === i)])
     setTickerQuery('')
   }
 

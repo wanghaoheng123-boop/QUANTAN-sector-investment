@@ -171,8 +171,10 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
                     {r.maxDrawdown > 0 ? `−${(r.maxDrawdown * 100).toFixed(1)}%` : '—'}
                   </td>
                   {/* Q-167 (QV-2): winRate is null with no closed trades; the
-                      sort above already puts nulls last. */}
-                  <td className={`px-3 py-2.5 font-mono text-right ${r.winRate != null && r.winRate >= 0.5 ? 'text-emerald-400' : 'text-slate-400'}`}>
+                      sort above already puts nulls last. 
+                      Q-168 (QV-2): one neutral colour — it was emerald at >= 50%,
+                      against a ~58.5% same-hold base rate, on a median of 4 trades. */}
+                  <td className={`px-3 py-2.5 font-mono text-right ${r.winRate != null ? 'text-slate-300' : 'text-slate-400'}`}>
                     {r.winRate != null ? `${(r.winRate * 100).toFixed(0)}%` : '—'}
                   </td>
                   <td className="px-3 py-2.5 font-mono text-right text-slate-400">
