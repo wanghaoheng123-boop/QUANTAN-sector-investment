@@ -209,7 +209,9 @@ describe('the /backtest response badge is an artifact badge fed from _cachedAt',
   it('straight after a compute nothing on the page says "live" off our own clock', async () => {
     stubFetch({ backtest: () => Promise.resolve(json(backtestPayload({ _cachedAt: Date.now() }))) })
     render(<BacktestPage />)
-    await waitFor(() => expect(screen.getByText('Last computed')).toBeInTheDocument())
+    // Wait for the RESPONSE, not for the shell: "Last computed" renders before
+    // any data now, and an assertion run then would pass on an empty page.
+    await waitFor(() => expect(badge(/seconds old/).textContent).toMatch(/Computed|Live/))
     expect(document.body.textContent ?? '').not.toMatch(LIVE_WORD)
   })
 

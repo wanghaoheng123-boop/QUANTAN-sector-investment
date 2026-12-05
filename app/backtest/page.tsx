@@ -1,13 +1,23 @@
 'use client'
 
 import { LocalTime } from '@/components/LocalTime'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useId, useRef } from 'react'
 import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
+import { Tabs } from '@/components/ui/Tabs'
 import { apiUrl } from '@/lib/apiBase'
 import InstrumentTable from '@/components/backtest/InstrumentTable'
 import { PortfolioTradeLog } from '@/components/backtest/PortfolioTradeLog'
-import type { BacktestResult, ExcludedMember, PortfolioWindow, StalenessAssessment } from '@/lib/backtest/engine'
-import { formatFreshness } from '@/lib/format'
+import type {
+  BacktestResult,
+  EngineBaseRateCounts,
+  ExcludedMember,
+  PortfolioExposure,
+  PortfolioWindow,
+  PortfolioWinRateInterval,
+  StalenessAssessment,
+} from '@/lib/backtest/engine'
+import { BACKTEST_RESPONSE_TTL_SEC } from '@/lib/backtest/responseTtl'
+import { unmatchedSelection } from '@/lib/backtest/tickerSelection'
 import { SECTOR_COLORS_BY_NAME } from '@/lib/sectorColors'
 // Q-054-NEW (Phase 16 S2): god-component decomposition. Previously
 // AnalysisTab / PeriodSplitPanel / LiveSignalsPanel / MetricCard +
@@ -38,8 +48,9 @@ interface BacktestData {
     sharpeRatio: number | null
     sortinoRatio: number | null
     // Q-143: the comparator the corrected Sharpe ships with. Optional for
-    // CDN-cached responses from before the fields existed; not rendered on
-    // this page yet (the strip is Q-168's).
+    // CDN-cached responses from before the fields existed. The per-instrument
+    // pairs render in the Instruments and Analysis tabs; the PORTFOLIO pair is
+    // not on the strip yet (left out of Q-168's scope; see its handoff).
     comparatorSharpe?: number | null
     comparatorSortino?: number | null
     sharpeDiff?: number | null
@@ -69,6 +80,12 @@ interface BacktestData {
     // Q-167 R9: rendered by KeyMetricsStrip; optional for older cached responses.
     portfolioWindow?: PortfolioWindow | null
     staleness?: StalenessAssessment
+    // Q-167 (EX-2, QV-2), rendered by KeyMetricsStrip since Q-168. Optional
+    // for cached responses from before the fields existed.
+    exposure?: PortfolioExposure | null
+    baseRateWinRate?: number | null
+    baseRateSample?: EngineBaseRateCounts | null
+    winRateInterval?: PortfolioWinRateInterval | null
   }
   /**
    * I2 (Q110-P2, 2026-09-05) — /api/backtest holds a ONE-HOUR module-level
@@ -86,23 +103,41 @@ interface BacktestData {
 
 // ─── Main page ─────────────────────────────────────────────────────────────────
 
+type TabId = 'overview' | 'instruments' | 'trades' | 'signals' | 'analysis'
+
+/**
+ * One fetch outcome, tagged with the selection it answers. Q-168 (I2): the
+ * page used to keep the previous selection's figures on screen, under the new
+ * selection's pills, until the new fetch resolved. Render compares this key
+ * with the current selection and shows the skeleton when they differ.
+ */
+interface Loaded {
+  key: string
+  data: BacktestData | null
+  error: string | null
+}
+
+const selectionKey = (tickers: readonly string[]) => tickers.join(',')
+
 export default function BacktestPage() {
-  const [data, setData] = useState<BacktestData | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [activeTab, setActiveTab] = useState<'overview' | 'instruments' | 'trades' | 'signals' | 'analysis'>('overview')
+  const [loaded, setLoaded] = useState<Loaded | null>(null)
+  const [activeTab, setActiveTab] = useState<TabId>('overview')
   const [refreshing, setRefreshing] = useState(false)
   // Ticker selector state
   const [selectedTickers, setSelectedTickers] = useState<string[]>([])
   const [tickerQuery, setTickerQuery] = useState('')
+  const filterInputId = useId()
+  // The in-flight request, so a refresh or a new selection aborts the one it
+  // supersedes and a late response can never overwrite a newer one.
+  const inFlight = useRef<AbortController | null>(null)
 
-  // Phase 14 wave 9: accept an optional AbortSignal so rapid selectedTickers
-  // changes don't race. Prior code could resolve out-of-order — the older
-  // fetch sometimes won the race and overwrote state with stale data.
-  const fetchData = useCallback(async (showRefresh = false, tickers?: string[], signal?: AbortSignal) => {
-    if (showRefresh) setRefreshing(true)
+  // Phase 14 wave 9: an AbortSignal so rapid selectedTickers changes don't
+  // race. Prior code could resolve out-of-order — the older fetch sometimes
+  // won the race and overwrote state with stale data.
+  const fetchData = useCallback(async (tickers: readonly string[], signal: AbortSignal) => {
+    const key = selectionKey(tickers)
     try {
-      const url = tickers && tickers.length > 0
+      const url = tickers.length > 0
         ? apiUrl(`/api/backtest?tickers=${tickers.join(',')}`)
         : apiUrl('/api/backtest')
       const res = await fetch(url, {
@@ -112,60 +147,58 @@ export default function BacktestPage() {
       })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const json: BacktestData = await res.json()
-      // Re-check signal before committing state — if the effect was torn down
-      // while the response was in flight, do NOT update.
-      if (signal?.aborted) return
-      setData(json)
-      setError(null)
+      // Re-check signal before committing state — if the request was
+      // superseded while the response was in flight, do NOT update.
+      if (signal.aborted) return
+      setLoaded({ key, data: json, error: null })
     } catch (e) {
       // AbortError is expected on rapid re-fetch — swallow silently.
-      if (signal?.aborted || (e instanceof DOMException && e.name === 'AbortError')) return
-      setError(e instanceof Error ? e.message : 'Failed to load backtest data')
+      if (signal.aborted || (e instanceof DOMException && e.name === 'AbortError')) return
+      const message = e instanceof Error ? e.message : 'Failed to load backtest data'
+      // A failed REFRESH keeps the figures it failed to replace; their badge
+      // keeps counting their age, and the error says the refresh failed.
+      setLoaded((prev) => ({ key, data: prev?.key === key ? prev.data : null, error: message }))
     } finally {
-      if (!signal?.aborted) {
-        setLoading(false)
-        setRefreshing(false)
-      }
+      if (!signal.aborted) setRefreshing(false)
     }
   }, [])
 
-  useEffect(() => {
+  const load = useCallback((tickers: readonly string[]) => {
+    inFlight.current?.abort()
     const controller = new AbortController()
-    void fetchData(false, selectedTickers.length > 0 ? selectedTickers : undefined, controller.signal)
+    inFlight.current = controller
+    void fetchData(tickers, controller.signal)
+    return controller
+  }, [fetchData])
+
+  useEffect(() => {
+    const controller = load(selectedTickers)
     return () => controller.abort()
-  }, [fetchData, selectedTickers])
+  }, [load, selectedTickers])
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-black flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-8 h-8 border-2 border-slate-500 border-t-cyan-400 rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-slate-400 text-sm">Loading backtest data…</p>
-          <p className="text-slate-400 text-xs mt-1">Running the backtest over {UNIVERSE_STOCK_COUNT} stocks and BTC (may take ~20s)</p>
-        </div>
-      </div>
-    )
+  const refresh = () => {
+    setRefreshing(true)
+    load(selectedTickers)
   }
 
-  if (error || !data) {
-    return (
-      <div className="min-h-screen bg-black flex items-center justify-center">
-        <div className="text-center max-w-sm">
-          <div className="text-red-400 text-lg font-bold mb-2">Failed to load backtest</div>
-          <p className="text-slate-400 text-sm mb-4">{error ?? 'Unknown error'}</p>
-          <button onClick={() => fetchData(true)} className="px-4 py-2 bg-slate-800 text-white rounded-lg text-sm hover:bg-slate-700">
-            Retry
-          </button>
-        </div>
-      </div>
-    )
+  const addTicker = () => {
+    const t = tickerQuery.trim()
+    if (!t) return
+    if (!selectedTickers.includes(t)) setSelectedTickers((prev) => [...prev, t])
+    setTickerQuery('')
   }
 
-  const { results, portfolio, computedAt } = data
-  const sectorSummary = portfolio.sectorSummary
+  // Only the outcome for THIS selection is shown (see `Loaded`).
+  const current = loaded?.key === selectionKey(selectedTickers) ? loaded : null
+  const data = current?.data ?? null
+  const error = current?.error ?? null
+
+  const results = data?.results ?? []
+  const portfolio = data?.portfolio ?? null
+  const unmatched = data ? unmatchedSelection(selectedTickers, data.instruments) : []
   // Q-139: the traded window, from the data rather than a "5Y" label — the
   // history start is pinned (Q-102), so its length grows every week.
-  const stockCandles = data.instruments.filter(i => i.ticker !== 'BTC' && i.candles > BACKTEST_WARMUP_BARS).map(i => i.candles).sort((a, b) => a - b)
+  const stockCandles = (data?.instruments ?? []).filter(i => i.ticker !== 'BTC' && i.candles > BACKTEST_WARMUP_BARS).map(i => i.candles).sort((a, b) => a - b)
   const tradedYears = stockCandles.length > 0
     ? (stockCandles[Math.floor(stockCandles.length / 2)] - BACKTEST_WARMUP_BARS) / 252
     : null
@@ -176,6 +209,14 @@ export default function BacktestPage() {
   // literal had drifted from the canonical palette for Materials, Utilities,
   // Real Estate, and Consumer Staples.
   const sectorColors = SECTOR_COLORS_BY_NAME
+
+  // Q-168 (UX-2): the figures wait for /api/backtest; nothing else does.
+  const resultsPending = (
+    <p className="text-sm text-slate-400 py-6">
+      {error ? 'Backtest results are unavailable; see the error above.' : 'Backtest results are loading…'}
+    </p>
+  )
+  const excludedMembers = portfolio?.excludedMembers ?? []
 
   return (
     <div className="min-h-screen bg-black">
@@ -198,26 +239,43 @@ export default function BacktestPage() {
                       h1 was added to clear page-has-heading-one). Heading level is
                       structure; the size comes from the classes. */}
                   <h1 className="text-xl font-bold text-white">Institutional Backtest</h1>
-                  {/* Q-139: was "5Y Walk-Forward · 56 Instruments" — nothing is re-fitted, and both numbers were hand-written. */}
-                  <p className="text-xs text-slate-400">Single pass, no look-ahead · {results.length} instrument{results.length === 1 ? '' : 's'} · Long only · Regime SSOT (200SMA zones)</p>
+                  {/* Q-139: was "5Y Walk-Forward · 56 Instruments" — nothing is re-fitted, and both numbers were hand-written.
+                      Q-168 (UX-10): "Regime SSOT" was internal jargon. */}
+                  <p className="text-xs text-slate-400">
+                    Single pass, no look-ahead · {data ? `${results.length} instrument${results.length === 1 ? '' : 's'}` : 'instruments loading'} · Long only · Regime zones from the 200-day average
+                  </p>
                 </div>
               </div>
             </div>
             <div className="flex items-center gap-3">
               <div className="text-right">
                 <div className="flex items-center justify-end gap-2">
+                  {/* Q-168 (Q161-R3): an ARTIFACT badge. `_cachedAt` is when this
+                      result was computed — our clock, not a vendor's — so quote
+                      mode read green "Live" for ~10 s and then a false "Stale"
+                      that no refresh could clear inside the route's one-hour TTL.
+                      (Q161-R2): mounted from the first render, before any data,
+                      so a response that arrives CACHED is a transition the
+                      badge announces, not a state it was born in (silent). */}
                   <DataFreshnessIndicator
-                    quoteTime={data._cachedAt ?? null}
-                    cached={data._cached === true}
-                    label="Response"
+                    mode="artifact"
+                    ttlSec={BACKTEST_RESPONSE_TTL_SEC}
+                    quoteTime={data?._cachedAt ?? null}
+                    cached={data?._cached === true}
+                    label="Backtest"
                   />
                   <div className="text-xs text-slate-400">Last computed</div>
                 </div>
-                <div className="text-sm font-mono text-slate-300"><LocalTime value={computedAt} withDate /></div>
-                <div className="text-[10px] text-slate-400">{formatFreshness(computedAt)}{/* Q-114: computedAt is when WE ran the backtest, not a vendor stamp. */}</div>
+                {/* Q-168: the formatFreshness(computedAt) line under this was a
+                    second freshness vocabulary (Q-114) that printed "live" off
+                    our own clock for 30 s; the badge above carries the age. */}
+                <div className="text-sm font-mono text-slate-300">
+                  {data ? <LocalTime value={data.computedAt} withDate /> : '—'}
+                </div>
               </div>
               <button
-                onClick={() => fetchData(true, selectedTickers.length > 0 ? selectedTickers : undefined)}
+                type="button"
+                onClick={refresh}
                 disabled={refreshing}
                 className="px-3 py-1.5 bg-slate-800 text-slate-300 text-xs rounded-lg border border-slate-700 hover:bg-slate-700 disabled:opacity-50"
               >
@@ -228,27 +286,30 @@ export default function BacktestPage() {
 
           {/* Ticker selector bar */}
           <div className="mt-4 flex flex-wrap gap-3 items-center border border-slate-800 rounded-lg px-4 py-3 bg-slate-900/40">
-            <span className="text-[11px] text-slate-400 shrink-0">Instruments:</span>
+            <label htmlFor={filterInputId} className="text-[11px] text-slate-400 shrink-0">Filter instruments:</label>
             {/* Search input */}
             <input
+              id={filterInputId}
               type="text"
               value={tickerQuery}
               onChange={(e) => setTickerQuery(e.target.value.toUpperCase())}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  addTicker()
+                }
+              }}
               placeholder="Search ticker (e.g. AAPL, NVDA)"
               className="w-40 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500/50"
             />
             {/* Quick-add button */}
-            {tickerQuery && !selectedTickers.includes(tickerQuery) && (
+            {tickerQuery.trim() && !selectedTickers.includes(tickerQuery.trim()) && (
               <button
-                onClick={() => {
-                  if (tickerQuery.trim()) {
-                    setSelectedTickers(prev => [...prev, tickerQuery.trim()])
-                    setTickerQuery('')
-                  }
-                }}
+                type="button"
+                onClick={addTicker}
                 className="px-2 py-1 bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 text-[10px] rounded hover:bg-cyan-500/30"
               >
-                + Add {tickerQuery}
+                + Add {tickerQuery.trim()}
               </button>
             )}
             {/* Selected tickers pills */}
@@ -257,13 +318,21 @@ export default function BacktestPage() {
                 {selectedTickers.map(t => (
                   <span key={t} className="flex items-center gap-1 px-2 py-0.5 bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 text-[10px] rounded">
                     {t}
-                    <button onClick={() => setSelectedTickers(prev => prev.filter(x => x !== t))} className="text-cyan-400 hover:text-white ml-0.5">×</button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedTickers(prev => prev.filter(x => x !== t))}
+                      aria-label={`Remove ${t} from the filter`}
+                      className="text-cyan-400 hover:text-white ml-0.5 min-w-6 min-h-6 inline-flex items-center justify-center"
+                    >
+                      <span aria-hidden="true">×</span>
+                    </button>
                   </span>
                 ))}
               </div>
             )}
             {selectedTickers.length > 0 && (
               <button
+                type="button"
                 onClick={() => setSelectedTickers([])}
                 className="text-[10px] text-slate-400 hover:text-slate-300 underline"
               >
@@ -271,31 +340,76 @@ export default function BacktestPage() {
               </button>
             )}
             {selectedTickers.length === 0 && (
-              <span className="text-[10px] text-slate-400">Showing all {results.length} instruments. Type a ticker to filter.</span>
+              <span className="text-[10px] text-slate-400">
+                {data ? `Showing all ${results.length} instruments. ` : ''}Type a ticker to filter.
+              </span>
+            )}
+            {/* Q-168 (UX-2): /api/backtest drops a token that names no
+                instrument without saying so, so a typo used to vanish into
+                fewer rows or "No portfolio figures". Named here. */}
+            {unmatched.length > 0 && (
+              <p role="status" data-testid="unmatched-tickers" className="basis-full text-[11px] text-amber-300">
+                Not in the backtest universe: {unmatched.join(', ')} — no results for {unmatched.length === 1 ? 'this ticker' : 'these tickers'}.
+              </p>
             )}
           </div>
 
           {/* Strategy info bar. Q-105: this listed an ATR-adaptive stop, a
               trailing stop, Half-Kelly sizing and a 55% confidence threshold —
               none of which the engine had run since 2026-07-11 — and omitted the
-              time exit, the only position exit it has. Derived now. */}
-          {rulesForPath(data.signalPath) ? (
-              <div className="flex flex-wrap gap-4 text-[11px] text-slate-400 border border-slate-800 rounded-lg px-4 py-2 bg-slate-900/40">
-            {ENGINE_SUMMARY.map(([label, value]) => (
-              <span key={label}><span className="text-slate-400">{label}:</span> {value}</span>
-            ))}
-          </div>
-            ) : (
-              <p role="status" className="text-[11px] text-amber-300 border border-amber-500/40 rounded-lg px-4 py-2 bg-amber-500/10">
-                {rulesMismatchNote(data.signalPath)}
-              </p>
-            )}
+              time exit, the only position exit it has. Derived now.
+              Q-168: shown before the results arrive, said to be the DOCUMENTED
+              path's rules until a response confirms which path ran. */}
+          {!data || rulesForPath(data.signalPath) ? (
+            <div className="mt-3 flex flex-wrap gap-4 text-[11px] text-slate-400 border border-slate-800 rounded-lg px-4 py-2 bg-slate-900/40">
+              {ENGINE_SUMMARY.map(([label, value]) => (
+                <span key={label}><span className="text-slate-400">{label}:</span> {value}</span>
+              ))}
+              {!data && (
+                <span data-testid="rules-unconfirmed" className="text-slate-500">
+                  These are the regime-only path&apos;s rules; which path produced the results is confirmed when they load.
+                </span>
+              )}
+            </div>
+          ) : (
+            <p role="status" className="mt-3 text-[11px] text-amber-300 border border-amber-500/40 rounded-lg px-4 py-2 bg-amber-500/10">
+              {rulesMismatchNote(data.signalPath)}
+            </p>
+          )}
         </div>
       </div>
 
       <div className="max-w-7xl mx-auto px-4 py-6 space-y-6">
-        {/* ── Key metrics strip ── */}
-        <KeyMetricsStrip portfolio={portfolio} instrumentCount={results.length} />
+        {error && (
+          <div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3">
+            <div className="text-red-400 text-sm font-bold mb-1">Failed to load backtest</div>
+            <p className="text-slate-400 text-sm mb-3">{error}</p>
+            <button type="button" onClick={refresh} className="px-4 py-2 bg-slate-800 text-white rounded-lg text-sm hover:bg-slate-700">
+              Retry
+            </button>
+          </div>
+        )}
+
+        {/* ── Key metrics strip ── (a skeleton while the backtest runs; the
+            production cache miss measured ~14 s) */}
+        {portfolio ? (
+          <KeyMetricsStrip portfolio={portfolio} instrumentCount={results.length} />
+        ) : !error ? (
+          <div role="status" aria-busy="true" data-testid="kpi-skeleton" className="space-y-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3" aria-hidden="true">
+              {Array.from({ length: 7 }, (_, i) => (
+                <div key={i} className="h-24 rounded-xl border border-slate-800 bg-slate-900/60 motion-safe:animate-pulse" />
+              ))}
+            </div>
+            <p className="text-slate-400 text-sm">Loading backtest data…</p>
+            <p className="text-slate-400 text-xs">
+              {selectedTickers.length > 0
+                ? `Running the backtest for ${selectedTickers.join(', ')}.`
+                : `Running the backtest over ${UNIVERSE_STOCK_COUNT} stocks and BTC (may take ~20s).`}{' '}
+              The Signals tab loads separately.
+            </p>
+          </div>
+        ) : null}
 
         {/* Q-063-NEW: honest WR / cost disclosure. These metrics come from the
             cost-aware engine simulation (lib/backtest/engine.ts) — see invariants
@@ -323,7 +437,7 @@ export default function BacktestPage() {
             because it has < 252 sessions of history (a stub from lib/backtest/core.ts).
             Previously such an instrument silently zeroed the entire summary; now it is
             excluded and named here. Renders only when something was excluded. */}
-        {portfolio.excludedTickers && portfolio.excludedTickers.length > 0 && (
+        {portfolio?.excludedTickers && portfolio.excludedTickers.length > 0 && (
           <div
             role="status"
             className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-[11px] leading-relaxed text-amber-200"
@@ -339,7 +453,7 @@ export default function BacktestPage() {
         {/* Q-136: an instrument that never opened a position is not in the
             portfolio figures; say which, and why, rather than averaging in a
             flat curve as if the strategy had earned 0% on it. */}
-        {portfolio.untradeableTickers && portfolio.untradeableTickers.length > 0 && (
+        {portfolio?.untradeableTickers && portfolio.untradeableTickers.length > 0 && (
           <div
             role="status"
             data-testid="untradeable-disclosure"
@@ -355,14 +469,14 @@ export default function BacktestPage() {
         {/* Q-167 (QV-5): a member whose data stops early is no longer shifted
             into the others' dates — it is left out of the portfolio figures,
             and this is where that is said, with the date its data ends. */}
-        {portfolio.excludedMembers && portfolio.excludedMembers.length > 0 && (
+        {excludedMembers.length > 0 && (
           <div
             role="status"
             data-testid="excluded-members-disclosure"
             className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-[11px] leading-relaxed text-amber-200"
           >
             <span className="font-medium text-amber-300">Not in the portfolio figures:</span>{' '}
-            {portfolio.excludedMembers.map((m) => (
+            {excludedMembers.map((m) => (
               m.reason === 'stale'
                 ? `${m.ticker} (data ends ${m.lastBarDate ?? 'unknown'}, ${m.sessionsBehind} sessions behind the others)`
                 : `${m.ticker} (no usable dates)`
@@ -373,44 +487,46 @@ export default function BacktestPage() {
           </div>
         )}
 
-        {/* ── Tabs ── */}
-        <div role="tablist" className="flex flex-wrap gap-1 bg-slate-900 rounded-lg p-1 border border-slate-800 w-fit">
-          {(['overview', 'instruments', 'trades', 'signals', 'analysis'] as const).map(tab => (
-            <button key={tab} type="button" role="tab" aria-selected={activeTab === tab} onClick={() => setActiveTab(tab)}
-              className={`px-4 py-1.5 text-xs rounded-md transition-all capitalize ${
-                activeTab === tab ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-300'
-              }`}>
-              {tab}
-            </button>
-          ))}
-        </div>
-
-        {/* ── Tab content ── */}
-        {activeTab === 'overview' && (
-          <OverviewTab
-            results={results}
-            sectorSummary={sectorSummary}
-            initialCapital={INITIAL_CAPITAL}
-            signalPath={data.signalPath}
-            excludedMembers={portfolio.excludedMembers ?? []}
-          />
-        )}
-
-        {activeTab === 'instruments' && (
-          <InstrumentTable results={results} sectorColors={sectorColors} />
-        )}
-
-        {activeTab === 'trades' && (
-          <PortfolioTradeLog results={results} excludedMembers={portfolio.excludedMembers ?? []} />
-        )}
-
-        {activeTab === 'signals' && (
-          <LiveSignalsPanel />
-        )}
-
-        {activeTab === 'analysis' && (
-          <AnalysisTab results={results} sectorColors={sectorColors} excludedMembers={portfolio.excludedMembers ?? []} />
-        )}
+        {/* ── Tabs ── Q-168 (UX-9): the shared WAI-ARIA primitive (roving
+            tabindex, arrow keys, tabpanels). Signals has its own fetch
+            (/api/backtest/live) and never waits on /api/backtest. */}
+        <Tabs<TabId>
+          aria-label="Backtest views"
+          value={activeTab}
+          onValueChange={setActiveTab}
+          panelClassName="mt-6"
+          items={[
+            {
+              id: 'overview',
+              label: 'Overview',
+              content: data && portfolio ? (
+                <OverviewTab
+                  results={results}
+                  sectorSummary={portfolio.sectorSummary}
+                  initialCapital={INITIAL_CAPITAL}
+                  signalPath={data.signalPath}
+                  excludedMembers={excludedMembers}
+                />
+              ) : resultsPending,
+            },
+            {
+              id: 'instruments',
+              label: 'Instruments',
+              content: data ? <InstrumentTable results={results} sectorColors={sectorColors} /> : resultsPending,
+            },
+            {
+              id: 'trades',
+              label: 'Trades',
+              content: data ? <PortfolioTradeLog results={results} excludedMembers={excludedMembers} /> : resultsPending,
+            },
+            { id: 'signals', label: 'Signals', content: <LiveSignalsPanel /> },
+            {
+              id: 'analysis',
+              label: 'Analysis',
+              content: data ? <AnalysisTab results={results} sectorColors={sectorColors} excludedMembers={excludedMembers} /> : resultsPending,
+            },
+          ]}
+        />
       </div>
     </div>
   )
