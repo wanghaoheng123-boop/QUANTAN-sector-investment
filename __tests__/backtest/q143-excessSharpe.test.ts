@@ -125,7 +125,13 @@ describe('ACCEPTANCE (engine.ts) — 99% cash at 0% + 1% compounding at exactly 
   const N = 700
   const dates = weekdaysEnding(N)
   const rfD = BACKTEST_RFR_ANNUAL / periodsPerYear(dates)
-  const eps = noise(N, 0.01, 143)
+  // Sleeve noise of 0.2%/period. The only thing that can move the excess
+  // Sharpe off 0 here is the sample covariance of the drifting weight w_{t−1}
+  // with the next period's noise (the noise itself is demeaned exactly); at
+  // 1%/period the sleeve wanders ±30% and that residue reached 0.12, at 0.2%
+  // it is −0.04 (unit fixture, T = 999). The hurdle it replaces scores the
+  // same series −130.
+  const eps = noise(N, 0.002, 143)
   const P = [1_000]
   for (let t = 1; t < N; t++) P.push(P[t - 1] * (1 + rfD + eps[t]))
   const E = P.map((p) => 99_000 + p)

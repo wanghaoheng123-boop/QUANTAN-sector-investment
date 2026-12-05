@@ -82,7 +82,13 @@ describe('ACCEPTANCE — 99% cash at 0% plus 1% compounding at exactly rf: exces
   // The sleeve earns rf_d plus seeded zero-mean noise (without noise D ≡ 0,
   // the deviation is 0, and the ratio is undefined rather than zero).
   const N = 1_000
-  const eps = noise(N, 0.01, 143)
+  // Sleeve noise of 0.2%/period. The only thing that can move the excess
+  // Sharpe off 0 here is the sample covariance of the drifting weight w_{t−1}
+  // with the next period's noise (the noise itself is demeaned exactly); at
+  // 1%/period the sleeve wanders ±30% and that residue reached 0.12, at 0.2%
+  // it is −0.04 (unit fixture, T = 999). The hurdle it replaces scores the
+  // same series −130.
+  const eps = noise(N, 0.002, 143)
   const cash = 99_000
   const P = [1_000]
   for (let t = 1; t < N; t++) P.push(P[t - 1] * (1 + RF_D + eps[t]))
