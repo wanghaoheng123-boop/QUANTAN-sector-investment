@@ -399,3 +399,27 @@ describe('LiveSignalsPanel sort headers, confidence encoding and copy', () => {
     expect(container.textContent).not.toMatch(/selective buying|corrections|awaiting setups|risk-off|digestion/i)
   })
 })
+
+// ─── InstrumentTable: the shared sort header, and string columns that sort ──
+
+describe('InstrumentTable sort headers use SortableTh and the string columns sort', () => {
+  const r = (ticker: string, sector: string) => ({
+    ticker, sector, initialPrice: 100, finalPrice: 110, totalReturn: 0.05, annualizedReturn: 0.012,
+    sharpeRatio: 0.9, sortinoRatio: 1.2, comparatorSharpe: 0.8, comparatorSortino: 1.1, sharpeDiff: 0.1,
+    sharpeDiffSE: 0.3, sharpeDiffZ: 0.3, avgGrossExposure: 0.03, maxDrawdown: 0.02, winRate: 0.6,
+    profitFactor: 1.4, avgTradeReturn: 0.01, totalTrades: 3, closedTrades: [], openTrade: null,
+    dailyReturns: [], equityCurve: [1, 2], equityDates: ['2026-01-05', '2026-01-06'], positionValueCurve: [0, 0],
+    lastBarDate: '2026-01-06', days: 1200, confidenceAvg: 70, bnhReturn: 0.4, excessReturn: -0.35, unaffordableEntries: 0,
+  })
+
+  it('activating Ticker orders rows alphabetically, and aria-sort follows', async () => {
+    const { default: InstrumentTable } = await import('@/components/backtest/InstrumentTable')
+    const results = [r('ZZZ', 'Energy'), r('AAA', 'Tech'), r('MMM', 'Health')] as unknown as Parameters<typeof InstrumentTable>[0]['results']
+    const { container } = render(<InstrumentTable results={results} sectorColors={{}} />)
+    const tickerTh = screen.getAllByRole('columnheader').find((h) => /^Ticker/.test(h.textContent ?? ''))!
+    fireEvent.click(within(tickerTh).getByRole('button', { name: 'Ticker' }))
+    expect(tickerTh.getAttribute('aria-sort')).toBe('ascending')
+    const order = Array.from(container.querySelectorAll('tbody tr')).map((tr) => tr.querySelector('td')?.textContent?.trim().slice(0, 3))
+    expect(order).toEqual(['AAA', 'MMM', 'ZZZ'])
+  })
+})
