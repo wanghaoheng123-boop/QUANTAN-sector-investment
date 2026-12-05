@@ -33,6 +33,7 @@ import type { PortfolioBacktestResult, PortfolioConfig } from '../lib/backtest/p
 import { DEFAULT_EXIT_CONFIG, LABEL_MATCHED_EXIT_CONFIG } from '../lib/backtest/exitRules'
 import type { ExitConfig } from '../lib/backtest/exitRules'
 import { OPTIMIZATION_TARGETS } from '../lib/optimize/parameterSets'
+import { INDISTINGUISHABLE_Z } from '../lib/quant/excessSharpe'
 import { LABEL_HOLD_DAYS } from '../lib/backtest/benchmarkLabel'
 import type { OhlcvRow } from '../lib/backtest/dataLoader'
 
@@ -231,7 +232,11 @@ function printResult(label: string, r: PortfolioBacktestResult): void {
   console.log(`\n  ── Config: ${label}`)
   console.log(`     Trades:     ${r.totalTrades}  WinRate: ${wr}  AvgReturn: ${(r.avgTradeReturn * 100).toFixed(3)}%`)
   console.log(`     Ann.Ret:    ${annRet}  TotalRet: ${totalRet}`)
-  console.log(`     Sharpe:     ${sharpe}  Sortino: ${sortino}`)
+  // Q-143: the excess Sharpe is printed only beside its comparator.
+  const cmp = r.comparatorSharpe != null ? r.comparatorSharpe.toFixed(3) : 'N/A'
+  const z = r.sharpeDiffZ != null ? r.sharpeDiffZ.toFixed(2) : 'N/A'
+  const inv = r.avgGrossExposure != null ? (r.avgGrossExposure * 100).toFixed(1) + '%' : 'N/A'
+  console.log(`     Sharpe:     ${sharpe}  Sortino: ${sortino}  (B&H ${cmp}, z ${z}, invested ${inv})`)
   console.log(`     MaxDD:      ${maxDd}  ProfitFactor: ${pf}`)
   console.log(`     VaR(95):    ${var95}  VaR(99): ${var99}`)
   console.log(`     MaxConc:    ${r.maxConcurrentPositions}  AvgConc: ${r.avgConcurrentPositions.toFixed(1)}`)
@@ -370,7 +375,13 @@ console.log('  IS-SELECTED CONFIG vs LOOP 3 TARGETS (measured OOS)')
 console.log('══════════════════════════════════════════════════════')
 console.log(`  Config:              ${best.label}`)
 const checks = [
-  { name: 'Portfolio Sharpe ≥ 1.0', pass: (br.sharpeRatio ?? 0) >= t3.minPortfolioSharpe, val: br.sharpeRatio?.toFixed(3) ?? 'N/A' },
+  // Q-143 (2026-12-05): was 'Portfolio Sharpe ≥ 1.0' against
+  // t3.minPortfolioSharpe. The Sharpe is now the excess return on invested
+  // capital, which on this universe sits near the equal-weight hold's own
+  // (~0.5–1.0 over 2021–2026), so a bare level of 1.0 would pass or fail on
+  // the market, not the strategy. The bar is now the comparator: more than
+  // INDISTINGUISHABLE_Z standard errors above buy-and-hold of the same names.
+  { name: `Sharpe > B&H by ${INDISTINGUISHABLE_Z} SE`, pass: (br.sharpeDiffZ ?? -Infinity) >= INDISTINGUISHABLE_Z, val: br.sharpeRatio != null ? `${br.sharpeRatio.toFixed(3)} vs B&H ${br.comparatorSharpe?.toFixed(3) ?? 'N/A'} (z ${br.sharpeDiffZ?.toFixed(2) ?? 'N/A'})` : 'N/A' },
   { name: 'Max Drawdown ≤ 20%',     pass: br.maxDrawdown <= t3.maxPortfolioDrawdown,       val: (br.maxDrawdown * 100).toFixed(1) + '%' },
   { name: 'Win Rate ≥ 62%',         pass: br.winRate >= t3.minOOSWinRate,                  val: (br.winRate * 100).toFixed(1) + '%' },
   { name: 'VaR99 10d ≤ 8%',         pass: (br.varMetrics.var99_1d ?? 0) * Math.sqrt(10) <= t3.maxVaR99_10d, val: br.varMetrics.var99_1d != null ? ((br.varMetrics.var99_1d * Math.sqrt(10)) * 100).toFixed(2) + '%' : 'N/A' },
@@ -393,6 +404,10 @@ function metricsOf(result: PortfolioBacktestResult) {
     totalReturn: Number((result.totalReturn * 100).toFixed(2)),
     sharpeRatio: result.sharpeRatio != null ? Number(result.sharpeRatio.toFixed(4)) : null,
     sortinoRatio: result.sortinoRatio != null ? Number(result.sortinoRatio.toFixed(4)) : null,
+    // Q-143: the comparator the excess Sharpe ships with.
+    comparatorSharpe: result.comparatorSharpe != null ? Number(result.comparatorSharpe.toFixed(4)) : null,
+    sharpeDiffZ: result.sharpeDiffZ != null ? Number(result.sharpeDiffZ.toFixed(3)) : null,
+    avgGrossExposure: result.avgGrossExposure != null ? Number((result.avgGrossExposure * 100).toFixed(2)) : null,
     maxDrawdown: Number((result.maxDrawdown * 100).toFixed(2)),
     profitFactor: Number.isFinite(result.profitFactor) ? Number(result.profitFactor.toFixed(4)) : null,
     maxConcurrentPositions: result.maxConcurrentPositions,

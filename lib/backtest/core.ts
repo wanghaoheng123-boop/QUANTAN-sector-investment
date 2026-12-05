@@ -600,8 +600,9 @@ export function backtestInstrument(
     // trade WR went 24.0% → 54.13% and total return 1× → 3.3× (R1 acceptance
     // experiment, reviews/RETHINK-2026-07-11/ + `npm run experiment:stop-removal`).
     // H-DECISION (2026-07-16): positions exit after
-    // DEFAULT_TIME_EXIT_CONFIG.maxHoldDays bars (60 — beat the 20-bar
-    // incumbent on Sharpe AND MAR in 4/4 OOS segments; see exitRules.ts doc +
+    // DEFAULT_TIME_EXIT_CONFIG.maxHoldDays bars (60 — decided on MAR, 4/4 OOS
+    // segments vs the 20-bar incumbent; the Sharpe leg of that record was
+    // exposure-confounded, Q-143/EX-5; see exitRules.ts doc +
     // hold-horizon-decision.json; the published label WR keeps its own 20d
     // horizon): observed at today's close, FILLED at tomorrow's open (T+1
     // symmetry with entries, same convention as the portfolio engine's
