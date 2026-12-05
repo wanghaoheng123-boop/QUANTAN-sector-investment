@@ -107,6 +107,16 @@ export function KeyMetricsStrip({ portfolio, instrumentCount }: KeyMetricsStripP
   // Q-136 red-team F4 (I2): with every selected instrument excluded, the
   // aggregator's zeros rendered as "Portfolio Return 0.00% · Excess 0.00%" —
   // a measurement nobody made (BTC's own buy-and-hold was +59.5%).
+  if (instrumentCount === 0) {
+    // Q-168: the filter matched nothing (the page names the unmatched tokens).
+    // The message below would explain zero instruments as instruments that
+    // failed to trade, which is not what happened.
+    return (
+      <div role="status" data-testid="no-portfolio" className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+        No portfolio figures: the selection matched no backtested instrument.
+      </div>
+    )
+  }
   if (portfolio.totalInstruments === 0) {
     return (
       <div role="status" data-testid="no-portfolio" className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
