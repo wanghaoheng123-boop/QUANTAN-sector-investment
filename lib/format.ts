@@ -41,13 +41,6 @@ export function formatSignedCurrency(value: number | null | undefined, digits = 
   return `${r === 0 ? '' : r < 0 ? '−' : '+'}$${body}`
 }
 
-/** Signed percent of a FRACTION (0.01 = "+1.00%"), U+2212 minus, round-then-sign. */
-export function formatSignedPercent(value: number | null | undefined, digits = 2): string {
-  if (value == null || !Number.isFinite(value)) return '—'
-  const r = Number((value * 100).toFixed(digits))
-  return `${r === 0 ? '' : r < 0 ? '−' : '+'}${Math.abs(r).toFixed(digits)}%`
-}
-
 export function formatPercent(value: number | null | undefined, digits = 2, signed = false): string {
   if (value == null || !Number.isFinite(value)) return '—'
   const sign = signed && value > 0 ? '+' : ''
