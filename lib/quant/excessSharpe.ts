@@ -67,6 +67,17 @@ const FLAT_SD = 1e-10
 export const INDISTINGUISHABLE_Z = 2
 
 /**
+ * |z| at or above this before a difference from the comparator may be
+ * PRESENTED as one — e.g. by colouring a table cell. The |t| > 3.0 bar of
+ * Harvey, Liu & Zhu (2016), "…and the Cross-Section of Expected Returns",
+ * RFS 29(1), which CLAUDE.md I5 sets for any claim. Not the 2-SE band: a
+ * table of ~54 instruments makes ~54 comparisons at once, and at |z| ≥ 2 at
+ * least one row clears it by chance with probability ≈ 1 − 0.954^54 ≈ 92%
+ * (independent rows; correlated rows lower it, but not to safety).
+ */
+export const CLAIM_Z = 3
+
+/**
  * D_t = (E_t − E_{t−1})/E_{t−1} − (P_{t−1}/E_{t−1})·rf, for t = 1..n−1.
  *
  * @param equity          Equity at each mark (cash + position value).

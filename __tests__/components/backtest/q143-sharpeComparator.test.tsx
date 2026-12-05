@@ -63,8 +63,8 @@ describe('InstrumentTable — Sharpe beside B&H Sharpe, Δ ± SE and average inv
   it('a Lo-based headline carries a visible marker, with the unadjusted figure in the title', () => {
     const h = renderToStaticMarkup(<InstrumentTable sectorColors={{}} results={[
       result({
-        ticker: 'LOB', sharpeRatio: 0.581, comparatorSharpe: 0.985, sharpeDiff: -0.31, sharpeDiffSE: 0.5, sharpeDiffZ: -0.63,
-        sharpeBasis: { strategyBasis: 'lo', strategyIid: 0.675, comparatorBasis: 'lo', comparatorIid: 0.985 + 0.0 },
+        ticker: 'LOB', sharpeRatio: 0.581, comparatorSharpe: 0.986, sharpeDiff: -0.31, sharpeDiffSE: 0.5, sharpeDiffZ: -0.63,
+        sharpeBasis: { strategyBasis: 'lo', strategyIid: 0.675, comparatorBasis: 'lo', comparatorIid: 0.986 },
       }),
       result({
         ticker: 'IIB', sharpeRatio: 0.7, comparatorSharpe: 0.6, sharpeDiff: 0.1, sharpeDiffSE: 0.5, sharpeDiffZ: 0.2,
@@ -139,8 +139,8 @@ describe('AnalysisTab — Sharpe colour compares against the instrument\'s own B
   })
   it('the Lo marker and the iid/unadjusted Δ label appear here too', () => {
     const h = renderToStaticMarkup(<AnalysisTab sectorColors={{}} results={[
-      result({ ticker: 'LOB', sharpeRatio: 0.581, comparatorSharpe: 0.985, sharpeDiff: -0.31, sharpeDiffSE: 0.5, sharpeDiffZ: -0.63,
-        sharpeBasis: { strategyBasis: 'lo', strategyIid: 0.675, comparatorBasis: 'iid', comparatorIid: 0.985 } }),
+      result({ ticker: 'LOB', sharpeRatio: 0.581, comparatorSharpe: 0.986, sharpeDiff: -0.31, sharpeDiffSE: 0.5, sharpeDiffZ: -0.63,
+        sharpeBasis: { strategyBasis: 'lo', strategyIid: 0.675, comparatorBasis: 'iid', comparatorIid: 0.986 } }),
     ]} />)
     expect(h).toContain('Δ ± SE (iid, unadjusted)')
     expect(row(h, 'LOB')).toContain('0.58 (Lo)')
@@ -174,7 +174,13 @@ describe('PeriodSplitPanel — period Sharpes come from the server, beside B&H, 
     const html = renderToStaticMarkup(<PeriodSplitPanel results={[result({ periodSplit: ps })]} />)
     expect(html).toContain('Sharpe: 0.50 (Lo)')
     expect(html).toMatch(/Δ \(iid, unadjusted\)/)
-    expect(html).not.toMatch(/emerald|text-red/)
+    // The panel colours RETURNS (annualised, period total); the Sharpe and Δ
+    // lines must not be coloured at |z| = 2.56.
+    for (const marker of ['Sharpe: 0.50 (Lo)', 'Δ (iid, unadjusted)']) {
+      const at = html.indexOf(marker)
+      const cls = html.slice(html.lastIndexOf('<div class="', at), at)
+      expect(cls).not.toMatch(/emerald|red/)
+    }
   })
 
   it('no longer claims idle cash makes the Sharpe negative; still says idle cash earns nothing', () => {

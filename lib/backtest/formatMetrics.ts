@@ -32,7 +32,33 @@ export function formatProfitFactor(pf: number | null | undefined): string {
  */
 export type SharpePairFields = Pick<SharpeFields, 'sharpeRatio'> &
   Partial<Pick<SharpeFields, 'comparatorSharpe' | 'sharpeDiff' | 'sharpeDiffSE' | 'sharpeDiffZ'>> &
-  { ticker?: string }
+  {
+    ticker?: string
+    /** Only the basis kinds and iid values are read; a cached response may lack them. */
+    sharpeBasis?: Partial<Pick<NonNullable<SharpeFields['sharpeBasis']>,
+      'strategyBasis' | 'strategyIid' | 'comparatorBasis' | 'comparatorIid'>> | null
+  }
+
+/** Column label for the difference: it is the iid pair's, whatever basis the headlines are on. */
+export const SHARPE_DIFF_LABEL = 'Δ ± SE (iid, unadjusted)'
+
+/**
+ * Q-143 R1: a headline Sharpe as text, marked "(Lo)" when it is Lo's (2002)
+ * serial-correlation-adjusted figure rather than the unadjusted one. The
+ * difference beside it is always the UNADJUSTED pair's, so without the marker
+ * the two cells do not subtract and nothing says why.
+ */
+export function formatHeadlineSharpe(value: number | null | undefined, basis: 'iid' | 'lo' | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return '—'
+  return basis === 'lo' ? `${value.toFixed(2)} (Lo)` : value.toFixed(2)
+}
+
+/** Title for a headline cell: names the adjustment and gives the unadjusted figure. */
+export function headlineSharpeTitle(basis: 'iid' | 'lo' | null | undefined, iid: number | null | undefined): string | undefined {
+  if (basis !== 'lo' || iid == null || !Number.isFinite(iid)) return undefined
+  return `Lo (2002)-adjusted for serial correlation — the lower of the two estimates is shown; unadjusted (iid): ${iid.toFixed(2)}. ` +
+    'The difference column uses the unadjusted pair.'
+}
 
 /**
  * Q-143: the Sharpe as rendered — only when its comparator travels with it

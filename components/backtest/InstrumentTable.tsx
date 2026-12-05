@@ -5,7 +5,9 @@ import type { BacktestResult } from '@/lib/backtest/engine'
 import { isUntradeable } from '@/lib/backtest/resultFlags'
 import { MetricTooltip } from '@/components/MetricTooltip'
 import { INDISTINGUISHABLE_Z } from '@/lib/quant/excessSharpe'
-import { formatSharpeDiff, pairedSharpe, sharpeDiffTitle } from '@/lib/backtest/formatMetrics'
+import {
+  SHARPE_DIFF_LABEL, formatHeadlineSharpe, formatSharpeDiff, headlineSharpeTitle, pairedSharpe, sharpeDiffTitle,
+} from '@/lib/backtest/formatMetrics'
 
 interface Props {
   results: BacktestResult[]
@@ -66,7 +68,8 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
     // Q-143: never a Sharpe alone — buy-and-hold of the same name on the same
     // construction, the difference with its SE, and the capital at risk.
     { key: 'comparatorSharpe', label: 'B&H Sharpe', align: 'text-right' },
-    { key: 'sharpeDiff', label: 'Δ ± SE', align: 'text-right' },
+    // Q-143 R1: Δ is the UNADJUSTED pair's difference; a Lo-based headline is marked "(Lo)".
+    { key: 'sharpeDiff', label: SHARPE_DIFF_LABEL, align: 'text-right' },
     { key: 'avgGrossExposure', label: 'Invested', align: 'text-right' },
     { key: 'maxDrawdown', label: 'Max DD', align: 'text-right', metricKey: 'maxDrawdown' },
     { key: 'winRate', label: 'Win Rate', align: 'text-right', metricKey: 'winRate' },
@@ -148,11 +151,13 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
                   <td className={`px-3 py-2.5 font-mono text-right font-medium ${r.annualizedReturn >= 0 ? 'text-emerald-300' : 'text-red-400'}`}>
                     {untradeable ? '—' : fmtPct(r.annualizedReturn)}
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-right text-slate-300">
-                    {fmtRatio(pairedSharpe(r))}
+                  <td className="px-3 py-2.5 font-mono text-right text-slate-300"
+                    title={pairedSharpe(r) != null ? headlineSharpeTitle(r.sharpeBasis?.strategyBasis, r.sharpeBasis?.strategyIid) : undefined}>
+                    {pairedSharpe(r) != null ? formatHeadlineSharpe(r.sharpeRatio, r.sharpeBasis?.strategyBasis) : fmtRatio(null)}
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-right text-slate-400">
-                    {fmtRatio(pairedSharpe(r) != null ? r.comparatorSharpe : null)}
+                  <td className="px-3 py-2.5 font-mono text-right text-slate-400"
+                    title={pairedSharpe(r) != null ? headlineSharpeTitle(r.sharpeBasis?.comparatorBasis, r.sharpeBasis?.comparatorIid) : undefined}>
+                    {pairedSharpe(r) != null ? formatHeadlineSharpe(r.comparatorSharpe, r.sharpeBasis?.comparatorBasis) : fmtRatio(null)}
                   </td>
                   <td className="px-3 py-2.5 font-mono text-right text-slate-400" title={sharpeDiffTitle(r, INDISTINGUISHABLE_Z)}>
                     {formatSharpeDiff(r)}

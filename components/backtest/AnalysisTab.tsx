@@ -12,24 +12,29 @@
  */
 
 import type { BacktestResult, ExcludedMember } from '@/lib/backtest/engine'
-import { formatProfitFactor, formatSharpeDiff, pairedSharpe, sharpeDiffTitle } from '@/lib/backtest/formatMetrics'
-import { INDISTINGUISHABLE_Z } from '@/lib/quant/excessSharpe'
+import {
+  SHARPE_DIFF_LABEL, formatHeadlineSharpe, formatProfitFactor, formatSharpeDiff, headlineSharpeTitle, pairedSharpe, sharpeDiffTitle,
+} from '@/lib/backtest/formatMetrics'
+import { CLAIM_Z, INDISTINGUISHABLE_Z } from '@/lib/quant/excessSharpe'
 import { PeriodSplitPanel } from './PeriodSplitPanel'
 import { isUntradeable, withoutExcludedMembers } from '@/lib/backtest/resultFlags'
 
 /**
  * Q-143: a Sharpe is coloured only against its own comparator, and only when
- * the difference is more than INDISTINGUISHABLE_Z standard errors. It was
+ * the difference is at least CLAIM_Z (3) standard errors — the |t| > 3.0 bar
+ * of Harvey, Liu & Zhu (2016) that CLAUDE.md I5 sets for a claim. It was
  * emerald at ≥ 1, amber at ≥ 0, red below — thresholds with no source and no
- * null, which under the corrected construction would have painted a row
- * emerald while holding the same name did as well or better. Inside the band
- * the cell is neutral: indistinguishable from holding the same name (I5).
+ * null. The first Q-143 version coloured at 2 SE; across ~54 rows at once
+ * that colours at least one row by chance on most refreshes (red-team R2), and
+ * the committed fixtures coloured exactly that chance row (NVDA, z −2.56).
+ * Below the bar the cell is neutral; inside 2 SE the title says the result is
+ * indistinguishable from holding the same name (I5).
  */
 function sharpeTone(r: BacktestResult): string {
   const z = pairedSharpe(r) != null ? r.sharpeDiffZ : null
   if (z == null || !Number.isFinite(z)) return 'text-slate-300'
-  if (z >= INDISTINGUISHABLE_Z) return 'text-emerald-400'
-  if (z <= -INDISTINGUISHABLE_Z) return 'text-red-400'
+  if (z >= CLAIM_Z) return 'text-emerald-400'
+  if (z <= -CLAIM_Z) return 'text-red-400'
   return 'text-slate-300'
 }
 
@@ -158,7 +163,7 @@ export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }
             <caption className="sr-only">Risk/return matrix — per-ticker annualised return, drawdown, Sharpe and Sortino each beside buy-and-hold of the same name, the Sharpe difference with its standard error, average invested share, win rate, and excess vs buy-and-hold</caption>
             <thead>
               <tr className="border-b border-slate-800">
-                {['Ticker', 'Sector', 'Ann. Ret', 'Max DD', 'Sharpe', 'B&H Sharpe', 'Δ ± SE', 'Sortino', 'B&H Sortino', 'Invested', 'Win Rate', 'PF', 'B&H Ret', 'Excess'].map(h => (
+                {['Ticker', 'Sector', 'Ann. Ret', 'Max DD', 'Sharpe', 'B&H Sharpe', SHARPE_DIFF_LABEL, 'Sortino', 'B&H Sortino', 'Invested', 'Win Rate', 'PF', 'B&H Ret', 'Excess'].map(h => (
                   <th key={h} scope="col" className="px-3 py-2 text-left text-slate-400 uppercase tracking-wider">{h}</th>
                 ))}
               </tr>
@@ -195,13 +200,15 @@ export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }
                         is explicit that a state must be VISIBLE, not just
                         non-misleading.
                       */}
-                      <td className={`px-3 py-2 font-mono ${sharpeTone(r)}`}>
+                      <td className={`px-3 py-2 font-mono ${sharpeTone(r)}`}
+                        title={pairedSharpe(r) != null ? headlineSharpeTitle(r.sharpeBasis?.strategyBasis, r.sharpeBasis?.strategyIid) : undefined}>
                         {pairedSharpe(r) != null
-                          ? (pairedSharpe(r) as number).toFixed(2)
+                          ? formatHeadlineSharpe(r.sharpeRatio, r.sharpeBasis?.strategyBasis)
                           : <span className="text-slate-500" title={r.totalTrades === 0 ? NO_RATIO_TITLE : UNPAIRED_TITLE}>{r.totalTrades === 0 ? 'no trades' : '—'}</span>}
                       </td>
-                      <td className="px-3 py-2 font-mono text-slate-400">
-                        {pairedSharpe(r) != null ? (r.comparatorSharpe as number).toFixed(2) : '—'}
+                      <td className="px-3 py-2 font-mono text-slate-400"
+                        title={pairedSharpe(r) != null ? headlineSharpeTitle(r.sharpeBasis?.comparatorBasis, r.sharpeBasis?.comparatorIid) : undefined}>
+                        {pairedSharpe(r) != null ? formatHeadlineSharpe(r.comparatorSharpe, r.sharpeBasis?.comparatorBasis) : '—'}
                       </td>
                       <td className="px-3 py-2 font-mono text-slate-400" title={sharpeDiffTitle(r, INDISTINGUISHABLE_Z)}>
                         {formatSharpeDiff(r)}

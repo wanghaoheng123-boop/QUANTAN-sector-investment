@@ -27,6 +27,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { BacktestResult, PeriodStats } from '@/lib/backtest/engine'
 import { tradingDaysPerYear } from '@/lib/backtest/calendar'
 import { INDISTINGUISHABLE_Z } from '@/lib/quant/excessSharpe'
+import { formatHeadlineSharpe } from '@/lib/backtest/formatMetrics'
 
 const PERIODS = 4
 
@@ -99,7 +100,8 @@ export function PeriodSplitPanel({ results }: { results: BacktestResult[] }) {
                 </div>
                 <div className="text-[10px] text-slate-400 mt-0.5">annualised</div>
                 <div className="text-[10px] text-slate-400 mt-0.5">
-                  Sharpe: {ratio(p.sharpe)} · B&amp;H {ratio(p.comparatorSharpe)}
+                  {/* Q-143 R1: "(Lo)" marks a Lo-adjusted headline; Δ below is the unadjusted pair's. Never coloured. */}
+                  Sharpe: {formatHeadlineSharpe(p.sharpe, p.sharpeBasisKind)} · B&amp;H {formatHeadlineSharpe(p.comparatorSharpe, p.comparatorBasisKind)}
                 </div>
                 {p.sharpe != null && p.sharpeDiff != null && p.sharpeDiffSE != null && (
                   <div
@@ -109,7 +111,7 @@ export function PeriodSplitPanel({ results }: { results: BacktestResult[] }) {
                         ? ' Within two standard errors: indistinguishable from holding the same name.'
                         : ''}`}
                   >
-                    Δ {signed(p.sharpeDiff)} ± {p.sharpeDiffSE.toFixed(2)}
+                    Δ (iid, unadjusted) {signed(p.sharpeDiff)} ± {p.sharpeDiffSE.toFixed(2)}
                   </div>
                 )}
                 <div className="text-[10px] text-slate-400 mt-0.5">

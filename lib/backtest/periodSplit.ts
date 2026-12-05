@@ -22,7 +22,7 @@
  * not sent to the browser (Q-121).
  */
 
-import { compareExcessSharpe, excessReturns } from '@/lib/quant/excessSharpe'
+import { compareExcessSharpe, excessReturns, type SharpeBasisKind } from '@/lib/quant/excessSharpe'
 
 export interface PeriodSeries {
   /** Strategy equity at each mark. */
@@ -49,8 +49,11 @@ export interface PeriodStats {
    * Sharpe is never reported without its comparator.
    */
   sharpe: number | null
+  /** Q-143 R1: which estimate `sharpe` is — 'lo' when Lo's figure is below the iid one. */
+  sharpeBasisKind: SharpeBasisKind | null
   /** Buy-and-hold excess Sharpe over the same intervals (w = 1). */
   comparatorSharpe: number | null
+  comparatorBasisKind: SharpeBasisKind | null
   /** iid strategy − iid comparator, annualised (Jobson–Korkie/Memmel). */
   sharpeDiff: number | null
   sharpeDiffSE: number | null
@@ -65,7 +68,7 @@ const MIN_PERIOD_RETURNS = 10
 function emptyStats(index: number, bars: number, totalReturn: number, comparatorTotalReturn: number | null): PeriodStats {
   return {
     index, bars, totalReturn, annualizedReturn: null, comparatorTotalReturn,
-    sharpe: null, comparatorSharpe: null, sharpeDiff: null, sharpeDiffSE: null, sharpeDiffZ: null,
+    sharpe: null, sharpeBasisKind: null, comparatorSharpe: null, comparatorBasisKind: null, sharpeDiff: null, sharpeDiffSE: null, sharpeDiffZ: null,
     avgGrossExposure: null,
   }
 }
@@ -120,7 +123,9 @@ export function splitIntoPeriods(
       annualizedReturn: (1 + totalReturn) ** (periodsPerYear / returns) - 1,
       comparatorTotalReturn,
       sharpe: cmp?.strategy.headline ?? null,
+      sharpeBasisKind: cmp?.strategy.basis ?? null,
       comparatorSharpe: cmp?.comparator.headline ?? null,
+      comparatorBasisKind: cmp?.comparator.basis ?? null,
       sharpeDiff: cmp?.difference.difference ?? null,
       sharpeDiffSE: cmp?.difference.standardError ?? null,
       sharpeDiffZ: cmp?.difference.z ?? null,
