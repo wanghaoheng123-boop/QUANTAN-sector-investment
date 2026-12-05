@@ -50,10 +50,34 @@ describe('InstrumentTable — Sharpe beside B&H Sharpe, Δ ± SE and average inv
   const html = renderToStaticMarkup(<InstrumentTable sectorColors={{}} results={[result({})]} />)
   const r = row(html, 'AAA')
 
-  it('has the comparator columns', () => {
+  it('has the comparator columns; Δ says which basis it is on', () => {
     expect(html).toContain('B&amp;H Sharpe')
-    expect(html).toContain('Δ ± SE')
+    expect(html).toContain('Δ ± SE (iid, unadjusted)')
     expect(html).toContain('Invested')
+  })
+
+  // Red-team pre-fix (Q-143 R1): Δ is the difference of the UNADJUSTED (iid)
+  // pair, but the headline is min(iid, Lo) — the Lo figure on 27 of 54
+  // committed instruments. AVGO rendered 0.581 vs 0.985 beside Δ −0.31 and the
+  // cells did not subtract. A Lo-based headline now says so on its face.
+  it('a Lo-based headline carries a visible marker, with the unadjusted figure in the title', () => {
+    const h = renderToStaticMarkup(<InstrumentTable sectorColors={{}} results={[
+      result({
+        ticker: 'LOB', sharpeRatio: 0.581, comparatorSharpe: 0.985, sharpeDiff: -0.31, sharpeDiffSE: 0.5, sharpeDiffZ: -0.63,
+        sharpeBasis: { strategyBasis: 'lo', strategyIid: 0.675, comparatorBasis: 'lo', comparatorIid: 0.985 + 0.0 },
+      }),
+      result({
+        ticker: 'IIB', sharpeRatio: 0.7, comparatorSharpe: 0.6, sharpeDiff: 0.1, sharpeDiffSE: 0.5, sharpeDiffZ: 0.2,
+        sharpeBasis: { strategyBasis: 'iid', strategyIid: 0.7, comparatorBasis: 'iid', comparatorIid: 0.6 },
+      }),
+    ]} />)
+    const lo = row(h, 'LOB')
+    expect(lo).toContain('0.58 (Lo)')
+    expect(lo).toContain('0.99 (Lo)')
+    expect(lo).toMatch(/title="[^"]*unadjusted[^"]*0\.68/)
+    const iid = row(h, 'IIB')
+    expect(iid).toContain('>0.70<')
+    expect(iid).not.toContain('(Lo)')
   })
 
   it('renders the pair, the difference with its SE, and the exposure on the row', () => {
@@ -74,15 +98,24 @@ describe('InstrumentTable — Sharpe beside B&H Sharpe, Δ ± SE and average inv
   })
 })
 
-describe('AnalysisTab — Sharpe colour compares against the instrument\'s own B&H, using its SE', () => {
+// Red-team pre-fix (Q-143 R2): colour is a claim, and the table makes 54
+// comparisons at once. At |z| ≥ 2 the chance that at least one row is coloured
+// with nothing there is 1 − 0.954^54 ≈ 92% two-sided (≈ 70% one-sided), and
+// the committed fixtures colour exactly the chance count (NVDA, z −2.56).
+// Colour now needs |z| ≥ 3 — the |t| > 3.0 bar of Harvey, Liu & Zhu (2016)
+// that CLAUDE.md I5 sets for a claim. The 2-SE band survives only as words.
+describe('AnalysisTab — Sharpe colour compares against the instrument\'s own B&H, at |z| ≥ 3', () => {
   const html = renderToStaticMarkup(
     <AnalysisTab sectorColors={{}} results={[
-      // ≥ 1 but below its own B&H, inside 2 SE: was emerald.
+      // ≥ 1 but below its own B&H, inside 2 SE: was emerald before Q-143.
       result({ ticker: 'XXX', sharpeRatio: 1.5, comparatorSharpe: 2.0, sharpeDiff: -0.5, sharpeDiffSE: 0.8, sharpeDiffZ: -0.62, sortinoRatio: 1.8, comparatorSortino: 2.6 }),
-      // < 1 but more than 2 SE above its own B&H: was amber.
-      result({ ticker: 'YYY', sharpeRatio: 0.5, comparatorSharpe: 0.1, sharpeDiff: 0.4, sharpeDiffSE: 0.16, sharpeDiffZ: 2.5, sortinoRatio: 0.7, comparatorSortino: 0.15 }),
-      // ≥ 0 but more than 2 SE below its own B&H: was amber.
-      result({ ticker: 'ZZZ', sharpeRatio: 0.3, comparatorSharpe: 1.9, sharpeDiff: -1.6, sharpeDiffSE: 0.6, sharpeDiffZ: -2.67, sortinoRatio: 0.4, comparatorSortino: 2.9 }),
+      // < 1 but 3.1 SE above its own B&H.
+      result({ ticker: 'YYY', sharpeRatio: 0.5, comparatorSharpe: 0.1, sharpeDiff: 0.4, sharpeDiffSE: 0.129, sharpeDiffZ: 3.1, sortinoRatio: 0.7, comparatorSortino: 0.15 }),
+      // ≥ 0 but 3.1 SE below its own B&H.
+      result({ ticker: 'ZZZ', sharpeRatio: 0.3, comparatorSharpe: 1.9, sharpeDiff: -1.6, sharpeDiffSE: 0.516, sharpeDiffZ: -3.1, sortinoRatio: 0.4, comparatorSortino: 2.9 }),
+      // NVDA's case on the committed fixtures: beyond 2 SE, short of 3.
+      result({ ticker: 'NVD', sharpeRatio: -0.18, comparatorSharpe: 1.05, sharpeDiff: -1.19, sharpeDiffSE: 0.465, sharpeDiffZ: -2.56, sortinoRatio: -0.22, comparatorSortino: 1.65 }),
+      result({ ticker: 'POS', sharpeRatio: 1.2, comparatorSharpe: 0.1, sharpeDiff: 1.1, sharpeDiffSE: 0.43, sharpeDiffZ: 2.56, sortinoRatio: 1.7, comparatorSortino: 0.12 }),
     ]} />,
   )
 
@@ -91,11 +124,27 @@ describe('AnalysisTab — Sharpe colour compares against the instrument\'s own B
     expect(c).not.toContain('emerald')
     expect(c).not.toContain('red')
   })
-  it('more than 2 SE above its own B&H is emerald even when Sharpe < 1', () => {
+  it('z = ±2.56 (NVDA\'s case) is NOT coloured, in either direction', () => {
+    for (const [t, v] of [['NVD', '-0.18'], ['POS', '1.20']] as const) {
+      const c = cellClass(row(html, t), v)
+      expect(c).not.toContain('emerald')
+      expect(c).not.toContain('red')
+    }
+  })
+  it('z = 3.1 above its own B&H is emerald even when Sharpe < 1', () => {
     expect(cellClass(row(html, 'YYY'), '0.50')).toContain('emerald')
   })
-  it('more than 2 SE below its own B&H is red even when Sharpe ≥ 0', () => {
+  it('z = −3.1 below its own B&H is red even when Sharpe ≥ 0', () => {
     expect(cellClass(row(html, 'ZZZ'), '0.30')).toContain('red')
+  })
+  it('the Lo marker and the iid/unadjusted Δ label appear here too', () => {
+    const h = renderToStaticMarkup(<AnalysisTab sectorColors={{}} results={[
+      result({ ticker: 'LOB', sharpeRatio: 0.581, comparatorSharpe: 0.985, sharpeDiff: -0.31, sharpeDiffSE: 0.5, sharpeDiffZ: -0.63,
+        sharpeBasis: { strategyBasis: 'lo', strategyIid: 0.675, comparatorBasis: 'iid', comparatorIid: 0.985 } }),
+    ]} />)
+    expect(h).toContain('Δ ± SE (iid, unadjusted)')
+    expect(row(h, 'LOB')).toContain('0.58 (Lo)')
+    expect(row(h, 'LOB')).toContain('>0.99<')
   })
   it('Sortino has no standard error here, so it is never coloured against a bare 1', () => {
     expect(cellClass(row(html, 'XXX'), '1.80')).not.toContain('emerald')
@@ -117,6 +166,17 @@ describe('PeriodSplitPanel — period Sharpes come from the server, beside B&H, 
     avgGrossExposure: 0.03,
   }))
 
+  it('a Lo-based period headline is marked, the Δ is labelled unadjusted, and |z| = 2.56 is not coloured', () => {
+    const ps = [
+      { ...periods[0], sharpe: 0.5, sharpeBasisKind: 'lo', comparatorBasisKind: 'iid', sharpeDiffZ: 2.56 },
+      ...periods.slice(1),
+    ]
+    const html = renderToStaticMarkup(<PeriodSplitPanel results={[result({ periodSplit: ps })]} />)
+    expect(html).toContain('Sharpe: 0.50 (Lo)')
+    expect(html).toMatch(/Δ \(iid, unadjusted\)/)
+    expect(html).not.toMatch(/emerald|text-red/)
+  })
+
   it('no longer claims idle cash makes the Sharpe negative; still says idle cash earns nothing', () => {
     const html = renderToStaticMarkup(<PeriodSplitPanel results={[result({ periodSplit: periods })]} />)
     expect(html).not.toMatch(/negative Sharpe/i)
@@ -126,7 +186,7 @@ describe('PeriodSplitPanel — period Sharpes come from the server, beside B&H, 
   it('renders each period\'s Sharpe beside buy-and-hold over the same period, with Δ ± SE', () => {
     const html = renderToStaticMarkup(<PeriodSplitPanel results={[result({ periodSplit: periods })]} />)
     expect(html).toContain('B&amp;H 0.42')
-    expect(html).toContain('Δ +0.38 ± 0.55')
+    expect(html).toContain('Δ (iid, unadjusted) +0.38 ± 0.55')
     expect(html).toContain('Invested 3.0%')
   })
 

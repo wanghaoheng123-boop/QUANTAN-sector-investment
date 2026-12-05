@@ -60,6 +60,9 @@ describe('splitIntoPeriods', () => {
     for (const p of ps) {
       expect(p.sharpe).not.toBeNull()
       expect(p.comparatorSharpe).not.toBeNull()
+      // Q-143 R1: which estimate each headline is travels with it.
+      expect(['iid', 'lo']).toContain(p.sharpeBasisKind)
+      expect(['iid', 'lo']).toContain(p.comparatorBasisKind)
       expect(p.sharpeDiffSE).not.toBeNull()
       expect(p.avgGrossExposure!).toBeGreaterThan(0.015)
       // The sleeve IS the B&H position scaled down, so on invested capital the

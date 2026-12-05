@@ -16,6 +16,7 @@ import {
   sharpeDifference,
   compareExcessSharpe,
   INDISTINGUISHABLE_Z,
+  CLAIM_Z,
   LO_MAX_LAG,
 } from '@/lib/quant/excessSharpe'
 
@@ -267,5 +268,11 @@ describe('compareExcessSharpe — the pair that ships together', () => {
 
   it('names the band used to call a difference indistinguishable', () => {
     expect(INDISTINGUISHABLE_Z).toBe(2)
+  })
+
+  it('names the bar a difference must clear before it may be presented as one (colour): |z| ≥ 3', () => {
+    // Harvey, Liu & Zhu (2016), the I5 bar — not the 2-SE band, which across
+    // 54 simultaneous rows colours one by chance most refreshes.
+    expect(CLAIM_Z).toBe(3)
   })
 })
