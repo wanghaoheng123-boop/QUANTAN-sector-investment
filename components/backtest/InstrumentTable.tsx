@@ -4,6 +4,8 @@ import { useState, useMemo } from 'react'
 import type { BacktestResult } from '@/lib/backtest/engine'
 import { isUntradeable } from '@/lib/backtest/resultFlags'
 import { MetricTooltip } from '@/components/MetricTooltip'
+import { SortableTh, type SortDirection } from '@/components/ui/SortableTh'
+import { UI_LOCALE } from '@/lib/format'
 import {
   SHARPE_DIFF_LABEL, formatHeadlineSharpe, formatSharpeDiff, headlineSharpeTitle, pairedSharpe, riskFreeNote, sharpeDiffTitle,
 } from '@/lib/backtest/formatMetrics'
@@ -24,10 +26,8 @@ function fmtRatio(v: number | null | undefined): string {
   return v == null || Number.isNaN(v) ? '—' : v === Infinity ? '∞' : v.toFixed(2)
 }
 
-function SortIcon({ k, sortKey, sortDir }: { k: SortKey; sortKey: SortKey; sortDir: 'asc' | 'desc' }) {
-  if (sortKey !== k) return <span className="text-slate-400 ml-1">⇅</span>
-  return <span className="text-cyan-400 ml-1">{sortDir === 'desc' ? '↓' : '↑'}</span>
-}
+/** Columns whose values are text: they sort by locale order, ascending first. */
+const STRING_KEYS = new Set<SortKey>(['ticker', 'sector'])
 
 export default function InstrumentTable({ results, sectorColors }: Props) {
   const [sortKey, setSortKey] = useState<SortKey>('annualizedReturn')
@@ -43,6 +43,12 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
     let rows = results
     if (filterSector !== 'All') rows = rows.filter(r => r.sector === filterSector)
     rows = [...rows].sort((a, b) => {
+      // Q-168: Ticker and Sector went through `bv - av` on strings — NaN, so
+      // the comparator returned no order and those headers sorted nothing.
+      if (STRING_KEYS.has(sortKey)) {
+        const cmp = String(a[sortKey] ?? '').localeCompare(String(b[sortKey] ?? ''), UI_LOCALE)
+        return sortDir === 'desc' ? -cmp : cmp
+      }
       const av = a[sortKey] as number
       const bv = b[sortKey] as number
       if (av == null && bv == null) return 0
@@ -53,10 +59,8 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
     return rows
   }, [results, sortKey, sortDir, filterSector])
 
-  function toggleSort(key: SortKey) {
-    if (sortKey === key) setSortDir(d => d === 'desc' ? 'asc' : 'desc')
-    else { setSortKey(key); setSortDir('desc') }
-  }
+  const ariaSort = (key: SortKey): SortDirection =>
+    sortKey === key ? (sortDir === 'desc' ? 'descending' : 'ascending') : 'none'
 
   const cols: { key: SortKey; label: string; align?: string; metricKey?: string }[] = [
     { key: 'ticker', label: 'Ticker', align: 'text-left' },
@@ -100,26 +104,23 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
           <caption className="sr-only">Per-instrument backtest results — ticker, sector, total return, annualized return, Sharpe ratio, max drawdown, win rate, trade count, and excess vs benchmark. Click any column header to sort.</caption>
           <thead className="bg-slate-900 border-b border-slate-800">
             <tr>
+              {/* F4 (WS-F a11y) made these real buttons; Q-168 (UX-9) moves them
+                  onto the shared SortableTh, which also keeps the direction
+                  glyph out of the button's accessible name ("Ticker⇅"). */}
               {cols.map(col => (
-                <th
+                <SortableTh
                   key={col.key}
-                  scope="col"
-                  aria-sort={sortKey === col.key ? (sortDir === 'desc' ? 'descending' : 'ascending') : 'none'}
+                  label={col.label}
+                  sort={ariaSort(col.key)}
+                  firstDirection={STRING_KEYS.has(col.key) ? 'ascending' : 'descending'}
+                  onSortChange={(next) => {
+                    setSortKey(col.key)
+                    setSortDir(next === 'descending' ? 'desc' : 'asc')
+                  }}
                   className={`px-3 py-2.5 ${col.align ?? 'text-right'} text-slate-400 uppercase tracking-wider font-medium select-none`}
                 >
-                  {/* F4 (WS-F a11y): the sort control was a clickable <span> —
-                      not focusable or keyboard-operable (WCAG 2.1.1 / 4.1.2). A
-                      real <button> is natively focusable + Enter/Space-activated.
-                      Sort state is exposed via aria-sort on the parent <th>. */}
-                  <button
-                    type="button"
-                    onClick={() => toggleSort(col.key)}
-                    className="cursor-pointer hover:text-slate-300 inline-flex items-center bg-transparent border-0 p-0 uppercase tracking-wider"
-                  >
-                    {col.label}<SortIcon k={col.key} sortKey={sortKey} sortDir={sortDir} />
-                  </button>
                   {col.metricKey && <MetricTooltip metricKey={col.metricKey} compact />}
-                </th>
+                </SortableTh>
               ))}
             </tr>
           </thead>
