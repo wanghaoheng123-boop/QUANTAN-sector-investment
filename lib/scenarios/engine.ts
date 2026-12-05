@@ -28,8 +28,10 @@
  *
  * Units. `volPts` is in vol points (1 point = 0.01 of IV); position `vega` is
  * $ per 1 vol point. (Before Q-173 the shock was a fraction applied under a
- * per-1.0-IV vega, so "VIX +50%" was applied as +50 points, about 6× the
- * ~8 points that label implied.)
+ * per-1.0-IV vega, so the row labelled "VIX +50%" was applied as +50 vol points.)
+ * Vega is summed across underlyings, which assumes their implied vols move by
+ * the same number of points. Only option lines carry vega, gamma or theta;
+ * share lines have none.
  *
  * Citation: Jorion, P. (2006) "Value at Risk," 3rd ed., ch. 7 (stress
  * testing); Hull, J. (2017) "Options, Futures and Other Derivatives,"
@@ -50,7 +52,9 @@ export interface ScenarioShock {
   source: ShockSource
 }
 
-const fmtPct = (x: number): string => `${x < 0 ? '−' : '+'}${Math.abs(Math.round(x * 100))}%`
+/** Exact percent (no rounding to an integer, so the label equals spotPct). */
+const fmtPct = (x: number): string =>
+  `${x < 0 ? '−' : '+'}${Number((Math.abs(x) * 100).toFixed(6))}%`
 
 /** Label generated from the numbers, so it cannot overstate them. */
 function hypothetical(id: string, spotPct: number, volPts: number, rateBps = 0): ScenarioShock {
@@ -67,14 +71,15 @@ function hypothetical(id: string, spotPct: number, volPts: number, rateBps = 0):
 
 /**
  * Hand-set magnitudes. Vol points are the old fractions ×100, except the old
- * "VIX +50%" row, which is now +8 pts (about 50% of a ~16 VIX). "Fed +100bps"
- * was dropped: no position carries rho, so it moved nothing but equity and vol.
+ * "VIX +50%" row, now +8 pts (a hand-set size for a "vol spike", not a measured
+ * VIX move). "Fed +100bps" was dropped and the rate legs of the two severe rows
+ * were removed: no position carries rho, so a rate shock contributes $0.
  */
 export const CANNED_SCENARIOS: ScenarioShock[] = [
   hypothetical('equity-10', -0.10, 25),
   hypothetical('vol-spike-8', -0.05, 8),
-  hypothetical('severe-35', -0.35, 80, -200),
-  hypothetical('severe-30', -0.30, 100, -150),
+  hypothetical('severe-35', -0.35, 80),
+  hypothetical('severe-30', -0.30, 100),
   hypothetical('gap-8', -0.08, 60),
 ]
 

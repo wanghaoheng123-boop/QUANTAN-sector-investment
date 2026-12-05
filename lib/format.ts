@@ -30,13 +30,22 @@ export function formatCurrency(value: number | null | undefined, digits = 2): st
 }
 
 /**
- * Signed currency with thousands separators: "+$1,234" / "−$1,234".
+ * Signed currency with thousands separators: "+$1,234" / "−$1,234" (U+2212).
+ * Rounds FIRST, then picks the sign, so 0 and -0.4 both render "$0".
  * `formatCurrency` renders a negative as "$-1,234", which reads as a typo.
  */
 export function formatSignedCurrency(value: number | null | undefined, digits = 0): string {
   if (value == null || !Number.isFinite(value)) return '—'
-  const body = Math.abs(value).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
-  return `${value < 0 ? '−' : '+'}$${body}`
+  const r = Number(value.toFixed(digits))
+  const body = Math.abs(r).toLocaleString(UI_LOCALE, { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  return `${r === 0 ? '' : r < 0 ? '−' : '+'}$${body}`
+}
+
+/** Signed percent of a FRACTION (0.01 = "+1.00%"), U+2212 minus, round-then-sign. */
+export function formatSignedPercent(value: number | null | undefined, digits = 2): string {
+  if (value == null || !Number.isFinite(value)) return '—'
+  const r = Number((value * 100).toFixed(digits))
+  return `${r === 0 ? '' : r < 0 ? '−' : '+'}${Math.abs(r).toFixed(digits)}%`
 }
 
 export function formatPercent(value: number | null | undefined, digits = 2, signed = false): string {

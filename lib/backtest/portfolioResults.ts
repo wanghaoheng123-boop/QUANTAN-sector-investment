@@ -4,8 +4,8 @@
  * Only the OUT-OF-SAMPLE block is surfaced. The file also carries an in-sample
  * ranking (`isRanking`) and the selected configuration; neither is exposed
  * here, because an in-sample "best" is the number I5 says never to headline.
- * `isRanking` is read for its LENGTH only, as the count of configurations
- * compared in-sample (the trial count behind the one OOS validation).
+ * `isRanking` is read for its LENGTH only, as a LOWER BOUND on the number of
+ * configurations compared in-sample. No performance statistic is parsed.
  *
  * Parse, don't validate: any shape mismatch yields `{ ok: false, reason }`
  * with the failing paths named, never a partial render.
@@ -13,26 +13,54 @@
 import { z } from 'zod'
 import { readFileSync } from 'fs'
 
+/**
+ * Fewer OOS trades than this are refused, not displayed. 30 is the usual
+ * rule-of-thumb floor below which a sample mean is too unstable to describe
+ * (central-limit heuristic); it is a breakage guard, not evidence of adequacy:
+ * 30 overlapping trades from one window are still far from a skill test.
+ */
+export const MIN_OOS_TRADES = 30
+
+/** Fewer than 2 ranked configurations means no selection happened to report. */
+export const MIN_CONFIGS_COMPARED = 2
+
+const IsoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'must be an ISO date (YYYY-MM-DD)')
+  .refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), 'must be a real calendar date')
+
+/**
+ * The out-of-sample Sharpe in the file is deliberately NOT parsed: zod strips
+ * unknown keys, so no performance statistic can reach the card (I5).
+ */
 const ResultsSchema = z.object({
-  timestamp: z.string().optional(),
-  instruments: z.number().int().nonnegative().optional(),
-  protocol: z.object({ oosBoundary: z.string().min(1) }),
-  oosValidation: z.object({
-    totalTrades: z.number().int().nonnegative(),
-    sharpeRatio: z.number().finite(),
+  timestamp: z.string().datetime(),
+  instruments: z.number().int().positive(),
+  protocol: z.object({ oosBoundary: IsoDate }),
+  selectedConfig: z.object({
+    exitConfig: z.object({ maxHoldDays: z.number().int().positive() }),
   }),
-  isRanking: z.array(z.unknown()).optional(),
+  oosValidation: z.object({
+    totalTrades: z.number().int().min(MIN_OOS_TRADES),
+    maxConcurrentPositions: z.number().int().positive(),
+    exitReasonBreakdown: z.object({ end_of_data: z.number().int().nonnegative().optional() }),
+  }),
+  isRanking: z.array(z.unknown()).min(MIN_CONFIGS_COMPARED),
 })
 
 export interface OosSummary {
   trades: number
-  sharpe: number
   /** OOS window start (inclusive), as recorded in the file's protocol. */
   oosFrom: string
-  /** Configurations compared in-sample; null when the file does not say. */
-  configsCompared: number | null
-  instruments: number | null
-  computedAt: string | null
+  /** Lower bound on configurations compared in-sample (isRanking length). */
+  configsCompared: number
+  instruments: number
+  maxHoldDays: number
+  maxConcurrentPositions: number
+  /** Trades closed only because the data ended; null when not recorded. */
+  endOfDataTrades: number | null
+  /** Date (YYYY-MM-DD) the file was computed. */
+  computedOn: string
 }
 
 export type PortfolioResultsOutcome =
@@ -50,11 +78,13 @@ export function parsePortfolioResults(raw: unknown): PortfolioResultsOutcome {
     ok: true,
     oos: {
       trades: d.oosValidation.totalTrades,
-      sharpe: d.oosValidation.sharpeRatio,
       oosFrom: d.protocol.oosBoundary,
-      configsCompared: d.isRanking ? d.isRanking.length : null,
-      instruments: d.instruments ?? null,
-      computedAt: d.timestamp ?? null,
+      configsCompared: d.isRanking.length,
+      instruments: d.instruments,
+      maxHoldDays: d.selectedConfig.exitConfig.maxHoldDays,
+      maxConcurrentPositions: d.oosValidation.maxConcurrentPositions,
+      endOfDataTrades: d.oosValidation.exitReasonBreakdown.end_of_data ?? null,
+      computedOn: d.timestamp.slice(0, 10),
     },
   }
 }

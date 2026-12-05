@@ -4,12 +4,18 @@ import {
   runAllScenarios,
   type PositionStub,
 } from '@/lib/scenarios/engine'
-import { formatCurrency, formatPercent, formatSignedCurrency } from '@/lib/format'
+import { formatCurrency, formatSignedCurrency, formatSignedPercent } from '@/lib/format'
 
-/** Demo positions; `vega` is $ per 1 vol point. */
+/**
+ * Demo book. Share lines carry no vega or gamma (shares have none). The one
+ * option line is a long SPY put: 1 contract x 100 multiplier, per-share delta
+ * -0.30, gamma 0.004, vega $0.60 per vol point. Option premium is not counted
+ * in NAV, which counts shares only.
+ */
 const DEMO_POSITIONS: PositionStub[] = [
-  { ticker: 'SPY', shares: 100, price: 500, delta: 100, vega: -20 },
-  { ticker: 'AAPL', shares: 50, price: 200, delta: 50, vega: 5 },
+  { ticker: 'SPY', shares: 100, price: 500 },
+  { ticker: 'AAPL', shares: 50, price: 200 },
+  { ticker: 'SPY', shares: 0, price: 500, delta: -30, gamma: 0.4, vega: 60 },
 ]
 
 export default function ScenariosPage() {
@@ -28,7 +34,10 @@ export default function ScenariosPage() {
         </span>
       </div>
       <p className="text-sm text-slate-400">
-        Demo positions, not your book. The {CANNED_SCENARIOS.length} shocks are
+        Demo book, not your positions: 100 SPY shares, 50 AAPL shares and 1 long
+        SPY put (per-share delta −0.30, gamma 0.004, vega $0.60 per vol point).
+        Shares carry no vega. Vega is summed across underlyings, assuming their
+        implied vols move by the same number of points. The {CANNED_SCENARIOS.length} shocks are
         hypothetical and hand-set, not measured replays of any past episode.
         One-day horizon; every holding takes the equity shock 1:1; no rate
         sensitivity is modelled for these positions.
@@ -58,7 +67,7 @@ export default function ScenariosPage() {
                 <td className="px-4 py-2">
                   {r.portfolioPnlPct === null
                     ? `— (${r.pnlPctUnavailableReason})`
-                    : formatPercent(r.portfolioPnlPct, 2, true)}
+                    : formatSignedPercent(r.portfolioPnlPct)}
                 </td>
               </tr>
             ))}
