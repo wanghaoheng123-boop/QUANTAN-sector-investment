@@ -1,43 +1,44 @@
 /**
- * Gamma Exposure (GEX) analysis.
+ * Gamma Exposure (GEX) — a MODELLED estimate of option dealers' gamma, per
+ * strike and in total, for ONE expiry (the route loads the front expiry only).
  *
- * GEX quantifies the aggregate option market-maker delta-hedging pressure at
- * each strike. When net GEX is positive, market makers are long gamma and act
- * as stabilisers (sell rallies / buy dips). When net GEX is negative, they are
- * short gamma and amplify moves.
+ * Dealer-positioning assumption (Q-165 — the previous text stated it backwards):
+ * ─────────────────────────────────────────────────────────────────────────────
+ *   Open interest does not say who holds which side. This module ASSUMES
+ *   customers are net sellers of calls and net buyers of puts, so dealers are
+ *   net LONG the calls and net SHORT the puts:
  *
- * Sign convention (F3.4 — Phase 13 S2 documentation):
- * ────────────────────────────────────────────────────
- *   This module uses the **Squeezemetrics convention**: dealers are assumed to
- *   be net SHORT calls (customers buy calls speculatively) and net LONG puts
- *   (customers buy puts as protection). Positive aggregate GEX therefore means
- *   dealers carry net long gamma → they hedge by selling into rallies and
- *   buying into dips, dampening realised volatility.
+ *     GEX_strike = (callOI × Γ_call − putOI × Γ_put) × 100 × spot² × 0.01
  *
- *   Vendor cross-reference:
- *     • Squeezemetrics (https://squeezemetrics.com)            — same sign as ours
- *     • SpotGamma (https://spotgamma.com)                       — same sign for SPX
- *     • MenthorQ                                                — opposite sign for some indices
- *   If migrating clients between platforms, verify each vendor's convention
- *   before reading the GEX magnitude as directional evidence.
+ *   Calls enter with +1, puts with −1. Under that assumption a positive total
+ *   means dealers are net long gamma at today's spot; if dealers in fact hold
+ *   the other side of either leg, the sign of that leg is reversed. Nothing in
+ *   the data can confirm the assumption, and other vendors' GEX figures may
+ *   use a different one. Whether a positive or negative total is followed by a
+ *   narrower or wider trading range has not been tested on this platform.
  *
- *   Reference: Krishnan, H. (2017). The Second Leg Down. Wiley. p120–125.
+ *   (Q-165: the previous header said dealers were "net SHORT calls … LONG
+ *   puts" — the negative of the formula below — and cited a Wiley page range
+ *   and three vendors' sign conventions that could not be verified from this
+ *   repository; those citations are removed rather than guessed at.)
  *
- * Per-side gamma (F3.3 — Phase 13 S2 fix):
- * ────────────────────────────────────────
- *   Previously averaged call gamma and put gamma at the same strike before
- *   the (callOI - putOI) × gamma × ... aggregation. Under skew, call IV ≠ put
- *   IV at the same strike, so the averaged-gamma form under-weights the
- *   dominant side. Corrected formulation:
+ * Units:
+ *   100           = contracts per lot (US standard equity options)
+ *   spot² × 0.01  = Γ × (0.01 × spot) shares of delta change per share for a
+ *                   1% move, × spot to express it in dollars.
+ *   So each value is dollars of underlying delta that dealers would need to
+ *   trade for a 1% move in the underlying, under the assumption above.
  *
- *     GEX_strike = (callOI × call_gamma - putOI × put_gamma) × 100 × spot² × 0.01
+ * Per-side gamma (F3.3 — Phase 13 S2): call and put gamma are tracked
+ * separately per strike — under skew, call IV ≠ put IV at the same strike, so
+ * an averaged gamma under-weights the dominant side.
  *
- * Multipliers:
- *   100        = contracts per lot (US standard equity options)
- *   spot² × 0.01 = dollar change for a 1% spot move applied to the squared
- *                  notional (gamma's quadratic-payoff scaling)
+ * Gamma itself is Black–Scholes–Merton gamma, e^{−qT}·φ(d1)/(S·σ·√T)
+ * (Merton 1973; Hull 2017, Options, Futures, and Other Derivatives, 10e),
+ * evaluated by `lib/options/greeks.ts` — never re-implemented here.
  */
 
+import { greeks } from './greeks'
 import type { EnrichedContract } from './chain'
 
 export interface StrikeGex {
@@ -45,43 +46,265 @@ export interface StrikeGex {
   gex: number
 }
 
+/** Why `zeroGammaLevel` is null. */
+export type ZeroGammaNullReason =
+  /** Dealer gamma, re-evaluated over spot ±15%, never changes sign. */
+  | 'no_crossing_in_range'
+  /**
+   * The pricing inputs do not reproduce the chain's own gammas at spot, so a
+   * re-evaluation would mix two models (e.g. the chain's time-to-expiry
+   * convention changed and this module's did not). Refused, not guessed.
+   */
+  | 'inputs_inconsistent'
+  /** No contract with open interest carries any gamma (e.g. every contract expired). */
+  | 'no_gamma'
+  /** Spot is not a finite positive number. */
+  | 'invalid_spot'
+
+/**
+ * What the chain's Greeks were computed with. The zero-gamma level re-evaluates
+ * each contract's gamma at hypothetical spots, which needs the SAME T, r and q
+ * the chain used — `EnrichedContract` carries none of them.
+ */
+export interface GexPricingInputs {
+  /** The instant the chain's Greeks were computed at (ms since epoch). */
+  asOfMs: number
+  /** Continuous dividend yield the chain priced with (e.g. 0.012). */
+  dividendYield: number
+  /** Risk-free rate for a tenor in calendar days — the function the chain used. */
+  riskFreeRate: (tenorDays: number) => number
+}
+
 export interface GexResult {
   /** GEX contribution broken down by strike, sorted ascending by strike. */
   strikeGex: StrikeGex[]
-  /** Sum of all strikeGex values. */
+  /** Sum of all strikeGex values: modelled dealer gamma at today's spot, $ per 1% move. */
   totalGex: number
   /**
-   * The first spot price at which cumulative GEX (from lowest to highest
-   * strike) changes sign. Backward-compatible single-flip API.
-   * Null if no sign change exists.
+   * The zero-gamma level: the hypothetical spot S′, within spot ±15%, at which
+   * modelled dealer gamma RE-EVALUATED AT S′ changes sign. When there are
+   * several, the one nearest today's spot. Null — never a placeholder number —
+   * when there is none; `zeroGammaReason` says why.
    */
-  flipPoint: number | null
-  /**
-   * Phase 13 S2 fix (F3.5): all spot prices at which cumulative GEX flips
-   * sign. Multi-flip is common during vol-expansion regimes and when
-   * positioning is bimodal (e.g. a put-skew cluster around a key level
-   * sandwiched between call walls). Sorted ascending by strike.
-   */
-  flipPoints: number[]
+  zeroGammaLevel: number | null
+  /** Every sign change found in the scanned range, ascending. */
+  zeroGammaLevels: number[]
+  /** Why `zeroGammaLevel` is null; null when it is a number. */
+  zeroGammaReason: ZeroGammaNullReason | null
+  /** The scanned range of hypothetical spots, or null when spot is invalid. */
+  zeroGammaRange: { lo: number; hi: number } | null
+}
+
+/** Contracts per listed US equity option. */
+const CONTRACT_MULTIPLIER = 100
+/** GEX is quoted per 1% move in the underlying. */
+const ONE_PERCENT = 0.01
+/** ACT/365 year, in ms — the convention `lib/options/chain.ts` enrichContract uses. */
+const YEAR_MS = 365 * 24 * 60 * 60 * 1000
+
+/** Hypothetical spots are scanned over spot × (1 ± this). */
+export const ZERO_GAMMA_RANGE_FRACTION = 0.15
+/**
+ * Grid intervals across the scanned range: 240 → 0.125% of spot per step,
+ * half the 0.25-point grid of the diagnosis evidence script at spot 100.
+ * Two sign changes closer together than one step are not resolved.
+ */
+const ZERO_GAMMA_GRID_STEPS = 240
+/** Bisection stops when the bracket is narrower than this fraction of the range. */
+const BISECTION_TOL_FRACTION = 1e-6
+/** Hard stop: 60 halvings of any bracket exceed double precision. */
+const BISECTION_MAX_ITER = 60
+/**
+ * Re-evaluated gammas at spot must reproduce the chain's stored gammas to this
+ * relative L1 tolerance (Σ OI·|Γ_re − Γ_stored| ≤ tol · Σ OI·|Γ_stored|).
+ * Exact recomputation agrees to ~1e-12; the route's as-of instant trails the
+ * chain's by milliseconds (≈1e-6 relative T on a one-hour expiry). 1e-3 sits
+ * far above both and far below the ~4% a 21-hour time-to-expiry shift causes.
+ */
+const CONSISTENCY_REL_TOL = 1e-3
+
+/**
+ * Every sign change of `f` on [lo, hi], ascending: a uniform grid of `steps`
+ * intervals, then plain bisection on each sign-change bracket (a continuous
+ * function with opposite signs at a bracket's ends has a root inside it —
+ * intermediate value theorem).
+ *
+ * - A grid point where `f` is exactly 0 is a crossing iff the nearest non-zero
+ *   values on either side have opposite signs (reported once, at that point,
+ *   or at the middle of a run of zeros). A tangent zero is not a crossing.
+ * - A zero AT lo or hi is not reported: nothing on the far side is evaluated,
+ *   so there is no evidence of a sign change inside the range.
+ * - A non-finite value breaks the bracket rather than guessing across it.
+ * - Two sign changes inside one grid interval cancel and are not seen.
+ */
+export function zeroCrossings(
+  f: (x: number) => number,
+  lo: number,
+  hi: number,
+  steps: number = ZERO_GAMMA_GRID_STEPS,
+): number[] {
+  if (!(Number.isFinite(lo) && Number.isFinite(hi) && hi > lo && steps >= 1)) return []
+  const tol = BISECTION_TOL_FRACTION * (hi - lo)
+  const roots: number[] = []
+
+  /** Last grid point with a finite non-zero value. */
+  let prev: { x: number; v: number } | null = null
+  /** First and last grid point of the run of exact zeros since `prev`. */
+  let zeroRun: { first: number; last: number } | null = null
+
+  for (let j = 0; j <= steps; j++) {
+    const x = j === steps ? hi : lo + (j * (hi - lo)) / steps
+    const v = f(x)
+    if (!Number.isFinite(v)) {
+      prev = null
+      zeroRun = null
+      continue
+    }
+    if (v === 0) {
+      zeroRun = zeroRun ? { first: zeroRun.first, last: x } : { first: x, last: x }
+      continue
+    }
+    if (prev && Math.sign(prev.v) !== Math.sign(v)) {
+      roots.push(zeroRun ? (zeroRun.first + zeroRun.last) / 2 : bisect(f, prev.x, prev.v, x, tol))
+    }
+    prev = { x, v }
+    zeroRun = null
+  }
+  return roots
+}
+
+/** Bisection on [a, b] given f(a) = fa and a sign change across the bracket. */
+function bisect(f: (x: number) => number, a: number, fa: number, b: number, tol: number): number {
+  for (let i = 0; i < BISECTION_MAX_ITER && b - a > tol; i++) {
+    const m = (a + b) / 2
+    const fm = f(m)
+    if (fm === 0) return m
+    if (Math.sign(fm) === Math.sign(fa)) {
+      a = m
+      fa = fm
+    } else {
+      b = m
+    }
+  }
+  return (a + b) / 2
+}
+
+/** One contract, with everything needed to re-evaluate its gamma at another spot. */
+interface Leg {
+  sign: 1 | -1
+  side: 'call' | 'put'
+  strike: number
+  oi: number
+  sigma: number
+  tYears: number
+  rate: number
+  storedGamma: number
+}
+
+function expirationMs(e: unknown): number {
+  if (e instanceof Date) return e.getTime()
+  if (typeof e === 'string' || typeof e === 'number') return new Date(e).getTime()
+  return NaN
 }
 
 /**
- * Computes aggregate GEX from enriched calls and puts for the same expiry.
+ * The contracts that contribute to the per-strike bars — finite strike, open
+ * interest > 0, finite stored gamma — with the time to expiry and rate the
+ * chain priced them at.
  *
- * F3.3: per-side gamma — call_gamma and put_gamma tracked independently so
- * skewed IV chains produce accurate GEX (averaging gammas underweights the
- * dominant side).
+ * T mirrors `lib/options/chain.ts` enrichContract exactly: ACT/365 from the
+ * as-of instant to the vendor's `expiration`, floored at 0. If Q-166 (DV-2)
+ * moves the chain's expiry instant, this must move with it; until it does,
+ * the consistency check in `computeGex` refuses the level
+ * ('inputs_inconsistent') instead of mixing two conventions.
+ */
+function legsOf(calls: EnrichedContract[], puts: EnrichedContract[], pricing: GexPricingInputs): Leg[] {
+  const legs: Leg[] = []
+  const add = (c: EnrichedContract, side: 'call' | 'put') => {
+    const oi = c.openInterest ?? 0
+    if (!Number.isFinite(c.strike) || !Number.isFinite(oi) || oi <= 0) return
+    if (!Number.isFinite(c.gamma) || !Number.isFinite(c.impliedVolatility)) return
+    const exp = expirationMs(c.expiration)
+    if (!Number.isFinite(exp)) return
+    const tYears = Math.max(0, (exp - pricing.asOfMs) / YEAR_MS)
+    legs.push({
+      sign: side === 'call' ? 1 : -1,
+      side,
+      strike: c.strike,
+      oi,
+      sigma: c.impliedVolatility,
+      tYears,
+      rate: pricing.riskFreeRate(tYears * 365),
+      storedGamma: c.gamma,
+    })
+  }
+  for (const c of calls) add(c, 'call')
+  for (const p of puts) add(p, 'put')
+  return legs
+}
+
+function legGammaAt(leg: Leg, sPrime: number, q: number): number {
+  return greeks(sPrime, leg.strike, leg.tYears, leg.rate, leg.sigma, leg.side, q).gamma
+}
+
+function netDealerGamma(legs: Leg[], sPrime: number, q: number): number {
+  let g = 0
+  for (const leg of legs) g += leg.sign * leg.oi * legGammaAt(leg, sPrime, q)
+  return g * CONTRACT_MULTIPLIER * sPrime * sPrime * ONE_PERCENT
+}
+
+/**
+ * Modelled dealer gamma if the underlying were at `sPrime`, in dollars of
+ * delta per 1% move:
+ *
+ *   Σ_i sign_i · OI_i · Γ_i(S′) · 100 · S′² · 0.01
+ *
+ * sign = +1 calls, −1 puts (dealers long calls, short puts — the module's
+ * stated assumption). Γ_i(S′) is Black–Scholes–Merton gamma from
+ * `lib/options/greeks.ts` at the contract's own strike, implied volatility,
+ * time to expiry, rate and the chain's dividend yield. Implied volatility is
+ * held fixed per contract as S′ moves ("sticky strike"); open interest is held
+ * fixed too. Neither holds in a real move, so this is a static what-if, not a
+ * forecast. Expiries other than the chain's are not included.
+ */
+export function dealerGammaAt(
+  calls: EnrichedContract[],
+  puts: EnrichedContract[],
+  sPrime: number,
+  pricing: GexPricingInputs,
+): number {
+  return netDealerGamma(legsOf(calls, puts, pricing), sPrime, pricing.dividendYield)
+}
+
+/**
+ * Computes per-strike and total GEX from enriched calls and puts for the same
+ * expiry, and the zero-gamma level.
+ *
+ * Per-strike bars use the chain's stored gammas (averaged within a side when a
+ * strike appears more than once). The zero-gamma level RE-EVALUATES gamma at
+ * each hypothetical spot S′ over spot ±15% (`dealerGammaAt`), finds every sign
+ * change (`zeroCrossings`), and reports the one nearest spot. It is NOT the
+ * strike at which the running sum of per-strike GEX changes sign — that
+ * quantity (the pre-Q-165 "flip") depends on far out-of-the-money strikes and
+ * is not a price level at which modelled dealer gamma changes sign.
+ *
+ * Before scanning, the re-evaluation at S′ = spot is checked against the stored
+ * gammas, contract by contract; a mismatch returns 'inputs_inconsistent'.
  */
 export function computeGex(
   calls: EnrichedContract[],
   puts: EnrichedContract[],
   spot: number,
+  pricing: GexPricingInputs,
 ): GexResult {
   // Phase 14 wave 7: defensive guard on spot. A NaN/Inf/zero spot poisons
   // `dollarPer1Pct = 100 * spot * spot * 0.01` and propagates NaN through
   // every per-strike GEX value and the totalGex sum.
   if (!Number.isFinite(spot) || spot <= 0) {
-    return { totalGex: 0, strikeGex: [], flipPoint: null, flipPoints: [] }
+    return {
+      totalGex: 0, strikeGex: [],
+      zeroGammaLevel: null, zeroGammaLevels: [], zeroGammaReason: 'invalid_spot', zeroGammaRange: null,
+    }
   }
 
   // Per-strike, per-side accumulators. Multiple contracts at the same strike
@@ -135,50 +358,46 @@ export function computeGex(
   for (const p of puts)  upsert(p.strike, p.openInterest ?? 0, p.gamma, 'put')
 
   const strikes = Array.from(strikeMap.keys()).sort((a, b) => a - b)
-  const dollarPer1Pct = 100 * spot * spot * 0.01
+  const dollarPer1Pct = CONTRACT_MULTIPLIER * spot * spot * ONE_PERCENT
 
   const strikeGex: StrikeGex[] = strikes.map((strike) => {
     const e = strikeMap.get(strike)!
     const callGamma = e.callGammaCount > 0 ? e.callGammaSum / e.callGammaCount : 0
     const putGamma = e.putGammaCount > 0 ? e.putGammaSum / e.putGammaCount : 0
-    // F3.3: per-side gamma weighting.
+    // F3.3: per-side gamma weighting; dealers long calls (+), short puts (−).
     const gex = (e.callOI * callGamma - e.putOI * putGamma) * dollarPer1Pct
     return { strike, gex }
   })
 
   const totalGex = strikeGex.reduce((s, x) => s + x.gex, 0)
-
-  // F3.5: collect ALL flip points where cumulative GEX changes sign.
-  // Linear-interpolated between strikes for sub-strike resolution.
-  let cumulative = 0
-  const flipPoints: number[] = []
-
-  for (let i = 0; i < strikeGex.length; i++) {
-    const prev = cumulative
-    cumulative += strikeGex[i].gex
-    // Phase 14 wave 41 (F3): require STRICT sign change.
-    //
-    // Prior `cumulative <= 0` / `cumulative >= 0` fired on every strike
-    // where the running sum landed exactly on zero — common when both
-    // sides have zero OI at that strike, OR when a strike's GEX exactly
-    // cancels the running sum. Pre-wave-41 this produced spurious
-    // flipPoints, sometimes multiple in a row, contaminating the chart.
-    //
-    // Strict comparison: only flip when the sign actually changes
-    // (positive → strictly negative, negative → strictly positive).
-    // A landing on exactly zero is treated as carry-through; the next
-    // non-zero contribution decides direction.
-    if ((prev > 0 && cumulative < 0) || (prev < 0 && cumulative > 0)) {
-      const s0 = i > 0 ? strikeGex[i - 1].strike : strikeGex[i].strike
-      const s1 = strikeGex[i].strike
-      const denom = Math.abs(prev) + Math.abs(cumulative)
-      const frac = denom > 0 ? Math.abs(prev) / denom : 0
-      flipPoints.push(s0 + frac * (s1 - s0))
-    }
+  const range = {
+    lo: spot - spot * ZERO_GAMMA_RANGE_FRACTION,
+    hi: spot + spot * ZERO_GAMMA_RANGE_FRACTION,
   }
+  const base = { strikeGex, totalGex, zeroGammaRange: range }
+  const refuse = (reason: ZeroGammaNullReason): GexResult => ({
+    ...base, zeroGammaLevel: null, zeroGammaLevels: [], zeroGammaReason: reason,
+  })
 
-  // Backward-compat: flipPoint = first flip if any.
-  const flipPoint = flipPoints.length > 0 ? flipPoints[0] : null
+  const q = pricing.dividendYield
+  const legs = legsOf(calls, puts, pricing)
 
-  return { strikeGex, totalGex, flipPoint, flipPoints }
+  // Same model check: re-evaluated gamma at today's spot must reproduce each
+  // contract's stored gamma, or the level would come from a different model
+  // than the bars beside it.
+  let gross = 0
+  let mismatch = 0
+  for (const leg of legs) {
+    gross += leg.oi * Math.abs(leg.storedGamma)
+    mismatch += leg.oi * Math.abs(legGammaAt(leg, spot, q) - leg.storedGamma)
+  }
+  if (gross === 0) return refuse('no_gamma')
+  if (!(mismatch <= CONSISTENCY_REL_TOL * gross)) return refuse('inputs_inconsistent')
+
+  const levels = zeroCrossings((s) => netDealerGamma(legs, s, q), range.lo, range.hi)
+  if (levels.length === 0) return refuse('no_crossing_in_range')
+
+  let nearest = levels[0]
+  for (const x of levels) if (Math.abs(x - spot) < Math.abs(nearest - spot)) nearest = x
+  return { ...base, zeroGammaLevel: nearest, zeroGammaLevels: levels, zeroGammaReason: null }
 }
