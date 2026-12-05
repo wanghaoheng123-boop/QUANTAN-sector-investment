@@ -2579,3 +2579,18 @@ The lesson I keep re-learning: **a guard written to catch the defect you just fi
 - An untracked file at a path the new base adds makes `git rebase` refuse with "could not detach HEAD". My chained test run then passed on the OLD base and I nearly pushed it as rebased.
 
 Open and next: Q-145 (quote producers emit 0 for a missing price or change), Q-153 (the daily 200-MA regime copy still gives trade instructions and unsourced forward returns), Q-144 (BTC frozen by a 0.002% restatement), and the owner-gated items in SESSION_STATE.
+
+
+## 2026-11-19 → 2026-11-29 — Optimisation program: diagnose, package, implement, red-team, draft-publish
+
+The user asked to optimise the whole interface and the quant/risk algorithms using specialist agents with a coordinating manager, Fable 5.2 for thinking and Opus 5.5 for execution. **Fable 5.2 could not run** ("requires usage credits"; extra usage is off on this Pro plan), so every agent ran on Opus 5.5. "Better" was held to the PRIME DIRECTIVE's meaning — calibrated, correct, honest about what is missing — never higher backtest numbers.
+
+**Diagnosis.** Five specialists plus a rendered pass, filed under `reviews/optimisation-program-2026-11-19/` with seeded evidence. Headlines: the engine and label pipelines have no look-ahead and the DSR/PBO/n_eff maths is sound; the problems are presentation and fail-open paths — a Research Score that imputed 50 for every missing input, a win rate judged against 50% when the base rate is ~59%, a backtest Sharpe measured against idle cash (−7.48; correct construction ~+1.05 vs a basket 0.97, z ≈ 0.26), 96.6% idle capital never disclosed, options time-to-expiry running to 00:00 UTC instead of 16:00 ET, a GEX "flip" that is not a zero-gamma level, tooltips that instructed trades, risk maths that "passed" tests it never ran, and freshness badges that called hour-old artifacts "Live". Fourteen packages filed as Q-161..Q-174, later Q-175..Q-179.
+
+**Owner decisions (in chat, 2026-11-19):** label the illustrative risk pages; show the corrected Sharpe only beside its comparator; keep the Research Score with a dash when sparse; publish verified packages as draft PRs and never merge.
+
+**Shipped as drafts (not merged):** #255 Q-162, #256 Q-161, #257 Q-163 — each test-first, red-teamed, gate-verified by the coordinator, CI green. Every review changed the result: the accountant found NaN/zero volatility still sized bands; the Q-161 red-team found "Stale with age" reached no live-quote surface because the only vendor-quote badges are compact; the Q-163 red-team found four fail-open stress paths and then a RUIN floor that understated a computable −120% loss behind a test that pinned it. Residuals are in `reviews/findings-ledger.csv` (Q161-R2/R3, Q162-R1..R5, Q163-R9, R11..R14).
+
+**Process lessons.** Four parallel agents exhausted the 5-hour window before any finished; two at a time worked. Subagents here cannot write report files, so the manager transcribed reports into `reviews/` — and the scratchpad (including the node_modules cache the worktrees link to) was wiped between days, twice. The debt/equity percent-vs-ratio defect (Q-175) was found by the accountant gate and confirmed on production by the red-team; it moves nearly every ticker's score, so it is its own package with a migration note.
+
+**Single next action:** finish the Q-164 review and publish it; then Q-165, then Q-167 stage 1.
