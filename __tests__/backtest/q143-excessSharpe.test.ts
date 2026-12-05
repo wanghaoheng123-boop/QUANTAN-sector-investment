@@ -88,7 +88,7 @@ function member(ticker: string, E: number[], P: number[], B: number[]): Backtest
     lastBarDate: dates[dates.length - 1], bnhCurve: B,
     days: E.length + 200, confidenceAvg: 0, bnhReturn: B[B.length - 1] / B[1] - 1,
     excessReturn: 0, unaffordableEntries: 0,
-  } as BacktestResult
+  } as unknown as BacktestResult
 }
 
 /** E_t = E_{t−1}(1 + w_{t−1}·R_t), P_t = w_t·E_t — a sleeve at weight w, cash at 0. */
@@ -340,10 +340,13 @@ describe('STRUCTURAL — every lib/backtest type with a Sharpe field also declar
   const FIELD = /^\s*(sharpe|sharpeRatio)\??\s*:\s*number\s*\|\s*null/m
   const declaring = files.filter((f) => FIELD.test(readFileSync(join(dir, f), 'utf8')))
 
+  // sharpeReport.ts is the shared builder the three engines spread from; it
+  // declares the fields too, so it is a member of the set.
+  const EXPECTED = ['core.ts', 'engine.ts', 'periodSplit.ts', 'portfolioBacktest.ts', 'sharpeReport.ts']
   it('visits the files that declare one (reachability)', () => {
-    expect(declaring.sort()).toEqual(['core.ts', 'engine.ts', 'periodSplit.ts', 'portfolioBacktest.ts'])
+    expect(declaring.sort()).toEqual(EXPECTED)
   })
-  for (const f of ['core.ts', 'engine.ts', 'periodSplit.ts', 'portfolioBacktest.ts']) {
+  for (const f of EXPECTED) {
     it(`${f} declares comparatorSharpe, sharpeDiffZ and avgGrossExposure`, () => {
       const src = readFileSync(join(dir, f), 'utf8')
       for (const k of ['comparatorSharpe', 'sharpeDiff', 'sharpeDiffSE', 'sharpeDiffZ', 'avgGrossExposure']) {

@@ -5,8 +5,12 @@
 
 import type { OhlcBar } from '@/lib/quant/indicators'
 import { resolveBacktestSignal, DEFAULT_CONFIG, type BacktestConfig } from './signals'
-import { sortinoRatio, atrArray as atr } from '@/lib/quant/indicators'
-import { getRiskFreeRateSync } from '@/lib/quant/riskFreeRate'
+import { atrArray as atr } from '@/lib/quant/indicators'
+import { describeRiskFreeRateSync } from '@/lib/quant/riskFreeRate'
+import { excessReturns } from '@/lib/quant/excessSharpe'
+import { exposureProfile } from './exposure'
+import { splitIntoPeriods, type PeriodStats } from './periodSplit'
+import { NO_SHARPE, pairedSharpeFields, type SharpeBasis } from './sharpeReport'
 import { DEFAULT_TIME_EXIT_CONFIG, type ExitReason } from './exitRules'
 import { tradingDaysPerYear } from './calendar'
 import { BACKTEST_WARMUP_BARS } from './strategyConstants'
@@ -162,8 +166,36 @@ export interface BacktestResult {
   finalPrice: number
   totalReturn: number
   annualizedReturn: number
+  /**
+   * MIGRATION (Q-143, 2026-12-05): excess Sharpe on INVESTED capital,
+   * D_t = r_t − w_{t−1}·rf (Sharpe 1994; lib/quant/excessSharpe.ts), headline
+   * min(iid, Lo 2002), measured from the first signal-bar mark (the window of
+   * `bnhReturn`). It was (mean(r) − rf)/sd(r) on a ledger whose idle cash
+   * earns 0, which charged rf on capital that was never invested (median
+   * −2.0 across the committed fixtures). Non-null ONLY together with
+   * `comparatorSharpe`, `sharpeDiff`, `sharpeDiffSE`, `sharpeDiffZ` and
+   * `avgGrossExposure` — never shown alone (owner decision 2026-11-19, I5).
+   */
   sharpeRatio: number | null
+  /** MIGRATION (Q-143): Sortino on the same D, target 0; paired with `comparatorSortino`. */
   sortinoRatio: number | null
+  /** Q-143: this instrument's buy-and-hold (dividends reinvested, w = 1) on the same construction and intervals. */
+  comparatorSharpe: number | null
+  comparatorSortino: number | null
+  /** Q-143: iid strategy − iid buy-and-hold Sharpe, annualised (Jobson & Korkie 1981 / Memmel 2003). */
+  sharpeDiff: number | null
+  sharpeDiffSE: number | null
+  sharpeDiffZ: number | null
+  /** Q-143: mean over marks of position value / equity — the capital actually at risk. */
+  avgGrossExposure: number | null
+  /** Q-143: how the Sharpe pair was computed (iid and Lo values, rf and its source). */
+  sharpeBasis: SharpeBasis | null
+  /**
+   * Q-143: the window split into four consecutive periods, each with its own
+   * paired Sharpe. Computed here because the position-value and B&H curves it
+   * needs do not cross the wire (Q-121). Empty on < 252-bar stubs.
+   */
+  periodSplit: PeriodStats[]
   maxDrawdown: number
   /**
    * Share of closed trades that are net-cash winners. MIGRATION (Q-167, QV-2):
@@ -457,7 +489,8 @@ export function backtestInstrument(
     return {
       ticker, sector,
       initialPrice: rows[0]?.close ?? 0, finalPrice,
-      totalReturn: 0, annualizedReturn: 0, sharpeRatio: null, sortinoRatio: null,
+      totalReturn: 0, annualizedReturn: 0,
+      ...NO_SHARPE, avgGrossExposure: null, periodSplit: [],
       maxDrawdown: 0, winRate: null, profitFactor: 0, avgTradeReturn: 0,
       totalTrades: 0, closedTrades: [], openTrade: null,
       dailyReturns: [], equityCurve: [initialCapital],
@@ -764,7 +797,8 @@ export function backtestInstrument(
     if (d > maxDd) maxDd = d
   }
 
-  // Compute daily returns from equity curve (for Sharpe/Sortino)
+  // Raw equity returns, reported as `dailyReturns`. Since Q-143 they are NOT
+  // the Sharpe/Sortino input (see the excess construction below).
   const dailyReturns: number[] = []
   for (let i = 1; i < state.equityHistory.length; i++) {
     const ret = (state.equityHistory[i] - state.equityHistory[i - 1]) / state.equityHistory[i - 1]
@@ -778,33 +812,51 @@ export function backtestInstrument(
   const profitFactor = state.grossLoss > 0 ? state.grossProfit / state.grossLoss : state.grossProfit > 0 ? Infinity : 0
   const avgTradeReturn = closed.length > 0 ? closed.reduce((s, t) => s + (t.pnlPct ?? 0), 0) / closed.length : 0
 
-  // Sharpe (annualized, daily). F1.6: annualization param matches instrument.
-  let sharpe: number | null = null
-  if (dailyReturns.length > 30) {
-    const mean = dailyReturns.reduce((a, b) => a + b, 0) / dailyReturns.length
-    const v = dailyReturns.reduce((s, x) => s + (x - mean) ** 2, 0) / Math.max(1, dailyReturns.length - 1)
-    const sd = Math.sqrt(Math.max(v, 0))
-    if (sd > 1e-10) {
-      const rfD = getRiskFreeRateSync() / annualization
-      sharpe = ((mean - rfD) / sd) * Math.sqrt(annualization)
-    }
-  }
-
-  // Sortino: delegated to canonical lib/quant/indicators.ts:sortinoRatio.
-  // Phase 13 S2 fix (F2.1 + F1.16 + F1.6): consolidated three divergent implementations
-  // (engine.ts, portfolioBacktest.ts, indicators.ts) into the single canonical impl.
-  // Uses MAR = rfDaily, n_d denominator (Sortino & van der Meer 1991),
-  // and minimum n_d ≥ 30 (Bacon 2008 p107). Annualization matches instrument.
-  // F1.4 (Phase 13 S2 partial): rate sourced from canonical constant; FRED hookup TBD.
-  const rfDaily = getRiskFreeRateSync() / annualization
-  const sortino = sortinoRatio(dailyReturns, rfDaily, annualization)
+  // ── Q-143: Sharpe/Sortino on excess return over INVESTED capital ──────────
+  // MIGRATION NOTE (2026-12-05). Was ((mean(r) − rf_d)/sd(r))·√q on the daily
+  // equity returns, and Sortino against rf_d: the idle marks earn 0
+  // in this ledger (per-instrument time in market ~23% on the committed
+  // fixtures) and were charged the risk-free rate anyway, so every
+  // mostly-flat instrument read negative whatever its positions did (median
+  // −2.0 on the committed fixtures). Sharpe (1994) measures the differential
+  // return over the financing the position displaced: with idle cash at 0
+  // that is D_t = r_t − w_{t−1}·rf_d. rf is NOT credited in the ledger — that
+  // would move totalReturn on an assumption.
+  //
+  // Window: from the first signal-bar mark (index 1), the window `bnhReturn`
+  // and the B&H comparator use (Q110-Q1 / Q-167 R7); the seed → first-bar
+  // interval is initial capital before any fill. F1.6: the periodicity is the
+  // instrument's own calendar. The comparator is this instrument's B&H on the
+  // same construction with w = 1, over the same intervals — the Sharpe is not
+  // reported without it (lib/backtest/sharpeReport.ts).
+  const rf = describeRiskFreeRateSync()
+  const rfDaily = rf.annual / annualization
+  const eqW = state.equityHistory.slice(1)
+  const pvW = state.positionValueHistory.slice(1)
+  const bnhW = bnhCurve.slice(1)
+  const profile = exposureProfile(state.equityHistory, state.positionValueHistory)
+  const avgGrossExposure = profile?.avgGross ?? null
+  const sharpeFields = pairedSharpeFields(
+    excessReturns(eqW, pvW, rfDaily),
+    excessReturns(bnhW, bnhW, rfDaily),
+    {
+      periodsPerYear: annualization,
+      rfAnnual: rf.annual,
+      rfSource: rf.source,
+      comparator: `${ticker} buy-and-hold (dividends reinvested), fully invested, same marks`,
+      windowStartDate: state.markDates[1] ?? null,
+      avgGrossExposure,
+    },
+  )
+  const periodSplit = splitIntoPeriods({ equity: eqW, positionValue: pvW, bnh: bnhW }, annualization, rf.annual)
 
   return {
     ticker, sector,
     initialPrice: rows[0].close, finalPrice,
     totalReturn, annualizedReturn,
-    sharpeRatio: Number.isFinite(sharpe) ? sharpe : null,
-    sortinoRatio: Number.isFinite(sortino) ? sortino : null,
+    ...sharpeFields,
+    avgGrossExposure,
+    periodSplit,
     maxDrawdown: maxDd, winRate, profitFactor, avgTradeReturn,
     totalTrades: closed.length, closedTrades: closed,
     openTrade: null,

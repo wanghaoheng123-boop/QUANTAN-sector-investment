@@ -109,6 +109,30 @@ export function getRiskFreeRateSync(tenorDays = 365): number {
   return route.fallback
 }
 
+/** Where `getRiskFreeRateSync` took its value from (Q-143). */
+export type RiskFreeRateSource = 'fred-cache' | 'static-fallback'
+
+/**
+ * The same value `getRiskFreeRateSync(tenorDays)` returns, with its series and
+ * whether it came from the FRED cache or the static fallback — so a Sharpe
+ * computed with it can say which. Q-143: the buy-and-hold comparator bears the
+ * risk-free rate in full (w = 1), so a fallback rate moves it ~0.05 Sharpe per
+ * percentage point while barely moving a mostly-idle strategy. Neither source
+ * is point-in-time: one rate is applied to every day of the window.
+ */
+export function describeRiskFreeRateSync(tenorDays = 365): {
+  annual: number
+  seriesId: string
+  source: RiskFreeRateSource
+} {
+  const route = seriesForTenor(tenorDays)
+  const entry = cache.get(route.seriesId)
+  if (entry && Date.now() - entry.fetchedAt < CACHE_MS) {
+    return { annual: entry.annual, seriesId: route.seriesId, source: 'fred-cache' }
+  }
+  return { annual: route.fallback, seriesId: route.seriesId, source: 'static-fallback' }
+}
+
 /**
  * Async accessor — checks the cache, otherwise fetches FRED and updates the
  * cache. Returns the static fallback on FRED error (never throws).

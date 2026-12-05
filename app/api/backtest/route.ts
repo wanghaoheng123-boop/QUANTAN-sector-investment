@@ -20,6 +20,7 @@ import {
   type PortfolioExposure,
   type PortfolioWindow,
   type PortfolioWinRateInterval,
+  type SharpeBasis,
   type StalenessAssessment,
 } from '@/lib/backtest/engine'
 import { engineBaseRate } from '@/lib/backtest/engineBaseRate'
@@ -104,8 +105,26 @@ async function runBacktest(filterTickers?: string[]): Promise<{
     avgAnnReturn: number | null
     bnhAvg: number | null
     alpha: number | null
+    /**
+     * MIGRATION (Q-143): excess Sharpe/Sortino on invested capital of the dated
+     * combine (was the idle-cash hurdle). Non-null only with every comparator
+     * field below — the corrected figure is never shipped alone.
+     */
     sharpeRatio: number | null
     sortinoRatio: number | null
+    /** Q-143: equal-weight basket of the same members, same window, same construction, w = 1. */
+    comparatorSharpe: number | null
+    comparatorSortino: number | null
+    /** Q-143: iid difference, its SE and z (Jobson & Korkie 1981 / Memmel 2003). */
+    sharpeDiff: number | null
+    sharpeDiffSE: number | null
+    sharpeDiffZ: number | null
+    /** Q-143: `exposure.avgGross`, flat beside the Sharpe it qualifies. */
+    avgGrossExposure: number | null
+    /** Q-143: the basket held at the strategy's own invested share, compounded. */
+    timingMatchedReturn: number | null
+    /** Q-143: iid/Lo values, rf and its source, window start, observations. */
+    sharpeBasis: SharpeBasis | null
     maxPortfolioDd: number | null
     /** MIGRATION (Q-167, QV-2): null when no included instrument closed a trade (was 0). */
     winRate: number | null
@@ -198,6 +217,14 @@ async function runBacktest(filterTickers?: string[]): Promise<{
       alpha: portfolio.alpha,  // FIX C2: True portfolio alpha from combined equity
       sharpeRatio: portfolio.sharpeRatio,
       sortinoRatio: portfolio.sortinoRatio,
+      comparatorSharpe: portfolio.comparatorSharpe,
+      comparatorSortino: portfolio.comparatorSortino,
+      sharpeDiff: portfolio.sharpeDiff,
+      sharpeDiffSE: portfolio.sharpeDiffSE,
+      sharpeDiffZ: portfolio.sharpeDiffZ,
+      avgGrossExposure: portfolio.avgGrossExposure,
+      timingMatchedReturn: portfolio.timingMatchedReturn,
+      sharpeBasis: portfolio.sharpeBasis,
       maxPortfolioDd: portfolio.maxDrawdown,
       winRate: portfolio.winRate,
       profitFactor: portfolio.profitFactor,

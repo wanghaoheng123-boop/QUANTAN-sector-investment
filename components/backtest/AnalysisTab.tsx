@@ -12,9 +12,29 @@
  */
 
 import type { BacktestResult, ExcludedMember } from '@/lib/backtest/engine'
-import { formatProfitFactor } from '@/lib/backtest/formatMetrics'
+import { formatProfitFactor, formatSharpeDiff, pairedSharpe, sharpeDiffTitle } from '@/lib/backtest/formatMetrics'
+import { INDISTINGUISHABLE_Z } from '@/lib/quant/excessSharpe'
 import { PeriodSplitPanel } from './PeriodSplitPanel'
 import { isUntradeable, withoutExcludedMembers } from '@/lib/backtest/resultFlags'
+
+/**
+ * Q-143: a Sharpe is coloured only against its own comparator, and only when
+ * the difference is more than INDISTINGUISHABLE_Z standard errors. It was
+ * emerald at ≥ 1, amber at ≥ 0, red below — thresholds with no source and no
+ * null, which under the corrected construction would have painted a row
+ * emerald while holding the same name did as well or better. Inside the band
+ * the cell is neutral: indistinguishable from holding the same name (I5).
+ */
+function sharpeTone(r: BacktestResult): string {
+  const z = pairedSharpe(r) != null ? r.sharpeDiffZ : null
+  if (z == null || !Number.isFinite(z)) return 'text-slate-300'
+  if (z >= INDISTINGUISHABLE_Z) return 'text-emerald-400'
+  if (z <= -INDISTINGUISHABLE_Z) return 'text-red-400'
+  return 'text-slate-300'
+}
+
+const NO_RATIO_TITLE = 'No position was ever opened, so there is no return series to grade'
+const UNPAIRED_TITLE = 'Not shown without its buy-and-hold comparator (too few observations, a flat series, or a response older than the comparator)'
 
 interface SectorRow {
   sector: string
@@ -135,10 +155,10 @@ export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }
         </h2>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
-            <caption className="sr-only">Risk/return matrix — per-ticker annualised return, drawdown, Sharpe, Sortino, win rate, and excess vs buy-and-hold</caption>
+            <caption className="sr-only">Risk/return matrix — per-ticker annualised return, drawdown, Sharpe and Sortino each beside buy-and-hold of the same name, the Sharpe difference with its standard error, average invested share, win rate, and excess vs buy-and-hold</caption>
             <thead>
               <tr className="border-b border-slate-800">
-                {['Ticker', 'Sector', 'Ann. Ret', 'Max DD', 'Sharpe', 'Sortino', 'Win Rate', 'PF', 'B&H Ret', 'Excess'].map(h => (
+                {['Ticker', 'Sector', 'Ann. Ret', 'Max DD', 'Sharpe', 'B&H Sharpe', 'Δ ± SE', 'Sortino', 'B&H Sortino', 'Invested', 'Win Rate', 'PF', 'B&H Ret', 'Excess'].map(h => (
                   <th key={h} scope="col" className="px-3 py-2 text-left text-slate-400 uppercase tracking-wider">{h}</th>
                 ))}
               </tr>
@@ -175,15 +195,29 @@ export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }
                         is explicit that a state must be VISIBLE, not just
                         non-misleading.
                       */}
-                      <td className={`px-3 py-2 font-mono ${(r.sharpeRatio ?? 0) >= 1 ? 'text-emerald-400' : (r.sharpeRatio ?? 0) >= 0 ? 'text-amber-400' : 'text-red-400'}`}>
-                        {r.sharpeRatio != null
-                          ? r.sharpeRatio.toFixed(2)
-                          : <span className="text-slate-500" title="No position was ever opened, so there is no return series to grade">{r.totalTrades === 0 ? 'no trades' : '—'}</span>}
+                      <td className={`px-3 py-2 font-mono ${sharpeTone(r)}`}>
+                        {pairedSharpe(r) != null
+                          ? (pairedSharpe(r) as number).toFixed(2)
+                          : <span className="text-slate-500" title={r.totalTrades === 0 ? NO_RATIO_TITLE : UNPAIRED_TITLE}>{r.totalTrades === 0 ? 'no trades' : '—'}</span>}
                       </td>
-                      <td className={`px-3 py-2 font-mono ${(r.sortinoRatio ?? 0) >= 1 ? 'text-emerald-400' : (r.sortinoRatio ?? 0) >= 0 ? 'text-amber-400' : 'text-red-400'}`}>
-                        {r.sortinoRatio != null
+                      <td className="px-3 py-2 font-mono text-slate-400">
+                        {pairedSharpe(r) != null ? (r.comparatorSharpe as number).toFixed(2) : '—'}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-slate-400" title={sharpeDiffTitle(r, INDISTINGUISHABLE_Z)}>
+                        {formatSharpeDiff(r)}
+                      </td>
+                      {/* Q-143: Sortino has no standard error here, so it is
+                          never coloured — it sits beside buy-and-hold's. */}
+                      <td className="px-3 py-2 font-mono text-slate-300">
+                        {r.sortinoRatio != null && r.comparatorSortino != null
                           ? r.sortinoRatio.toFixed(2)
-                          : <span className="text-slate-500" title="No position was ever opened, so there is no return series to grade">{r.totalTrades === 0 ? 'no trades' : '—'}</span>}
+                          : <span className="text-slate-500" title={r.totalTrades === 0 ? NO_RATIO_TITLE : UNPAIRED_TITLE}>{r.totalTrades === 0 ? 'no trades' : '—'}</span>}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-slate-400">
+                        {r.sortinoRatio != null && r.comparatorSortino != null ? r.comparatorSortino.toFixed(2) : '—'}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-slate-400">
+                        {r.avgGrossExposure != null && Number.isFinite(r.avgGrossExposure) ? `${(r.avgGrossExposure * 100).toFixed(1)}%` : '—'}
                       </td>
                       {/* Q-167 (QV-2): a zero-trade row rendered "0%" here — a
                           measured-looking loss rate for an instrument that never

@@ -3,8 +3,8 @@
  * Single-instrument loop lives in `lib/backtest/core.ts` (breaks engine↔walkForward cycle).
  */
 
-import { sortinoRatio } from '@/lib/quant/indicators'
-import { getRiskFreeRateSync } from '@/lib/quant/riskFreeRate'
+import { describeRiskFreeRateSync } from '@/lib/quant/riskFreeRate'
+import { excessReturns } from '@/lib/quant/excessSharpe'
 import {
   meanPairwiseCorrelation,
   tradingDayOrdinals,
@@ -17,6 +17,7 @@ import {
 import { netCashPnl } from './core'
 import { exposureProfile } from './exposure'
 import { poolEngineBaseRates, type EngineBaseRateCounts } from './engineBaseRate'
+import { NO_SHARPE, pairedSharpeFields, type SharpeBasis } from './sharpeReport'
 import { ENGINE_MAX_HOLD_DAYS } from './strategyConstants'
 
 export {
@@ -29,6 +30,8 @@ export {
 } from './core'
 export type { OhlcvRow, Trade, BacktestResult } from './core'
 export type { EngineBaseRateCounts } from './engineBaseRate'
+export type { SharpeBasis } from './sharpeReport'
+export type { PeriodStats } from './periodSplit'
 export type { ClusteredWinRateInterval } from '@/lib/quant/winRateInterval'
 
 import type { BacktestResult } from './core'
@@ -187,8 +190,40 @@ export interface PortfolioSummary {
    */
   totalReturn: number | null
   annualizedReturn: number | null
+  /**
+   * MIGRATION (Q-143, 2026-12-05): excess Sharpe on INVESTED capital of the
+   * dated combine, D_t = r_t − W_{t−1}·rf with W = Σ position value / Σ equity
+   * (Sharpe 1994), headline min(iid, Lo 2002), from the comparator's start
+   * (`portfolioWindow.bnhStartDate`). Was (mean(r) − rf)/sd(r) on the
+   * mostly-cash combined ledger (−5.41 on the committed fixtures). Non-null
+   * ONLY with `comparatorSharpe`, `sharpeDiff`, `sharpeDiffSE`, `sharpeDiffZ`
+   * and `avgGrossExposure` (owner decision 2026-11-19; I5).
+   */
   sharpeRatio: number | null
+  /** MIGRATION (Q-143): Sortino on the same D, target 0; paired with `comparatorSortino`. */
   sortinoRatio: number | null
+  /**
+   * Q-143: the equal-weight basket of the SAME included members — equal
+   * dollars in each at the comparator start, then held, dividends reinvested
+   * (its total return over the window is `bnhAvg`) — on the same construction
+   * with w = 1, over the same dated intervals.
+   */
+  comparatorSharpe: number | null
+  comparatorSortino: number | null
+  /** Q-143: iid strategy − iid basket Sharpe, annualised (Jobson & Korkie 1981 / Memmel 2003). */
+  sharpeDiff: number | null
+  sharpeDiffSE: number | null
+  sharpeDiffZ: number | null
+  /** Q-143: `exposure.avgGross` — the invested share the Sharpe is shown with. */
+  avgGrossExposure: number | null
+  /**
+   * Q-143: the basket held at the strategy's own invested share,
+   * Π(1 + W_{t−1}·R^basket_t) − 1 over the comparator window — the compounded
+   * form of Σ W_{t−1}·R^basket_t. Its gap to the strategy's return over the
+   * same window is the part selection and timing contributed beyond exposure.
+   */
+  timingMatchedReturn: number | null
+  sharpeBasis: SharpeBasis | null
   maxDrawdown: number | null
   /** MIGRATION (Q-167, QV-2): null when no included member closed a trade (was 0). */
   winRate: number | null
@@ -438,8 +473,21 @@ export function aggregatePortfolio(results: BacktestResult[], options: Aggregate
   }
   const idx = (m: number, k: number): number => indexOf[m].get(commonDates[k]) as number
 
-  let sharpe: number | null = null
-  let sortino: number | null = null
+  // Q-167 R7: the comparator starts at the first common date that is NO
+  // member's seed date — the first signal-bar close. The seed mark is initial
+  // capital before any session the strategy could act on (core.ts Q110-Q1: B&H
+  // starts at the first signal bar); since F7 priced bnhCurve[0] at its own
+  // date, starting there added the seed→first-bar move (+1.88% on average at
+  // fd803af) to the comparator only. Q-143: the Sharpe pair is measured over
+  // the same window, so both sides see the same intervals.
+  const seedDates = new Set(included.map(r => r.equityDates[0]))
+  let bnhStartK = -1
+  for (let k = 0; k < commonDates.length; k++) {
+    if (!seedDates.has(commonDates[k])) { bnhStartK = k; break }
+  }
+
+  let sharpeFields = NO_SHARPE
+  let timingMatchedReturn: number | null = null
   let truePortfolioReturn = 0
   let truePortfolioAnnReturn = 0
   let combinedFinalEquity = 0
@@ -501,30 +549,6 @@ export function aggregatePortfolio(results: BacktestResult[], options: Aggregate
     portfolioMaxDdFromCurve = maxDd
     portfolioMaxDdComputed = true
 
-    const portfolioDailyReturns: number[] = []
-    for (let i = 1; i < K; i++) {
-      if (combinedEquity[i - 1] > 0) {
-        const ret = (combinedEquity[i] - combinedEquity[i - 1]) / combinedEquity[i - 1]
-        if (Number.isFinite(ret)) portfolioDailyReturns.push(ret)
-      }
-    }
-
-    // Sharpe/Sortino: the FORMULA is unchanged (idle-cash hurdle; the Q-143
-    // excess-return construction is a separate, owner-gated stage). Only the
-    // periodicity input moved from the 252/365 switch to the observed
-    // `periodsPerYear` above.
-    if (portfolioDailyReturns.length > 30 && periodsPerYear > 0) {
-      const n = portfolioDailyReturns.length
-      const mean = portfolioDailyReturns.reduce((a, b) => a + b, 0) / n
-      const variance = portfolioDailyReturns.reduce((s, x) => s + (x - mean) ** 2, 0) / Math.max(1, n - 1)
-      const sd = Math.sqrt(Math.max(variance, 0))
-      const rfD = getRiskFreeRateSync() / periodsPerYear
-      if (sd > 1e-10) {
-        sharpe = ((mean - rfD) / sd) * Math.sqrt(periodsPerYear)
-      }
-      sortino = sortinoRatio(portfolioDailyReturns, rfD, periodsPerYear)
-    }
-
     // Q-167 U4 (EX-2): how much of that capital was ever at risk.
     const combinedProfile = exposureProfile(combinedEquity, combinedPosition)
     const byTicker: Record<string, number> = {}
@@ -553,6 +577,48 @@ export function aggregatePortfolio(results: BacktestResult[], options: Aggregate
         avgDeployed: combinedProfile.avgDeployed,
         maxDeployed: combinedProfile.maxDeployed,
       }
+    }
+
+    // ── Q-143: excess Sharpe on invested capital, beside the basket ─────────
+    // MIGRATION NOTE (2026-12-05). Was ((mean(r) − rf_d)/sd(r))·√q on the
+    // combined daily returns, Sortino against rf_d: ~96% of the combined
+    // capital is idle cash earning 0 in this ledger and was charged rf anyway
+    // (−5.41 on the committed fixtures). Now D_t = r_t − W_{t−1}·rf_d with
+    // W = ΣP/ΣE on the dated combine (Sharpe 1994), and the same construction
+    // for the equal-weight basket of the included members with W = 1. rf is
+    // not credited in the ledger. Lo's adjustment is applied only here, on the
+    // DATED series — on the old array-aligned combine it would have "corrected"
+    // an autocorrelation the misalignment itself created (EX-4).
+    const basket: number[] = new Array(K).fill(0)
+    let basketOk = bnhStartK >= 0 && bnhStartK < K - 1 &&
+      included.every(r => r.bnhCurve != null && r.bnhCurve.length === r.equityCurve.length)
+    for (let m = 0; m < included.length && basketOk; m++) {
+      const curve = included[m].bnhCurve as number[]
+      const base = curve[idx(m, bnhStartK)]
+      if (!(base > 0)) { basketOk = false; break }
+      for (let k = bnhStartK; k < K; k++) {
+        const v = curve[idx(m, k)] / base
+        if (!Number.isFinite(v)) { basketOk = false; break }
+        basket[k] += v
+      }
+    }
+    const rf = describeRiskFreeRateSync()
+    const rfD = periodsPerYear > 0 ? rf.annual / periodsPerYear : NaN
+    if (basketOk && periodsPerYear > 0 && exposure != null) {
+      const eqW = combinedEquity.slice(bnhStartK)
+      const pvW = combinedPosition.slice(bnhStartK)
+      const bW = basket.slice(bnhStartK)
+      sharpeFields = pairedSharpeFields(excessReturns(eqW, pvW, rfD), excessReturns(bW, bW, rfD), {
+        periodsPerYear,
+        rfAnnual: rf.annual,
+        rfSource: rf.source,
+        comparator: `equal-weight basket of the ${included.length} included instruments (equal dollars at the comparator start, held, dividends reinvested), fully invested, same dates`,
+        windowStartDate: commonDates[bnhStartK],
+        avgGrossExposure: exposure.avgGross,
+      })
+      let g = 1
+      for (let k = 1; k < bW.length; k++) g *= 1 + (pvW[k - 1] / eqW[k - 1]) * (bW[k] / bW[k - 1] - 1)
+      timingMatchedReturn = Number.isFinite(g) ? g - 1 : null
     }
 
     // ρ for the win-rate design effect: mean pairwise correlation of the
@@ -598,18 +664,8 @@ export function aggregatePortfolio(results: BacktestResult[], options: Aggregate
   // when aligned curves are unavailable (synthetic fixtures) or the combine
   // didn't run.
   //
-  // Q-167 R7: the comparator starts at the first common date that is NO
-  // member's seed date — the first signal-bar close. The seed mark is initial
-  // capital before any session the strategy could act on (core.ts Q110-Q1: B&H
-  // starts at the first signal bar); since F7 priced bnhCurve[0] at its own
-  // date, starting there added the seed→first-bar move (+1.88% on average at
-  // fd803af) to the comparator only. When members share a window, bnhAvg is
-  // now the mean of their per-instrument `bnhReturn` (tested).
-  const seedDates = new Set(included.map(r => r.equityDates[0]))
-  let bnhStartK = -1
-  for (let k = 0; k < K; k++) {
-    if (!seedDates.has(commonDates[k])) { bnhStartK = k; break }
-  }
+  // Q-167 R7: from `bnhStartK` (above). When members share a window, bnhAvg is
+  // the mean of their per-instrument `bnhReturn` (tested).
   let bnhAvgAligned: number | null = null
   if (K > MIN_COMBINE_LEN && included.length > 0 && bnhStartK >= 0 && bnhStartK < K - 1 &&
       included.every(r => r.bnhCurve != null && r.bnhCurve.length === r.equityCurve.length)) {
@@ -678,8 +734,9 @@ export function aggregatePortfolio(results: BacktestResult[], options: Aggregate
   return {
     totalReturn,
     annualizedReturn: combined ? truePortfolioAnnReturn : null,
-    sharpeRatio: combined ? sharpe : null,
-    sortinoRatio: combined ? sortino : null,
+    ...(combined ? sharpeFields : NO_SHARPE),
+    avgGrossExposure: combined ? exposure?.avgGross ?? null : null,
+    timingMatchedReturn: combined ? timingMatchedReturn : null,
     maxDrawdown,
     winRate,
     profitFactor,

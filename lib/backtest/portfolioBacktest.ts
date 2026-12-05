@@ -16,9 +16,12 @@
 import type { OhlcvRow } from '@/lib/backtest/dataLoader'
 import { resolveBacktestSignal, DEFAULT_CONFIG } from '@/lib/backtest/signals'
 import type { BacktestConfig, SectorGateConfig } from '@/lib/backtest/signals'
-import { atrArray, sortinoRatio } from '@/lib/quant/indicators'
+import { atrArray } from '@/lib/quant/indicators'
 import { maxCorrelationVsPeers, correlationAdjustedKelly } from '@/lib/quant/correlation'
-import { getRiskFreeRateSync } from '@/lib/quant/riskFreeRate'
+import { describeRiskFreeRateSync } from '@/lib/quant/riskFreeRate'
+import { excessReturns } from '@/lib/quant/excessSharpe'
+import { exposureProfile } from '@/lib/backtest/exposure'
+import { NO_SHARPE, pairedSharpeFields, type SharpeBasis } from '@/lib/backtest/sharpeReport'
 import {
   checkExitConditions, updatePosition, atrAdaptiveStop,
   DEFAULT_TIME_EXIT_CONFIG,
@@ -100,8 +103,9 @@ export const DEFAULT_PORTFOLIO_CONFIG: PortfolioConfig = {
   // D2/D4 (2026-07-11): time-only exits are the default — ATR/trailing/panic
   // stops and the falling-knife SELL exit are retired per the acceptance
   // experiments (see exitRules.ts doc). H-DECISION (2026-07-16): the default
-  // horizon is 60 bars (H60 beat H20 on Sharpe AND MAR in 4/4 OOS segments —
-  // hold-horizon-decision.json). Legacy stop policy via `exit:
+  // horizon is 60 bars (decided on MAR, 4/4 OOS segments; the Sharpe leg of
+  // that record was exposure-confounded — Q-143/EX-5, hold-horizon-decision.json).
+  // Legacy stop policy via `exit:
   // DEFAULT_EXIT_CONFIG`; 20d label-horizon parity via
   // `exit: LABEL_MATCHED_EXIT_CONFIG`.
   exit: DEFAULT_TIME_EXIT_CONFIG,
@@ -126,8 +130,29 @@ export interface PortfolioBacktestResult {
   finalCapital: number
   totalReturn: number
   annualizedReturn: number
+  /**
+   * MIGRATION (Q-143, 2026-12-05): excess Sharpe on invested capital,
+   * D_t = r_t − w_{t−1}·rf (Sharpe 1994), headline min(iid, Lo 2002), from
+   * the first evaluated date. Was (mean(r) − rf)/sd(r) on a ledger whose
+   * idle cash earns 0. Non-null only with the comparator fields below.
+   */
   sharpeRatio: number | null
+  /** MIGRATION (Q-143): Sortino on the same D, target 0. */
   sortinoRatio: number | null
+  /**
+   * Q-143: equal-weight buy-and-hold of the instruments priced at the first
+   * evaluated date (equal dollars, then held), PRICES ONLY — this engine
+   * credits no dividends to its own positions, so the comparator follows the
+   * same convention — on the same construction with w = 1, same marks.
+   */
+  comparatorSharpe: number | null
+  comparatorSortino: number | null
+  sharpeDiff: number | null
+  sharpeDiffSE: number | null
+  sharpeDiffZ: number | null
+  /** Q-143: mean over marks of Σ position value / equity. */
+  avgGrossExposure: number | null
+  sharpeBasis: SharpeBasis | null
   maxDrawdown: number
   winRate: number
   profitFactor: number
@@ -137,6 +162,8 @@ export interface PortfolioBacktestResult {
   avgConcurrentPositions: number
   trades: PortfolioTrade[]
   equityCurve: number[]
+  /** Q-143: Σ position market value at each equityCurve mark (0 at the seed). */
+  positionValueCurve: number[]
   dailyReturns: number[]
   sectorAttribution: Record<string, { trades: number; winRate: number; avgReturn: number }>
   exitReasonBreakdown: Record<ExitReason, number>
@@ -185,6 +212,13 @@ export function runPortfolioBacktest(
   let capital = initialCapital
   let peakEquity = initialCapital
   const equityHistory: number[] = [initialCapital]
+  // Q-143: index-aligned with equityHistory; the excess Sharpe needs w_{t−1}.
+  const positionValueHistory: number[] = [0]
+  // Q-143: the comparator basket's value at each evaluated mark (index-aligned
+  // with equityHistory from index 1); see PortfolioBacktestResult.comparatorSharpe.
+  const basketHistory: number[] = []
+  const basketBase = new Map<string, number>()
+  const lastClose = new Map<string, number>()
   const dailyReturns: number[] = []
   const closedTrades: PortfolioTrade[] = []
   const openPositions = new Map<string, LivePosition>()
@@ -251,6 +285,20 @@ export function runPortfolioBacktest(
     // Per-ticker overrides win.
     return { ...map, ...(cfg.tickerSectorGates ?? {}) }
   })()
+
+  // Q-143 comparator base: each instrument's last close AT OR BEFORE the first
+  // evaluated date, so a union calendar that starts on a day an instrument did
+  // not trade (an equity on a weekend when crypto is present) does not drop it
+  // from the basket. An instrument with no bar by then is not in the basket.
+  if (dates.length > 220) {
+    for (const t of tickers) {
+      const rows = instrumentData[t] ?? []
+      for (let i = rows.length - 1; i >= 0; i--) {
+        const c = rows[i].close
+        if (rows[i].time <= dates[220] && Number.isFinite(c) && c > 0) { lastClose.set(t, c); break }
+      }
+    }
+  }
 
   for (let di = 220; di < dates.length; di++) {
     const currentTime = dates[di]
@@ -543,13 +591,29 @@ export function runPortfolioBacktest(
       openPositions.clear()
     }
 
-    const finalEquity = capital + Array.from(openPositions.values()).reduce((s, p) => {
+    const positionValue = Array.from(openPositions.values()).reduce((s, p) => {
       const pidx = priceIndex[p.ticker]?.get(currentTime)
       const prow = pidx != null ? instrumentData[p.ticker][pidx] : null
       return s + p.currentShares * (prow?.close ?? p.lastKnownClose ?? p.entryPrice)
     }, 0)
+    const finalEquity = capital + positionValue
+
+    // Q-143 comparator: equal dollars in every instrument priced at the first
+    // evaluated date, then held. On a union date an instrument did not trade
+    // (an equity on a weekend when crypto is in the universe) it is valued at
+    // its last close — no trade happened, so that IS its value.
+    for (const t of tickers) {
+      const pidx = priceIndex[t]?.get(currentTime)
+      const c = pidx != null ? instrumentData[t][pidx]?.close : undefined
+      if (c != null && Number.isFinite(c) && c > 0) lastClose.set(t, c)
+    }
+    if (di === 220) for (const [t, c] of lastClose) basketBase.set(t, c)
+    let basketValue = 0
+    for (const [t, base] of basketBase) basketValue += (lastClose.get(t) ?? base) / base
+    basketHistory.push(basketBase.size > 0 ? basketValue / basketBase.size : NaN)
 
     equityHistory.push(finalEquity)
+    positionValueHistory.push(positionValue)
     if (equityHistory.length > 1) {
       const prev = equityHistory[equityHistory.length - 2]
       if (prev > 0) dailyReturns.push((finalEquity - prev) / prev)
@@ -600,22 +664,33 @@ export function runPortfolioBacktest(
   const avgTradeReturn = closedTrades.length > 0
     ? closedTrades.reduce((s, t) => s + t.pnlPct, 0) / closedTrades.length : 0
 
-  // Phase 13 S2 fix (F1.16): Sortino delegated to canonical indicators.ts impl.
-  // Sharpe stays inline (no SSOT divergence to fix).
-  let sharpe: number | null = null
-  // F1.4 / Q-052-NEW (Phase 15): tenor-matched RFR via FRED-backed helper. When
-  // QUANTAN_FRED_PREWARM=1 is set in production, the helper returns the
-  // prevailing 1-year Treasury yield (DGS1); in tests / CI / canonical benchmark
-  // the cache is cold and returns BACKTEST_RFR_ANNUAL (0.045) verbatim — so
-  // this drop-in is reproducibility-safe.
-  const rfD = getRiskFreeRateSync(365) / annualizationDays
-  if (dailyReturns.length > 30) {
-    const mean = dailyReturns.reduce((a, b) => a + b, 0) / dailyReturns.length
-    const variance = dailyReturns.reduce((s, x) => s + (x - mean) ** 2, 0) / Math.max(1, dailyReturns.length - 1)
-    const sd = Math.sqrt(Math.max(variance, 0))
-    if (sd > 0) sharpe = ((mean - rfD) / sd) * Math.sqrt(annualizationDays)
-  }
-  const sortino = sortinoRatio(dailyReturns, rfD, annualizationDays)
+  // ── Q-143: Sharpe/Sortino on excess return over invested capital ──────────
+  // MIGRATION NOTE (2026-12-05). Was ((mean(r) − rf_d)/sd(r))·√q and Sortino
+  // against rf_d on a ledger whose idle cash earns 0, so the ratio rose with
+  // exposure whatever the positions did (EX-5: the H-decision's Sharpe leg).
+  // Now D_t = r_t − w_{t−1}·rf_d (Sharpe 1994; lib/quant/excessSharpe.ts),
+  // from the first evaluated mark (index 1; index 0 is the seed), beside the
+  // basket above on the same construction with w = 1. F1.4 / Q-052-NEW: rf
+  // is the tenor-matched FRED-backed rate, cold-cache fallback 0.045, and its
+  // source is reported. Periodicity: one mark per union date, so
+  // `annualizationDays` (365 when crypto widens the calendar — EX-6, not
+  // changed here).
+  const rf = describeRiskFreeRateSync(365)
+  const rfD = rf.annual / annualizationDays
+  const eqW = equityHistory.slice(1)
+  const pvW = positionValueHistory.slice(1)
+  const basketOk = basketHistory.length === eqW.length && basketHistory.every(v => Number.isFinite(v) && v > 0)
+  const profile = exposureProfile(equityHistory, positionValueHistory)
+  const sharpeFields = basketOk
+    ? pairedSharpeFields(excessReturns(eqW, pvW, rfD), excessReturns(basketHistory, basketHistory, rfD), {
+        periodsPerYear: annualizationDays,
+        rfAnnual: rf.annual,
+        rfSource: rf.source,
+        comparator: `equal-weight buy-and-hold of the ${basketBase.size} instruments priced at the first evaluated date (prices only, as this engine credits no dividends), fully invested, same marks`,
+        windowStartDate: dates.length > 220 ? new Date(dates[220] * 1000).toISOString().split('T')[0] : null,
+        avgGrossExposure: profile?.avgGross ?? null,
+      })
+    : NO_SHARPE
 
   // Sector attribution
   const sectorAttr: Record<string, { trades: number; wins: number; totalReturn: number }> = {}
@@ -658,13 +733,16 @@ export function runPortfolioBacktest(
 
   return {
     initialCapital, finalCapital, totalReturn, annualizedReturn,
-    sharpeRatio: sharpe, sortinoRatio: sortino, maxDrawdown: maxDd,
+    ...sharpeFields,
+    avgGrossExposure: profile?.avgGross ?? null,
+    maxDrawdown: maxDd,
     winRate, profitFactor, avgTradeReturn,
     totalTrades: closedTrades.length,
     maxConcurrentPositions: maxConcurrent,
     avgConcurrentPositions: dates.length > 0 ? concurrentSum / dates.length : 0,
     trades: closedTrades,
     equityCurve: equityHistory,
+    positionValueCurve: positionValueHistory,
     dailyReturns,
     sectorAttribution,
     exitReasonBreakdown: exitBreakdown,
@@ -675,10 +753,10 @@ export function runPortfolioBacktest(
 function emptyResult(initialCapital: number): PortfolioBacktestResult {
   return {
     initialCapital, finalCapital: initialCapital, totalReturn: 0, annualizedReturn: 0,
-    sharpeRatio: null, sortinoRatio: null, maxDrawdown: 0,
+    ...NO_SHARPE, avgGrossExposure: null, maxDrawdown: 0,
     winRate: 0, profitFactor: 0, avgTradeReturn: 0, totalTrades: 0,
     maxConcurrentPositions: 0, avgConcurrentPositions: 0,
-    trades: [], equityCurve: [initialCapital], dailyReturns: [],
+    trades: [], equityCurve: [initialCapital], positionValueCurve: [0], dailyReturns: [],
     sectorAttribution: {},
     exitReasonBreakdown: { signal: 0, stop_loss: 0, time_exit: 0, profit_target: 0, panic_exit: 0, max_drawdown: 0, end_of_data: 0 },
     varMetrics: { var95_1d: null, var99_1d: null },

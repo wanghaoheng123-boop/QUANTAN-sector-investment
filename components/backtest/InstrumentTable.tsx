@@ -4,21 +4,23 @@ import { useState, useMemo } from 'react'
 import type { BacktestResult } from '@/lib/backtest/engine'
 import { isUntradeable } from '@/lib/backtest/resultFlags'
 import { MetricTooltip } from '@/components/MetricTooltip'
+import { INDISTINGUISHABLE_Z } from '@/lib/quant/excessSharpe'
+import { formatSharpeDiff, pairedSharpe, sharpeDiffTitle } from '@/lib/backtest/formatMetrics'
 
 interface Props {
   results: BacktestResult[]
   sectorColors: Record<string, string>
 }
 
-type SortKey = 'ticker' | 'sector' | 'totalReturn' | 'annualizedReturn' | 'sharpeRatio' | 'maxDrawdown' | 'winRate' | 'totalTrades' | 'excessReturn'
+type SortKey = 'ticker' | 'sector' | 'totalReturn' | 'annualizedReturn' | 'sharpeRatio' | 'comparatorSharpe' | 'sharpeDiff' | 'avgGrossExposure' | 'maxDrawdown' | 'winRate' | 'totalTrades' | 'excessReturn'
 
 function fmtPct(v: number, sign = true): string {
   const s = sign && v >= 0 ? '+' : ''
   return `${s}${(v * 100).toFixed(2)}%`
 }
 
-function fmtRatio(v: number | null): string {
-  return v == null ? '—' : v === Infinity ? '∞' : v.toFixed(2)
+function fmtRatio(v: number | null | undefined): string {
+  return v == null || Number.isNaN(v) ? '—' : v === Infinity ? '∞' : v.toFixed(2)
 }
 
 function SortIcon({ k, sortKey, sortDir }: { k: SortKey; sortKey: SortKey; sortDir: 'asc' | 'desc' }) {
@@ -61,6 +63,11 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
     { key: 'totalReturn', label: 'Return', align: 'text-right' },
     { key: 'annualizedReturn', label: 'Ann. Return', align: 'text-right', metricKey: 'annualizedReturn' },
     { key: 'sharpeRatio', label: 'Sharpe', align: 'text-right', metricKey: 'sharpe' },
+    // Q-143: never a Sharpe alone — buy-and-hold of the same name on the same
+    // construction, the difference with its SE, and the capital at risk.
+    { key: 'comparatorSharpe', label: 'B&H Sharpe', align: 'text-right' },
+    { key: 'sharpeDiff', label: 'Δ ± SE', align: 'text-right' },
+    { key: 'avgGrossExposure', label: 'Invested', align: 'text-right' },
     { key: 'maxDrawdown', label: 'Max DD', align: 'text-right', metricKey: 'maxDrawdown' },
     { key: 'winRate', label: 'Win Rate', align: 'text-right', metricKey: 'winRate' },
     { key: 'totalTrades', label: 'Trades', align: 'text-right' },
@@ -142,7 +149,16 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
                     {untradeable ? '—' : fmtPct(r.annualizedReturn)}
                   </td>
                   <td className="px-3 py-2.5 font-mono text-right text-slate-300">
-                    {fmtRatio(r.sharpeRatio)}
+                    {fmtRatio(pairedSharpe(r))}
+                  </td>
+                  <td className="px-3 py-2.5 font-mono text-right text-slate-400">
+                    {fmtRatio(pairedSharpe(r) != null ? r.comparatorSharpe : null)}
+                  </td>
+                  <td className="px-3 py-2.5 font-mono text-right text-slate-400" title={sharpeDiffTitle(r, INDISTINGUISHABLE_Z)}>
+                    {formatSharpeDiff(r)}
+                  </td>
+                  <td className="px-3 py-2.5 font-mono text-right text-slate-400">
+                    {r.avgGrossExposure != null && Number.isFinite(r.avgGrossExposure) ? `${(r.avgGrossExposure * 100).toFixed(1)}%` : '—'}
                   </td>
                   <td className="px-3 py-2.5 font-mono text-right text-red-400">
                     {r.maxDrawdown > 0 ? `−${(r.maxDrawdown * 100).toFixed(1)}%` : '—'}

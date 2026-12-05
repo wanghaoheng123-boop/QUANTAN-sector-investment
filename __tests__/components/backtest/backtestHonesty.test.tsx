@@ -23,6 +23,8 @@ function result(over: Partial<BacktestResult>): BacktestResult {
   return {
     ticker: 'AAA', sector: 'Tech', initialPrice: 100, finalPrice: 110,
     totalReturn: 0.05, annualizedReturn: 0.012, sharpeRatio: 0.3, sortinoRatio: 0.4,
+    // Q-143: the comparator fields every result carries.
+    comparatorSharpe: 0.35, comparatorSortino: 0.5, sharpeDiff: -0.05, sharpeDiffSE: 0.3, sharpeDiffZ: -0.17, avgGrossExposure: 0.03, sharpeBasis: null, periodSplit: [],
     maxDrawdown: 0.02, winRate: 0.6, profitFactor: 1.4, avgTradeReturn: 0.01,
     totalTrades: 3, closedTrades: [], openTrade: null, dailyReturns: [], equityCurve: [1, 2],
     equityDates: ['2026-01-05', '2026-01-06'], positionValueCurve: [0, 0], lastBarDate: '2026-01-06',
