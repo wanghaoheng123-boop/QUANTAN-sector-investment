@@ -23,7 +23,7 @@
  *      plain unshocked sums, identical on every row, and has been removed.
  *   5. The shocks are hand-typed hypotheticals (`source.kind === 'hypothetical'`).
  *      They are not measured replays of the named episodes; the repo's own two
- *      shock tables disagree (e.g. GFC equity −35% here vs −56.5% elsewhere).
+ *      shock tables disagree (e.g. a −35% severe-equity row here vs −56.5% for the 2008 episode elsewhere).
  *   6. P&L % is pnl / net NAV; it is null when net NAV <= 0.
  *
  * Units. `volPts` is in vol points (1 point = 0.01 of IV); position `vega` is

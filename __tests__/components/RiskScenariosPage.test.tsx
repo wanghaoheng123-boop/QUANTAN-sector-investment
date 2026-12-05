@@ -62,7 +62,7 @@ describe('/risk/scenarios — Q-173', () => {
   })
   it('caption states the NAV derived from the demo shares, and the approximation limits (R12)', () => {
     expect(html).toContain('NAV is the $60,000 of shares')
-    expect(html).toContain("the put's premium is not included, so P&amp;L % is slightly overstated")
+    expect(html).toContain('the put&#x27;s premium is not included, so P&amp;L % is slightly overstated')
     expect(html).toMatch(/second-order \(delta, gamma, vega\) approximation with no theta/)
     expect(html).toMatch(/can differ widely from repricing the put/)
   })

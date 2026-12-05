@@ -20,6 +20,7 @@ const DEMO_POSITIONS: PositionStub[] = [
 
 export default function ScenariosPage() {
   const results = runAllScenarios(DEMO_POSITIONS)
+  const nav = DEMO_POSITIONS.reduce((a, p) => a + p.shares * p.price, 0)
   const exposure = currentExposure(DEMO_POSITIONS)
   const deltaLine = Object.entries(exposure.dollarDeltaByUnderlying)
     .map(([t, d]) => `${t} ${formatCurrency(d, 0)}`)
@@ -40,7 +41,10 @@ export default function ScenariosPage() {
         implied vols move by the same number of points. The {CANNED_SCENARIOS.length} shocks are
         hypothetical and hand-set, not measured replays of any past episode.
         One-day horizon; every holding takes the equity shock 1:1; no rate
-        sensitivity is modelled for these positions.
+        sensitivity is modelled for these positions. NAV is the {formatCurrency(nav, 0)} of
+        shares; the put&apos;s premium is not included, so P&amp;L % is slightly overstated.
+        P&amp;L is a second-order (delta, gamma, vega) approximation with no theta; for the
+        larger shocks it can differ widely from repricing the put.
       </p>
       <p className="text-sm text-slate-300" data-testid="current-exposure">
         Current exposure (unshocked), dollar delta per underlying: {deltaLine}

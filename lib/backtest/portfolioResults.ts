@@ -27,7 +27,11 @@ export const MIN_CONFIGS_COMPARED = 2
 const IsoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'must be an ISO date (YYYY-MM-DD)')
-  .refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), 'must be a real calendar date')
+  // Date.parse rolls 2025-02-30 to 2025-03-02, so require the round trip to match.
+  .refine((d) => {
+    const t = new Date(`${d}T00:00:00Z`)
+    return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d
+  }, 'must be a real calendar date')
 
 /**
  * The out-of-sample Sharpe in the file is deliberately NOT parsed: zod strips
