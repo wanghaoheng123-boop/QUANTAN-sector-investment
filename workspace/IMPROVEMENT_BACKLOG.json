@@ -3872,9 +3872,10 @@
       "npm run typecheck",
       "npm run lint"
     ],
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Implementer",
-    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites.",
+    "notes_2026_12_05": "Draft PR #268, stacked on #265 (on #261). Red-team round 1 changes-required (false layout comments, leaf-only wording walk) fixed in 3f12a8c and spot-checked; fix round not re-gated. Gates: typecheck 0, lint 0, 201 files / 2934. Open: Q171-R1 (-> Q-182), R5, R6."
   },
   {
     "id": "Q-172",
@@ -4124,5 +4125,28 @@
     ],
     "human_blocker": "Owner decision on PR #252 (adopt CAT 2026-10-09 volume revision as policy, or not). PR #252 also carries uncommitted saved work in .claude/worktrees/q144b from an earlier session.",
     "notes_2026_12_05": "Refresh runs 2026-10-25 .. 2026-11-30 all failed with QUARANTINED: CAT; log: REFUSED to save CAT: VENDOR RESTATEMENT: 2026-10-09 volume moved up to 2.2e-1. Surfaced by Q-167 stage 1, which now excludes CAT from the dated portfolio combine as 34 sessions stale and names it."
+  },
+  {
+    "id": "Q-182",
+    "title": "Dark Pool panel turns a missing short-interest figure into a NEUTRAL \"Short interest is moderate\" alert, and its other branches infer who traded and forecast selling pressure",
+    "domain": "Data/Integrity",
+    "priority": "P1",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "components/DarkPoolPanel.tsx"
+    ],
+    "acceptance_criteria": [
+      "shortPct null renders \"Short interest: — (Yahoo publishes none for this ticker)\" with no signal label, no role=alert and no colour",
+      "a present value renders \"Short interest: {x}% of float (Yahoo)\" with no directional label or forecast sentence",
+      "the shared wording decider flags none of the panel copy, and its calibration misses (Q171-R6) are fixed"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/components/DarkPoolPanel.test.tsx",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "human_blocker": "DarkPoolPanel.tsx is in open PR #251 (Q-149): do this on top of #251 or after it merges.",
+    "notes_2026_12_05": "Found by the Q-171 red-team (ledger Q171-R1); production /api/darkpool/XLK returned hasRealData true with shortFloatPct null, so this is the normal path for sector ETFs."
   }
 ]
