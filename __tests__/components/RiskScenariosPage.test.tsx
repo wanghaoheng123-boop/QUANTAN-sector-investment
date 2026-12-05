@@ -60,6 +60,12 @@ describe('/risk/scenarios — Q-173', () => {
     expect(html).toMatch(/1 long SPY put/)
     expect(html).toMatch(/shares carry no vega/i)
   })
+  it('caption states the NAV derived from the demo shares, and the approximation limits (R12)', () => {
+    expect(html).toContain('NAV is the $60,000 of shares')
+    expect(html).toContain("the put's premium is not included, so P&amp;L % is slightly overstated")
+    expect(html).toMatch(/second-order \(delta, gamma, vega\) approximation with no theta/)
+    expect(html).toMatch(/can differ widely from repricing the put/)
+  })
   it('formats money with currency and thousands separators', () => {
     expect(html).toMatch(/[+\-−]\$\d{1,3},\d{3}/)
   })

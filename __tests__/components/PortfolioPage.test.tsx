@@ -47,7 +47,7 @@ describe('PortfolioPage against the committed results file', () => {
     expect(html).toContain('Hold-out backtest (not a fresh test)')
   })
   it('states the subject from the file and the execution model', () => {
-    expect(html).toContain('60-day time exit')
+    expect(html).toContain('60-trading-day time exit')
     expect(html).toContain('up to 10 positions')
     expect(html).toContain('56-name present-day survivor list')
     expect(html).toContain('net of 11 bp per side')
@@ -109,6 +109,14 @@ describe('parsePortfolioResults', () => {
       expect(out).not.toMatch(/trades from/)
     })
   }
+  it('refuses a real-looking but impossible date: 2025-02-30', () => {
+    const res = parsePortfolioResults({ ...GOOD, protocol: { oosBoundary: '2025-02-30' } })
+    expect(res.ok).toBe(false)
+    if (!res.ok) expect(res.reason).toMatch(/oosBoundary/)
+  })
+  it('accepts a leap day: 2024-02-29', () => {
+    expect(parsePortfolioResults({ ...GOOD, protocol: { oosBoundary: '2024-02-29' } }).ok).toBe(true)
+  })
   it('accepts exactly 30 trades (the named minimum)', () => {
     expect(
       parsePortfolioResults({ ...GOOD, oosValidation: { ...GOOD.oosValidation, totalTrades: 30 } }).ok,
@@ -121,6 +129,41 @@ describe('parsePortfolioResults', () => {
     expect(out).toContain('—')
     expect(out).toMatch(/schema mismatch/i)
     expect(out).toContain('oosValidation')
+  })
+})
+
+describe('prior-use sentence is only shown for the run whose prior use is recorded (R11)', () => {
+  const REVIEW = 'This results file differs from the run whose prior use is recorded (T-0003, T-0009); it needs review before it is shown.'
+  const render = (over: Record<string, unknown>) =>
+    renderToStaticMarkup(<OosValidationCard result={parsePortfolioResults({ ...GOOD, ...over })} />)
+  it('refuses maxHoldDays 40 with the review reason, no T-000x provenance claim, no numbers', () => {
+    const out = render({
+      selectedConfig: { exitConfig: { maxHoldDays: 40 }, portfolioOverrides: {} },
+      protocol: { oosBoundary: '2026-03-01' },
+    })
+    expect(out).toContain(REVIEW)
+    expect(out).toContain('—')
+    expect(out).not.toMatch(/40-(trading-)?day|trades from|had already been chosen/)
+  })
+  it('refuses a different boundary even with hold 60', () => {
+    expect(render({ protocol: { oosBoundary: '2026-03-01' } })).toContain(REVIEW)
+  })
+  it('renders the literal 60-trading-day sentence for the recorded run', () => {
+    const out = render({})
+    expect(out).not.toContain(REVIEW)
+    expect(out).toContain('The 60-trading-day hold had already been chosen on this same 2025–2026 data')
+  })
+})
+
+describe('"no trial-registry entry" cannot go stale silently (R11)', () => {
+  it('TRIAL_REGISTRY.jsonl has no portfolio-backtest row', () => {
+    const rows = readFileSync(join(__dirname, '../../.quantlab/TRIAL_REGISTRY.jsonl'), 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((l) => JSON.parse(l) as { script?: string | null; experiment?: string })
+    expect(rows.length).toBeGreaterThan(5)
+    const hits = rows.filter((r) => /portfolio[:-]backtest|label-?matched/i.test(`${r.script ?? ''} ${r.experiment ?? ''}`))
+    expect(hits).toEqual([])
   })
 })
 
