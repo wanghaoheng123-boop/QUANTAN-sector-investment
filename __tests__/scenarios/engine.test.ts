@@ -1,26 +1,98 @@
 import { describe, it, expect } from 'vitest'
-import { runScenario } from '@/lib/scenarios/engine'
+import {
+  CANNED_SCENARIOS,
+  currentExposure,
+  runScenario,
+  type PositionStub,
+  type ScenarioShock,
+} from '@/lib/scenarios/engine'
+
+const SHOCK: ScenarioShock = {
+  id: 't',
+  label: 'test',
+  spotPct: -0.1,
+  volPts: 20,
+  rateBps: 0,
+  source: { kind: 'hypothetical' },
+}
 
 describe('runScenario Taylor P&L', () => {
   it('includes gamma contribution for options-like position', () => {
-    const shock = { id: 't', label: 'test', spotPct: -0.1, volPct: 0.2, rateBps: 0 }
-    const equityOnly = runScenario(
-      [{ ticker: 'SPY', shares: 100, price: 100 }],
-      shock,
-    )
+    const equityOnly = runScenario([{ ticker: 'SPY', shares: 100, price: 100 }], SHOCK)
     const withGamma = runScenario(
       [{ ticker: 'OPT', shares: 1, price: 100, delta: 50, gamma: 2 }],
-      shock,
+      SHOCK,
     )
     expect(withGamma.portfolioPnl).not.toBe(equityOnly.portfolioPnl)
   })
 
-  it('aggregates unshocked greeks for display', () => {
-    const result = runScenario(
-      [{ ticker: 'X', shares: 10, price: 50, delta: 10, gamma: 1 }],
-      { id: 't', label: 't', spotPct: 0, volPct: 0, rateBps: 0 },
+  it('applies vega per vol POINT: +20 pts on vega 5 $/pt is +100', () => {
+    const r = runScenario(
+      [{ ticker: 'X', shares: 0, price: 10, delta: 0, vega: 5 }],
+      { ...SHOCK, spotPct: 0 },
     )
-    expect(result.greeks.delta).toBe(10)
-    expect(result.greeks.gamma).toBe(1)
+    expect(r.portfolioPnl).toBeCloseTo(100, 9)
+  })
+
+  it('no longer returns a per-scenario greeks field (it was the unshocked totals repeated)', () => {
+    const r = runScenario([{ ticker: 'X', shares: 10, price: 50 }], SHOCK)
+    expect('greeks' in r).toBe(false)
+  })
+
+  it('P&L % is null, not 0, when NAV <= 0 (short-only book)', () => {
+    const r = runScenario([{ ticker: 'SPY', shares: -100, price: 500 }], SHOCK)
+    expect(r.portfolioPnlPct).toBeNull()
+    expect(r.pnlPctUnavailableReason).toMatch(/NAV/)
+  })
+
+  it('P&L % is pnl / nav when NAV > 0', () => {
+    const r = runScenario([{ ticker: 'SPY', shares: 100, price: 100 }], SHOCK)
+    expect(r.portfolioPnlPct).toBeCloseTo(-0.1, 9)
+  })
+
+  it('carries the shock source through to the result', () => {
+    expect(runScenario([], SHOCK).source).toEqual({ kind: 'hypothetical' })
+  })
+})
+
+describe('CANNED_SCENARIOS', () => {
+  it('every shock declares a source', () => {
+    for (const s of CANNED_SCENARIOS) expect(s.source, s.id).toBeDefined()
+  })
+
+  it('all canned shocks are hypothetical (hand-typed, not measured replays)', () => {
+    for (const s of CANNED_SCENARIOS) expect(s.source.kind, s.id).toBe('hypothetical')
+  })
+
+  it('vol is in points: no magnitude is a 0-1 fraction masquerading as a point count', () => {
+    for (const s of CANNED_SCENARIOS) expect(s.volPts, s.id).toBeGreaterThanOrEqual(1)
+  })
+
+  it('labels are derived from the numbers, so they cannot overstate them', () => {
+    for (const s of CANNED_SCENARIOS) {
+      expect(s.label, s.id).toMatch(/^Hypothetical: equity [−-]\d+%, vol \+\d+ pts/)
+      expect(s.label, s.id).toContain(`+${s.volPts} pts`)
+      expect(s.label, s.id).not.toMatch(/2008|COVID|VIX|Fed/)
+    }
+  })
+})
+
+describe('currentExposure', () => {
+  const DEMO: PositionStub[] = [
+    { ticker: 'SPY', shares: 100, price: 500, delta: 100, vega: -20 },
+    { ticker: 'AAPL', shares: 50, price: 200, delta: 50, vega: 5 },
+  ]
+
+  it('returns dollar delta per underlying', () => {
+    expect(currentExposure(DEMO).dollarDeltaByUnderlying).toEqual({ SPY: 50000, AAPL: 10000 })
+  })
+
+  it('totals vega only over positions that carry one; null when none do', () => {
+    expect(currentExposure(DEMO).totalVega).toBe(-15)
+    expect(currentExposure([{ ticker: 'X', shares: 1, price: 1 }]).totalVega).toBeNull()
+  })
+
+  it('does not sum deltas across underlyings into one number', () => {
+    expect(currentExposure(DEMO)).not.toHaveProperty('delta')
   })
 })
