@@ -3691,9 +3691,10 @@
     "blocked_by": [
       "Q-164"
     ],
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Implementer",
-    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites.",
+    "notes_2026_12_05": "Draft PR #265, stacked on #261 (merge #261 first). Red-team round 1 approve-with-fixes, round 2 APPROVE (every fix mutation-verified). Gates on e5ee497: typecheck 0, lint 0, 200 files / 2923 tests; next build 0 (earlier head). Open: Q165-R5..R10, R12."
   },
   {
     "id": "Q-166",
@@ -3724,7 +3725,8 @@
     "human_blocker": "Edits lib/options/chain.ts, which open PR #253 also edits: start after #253 merges or stack on it.",
     "status": "pending",
     "owner_role": "Implementer",
-    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites.",
+    "notes_2026_12_05": "Also owns Q165-R5, R6, R7, R9 and the missing-open-interest-as-0 sums in gex.ts and sentiment.ts (flow.ts fixed in #265)."
   },
   {
     "id": "Q-167",
@@ -3757,9 +3759,10 @@
       "npm run benchmark"
     ],
     "human_blocker": "Owner chose to show the corrected Sharpe beside the basket comparator (2026-11-19). Baseline section 1e/2b migration notes still need sign-off when the numbers move.",
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Implementer",
-    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites.",
+    "notes_2026_12_05": "Stage 1 is draft PR #266. Red-team: round 1 approve-with-fixes (month clusters, dropped final session, CAT in Trades tab, silent zeros, false sentences); round 2 BLOCK (B&H comparator from an untradable seed session, the reviewer's own round-1 advice); fixed with a consistency test (bnhAvg 108.07% = mean per-instrument bnhReturn). Gates on 68902f9: typecheck 0, lint 0, 199 files / 2861; label benchmark byte-identical. Stage 2 (Q-143 excess Sharpe beside the basket comparator, owner-approved) remains; Q167-R10 (win-rate card) moves to Q-168."
   },
   {
     "id": "Q-168",
