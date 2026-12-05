@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * KeyMetricsStrip — 6-card portfolio summary row for the backtest page.
+ * KeyMetricsStrip — 7-card portfolio summary row for the backtest page.
  *
  * Q-054-NEW (Phase 16 S2): extracted from app/backtest/page.tsx. Pure
  * presentational; composes `BacktestMetricCard`. Computes the displayed
@@ -10,7 +10,12 @@
 
 import { BacktestMetricCard } from './BacktestMetricCard'
 import { formatPercent } from '@/lib/format'
-import type { PortfolioWindow, StalenessAssessment } from '@/lib/backtest/engine'
+import type {
+  PortfolioExposure,
+  PortfolioWindow,
+  PortfolioWinRateInterval,
+  StalenessAssessment,
+} from '@/lib/backtest/engine'
 
 interface PortfolioSummary {
   /** Instruments inside the aggregate (Q-136: untradeable ones are not). */
@@ -29,6 +34,13 @@ interface PortfolioSummary {
   /** Q-167 R9: optional for cached responses that predate them. */
   portfolioWindow?: PortfolioWindow | null
   staleness?: StalenessAssessment
+  /**
+   * Q-167 (QV-2/EX-1/EX-2), rendered since Q-168. Optional for cached
+   * responses that predate them (undefined), null when not computed.
+   */
+  baseRateWinRate?: number | null
+  winRateInterval?: PortfolioWinRateInterval | null
+  exposure?: PortfolioExposure | null
 }
 
 interface KeyMetricsStripProps {
@@ -42,6 +54,53 @@ function fmtPct(v: number, sign = true): string {
 
 function fmtRatio(v: number | null): string {
   return v == null ? '—' : v === Infinity ? '∞' : v.toFixed(2)
+}
+
+const pct1 = (v: number) => (v * 100).toFixed(1)
+
+/**
+ * Q-168 (QV-2, EX-1; ledger Q164-R10, Q167-R10): what the win rate is read
+ * against. The card was emerald above 50%, but the same-mechanics base rate
+ * on these names — an always-long entry on every bar, held the same number of
+ * bars, net of the same costs (lib/backtest/engineBaseRate.ts) — measured
+ * ~58.5%, so a no-selection number rendered green. The value is now one
+ * neutral colour whatever it is; the tile states the base rate and the
+ * interval on the EFFECTIVE sample (`lo`/`hi` — Wilson on n_eff, discounting
+ * trades whose holds overlap; never `iidLo`/`iidHi`, the too-narrow iid
+ * figure), and only a neutral marker says when the interval excludes the
+ * base rate. `baseRateSample.n` is deliberately not shown: it counts
+ * overlapping holds, not independent observations.
+ */
+function WinRateDetail({ portfolio }: { portfolio: PortfolioSummary }) {
+  const iv = portfolio.winRateInterval
+  const base = portfolio.baseRateWinRate
+  const n = iv?.n ?? portfolio.totalTrades
+  const haveInterval = iv != null && iv.lo != null && iv.hi != null
+  const excludes = haveInterval && base != null && (base < (iv.lo as number) || base > (iv.hi as number))
+  return (
+    <span className="block space-y-0.5">
+      <span className="block">n = {n} trades · n_eff {iv?.nEff != null ? iv.nEff.toFixed(0) : '—'}</span>
+      <span className="block">
+        {iv === undefined
+          ? 'interval not in this response'
+          : haveInterval
+            ? `95% interval ${pct1(iv.lo as number)}–${pct1(iv.hi as number)}% (on n_eff)`
+            : 'interval not computed: the correlation between overlapping trades is unknown'}
+      </span>
+      <span className="block">
+        {base != null
+          ? `base rate ${pct1(base)}% (entry on every day, same hold)`
+          : base === undefined
+            ? 'base rate — (not in this response)'
+            : 'base rate — (not computed)'}
+      </span>
+      {excludes && (
+        <span data-testid="win-rate-differs" className="inline-block rounded border border-slate-500 px-1 text-slate-200">
+          differs from base rate
+        </span>
+      )}
+    </span>
+  )
 }
 
 export function KeyMetricsStrip({ portfolio, instrumentCount }: KeyMetricsStripProps) {
@@ -93,21 +152,21 @@ export function KeyMetricsStrip({ portfolio, instrumentCount }: KeyMetricsStripP
   const st = portfolio.staleness
   const endIsBehind = w != null && st != null && w.endSessionsBehindNewest > st.maxSessionsBehind
 
+  const ex = portfolio.exposure
+
+  // Q-168 (UX-7): order leads with the comparison and the invested share —
+  // the two figures the others cannot be read without (EX-2: ~3% of capital
+  // invested on average, so return, drawdown and MAR mostly measure idle cash).
   return (
     <div className="space-y-2">
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-      <BacktestMetricCard
-        label="Portfolio Return"
-        value={fmtPct(avgReturn)}
-        sub={`Ann: ${fmtPct(avgAnnReturn)}`}
-        color={avgReturn >= 0 ? 'text-emerald-400' : 'text-red-400'}
-      />
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
       <BacktestMetricCard
         // NOT "Alpha": this is the raw arithmetic difference
         // (`truePortfolioReturn - bnhAvg`, engine.ts:213), carrying no
         // risk adjustment and no significance test. Naming it alpha asserts
         // skill the measurement does not establish — see CLAUDE.md I5.
         label="Excess vs B&H"
+        metricKey="excessVsBuyHold"
         value={fmtPct(alpha)}
         // F-2 (2026-07-06): B&H is measured over the SAME end-aligned common
         // window as the portfolio return — say so, since the number moved.
@@ -115,34 +174,61 @@ export function KeyMetricsStrip({ portfolio, instrumentCount }: KeyMetricsStripP
         color={alpha > 0 ? 'text-cyan-400' : 'text-orange-400'}
       />
       <BacktestMetricCard
+        // Q-168 (EX-2): the exposure profile was in the payload and on no
+        // surface; without it a fully-invested buy-and-hold reads as a
+        // like-for-like comparison.
+        label="Average invested"
+        metricKey="exposure"
+        value={ex ? formatPercent(ex.avgGross, 1) : '—'}
+        sub={ex
+          ? `of capital, on average (max ${formatPercent(ex.maxGross, 1)})`
+          : ex === undefined ? 'not in this response' : 'not computed for this window'}
+        color="text-white"
+      />
+      <BacktestMetricCard
+        // Q-168 (EX-2): was "Portfolio Return". Idle cash is credited
+        // nothing, so this is a return on ALL the capital, mostly uninvested.
+        label="Return on capital (idle cash earns 0%)"
+        metricKey="returnOnCapital"
+        value={fmtPct(avgReturn)}
+        sub={`Ann: ${fmtPct(avgAnnReturn)}`}
+        color={avgReturn >= 0 ? 'text-emerald-400' : 'text-red-400'}
+      />
+      <BacktestMetricCard
         label="Return / Max DD"
+        metricKey="returnOverMaxDd"
         value={fmtRatio(displayedMar)}
-        sub="Ann. return ÷ max drawdown"
-        // Color the Sharpe card by the displayed Sharpe value, not alpha.
-        // Pre-fix the card was painted by `portfolio.alpha > 0` which made
-        // a strong Sharpe + weak alpha portfolio look grey/bad and the
-        // reverse case look cyan/good — visual-label mismatch.
-        color={displayedMar == null ? 'text-slate-400' : displayedMar >= 1 ? 'text-cyan-400' : displayedMar >= 0 ? 'text-amber-400' : 'text-red-400'}
+        sub="Ann. return ÷ max drawdown; no basket figure to compare"
+        // Q-168 (UX-7, EX-2): was cyan at >= 1 — a grade against a bare
+        // threshold, on a return and drawdown of mostly idle capital, while
+        // the equal-weight basket's own MAR (1.22, array-aligned, measured
+        // in diag-execution-realism EX-2, 2026-11-19) was on no surface. The
+        // payload carries no basket drawdown to put beside it, so the colour
+        // is removed rather than kept without its comparator.
+        color="text-white"
       />
       <BacktestMetricCard
         label="Max Drawdown"
+        metricKey="maxDrawdown"
         // `Math.abs` is defensive — `lib/backtest/engine.ts` currently
         // stores `maxPortfolioDd` as a positive magnitude, so the hard-
         // coded `-` prefix produces the right output today. If the engine
         // ever switches to signed-drawdown convention, the cell would
         // otherwise render `--25.0%`. Math.abs makes us convention-agnostic.
         value={`-${(Math.abs(maxPortfolioDd) * 100).toFixed(1)}%`}
-        sub="Portfolio peak-to-trough"
+        sub="Peak-to-trough of all capital, idle cash included"
         color="text-red-400"
       />
       <BacktestMetricCard
         label="Win Rate"
-        value={portfolio.winRate != null ? `${(portfolio.winRate * 100).toFixed(1)}%` : '—'}
-        sub={portfolio.winRate != null ? `${portfolio.totalTrades} total trades` : 'no trades'}
-        color={portfolio.winRate != null && portfolio.winRate > 0.5 ? 'text-emerald-400' : 'text-slate-400'}
+        metricKey="winRate"
+        value={portfolio.winRate != null ? `${pct1(portfolio.winRate)}%` : '—'}
+        sub={portfolio.winRate != null ? <WinRateDetail portfolio={portfolio} /> : 'no trades'}
+        color="text-white"
       />
       <BacktestMetricCard
         label="Instruments"
+        metricKey="instrumentsIncluded"
         value={String(portfolio.totalInstruments)}
         sub={portfolio.totalInstruments === instrumentCount
           ? 'In the portfolio figures'
