@@ -423,3 +423,13 @@ describe('InstrumentTable sort headers use SortableTh and the string columns sor
     expect(order).toEqual(['AAA', 'MMM', 'ZZZ'])
   })
 })
+
+describe('a selection that matched no instrument is not described as instruments that failed', () => {
+  it('with zero instruments backtested, the strip does not say "none of the 0 … never opened a position"', () => {
+    const { container } = render(<KeyMetricsStrip instrumentCount={0} portfolio={{ ...strip, totalInstruments: 0 }} />)
+    const text = container.textContent ?? ''
+    expect(text).toMatch(/No portfolio figures/)
+    expect(text).not.toMatch(/none of the 0/)
+    expect(text).toMatch(/matched no backtested instrument/)
+  })
+})
