@@ -96,3 +96,37 @@ describe('currentExposure', () => {
     expect(currentExposure(DEMO)).not.toHaveProperty('delta')
   })
 })
+
+describe('Q-173 round 2: pinned shocks, labels and demo book', () => {
+  it('pins every canned label exactly (M2/M5/M6)', () => {
+    expect(CANNED_SCENARIOS.map((s) => s.label)).toEqual([
+      'Hypothetical: equity −10%, vol +25 pts',
+      'Hypothetical: equity −5%, vol +8 pts',
+      'Hypothetical: equity −35%, vol +80 pts',
+      'Hypothetical: equity −30%, vol +100 pts',
+      'Hypothetical: equity −8%, vol +60 pts',
+    ])
+  })
+  it('each label equity number equals spotPct and vol points equal volPts', () => {
+    for (const s of CANNED_SCENARIOS) {
+      const m = /equity ([−-]?\d+(?:\.\d+)?)%, vol \+(\d+(?:\.\d+)?) pts/.exec(s.label)
+      expect(m, s.id).not.toBeNull()
+      expect(Number(m![1].replace('−', '-')) / 100).toBeCloseTo(s.spotPct, 12)
+      expect(Number(m![2])).toBe(s.volPts)
+    }
+  })
+  it('no canned shock has a rate leg (no position carries rho), and none is labelled with one', () => {
+    for (const s of CANNED_SCENARIOS) {
+      expect(s.rateBps, s.id).toBe(0)
+      expect(s.label, s.id).not.toMatch(/rates|bp/)
+    }
+  })
+  it('currentExposure: an option line adds vega and nets its dollar delta into the underlying', () => {
+    const e = currentExposure([
+      { ticker: 'SPY', shares: 100, price: 500 },
+      { ticker: 'SPY', shares: 0, price: 500, delta: -30, gamma: 0.4, vega: 60 },
+    ])
+    expect(e.dollarDeltaByUnderlying).toEqual({ SPY: 35000 })
+    expect(e.totalVega).toBe(60)
+  })
+})

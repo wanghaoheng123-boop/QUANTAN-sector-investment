@@ -30,12 +30,35 @@ describe('/risk/scenarios — Q-173', () => {
     expect(html).toMatch(/vol \+\d+ pts/)
   })
   it('shows ONE current-exposure line with dollar delta per underlying', () => {
-    expect(html).toContain('SPY $50,000')
+    expect(html).toContain('SPY $35,000')
     expect(html).toContain('AAPL $10,000')
   })
   it('does not name the historical episodes or carry developer copy', () => {
     expect(html).not.toMatch(/2008-style|COVID crash|VIX \+50%|Fed \+100/)
     expect(html).not.toContain('Phase 16')
+  })
+  it('pins the exact rendered P&L and P&L % for every row (M1/M2: hand-computed)', () => {
+    const rows: [string, string, string][] = [
+      ['Hypothetical: equity −10%, vol +25 pts', '−$2,500', '−4.17%'],
+      ['Hypothetical: equity −5%, vol +8 pts', '−$1,645', '−2.74%'],
+      ['Hypothetical: equity −35%, vol +80 pts', '−$4,825', '−8.04%'],
+      ['Hypothetical: equity −30%, vol +100 pts', '−$3,000', '−5.00%'],
+      ['Hypothetical: equity −8%, vol +60 pts', '+$320', '+0.53%'],
+    ]
+    for (const [label, pnl, pct] of rows) {
+      const cell = (t: string) => `<td class="px-4 py-2">${t}</td>`
+      expect(html).toContain(
+        `${cell(label)}<td class="px-4 py-2" data-source="hypothetical">Hypothetical</td>${cell(pnl)}${cell(pct)}`,
+      )
+    }
+  })
+  it('pins the total-vega line and states the cross-underlying vol assumption', () => {
+    expect(html).toContain('total vega +$60 per vol point')
+    expect(html).toMatch(/implied vols? (of every underlying )?move(s)? by the same number of points/)
+  })
+  it('shows one explicit option line; share lines carry no vega', () => {
+    expect(html).toMatch(/1 long SPY put/)
+    expect(html).toMatch(/shares carry no vega/i)
   })
   it('formats money with currency and thousands separators', () => {
     expect(html).toMatch(/[+\-−]\$\d{1,3},\d{3}/)
