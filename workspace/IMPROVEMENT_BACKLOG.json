@@ -3215,7 +3215,7 @@
     "title": "Backtest Sharpe/Sortino are artefacts of idle cash earning 0% against a 4.5% risk-free rate",
     "domain": "Quant/Backtest",
     "priority": "P2",
-    "status": "pending",
+    "status": "partial",
     "files": [
       "lib/backtest/core.ts",
       "lib/backtest/engine.ts",
@@ -3229,7 +3229,8 @@
       "npm run test",
       "npm run benchmark"
     ],
-    "notes_2026_10_17": "Found in Q-133/Q-136 (PR #233). The portfolio Sharpe reads -7.44: the strategy is flat most of the time, cash earns nothing in the simulation, and the daily risk-free rate is subtracted every bar, so the ratio says little about the trades. The period panel now says so in copy; the number itself is unchanged."
+    "notes_2026_10_17": "Found in Q-133/Q-136 (PR #233). The portfolio Sharpe reads -7.44: the strategy is flat most of the time, cash earns nothing in the simulation, and the daily risk-free rate is subtracted every bar, so the ratio says little about the trades. The period panel now says so in copy; the number itself is unchanged.",
+    "notes_2026_12_05": "Draft PR #269 (Q-167 stage 2), stacked on #266. Portfolio excess Sharpe 0.944 vs basket 0.857, diff +0.087 +/- 0.321 (z 0.27): indistinguishable; sign flips one month later. H-decision re-run: no flip. Red-team cleared for publication; R1 (rf not rendered/not pinned) plus R2/R4/R5/R6 being fixed on the branch before merge. Open: Q143-R1, R3, R7."
   },
   {
     "id": "Q-144",
