@@ -79,9 +79,12 @@ export function shouldStartCollapsed(win: Pick<Window, 'matchMedia'> | undefined
 
 export function DashboardGuide({ pageKey, title, summary, sections, legend }: Props) {
   const storageKey = `quantan-guide-${pageKey}`
-  // Default OPEN on first ever visit so users see the explanations
-  const [open, setOpen] = useState(true)
-  const [hydrated, setHydrated] = useState(false)
+  // Q-171: the SERVER render is COLLAPSED. It used to render open and then
+  // collapse on a phone after hydration, shifting the whole page. Collapsed is
+  // the cheap wrong answer: a wide first-time visitor gets the Phase 12 open
+  // default from the effect below, but the guide now sits BELOW the data, so
+  // opening it moves nothing the reader was looking at.
+  const [open, setOpen] = useState(false)
 
   useEffect(() => {
     const seen = typeof window !== 'undefined' ? window.localStorage.getItem(storageKey) : null
@@ -92,8 +95,9 @@ export function DashboardGuide({ pageKey, title, summary, sections, legend }: Pr
       // default, not a choice the user made, so rotating to landscape or opening
       // the same page on a desktop still gets the first-visit explanation.
       setOpen(false)
+    } else {
+      setOpen(true)
     }
-    setHydrated(true)
   }, [storageKey])
 
   const toggle = () => {
@@ -104,33 +108,37 @@ export function DashboardGuide({ pageKey, title, summary, sections, legend }: Pr
     }
   }
 
-  // Until hydration, render the SSR default (open) to avoid mismatch.
-  const isOpen = hydrated ? open : true
+  const isOpen = open
 
   return (
     <section
       className="rounded-2xl border border-cyan-500/20 bg-gradient-to-br from-slate-900/80 to-slate-900/40 backdrop-blur-sm shadow-lg overflow-hidden"
       aria-labelledby={`guide-${pageKey}-title`}
     >
-      <button
-        type="button"
-        onClick={toggle}
-        className="w-full flex items-center gap-3 px-5 py-3 hover:bg-slate-800/30 transition-colors text-left"
-        aria-expanded={isOpen}
-        aria-controls={`guide-${pageKey}-content`}
-      >
-        <BookOpen className="w-4 h-4 text-cyan-400 shrink-0" aria-hidden="true" />
-        <div className="flex-1 min-w-0">
-          <h2 id={`guide-${pageKey}-title`} className="text-sm font-semibold text-cyan-200 leading-tight">
-            How to read this dashboard — <span className="text-slate-100">{title}</span>
-          </h2>
-          <p className="text-[11px] text-slate-400 leading-snug mt-0.5 truncate">{summary}</p>
-        </div>
-        <ChevronDown
-          className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${isOpen ? '' : '-rotate-90'}`}
-          aria-hidden="true"
-        />
-      </button>
+      {/* Q-171: the heading CONTAINS the button. A heading inside a button is
+          invalid (a button's content model is phrasing only) and flattens the
+          heading for assistive tech. */}
+      <h2 id={`guide-${pageKey}-title`} className="m-0">
+        <button
+          type="button"
+          onClick={toggle}
+          className="w-full flex items-center gap-3 px-5 py-3 hover:bg-slate-800/30 transition-colors text-left"
+          aria-expanded={isOpen}
+          aria-controls={`guide-${pageKey}-content`}
+        >
+          <BookOpen className="w-4 h-4 text-cyan-400 shrink-0" aria-hidden="true" />
+          <span className="flex-1 min-w-0 block">
+            <span className="block text-sm font-semibold text-cyan-200 leading-tight">
+              How to read this dashboard — <span className="text-slate-100">{title}</span>
+            </span>
+            <span className="block text-[11px] font-normal text-slate-400 leading-snug mt-0.5 truncate">{summary}</span>
+          </span>
+          <ChevronDown
+            className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${isOpen ? '' : '-rotate-90'}`}
+            aria-hidden="true"
+          />
+        </button>
+      </h2>
 
       {isOpen && (
         <div
