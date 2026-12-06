@@ -84,3 +84,15 @@ describe('internal jargon in rendered copy (Q-170)', () => {
     expect(container.textContent ?? '').not.toMatch(JARGON)
   })
 })
+
+// Q-170 red-team R2: the stock-page render above never mounts the dynamic
+// QuantLabPanel, so its tab labels were invisible to that check. Assert the
+// labels themselves — the source of what the tab bar renders.
+import { QUANT_LAB_TABS } from '@/components/stock/quantlab/constants'
+describe('Q-170: Quant Lab tab labels carry no internal jargon', () => {
+  it('no tab label says Codex or SSOT, and the frameworks tab has a plain name', () => {
+    const labels = QUANT_LAB_TABS.map((t) => t.label)
+    for (const l of labels) expect(l).not.toMatch(/Codex|SSOT/)
+    expect(QUANT_LAB_TABS.find((t) => t.key === 'frameworks')?.label).toBe('Investing frameworks')
+  })
+})

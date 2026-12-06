@@ -101,7 +101,7 @@ exports[`QuantLabPanel (Q-058-NEW snapshot precondition) > renders error state w
       class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
       type="button"
     >
-      Codex frameworks
+      Investing frameworks
     </button>
   </div>
   <div
@@ -223,7 +223,7 @@ exports[`QuantLabPanel (Q-058-NEW snapshot precondition) > renders loading skele
       class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
       type="button"
     >
-      Codex frameworks
+      Investing frameworks
     </button>
   </div>
   <div
