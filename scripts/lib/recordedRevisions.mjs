@@ -21,6 +21,9 @@
  *     row also carries `expires`, at most MAX_ROW_LIFETIME_DAYS after it was
  *     decided, after which it is ignored.
  *
+ * A row is honoured from its `decidedAt` until its `expires`. An expired row is
+ * inert; delete it in the pull request that adds the next one.
+ *
  * Plain .mjs: read by scripts/fetchBacktestData.mjs without a build step.
  */
 import { readFileSync } from 'node:fs'
@@ -44,6 +47,8 @@ export const MAX_ROW_LIFETIME_DAYS = 31
 
 const ROW_KEYS = ['ticker', 'date', 'fixtureFetchedAt', 'changes', 'decision', 'reason', 'evidence', 'decidedAt', 'decidedBy', 'expires']
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+/** A real calendar date: V8 parses '2026-02-31' as 3 March, so the date must round-trip (review R2-2). */
+const isCalendarDate = (v) => typeof v === 'string' && ISO_DATE.test(v) && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/
 const DAY_MS = 86_400_000
 
@@ -66,7 +71,7 @@ export function recordedRevisionProblem(row) {
   if (typeof row.fixtureFetchedAt !== 'string' || !ISO_UTC.test(row.fixtureFetchedAt)) return "fixtureFetchedAt must be the fixture's ISO fetchedAt"
   if (row.decision !== 'adopt') return "decision must be 'adopt'"
   for (const k of ['reason', 'evidence', 'decidedBy']) if (typeof row[k] !== 'string' || row[k].trim().length < 10) return `${k} must say something`
-  for (const k of ['decidedAt', 'expires']) if (typeof row[k] !== 'string' || !ISO_DATE.test(row[k]) || !Number.isFinite(Date.parse(row[k]))) return `${k} must be YYYY-MM-DD`
+  for (const k of ['decidedAt', 'expires']) if (!isCalendarDate(row[k])) return `${k} must be a calendar date, YYYY-MM-DD`
   const lifetimeDays = (Date.parse(row.expires) - Date.parse(row.decidedAt)) / DAY_MS
   if (!(lifetimeDays > 0 && lifetimeDays <= MAX_ROW_LIFETIME_DAYS)) return `expires must be after decidedAt and at most ${MAX_ROW_LIFETIME_DAYS} days later`
   const changes = row.changes
@@ -79,7 +84,8 @@ export function recordedRevisionProblem(row) {
     if (lo <= 0 && hi >= 0) return `changes.${f}: the interval must exclude 0 (a direction is part of what was reviewed)`
     // 1e-12: [0.5, 0.55] is 0.05 wide on paper and 0.050000000000000044 in floating point.
     if (hi - lo > MAX_BAND_WIDTH + 1e-12) return `changes.${f}: a band wider than ${MAX_BAND_WIDTH} is not one reviewed revision`
-    if (lo < -1) return `changes.${f}: a relative change below -1 is not a revision`
+    // Review R2-4: -100% is a volume of 0, and more than double is not a revision of the same figure.
+    if (lo <= -1 || hi > 1) return `changes.${f}: a band must lie inside (-1, 1]`
   }
   return null
 }
@@ -99,7 +105,8 @@ export function recordedRevisionProblem(row) {
 export function matchRecordedRevisions({ ticker, prevFetchedAt, nowMs, verdict, acceptances }) {
   if (verdict.missing !== 0 || verdict.restatedBars.length === 0) return null
   const rows = (Array.isArray(acceptances) ? acceptances : []).filter(
-    (r) => recordedRevisionProblem(r) === null && r.ticker === ticker && nowMs < Date.parse(r.expires),
+    // Review R2-1: a row dated in the future is not yet in force, so its lifetime cap cannot be stretched by forward-dating it.
+    (r) => recordedRevisionProblem(r) === null && r.ticker === ticker && Date.parse(r.decidedAt) <= nowMs && nowMs < Date.parse(r.expires),
   )
   const matched = []
   for (const bar of verdict.restatedBars) {
@@ -131,6 +138,19 @@ export function unmatchedRowNote({ ticker, nowMs, acceptances }) {
   if (problems.length > 0) return `A recorded row for ${ticker} is malformed and was ignored (${problems[0]}).`
   if (forTicker.every((r) => !(nowMs < Date.parse(r.expires)))) return `A recorded row for ${ticker} has expired and was ignored.`
   return `A recorded row for ${ticker} exists but does not match this fixture version and revision, so it is not applied.`
+}
+
+/** An `adoptedRevisions` entry of the shape planSave writes; anything else is not carried (review R2-3). */
+export function isAdoptedRevisionRecord(e) {
+  if (!e || typeof e !== 'object' || Array.isArray(e)) return false
+  const keys = Object.keys(e).sort().join()
+  if (keys !== 'adoptedAt,date,decidedAt,fields,relativeChange') return false
+  if (!isCalendarDate(e.date) || !isCalendarDate(e.decidedAt) || typeof e.adoptedAt !== 'string' || !ISO_UTC.test(e.adoptedAt)) return false
+  if (!Array.isArray(e.fields) || e.fields.length === 0 || !e.fields.every((f) => ADOPTABLE_FIELDS.has(f))) return false
+  const rc = e.relativeChange
+  if (!rc || typeof rc !== 'object' || Array.isArray(rc)) return false
+  const rcKeys = Object.keys(rc)
+  return rcKeys.length === e.fields.length && rcKeys.every((f) => e.fields.includes(f) && typeof rc[f] === 'number' && rc[f] > -1 && rc[f] <= 1)
 }
 
 /**

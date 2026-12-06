@@ -22,6 +22,7 @@ import { planSave } from '../../scripts/lib/planSave.mjs'
 import {
   MAX_BAND_WIDTH,
   MAX_ROW_LIFETIME_DAYS,
+  isAdoptedRevisionRecord,
   loadRecordedRevisions,
   recordedRevisionProblem,
 } from '../../scripts/lib/recordedRevisions.mjs'
@@ -34,7 +35,7 @@ describe('the committed acceptances file', () => {
     expect(Array.isArray(committed.rows)).toBe(true)
     for (const row of committed.rows) expect(recordedRevisionProblem(row), JSON.stringify(row)).toBeNull()
     const cat = committed.rows.find((r) => r.ticker === 'CAT' && r.date === '2026-10-09')
-    expect(cat).toMatchObject({ fixtureFetchedAt: '2026-10-12T00:57:59.894Z', changes: { volume: [0.2, 0.24] }, decision: 'adopt', expires: '2026-11-08' })
+    expect(cat).toMatchObject({ fixtureFetchedAt: '2026-10-12T00:57:59.894Z', changes: { volume: [0.2, 0.24] }, decision: 'adopt', decidedAt: '2026-12-06', expires: '2027-01-05' })
     expect(String(cat?.decidedBy)).toMatch(/^Owner/)
   })
 
@@ -62,6 +63,11 @@ describe('recordedRevisionProblem refuses every malformed or over-broad row', ()
     decision: 'adopt', reason: 'a reason long enough', evidence: 'evidence long enough', decidedAt: '2026-10-24', decidedBy: 'someone accountable',
     expires: '2026-11-08',
   }
+  it('accepts a lifetime of exactly MAX_ROW_LIFETIME_DAYS, and a band ending at +100%', () => {
+    expect(recordedRevisionProblem({ ...good, expires: '2026-11-24' })).toBeNull() // 31 days after 2026-10-24
+    expect(recordedRevisionProblem({ ...good, changes: { volume: [0.96, 1] } })).toBeNull()
+  })
+
   it('accepts the well-formed row, and a band exactly MAX_BAND_WIDTH wide', () => {
     expect(recordedRevisionProblem(good)).toBeNull()
     expect(MAX_BAND_WIDTH).toBe(0.05)
@@ -81,6 +87,10 @@ describe('recordedRevisionProblem refuses every malformed or over-broad row', ()
     ['no fields', { changes: {} }],
     ['a bound that is not a number', { changes: { volume: [0.2, '0.24'] } }],
     ['a change below -100%', { changes: { volume: [-1.02, -1.0] } }],
+    ['a band reaching -100% (a volume of 0; review R2-4)', { changes: { volume: [-1, -0.96] } }],
+    ['a band past +100% (review R2-4)', { changes: { volume: [0.98, 1.02] } }],
+    ['an impossible calendar date (V8 reads it as 3 March; review R2-2)', { decidedAt: '2026-02-31', expires: '2026-03-15' }],
+    ['a date in another format', { expires: '11/08/2026' }],
     ['a date that is not YYYY-MM-DD', { date: '2026-10-9' }],
     ['a fetchedAt that is not an ISO timestamp', { fixtureFetchedAt: '2026-10-12' }],
     ['a decision other than adopt', { decision: 'keep' }],
@@ -184,6 +194,34 @@ describe('planSave adopts a revision only when it is exactly the one recorded', 
     expect(expired.ok).toBe(false)
     if (!expired.ok) expect(expired.reason).toContain('A recorded row for CAT has expired and was ignored.')
     expect(run(vendor(0.2184), [], { candles: series(), fetchedAt: FETCHED }, 'CAT', NOW + 7 * DAY * 1000).ok).toBe(false)
+  })
+
+  it('a row dated in the future is not yet in force (review R2-1: forward-dating stretched the lifetime cap)', () => {
+    const r = run(vendor(0.2184), [{ ...row, decidedAt: '2026-11-01', expires: '2026-11-20' }])
+    expect(r.ok).toBe(false)
+    expect(run(vendor(0.2184), [{ ...row, decidedAt: '2026-10-25', expires: '2026-11-20' }]).ok).toBe(true) // decided on the day it runs
+  })
+
+  it('with no row for the ticker the refusal names no row at all', () => {
+    const r = run(vendor(0.2184), [{ ...row, ticker: 'HON' }])
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.reason).not.toContain('recorded row')
+  })
+
+  it('the recorded relative change is rounded to four decimals', () => {
+    const r = run(vendor(0.218449))
+    expect(r.ok && r.doc.adoptedRevisions?.[0].relativeChange).toEqual({ volume: 0.2184 })
+  })
+
+  it('only well-formed adoption records are carried forward (review R2-3)', () => {
+    const good = { date: '2026-10-09', fields: ['volume'], relativeChange: { volume: 0.2184 }, decidedAt: '2026-10-24', adoptedAt: '2026-10-25T23:30:00.000Z' }
+    expect(isAdoptedRevisionRecord(good)).toBe(true)
+    for (const bad of [{ vendorValue: 123456 }, { ...good, extra: 1 }, { ...good, fields: ['close'] }, { ...good, relativeChange: { volume: 5 } }, { ...good, date: '2026-02-31' }, 'x', null]) {
+      expect(isAdoptedRevisionRecord(bad), JSON.stringify(bad)).toBe(false)
+    }
+    const prev = { candles: series(), fetchedAt: '2026-10-19T00:00:00.000Z', adoptedRevisions: [good, { vendorValue: 123456 }] }
+    const r = planSave({ ticker: 'CAT', sector: 'Industrials', prev, candles: series(), nowMs: NOW, acceptances: [] })
+    expect(r.ok && r.doc.adoptedRevisions).toEqual([good])
   })
 
   it('a malformed row is named as malformed, not as a mismatch', () => {

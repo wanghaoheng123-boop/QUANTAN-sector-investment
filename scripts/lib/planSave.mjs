@@ -13,7 +13,7 @@
  * clock value, so they cannot disagree.
  */
 import { WINDOW_START, assessRefresh, dropUnfinishedBars, keyDate, seriesFingerprint } from './dataVintage.mjs'
-import { matchRecordedRevisions, unmatchedRowNote } from './recordedRevisions.mjs'
+import { isAdoptedRevisionRecord, matchRecordedRevisions, unmatchedRowNote } from './recordedRevisions.mjs'
 
 /**
  * Fixture integrity floors (R2 mitigation). The benchmark needs >= 252 rows per
@@ -111,7 +111,7 @@ export function planSave({ ticker, sector, prev, candles, nowMs, acceptances = [
     }
     // Q-144 exit-path review E-7: the adoption is carried forward in the
     // fixture, so it survives the next write (the vintage counts do not).
-    const carried = Array.isArray(prev.adoptedRevisions) ? prev.adoptedRevisions : []
+    const carried = Array.isArray(prev.adoptedRevisions) ? prev.adoptedRevisions.filter(isAdoptedRevisionRecord) : []
     const restatedByDate = new Map(verdict.restatedBars.map((b) => [keyDate(b.key), b]))
     const fresh = accepted.map((row) => {
       const bar = restatedByDate.get(row.date)
