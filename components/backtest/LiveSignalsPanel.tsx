@@ -459,7 +459,7 @@ export function LiveSignalsPanel() {
                   </td>
                   <td className="px-3 py-2 font-mono text-slate-300">
                     {rsi14 != null
-                      ? <span className={rsi14 > 70 ? 'text-red-400' : rsi14 < 30 ? 'text-emerald-400' : 'text-slate-300'}>
+                      ? <span className="text-slate-300" data-testid="rsi-value">
                           {rsi14.toFixed(1)}
                         </span>
                       : '—'}

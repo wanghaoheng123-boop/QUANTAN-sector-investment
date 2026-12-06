@@ -10,6 +10,8 @@
 
 import { BacktestMetricCard } from './BacktestMetricCard'
 import { formatPercent } from '@/lib/format'
+import { wilsonInterval } from '@/lib/quant/winRateInterval'
+import { CLAIM_Z } from '@/lib/quant/excessSharpe'
 import type {
   PortfolioExposure,
   PortfolioWindow,
@@ -46,6 +48,13 @@ interface PortfolioSummary {
 interface KeyMetricsStripProps {
   portfolio: PortfolioSummary
   instrumentCount: number
+  /**
+   * Q-168 red-team R8 (I2): true only when a ticker filter was given and NONE of
+   * its tokens is in the universe. Zero instruments can also mean no filter and
+   * no loadable data, or universe members with too little history; those must
+   * not be blamed on a selection.
+   */
+  selectionMatchedNothing?: boolean
 }
 
 function fmtPct(v: number, sign = true): string {
@@ -64,27 +73,39 @@ const pct1 = (v: number) => (v * 100).toFixed(1)
  * on these names — an always-long entry on every bar, held the same number of
  * bars, net of the same costs (lib/backtest/engineBaseRate.ts) — measured
  * ~58.5%, so a no-selection number rendered green. The value is now one
- * neutral colour whatever it is; the tile states the base rate and the
- * interval on the EFFECTIVE sample (`lo`/`hi` — Wilson on n_eff, discounting
- * trades whose holds overlap; never `iidLo`/`iidHi`, the too-narrow iid
- * figure), and only a neutral marker says when the interval excludes the
- * base rate. `baseRateSample.n` is deliberately not shown: it counts
- * overlapping holds, not independent observations.
+ * neutral colour whatever it is; the tile states the base rate and an
+ * interval on the EFFECTIVE sample (Wilson on n_eff, discounting trades whose
+ * holds overlap; never the too-narrow iid figure), at z = CLAIM_Z (3), and
+ * only a neutral marker says when that interval excludes the base rate.
+ * `baseRateSample.n` is deliberately not shown: it counts overlapping holds,
+ * not independent observations.
  */
 function WinRateDetail({ portfolio }: { portfolio: PortfolioSummary }) {
   const iv = portfolio.winRateInterval
   const base = portfolio.baseRateWinRate
   const n = iv?.n ?? portfolio.totalTrades
-  const haveInterval = iv != null && iv.lo != null && iv.hi != null
-  const excludes = haveInterval && base != null && (base < (iv.lo as number) || base > (iv.hi as number))
+  // Q-168 red-team R4: one interval and one bar. The payload's lo/hi are the
+  // 95% Wilson bounds; a "differs" marker at 95% is a weaker bar than the
+  // CLAIM_Z = 3 this page applies to Sharpe differences (AnalysisTab) and that
+  // design invariant I5 applies to any claim of skill (|t| > 3, Harvey, Liu &
+  // Zhu 2016). So the tile recomputes the Wilson interval on the same n_eff at
+  // z = CLAIM_Z, shows that interval, and marks only when IT excludes the base
+  // rate. Computed here rather than in the engine, so the payload calculation
+  // (and cached responses) are unchanged. The payload's lo/hi still gate it: a
+  // null there means the correlation was unknown and n_eff is not trusted.
+  const claim =
+    iv != null && iv.lo != null && iv.hi != null && iv.nEff != null && iv.nEff > 0 && iv.n > 0 && iv.wins >= 0 && iv.wins <= iv.n
+      ? wilsonInterval(iv.wins, iv.n, iv.nEff, CLAIM_Z)
+      : null
+  const excludes = claim != null && base != null && (base < claim.lo || base > claim.hi)
   return (
     <span className="block space-y-0.5">
       <span className="block">n = {n} trades · n_eff {iv?.nEff != null ? iv.nEff.toFixed(0) : '—'}</span>
       <span className="block">
         {iv === undefined
           ? 'interval not in this response'
-          : haveInterval
-            ? `95% interval ${pct1(iv.lo as number)}–${pct1(iv.hi as number)}% (on n_eff)`
+          : claim != null
+            ? `${CLAIM_Z}-SE interval ${pct1(claim.lo)}–${pct1(claim.hi)}% (Wilson, on n_eff)`
             : 'interval not computed: the correlation between overlapping trades is unknown'}
       </span>
       <span className="block">
@@ -96,14 +117,14 @@ function WinRateDetail({ portfolio }: { portfolio: PortfolioSummary }) {
       </span>
       {excludes && (
         <span data-testid="win-rate-differs" className="inline-block rounded border border-slate-500 px-1 text-slate-200">
-          differs from base rate
+          differs from base rate at {CLAIM_Z} SE
         </span>
       )}
     </span>
   )
 }
 
-export function KeyMetricsStrip({ portfolio, instrumentCount }: KeyMetricsStripProps) {
+export function KeyMetricsStrip({ portfolio, instrumentCount, selectionMatchedNothing = false }: KeyMetricsStripProps) {
   // Q-136 red-team F4 (I2): with every selected instrument excluded, the
   // aggregator's zeros rendered as "Portfolio Return 0.00% · Excess 0.00%" —
   // a measurement nobody made (BTC's own buy-and-hold was +59.5%).
@@ -113,7 +134,9 @@ export function KeyMetricsStrip({ portfolio, instrumentCount }: KeyMetricsStripP
     // failed to trade, which is not what happened.
     return (
       <div role="status" data-testid="no-portfolio" className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-        No portfolio figures: the selection matched no backtested instrument.
+        {selectionMatchedNothing
+          ? 'No portfolio figures: the selection matched no backtested instrument.'
+          : 'No portfolio figures: no instrument had enough price history to backtest.'}
       </div>
     )
   }
@@ -202,7 +225,9 @@ export function KeyMetricsStrip({ portfolio, instrumentCount }: KeyMetricsStripP
         metricKey="returnOnCapital"
         value={fmtPct(avgReturn)}
         sub={`Ann: ${fmtPct(avgAnnReturn)}`}
-        color={avgReturn >= 0 ? 'text-emerald-400' : 'text-red-400'}
+        // Q-168 red-team R3: neutral. A return on capital is not good or bad
+        // on its own sign; the buy-and-hold figure it trails sits on this strip.
+        color="text-white"
       />
       <BacktestMetricCard
         label="Return / Max DD"

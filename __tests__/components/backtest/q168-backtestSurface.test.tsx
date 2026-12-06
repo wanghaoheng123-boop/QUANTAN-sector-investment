@@ -16,6 +16,8 @@ import SectorHeatmap from '@/components/backtest/SectorHeatmap'
 import { KeyMetricsStrip } from '@/components/backtest/KeyMetricsStrip'
 import { LiveSignalsPanel } from '@/components/backtest/LiveSignalsPanel'
 import { getMetric } from '@/lib/metricGlossary'
+import { wilsonInterval } from '@/lib/quant/winRateInterval'
+import { CLAIM_Z } from '@/lib/quant/excessSharpe'
 
 const MINUS = /[-−]/g
 /**
@@ -262,12 +264,22 @@ describe('the LiveSignalsPanel badge is an artifact badge with the 60 s TTL', ()
 
 // ─── 4. KPI strip (UX-7, QV-2, EX-1, EX-2) ─────────────────────────────────
 
-const interval = (lo: number | null, hi: number | null, nEff: number | null = 91.7) => ({
-  n: 232, wins: 128, meanClusterSize: 6.1, clusters: 38, rho: 0.3, designEffect: 2.53, nEff,
-  iidLo: 0.49, iidHi: 0.61, lo, hi,
-  clusterUnit: 'holding-period-block-61',
-  rhoEstimator: 'mean pairwise correlation of daily buy-and-hold returns',
-})
+// Q-168 red-team R4: CONSISTENT fixtures. lo/hi are the 95% Wilson bounds the
+// engine would emit for these wins, n and n_eff, so a test can tell the 95%
+// bar from the CLAIM_Z bar. (The earlier fixture paired lo/hi 0.60–0.79 with
+// 128/232 = 0.55, which no engine output could produce.)
+const interval = (wins = 128, nEff: number | null = 91.7, n = 232) => {
+  const w95 = nEff == null ? null : wilsonInterval(wins, n, nEff)
+  const iid = wilsonInterval(wins, n, n)
+  return {
+    n, wins, meanClusterSize: 6.1, clusters: 38, rho: nEff == null ? null : 0.3,
+    designEffect: nEff == null ? null : n / nEff, nEff,
+    iidLo: iid.lo, iidHi: iid.hi, lo: w95?.lo ?? null, hi: w95?.hi ?? null,
+    clusterUnit: 'holding-period-block-61',
+    rhoEstimator: 'mean pairwise correlation of daily buy-and-hold returns',
+  }
+}
+const pct1 = (v: number) => (v * 100).toFixed(1)
 
 const exposure = {
   avgGross: 0.0344, maxGross: 0.081, anyPositionShare: 0.985, timeInMarket: 0.224,
@@ -277,7 +289,7 @@ const exposure = {
 const strip = {
   totalInstruments: 55, avgReturn: 0.0371, avgAnnReturn: 0.008, bnhAvg: 1.08, alpha: -1.04,
   maxPortfolioDd: 0.0076, winRate: 0.55, totalTrades: 232, portfolioUnavailableReason: null,
-  baseRateWinRate: 0.585, winRateInterval: interval(0.45, 0.65), exposure,
+  baseRateWinRate: 0.585, winRateInterval: interval(), exposure,
 }
 
 describe('KeyMetricsStrip: the win rate is read against its base rate, not 50%', () => {
@@ -287,15 +299,15 @@ describe('KeyMetricsStrip: the win rate is read against its base rate, not 50%',
   })
 
   it('the value is coloured identically inside the interval, above it and below it', () => {
-    const cls = (winRate: number, lo: number, hi: number) => {
-      const { unmount } = render(<KeyMetricsStrip instrumentCount={55} portfolio={{ ...strip, winRate, winRateInterval: interval(lo, hi) }} />)
+    const cls = (winRate: number, wins: number) => {
+      const { unmount } = render(<KeyMetricsStrip instrumentCount={55} portfolio={{ ...strip, winRate, winRateInterval: interval(wins) }} />)
       const c = screen.getByText(`${(winRate * 100).toFixed(1)}%`).className
       unmount()
       return c
     }
-    const inside = cls(0.55, 0.45, 0.65)
-    const above = cls(0.70, 0.60, 0.79)
-    const below = cls(0.45, 0.40, 0.50)
+    const inside = cls(0.55, 128)
+    const above = cls(0.86, 200)
+    const below = cls(0.30, 70)
     expect(above).toBe(inside)
     expect(below).toBe(inside)
     expect(inside).not.toMatch(/emerald|green|cyan|red|orange|amber/)
@@ -305,22 +317,40 @@ describe('KeyMetricsStrip: the win rate is read against its base rate, not 50%',
     const { container } = render(<KeyMetricsStrip instrumentCount={55} portfolio={strip} />)
     const text = container.textContent ?? ''
     expect(text).toMatch(/base rate 58\.5%/)
-    expect(text).toMatch(/45\.0–65\.0%/)
+    const claim = wilsonInterval(128, 232, 91.7, CLAIM_Z)
+    const w95 = wilsonInterval(128, 232, 91.7)
+    expect(text).toContain(`${CLAIM_Z}-SE interval ${pct1(claim.lo)}–${pct1(claim.hi)}% (Wilson, on n_eff)`)
+    // One interval on the tile: the 95% bounds are not shown beside it.
+    expect(text).not.toContain(`${pct1(w95.lo)}–${pct1(w95.hi)}%`)
     expect(text).toMatch(/n = 232/)
     expect(text).toMatch(/n_eff 92/)
   })
 
-  it('an interval that excludes the base rate carries a neutral marker; one that contains it does not', () => {
-    const { container, unmount } = render(<KeyMetricsStrip instrumentCount={55} portfolio={{ ...strip, winRate: 0.7, winRateInterval: interval(0.6, 0.79) }} />)
-    const marker = within(container).getByText(/differs from base rate/)
-    expect(marker.className).not.toMatch(/emerald|green|cyan/)
+  it('the marker fires only when the CLAIM_Z (3-SE) interval excludes the base rate, and is neutral', () => {
+    const base = strip.baseRateWinRate
+    // 200/232 = 86%: even the 3-SE interval excludes 58.5%.
+    expect(wilsonInterval(200, 232, 91.7, CLAIM_Z).lo).toBeGreaterThan(base)
+    const { container, unmount } = render(<KeyMetricsStrip instrumentCount={55} portfolio={{ ...strip, winRate: 200 / 232, winRateInterval: interval(200) }} />)
+    const marker = within(container).getByText(/differs from base rate at 3 SE/)
+    expect(marker.className).not.toMatch(/emerald|green|cyan|red|orange|amber/)
     unmount()
+    // The default 128/232 = 55%: both intervals contain 58.5%.
     const again = render(<KeyMetricsStrip instrumentCount={55} portfolio={strip} />)
     expect(again.container.textContent).not.toMatch(/differs from base rate/)
   })
 
+  it('a difference that clears 95% but not 3 SE carries NO marker (the bar is CLAIM_Z, as for Sharpe and I5)', () => {
+    const base = strip.baseRateWinRate
+    // 162/232 = 69.8%: the 95% interval excludes 58.5%, the 3-SE one does not.
+    // Asserted here so the fixture cannot silently stop exercising the gap.
+    expect(wilsonInterval(162, 232, 91.7).lo).toBeGreaterThan(base)
+    expect(wilsonInterval(162, 232, 91.7, CLAIM_Z).lo).toBeLessThan(base)
+    const { container } = render(<KeyMetricsStrip instrumentCount={55} portfolio={{ ...strip, winRate: 162 / 232, winRateInterval: interval(162) }} />)
+    expect(container.textContent).not.toMatch(/differs from base rate/)
+  })
+
   it('a missing base rate or interval renders a dash with a reason, never a number', () => {
-    const { container } = render(<KeyMetricsStrip instrumentCount={55} portfolio={{ ...strip, baseRateWinRate: null, winRateInterval: interval(null, null, null) }} />)
+    const { container } = render(<KeyMetricsStrip instrumentCount={55} portfolio={{ ...strip, baseRateWinRate: null, winRateInterval: interval(128, null) }} />)
     const text = container.textContent ?? ''
     expect(text).toMatch(/base rate —/)
     expect(text).toMatch(/interval not computed/)
@@ -353,6 +383,19 @@ describe('KeyMetricsStrip: exposure, labels, definitions and the MAR colour (EX-
     // 0.008 / 0.0076 = 1.05
     expect(screen.getByText('1.05').className).not.toMatch(/emerald|green|cyan/)
   })
+
+  it('Return on capital is one neutral colour whatever its sign (red-team R3: it sat green beside a +108% buy-and-hold)', () => {
+    const valueClass = (avgReturn: number) => {
+      const { container, unmount } = render(<KeyMetricsStrip instrumentCount={55} portfolio={{ ...strip, avgReturn }} />)
+      const tile = container.querySelector('[data-metric-key="returnOnCapital"]')
+      const cls = tile?.querySelector('.font-mono')?.className ?? 'MISSING'
+      unmount()
+      return cls
+    }
+    const up = valueClass(0.0371)
+    expect(up).not.toMatch(/emerald|green|cyan|red|orange|amber|MISSING/)
+    expect(valueClass(-0.02)).toBe(up)
+  })
 })
 
 // ─── 5/6. LiveSignalsPanel: sort headers, confidence, copy (UX-9, QV-4, UX-10) ─
@@ -378,6 +421,21 @@ describe('LiveSignalsPanel sort headers, confidence encoding and copy', () => {
     await screen.findByText('ZZZ')
     const conf = screen.getAllByRole('columnheader').find((h) => /Conf%/.test(h.textContent ?? ''))!
     expect(conf.getAttribute('aria-sort')).toBe('none')
+  })
+
+  it('RSI is one neutral colour at 22, 50 and 78 (red-team R5: oversold was green, i.e. "act")', async () => {
+    stubFetch({
+      backtest: never,
+      live: () => Promise.resolve(json(livePayload({ instruments: [
+        liveInstrument({ ticker: 'RLO', rsi14: 22 }), liveInstrument({ ticker: 'RMID', rsi14: 50 }), liveInstrument({ ticker: 'RHI', rsi14: 78 }),
+      ] }))),
+    })
+    render(<LiveSignalsPanel />)
+    await screen.findByText('RLO')
+    const mid = screen.getByText('50.0').className
+    expect(screen.getByText('22.0').className).toBe(mid)
+    expect(screen.getByText('78.0').className).toBe(mid)
+    expect(mid).not.toMatch(/emerald|green|red|orange|amber|cyan/)
   })
 
   it('the confidence badge has the same class at 75 and at 95', async () => {
@@ -426,11 +484,30 @@ describe('InstrumentTable sort headers use SortableTh and the string columns sor
 
 describe('a selection that matched no instrument is not described as instruments that failed', () => {
   it('with zero instruments backtested, the strip does not say "none of the 0 … never opened a position"', () => {
-    const { container } = render(<KeyMetricsStrip instrumentCount={0} portfolio={{ ...strip, totalInstruments: 0 }} />)
+    const { container } = render(<KeyMetricsStrip instrumentCount={0} selectionMatchedNothing portfolio={{ ...strip, totalInstruments: 0 }} />)
     const text = container.textContent ?? ''
     expect(text).toMatch(/No portfolio figures/)
     expect(text).not.toMatch(/none of the 0/)
     expect(text).toMatch(/matched no backtested instrument/)
+  })
+})
+
+describe('zero instruments is blamed on the selection only when the selection matched nothing (red-team R8, I2)', () => {
+  it('without it (no filter, or members with too little history) the strip does not blame a selection', () => {
+    const { container } = render(<KeyMetricsStrip instrumentCount={0} portfolio={{ ...strip, totalInstruments: 0 }} />)
+    const text = container.textContent ?? ''
+    expect(text).toMatch(/no instrument had enough price history to backtest/)
+    expect(text).not.toMatch(/selection/)
+  })
+
+  it('the page passes it only when every filter token is unmatched', async () => {
+    stubFetch({ backtest: () => Promise.resolve(json(backtestPayload())) })
+    render(<BacktestPage />)
+    await waitFor(() => expect(screen.getByTestId('no-portfolio').textContent).toMatch(/no instrument had enough price history/))
+    const input = screen.getByPlaceholderText('Search ticker (e.g. AAPL, NVDA)')
+    fireEvent.change(input, { target: { value: 'ZZZZ' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(screen.getByTestId('no-portfolio').textContent).toMatch(/the selection matched no backtested instrument/))
   })
 })
 
@@ -450,6 +527,15 @@ describe('a comma-separated entry becomes one pill per ticker (the route splits 
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining('tickers=AAPL,MSFT'), expect.anything()))
     await waitFor(() => expect(screen.queryByText('Loading backtest data…')).not.toBeInTheDocument())
     expect(container.textContent).not.toMatch(/Not in the backtest universe/)
+  })
+
+  it('each token is URL-encoded, so "&" or "#" in one cannot swallow the next (red-team R9)', async () => {
+    stubFetch({ backtest: () => Promise.resolve(json(backtestPayload())) })
+    render(<BacktestPage />)
+    const input = screen.getByPlaceholderText('Search ticker (e.g. AAPL, NVDA)')
+    fireEvent.change(input, { target: { value: 'A&B,AAPL' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining('tickers=A%26B,AAPL'), expect.anything()))
   })
 })
 

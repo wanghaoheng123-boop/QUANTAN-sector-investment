@@ -138,7 +138,7 @@ export default function BacktestPage() {
     const key = selectionKey(tickers)
     try {
       const url = tickers.length > 0
-        ? apiUrl(`/api/backtest?tickers=${tickers.join(',')}`)
+        ? apiUrl(`/api/backtest?tickers=${tickers.map(encodeURIComponent).join(',')}`)
         : apiUrl('/api/backtest')
       const res = await fetch(url, {
         headers: { Accept: 'application/json' },
@@ -396,7 +396,11 @@ export default function BacktestPage() {
         {/* ── Key metrics strip ── (a skeleton while the backtest runs; the
             production cache miss measured ~14 s) */}
         {portfolio ? (
-          <KeyMetricsStrip portfolio={portfolio} instrumentCount={results.length} />
+          <KeyMetricsStrip
+            portfolio={portfolio}
+            instrumentCount={results.length}
+            selectionMatchedNothing={selectedTickers.length > 0 && unmatched.length === selectedTickers.length}
+          />
         ) : !error ? (
           <div role="status" aria-busy="true" data-testid="kpi-skeleton" className="space-y-2">
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3" aria-hidden="true">
