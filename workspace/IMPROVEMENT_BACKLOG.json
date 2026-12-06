@@ -3798,9 +3798,10 @@
       "Q-167"
     ],
     "human_blocker": "Size column and BUY-only filter on live signals need an owner decision under Q-083.",
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Implementer",
-    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites.",
+    "notes_2026_12_06": "Draft PR #271 (head 8d2e563; base 5c273fc = #269 + #256). Red-team on c9f14be: R3/R4/R5/R8/R9 fixed in 8d2e563, each mutated back and killed (5/5); R4 taken as recommended (one Wilson interval on n_eff at CLAIM_Z=3, computed in the component, payload unchanged). Full suite 210 files / 3089 tests, typecheck, lint green. Merge after #261 (R1) and rewrite #261's winRate 'not measured at the 60-bar hold' clause in the merge (R2). R6 owner-gated (Q-083); R7, R10-R12 open in the ledger."
   },
   {
     "id": "Q-169",

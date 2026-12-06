@@ -2602,3 +2602,12 @@ expires 2027-01-05) and commits the saved exit-path hardening. The test that fai
 unevidenced expiry (2026-11-08); it now pins the decision date and the new expiry. Effect shown on live vendor data with
 the pure `planSave` and main's fixture as `prev`: refused without the row, ok with it (+39 bars, one restated bar adopted
 at +21.84% inside [0.20, 0.24]). Not merged: the row expires 2027-01-05, after which a merge needs a new decision.
+
+### 2026-12-06 — Q-168 published as draft PR #271
+
+Red-team on c9f14be: publish as draft, merge only after #261 (R1) with #261's winRate "not measured at the 60-bar hold"
+clause rewritten in the merge (R2). Fixed in 8d2e563: R3 return-on-capital neutral, R4 the win-rate tile shows one Wilson
+interval on n_eff at CLAIM_Z = 3 and marks only when it excludes the base rate (computed in the component; payload
+unchanged), R5 neutral RSI, R8 zero instruments is blamed on the selection only when every token is unmatched, R9
+URL-encoded tokens. Each fix mutated back and a test failed (5/5); full suite 210 files / 3089 tests. 12 rows Q168-R1..R12
+in the ledger. Weekly usage 89%, 5-hour 87%: no agents spawned this stretch.
