@@ -14,11 +14,34 @@
  */
 
 /**
+ * Q-179: a series whose variance is this small RELATIVE to its sum of squares
+ * is treated as constant, and its correlation as undefined (null).
+ *
+ * The two-pass variance of a constant non-zero series is not exactly zero: the
+ * mean carries a rounding error, so every deviation is about eps * |mean| and
+ * the sum of squared deviations about n * (eps * mean)^2, a relative variance
+ * near eps^2 ~ 5e-32 (eps = 2^-52). Measured: 60 x 0.001 gives 2.5e-35 and a
+ * correlation of -5.6e-17 against any series, which the old exact-zero guard
+ * passed as "uncorrelated". Chan, Golub & LeVeque (1983), "Algorithms for
+ * Computing the Sample Variance: Analysis and Recommendations", The American
+ * Statistician 37(3), 242-247: the two-pass error grows with the condition
+ * number kappa^2 = 1 + n * mean^2 / S, which is unbounded as S -> 0. So the
+ * test must be relative, not absolute.
+ *
+ * 1e-20 (a relative standard deviation of 1e-10) sits twelve orders of
+ * magnitude above that rounding floor and far below any variance a price or
+ * return series genuinely has.
+ */
+export const CONSTANT_SERIES_RELATIVE_VARIANCE = 1e-20
+
+/**
  * Pearson correlation coefficient between two equal-length return series.
  * Returns null when:
  *   - Series have different lengths
  *   - Either series has fewer than 2 elements
- *   - Either series has zero variance (degenerate; correlation undefined)
+ *   - Either series is constant: its variance is not above
+ *     CONSTANT_SERIES_RELATIVE_VARIANCE x its sum of squares, i.e. it is
+ *     rounding error, not variation (Q-179; correlation undefined)
  */
 export function pearsonCorrelation(a: number[], b: number[]): number | null {
   if (a.length !== b.length || a.length < 2) return null
@@ -36,15 +59,22 @@ export function pearsonCorrelation(a: number[], b: number[]): number | null {
   let cov = 0
   let varA = 0
   let varB = 0
+  let sumSqA = 0
+  let sumSqB = 0
   for (let i = 0; i < n; i++) {
     const da = a[i] - meanA
     const db = b[i] - meanB
     cov += da * db
     varA += da * da
     varB += db * db
+    sumSqA += a[i] * a[i]
+    sumSqB += b[i] * b[i]
   }
 
-  if (varA <= 0 || varB <= 0) return null
+  // Q-179: relative, not exact-zero (see CONSTANT_SERIES_RELATIVE_VARIANCE).
+  // Written as !(x > bound) so a NaN variance also returns null.
+  if (!(varA > CONSTANT_SERIES_RELATIVE_VARIANCE * sumSqA)) return null
+  if (!(varB > CONSTANT_SERIES_RELATIVE_VARIANCE * sumSqB)) return null
   const r = cov / Math.sqrt(varA * varB)
   return Number.isFinite(r) ? Math.max(-1, Math.min(1, r)) : null
 }
