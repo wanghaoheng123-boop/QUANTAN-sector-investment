@@ -1279,6 +1279,13 @@
       "CAT: adopt the vendor 2026-10-09 volume revision via #252, or keep quarantined (weekly refresh red since 2026-10-25)"
     ],
     "environment_notes": "Scratchpad path changes between resumes; deps cache lives at <current scratchpad>/deps/node_modules and every worktree node_modules symlinks to it - rebuild (npm ci ~10 s) and relink when missing. Two-hourly CronCreate check-in (session-only) resumes work after usage resets.",
-    "budget_note_2026_12_05": "Weekly all-models usage 65% with 4.5 days to reset; keep two agents, prefer Sonnet for UI/copy."
+    "budget_note_2026_12_05": "Weekly all-models usage 65% with 4.5 days to reset; keep two agents, prefer Sonnet for UI/copy.",
+    "owner_decisions_2026_12_06": {
+      "Q-181_CAT": {
+        "question": "Adopt CAT's revised 2026-10-09 volume (+21.8%, prices unchanged) via PR #252 so the weekly refresh goes green?",
+        "answer": "Yes, adopt it",
+        "effect": "PR #252 adfb746: CAT row decidedAt 2026-12-06, expires 2027-01-05; live-data planSave check: refused without the row, ok with it (+39 bars, 1 restated adopted). Not merged; merge after 2027-01-05 needs a new decision."
+      }
+    }
   }
 }

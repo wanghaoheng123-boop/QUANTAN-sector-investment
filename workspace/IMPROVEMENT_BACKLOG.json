@@ -4112,7 +4112,7 @@
     "title": "CAT has been frozen since 2026-10-09 and the weekly data refresh has failed six weeks running: the vendor restated CAT 2026-10-09 volume +21.8% (prices unchanged) and the vintage guard quarantines it",
     "domain": "Data/Integrity",
     "priority": "P1",
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Owner (PM)",
     "files": [
       "scripts/lib/acceptedRevisions.json",
@@ -4125,8 +4125,9 @@
     "verify_commands": [
       "gh run list --workflow refresh-data.yml --limit 3"
     ],
-    "human_blocker": "Owner decision on PR #252 (adopt CAT 2026-10-09 volume revision as policy, or not). PR #252 also carries uncommitted saved work in .claude/worktrees/q144b from an earlier session.",
-    "notes_2026_12_05": "Refresh runs 2026-10-25 .. 2026-11-30 all failed with QUARANTINED: CAT; log: REFUSED to save CAT: VENDOR RESTATEMENT: 2026-10-09 volume moved up to 2.2e-1. Surfaced by Q-167 stage 1, which now excludes CAT from the dated portfolio combine as 34 sessions stale and names it."
+    "human_blocker": "Merge of PR #252 (owner; merging deploys). The decision itself is made: 2026-12-06, 'Yes, adopt it'. The row expires 2027-01-05; merging after that needs a new decision.",
+    "notes_2026_12_05": "Refresh runs 2026-10-25 .. 2026-11-30 all failed with QUARANTINED: CAT; log: REFUSED to save CAT: VENDOR RESTATEMENT: 2026-10-09 volume moved up to 2.2e-1. Surfaced by Q-167 stage 1, which now excludes CAT from the dated portfolio combine as 34 sessions stale and names it.",
+    "notes_2026_12_06": "Owner answered 'Yes, adopt it' (2026-12-06). PR #252 commit adfb746 records it in the CAT row (decidedAt 2026-12-06, expires 2027-01-05, decidedBy names the decision and supersedes the unevidenced 2026-10-24 attribution) and commits the saved exit-path work (calendar-date round trip, 31-day row lifetime, carried adoption records filtered). Effect checked on live vendor data with the pure planSave and main's fixture as prev: without the row REFUSED (vendor restatement); with it ok, +39 new bars, 1 restated bar adopted at +21.84% inside [0.20, 0.24]. Gates: __tests__/data 260/260, typecheck, lint. Decision recorded on the PR (issuecomment-7452105588). Not merged."
   },
   {
     "id": "Q-182",

@@ -2594,3 +2594,11 @@ The user asked to optimise the whole interface and the quant/risk algorithms usi
 **Process lessons.** Four parallel agents exhausted the 5-hour window before any finished; two at a time worked. Subagents here cannot write report files, so the manager transcribed reports into `reviews/` — and the scratchpad (including the node_modules cache the worktrees link to) was wiped between days, twice. The debt/equity percent-vs-ratio defect (Q-175) was found by the accountant gate and confirmed on production by the red-team; it moves nearly every ticker's score, so it is its own package with a migration note.
 
 **Single next action:** finish the Q-164 review and publish it; then Q-165, then Q-167 stage 1.
+
+### 2026-12-06 — Q-181: owner adopted CAT's 2026-10-09 volume revision (PR #252)
+
+Owner answered "Yes, adopt it". PR #252 `adfb746` records the decision in the CAT row (decidedAt 2026-12-06,
+expires 2027-01-05) and commits the saved exit-path hardening. The test that failed after the edit pinned the old,
+unevidenced expiry (2026-11-08); it now pins the decision date and the new expiry. Effect shown on live vendor data with
+the pure `planSave` and main's fixture as `prev`: refused without the row, ok with it (+39 bars, one restated bar adopted
+at +21.84% inside [0.20, 0.24]). Not merged: the row expires 2027-01-05, after which a merge needs a new decision.
