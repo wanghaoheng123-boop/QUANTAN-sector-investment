@@ -3850,9 +3850,10 @@
       "npm run typecheck",
       "npm run lint"
     ],
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Implementer",
-    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites.",
+    "notes_2026_12_06": "Draft PR #270. Red-team approve-with-fixes; R1 (tab label) and R2 (vacuous stock-page check) fixed in 4f339d1. Open: Q170-R3 (TailRiskBanner Phase 16, Q-150)."
   },
   {
     "id": "Q-171",
