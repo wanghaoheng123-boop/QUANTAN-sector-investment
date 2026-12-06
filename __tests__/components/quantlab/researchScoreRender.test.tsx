@@ -168,3 +168,18 @@ describe('Q-162 accountant gate F1 — the screen never shows a band beside "cou
     expect(h).not.toMatch(/Margin of safety scales with annualized vol/)
   })
 })
+
+describe('Q-175: the Debt/Eq tile renders a ratio, and negative equity as a dash with its reason', () => {
+  it('Yahoo 50 (percent) renders 0.50x, not 50.00', () => {
+    const html = render(build(RICH, series(320).closes))
+    expect(html).toContain('>0.50x<')
+    expect(html).not.toContain('>50.00<')
+  })
+
+  it('negative book equity renders a dash with the reason, never a number', () => {
+    const html = render(build({ ...RICH, financialData: { ...RICH.financialData, debtToEquity: -120 } }, series(320).closes))
+    expect(html).toContain('>— (neg. equity)<')
+    expect(html).not.toContain('-1.20')
+    expect(html).not.toContain('-120')
+  })
+})
