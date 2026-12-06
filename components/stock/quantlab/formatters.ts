@@ -43,3 +43,15 @@ export function isLlmProviderAuthFailure(code: string | null, message: string): 
     (m.includes('api key') && (m.includes('invalid') || m.includes('incorrect')))
   )
 }
+
+/**
+ * Q-175: debt/equity is a RATIO by the time it reaches the client (the payload
+ * converts Yahoo's percent), so it renders with an "x": 0.84286 -> "0.84x".
+ * A negative value is negative book equity, where the ratio means nothing: a
+ * dash with the reason, never a number (design invariants I1/I2).
+ */
+export function fmtDebtToEquity(de: number | null | undefined): string {
+  if (de == null || !Number.isFinite(de)) return '—'
+  if (de < 0) return '— (neg. equity)'
+  return `${de.toFixed(2)}x`
+}

@@ -202,16 +202,27 @@ function valuePillar(forwardPE: number | null, trailingPE: number | null): Pilla
   return { name, weight, score: tier.s, state: 'observed', detail: `${tier.d} (${basis}).${trailingNegative}${zeroNote}` }
 }
 
+/** Q-175: what the quality pillar says when debt/equity is negative. */
+const NEGATIVE_EQUITY_DETAIL = 'debt/equity not meaningful (negative book equity)'
+
 function qualityScore(de: number | null, roe: number | null, margin: number | null): PillarScore {
   const name = 'Quality / balance sheet'
   const weight = PILLAR_WEIGHT_PCT[1] / 100
-  if (!present(de) && !present(roe) && !present(margin)) {
+  // Q-175: debt/equity is a RATIO (the payload converts Yahoo's percent). A
+  // negative value means negative book equity: the ratio is not meaningful,
+  // so it takes no leverage adjustment, and on its own it does not make the
+  // pillar observed (that would be an imputed 50).
+  const negativeEquity = present(de) && de < 0
+  const deUsable = present(de) && de >= 0
+  if (!deUsable && !present(roe) && !present(margin)) {
     return {
       name,
       weight,
       score: null,
       state: 'missing',
-      detail: 'No quality inputs reported (ROE, profit margin, debt/equity) — not scored.',
+      detail: negativeEquity
+        ? `${NEGATIVE_EQUITY_DETAIL}; no ROE or profit margin reported — not scored.`
+        : 'No quality inputs reported (ROE, profit margin, debt/equity) — not scored.',
     }
   }
   let s = 50
@@ -240,7 +251,9 @@ function qualityScore(de: number | null, roe: number | null, margin: number | nu
       bits.push('negative margins')
     }
   }
-  if (present(de)) {
+  if (negativeEquity) {
+    bits.push(NEGATIVE_EQUITY_DETAIL)
+  } else if (deUsable) {
     if (de < 0.5) {
       s += 10
       bits.push('low leverage')

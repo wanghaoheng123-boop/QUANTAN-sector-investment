@@ -28,6 +28,28 @@ function num(x: unknown): number | null {
   return null
 }
 
+/**
+ * Q-175: yahoo-finance2 `financialData.debtToEquity` is total debt / total
+ * equity x 100, a PERCENT. Measured on production by the Q-162 red-team
+ * (ledger Q162-R1): AAPL 84.286, INTC 38.108, RIVN 94.981, LCID 456.695. Read
+ * as ratios those are 38x-457x, which no listed issuer carries. The quality
+ * rubric (`lib/quant/researchScore.ts`, thresholds 0.5x and 2x) and the Debt/Eq
+ * tile read a RATIO, so the value is converted here, once, at the payload
+ * boundary, and nowhere else.
+ */
+export const YAHOO_DEBT_TO_EQUITY_PERCENT_SCALE = 100
+
+/**
+ * Yahoo's percent debt/equity as a ratio (84.286 -> 0.84286); null when absent
+ * or not a finite number. A NEGATIVE value (negative book equity) is passed
+ * through unchanged in sign: it is not a leverage measurement, and consumers
+ * must not read it as low leverage (`qualityScore`, the Summary tile).
+ */
+export function debtToEquityRatioFromYahoo(x: unknown): number | null {
+  const v = num(x)
+  return v == null ? null : v / YAHOO_DEBT_TO_EQUITY_PERCENT_SCALE
+}
+
 /** Yahoo `endDate`-style cells: `{ fmt, raw }`. */
 function yahooDateCell(x: unknown): string | number | null {
   if (!x || typeof x !== 'object') return null
@@ -377,7 +399,8 @@ export function buildFundamentalsPayload(
       }))
 
   const health = {
-    debtToEquity: num(financialData?.debtToEquity),
+    // Q-175: a ratio from here on (Yahoo sends percent).
+    debtToEquity: debtToEquityRatioFromYahoo(financialData?.debtToEquity),
     currentRatio: num(financialData?.currentRatio),
     quickRatio: num(financialData?.quickRatio),
     returnOnEquity: num(financialData?.returnOnEquity) ?? num(keyStats?.returnOnEquity),
