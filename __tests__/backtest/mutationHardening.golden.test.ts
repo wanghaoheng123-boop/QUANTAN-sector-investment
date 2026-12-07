@@ -131,19 +131,37 @@ describe('backtestInstrument — golden run (production signal path)', () => {
     // This fixture's warmup is 53% of its history, so the correction is large
     // here; over the 56 real fixtures it is a mean 0.082pp.
     expect(res.annualizedReturn).toBeCloseTo(0.074093, 5) // was 0.034437 (380-bar window)
-    expect(res.sharpeRatio).toBeCloseTo(4.219479, 4)
-    // MIGRATION NOTE — Q110-Q4b (2026-09-06): downside deviation now divides by
-    // N (the LPM2 expectation) rather than n_d. A pure rescale by 1/sqrt(n_d/N),
-    // so magnitude grows in BOTH directions.
-    expect(res.sortinoRatio).toBeCloseTo(11.560703, 4) // was 9.386393 (n_d)
+    // MIGRATION NOTE — Q-167 F3 (2026-12-05): a curve that ends flat is now
+    // marked at the final bar (its cash), appending ONE zero to dailyReturns.
+    // Verified as the only cause: dropping that trailing 0 recomputes the old
+    // value exactly (4.219479 / 11.560703; LOSS −25.811418 / −13.532242; BTC 7.707472).
+    // MIGRATION NOTE — Q-143 (2026-12-05): Sharpe is now the excess return on
+    // INVESTED capital, D_t = r_t − w_{t−1}·rf, from the first signal-bar mark,
+    // headline min(iid, Lo 2002). This fixture's +0.5%/bar recovery is the
+    // same return every held bar, so D is strongly positively autocorrelated
+    // and Lo's η cuts the iid 11.273622 to 2.690335 — the headline. It ships
+    // beside the instrument's own B&H (1.316499) and the iid difference
+    // +9.957123 ± 1.701105 (z 5.85).
+    expect(res.sharpeRatio).toBeCloseTo(2.690335, 4) // Q-143: was 4.162629 (idle-cash hurdle); Q-167 F3: was 4.219479
+    expect(res.sharpeBasis?.strategyIid).toBeCloseTo(11.273622, 4)
+    expect(res.sharpeBasis?.strategyBasis).toBe('lo')
+    expect(res.comparatorSharpe).toBeCloseTo(1.316499, 4)
+    expect(res.sharpeDiffZ).toBeCloseTo(5.853328, 4)
+    // MIGRATION NOTE — Q-143: Sortino is on the same D with target 0. Idle
+    // bars have D = 0 and are no longer shortfalls against rf, and every held
+    // bar is a gain, so there are fewer than 30 shortfalls: null, not a figure.
+    // (Q-167 F3: was 11.560703; Q110-Q4b: was 9.386393 with n_d.)
+    expect(res.sortinoRatio).toBeNull() // Q-143: was 11.373797
     expect(res.maxDrawdown).toBeCloseTo(0.000163, 5)
     expect(res.winRate).toBe(1)
     expect(res.profitFactor).toBe(Infinity) // one win, zero losses
     expect(res.avgTradeReturn).toBeCloseTo(0.355594, 5)
     expect(res.confidenceAvg).toBe(90)
-    expect(res.equityCurve).toHaveLength(180)
-    expect(res.bnhCurve).toHaveLength(180)
-    expect(res.dailyReturns).toHaveLength(179)
+    // Q-167 F3: 180/180/179 → 181/181/180 (final-bar mark), and that mark is cash.
+    expect(res.equityCurve).toHaveLength(181)
+    expect(res.bnhCurve).toHaveLength(181)
+    expect(res.dailyReturns).toHaveLength(180)
+    expect(res.dailyReturns[179]).toBe(0)
     // MIGRATION NOTE — Q110-Q1 (2026-09-05): B&H is now measured from bar 200,
     // the first bar the strategy could act on, not bar 0. `excessReturn` had
     // been subtracting 380 bars of market return from 180 bars of strategy
@@ -170,8 +188,15 @@ describe('backtestInstrument — golden run (production signal path)', () => {
     expect(res.totalReturn).toBeCloseTo(-0.025148, 5)
     // MIGRATION NOTE — Q110-Q1: traded-window annualization (see the WIN golden).
     expect(res.annualizedReturn).toBeCloseTo(-0.035029, 5) // was -0.016748
-    expect(res.sharpeRatio).toBeCloseTo(-25.811418, 3)
-    expect(res.sortinoRatio).toBeCloseTo(-13.532242, 3)
+    // MIGRATION NOTE — Q-143 (see the WIN golden). The headline is the
+    // numerically lower of iid and Lo: here Lo would RAISE the figure to
+    // −2.732379, so the iid figure is reported. (Red-team R2: this comment said
+    // "an upward Lo factor never becomes the headline", which is not the rule —
+    // for a negative Sharpe with negative autocorrelation Lo is the lower one.)
+    expect(res.sharpeRatio).toBeCloseTo(-11.442424, 3) // Q-143: was -25.782650; Q-167 F3: was -25.811418
+    expect(res.sharpeBasis?.strategyBasis).toBe('iid')
+    expect(res.comparatorSharpe).toBeCloseTo(-0.756565, 3)
+    expect(res.sortinoRatio).toBeCloseTo(-9.299486, 3) // Q-143: was -13.528057; Q-167 F3: was -13.532242
     expect(res.maxDrawdown).toBeCloseTo(0.025148, 5)
     expect(res.winRate).toBe(0)
     expect(res.profitFactor).toBe(0)
@@ -193,7 +218,13 @@ describe('backtestInstrument — golden run (production signal path)', () => {
     // RATIO this test exists to pin is unchanged (0.109077/0.074093 = 365/252
     // in the exponent), only the window it is applied over.
     expect(res.annualizedReturn).toBeCloseTo(0.109077, 5) // vs 0.074093 at 252d
-    expect(res.sharpeRatio).toBeCloseTo(7.707472, 4) // vs 4.219479 at 252d
+    // MIGRATION NOTE — Q-143 (see the WIN golden): Lo headline. The iid figure
+    // carries the annualisation this test exists to pin: 13.568859 / 11.273622
+    // = 1.20359 ≈ √(365/252) = 1.20350 — not exact, because rf per period
+    // also changes with the calendar.
+    expect(res.sharpeRatio).toBeCloseTo(3.228058, 4) // Q-143: was 7.642721; Q-167 F3: was 7.707472
+    expect(res.sharpeBasis?.strategyIid).toBeCloseTo(13.568859, 4)
+    expect(res.sharpeBasis!.strategyIid / 11.273622).toBeCloseTo(Math.sqrt(365 / 252), 3)
   })
 
   it('win/loss classification is NET of round-trip costs (F-4 boundary)', () => {
@@ -295,11 +326,18 @@ describe('runPortfolioBacktest — golden run (production signal path)', () => {
     expect(res.avgConcurrentPositions).toBeCloseTo(0.182609, 5)
     expect(res.equityCurve).toHaveLength(241)
     expect(res.dailyReturns).toHaveLength(240)
-    expect(res.sharpeRatio).toBeCloseTo(-5.21958, 3)
-    // MIGRATION NOTE — Q110-Q4b (2026-09-06): downside deviation now divides by
-    // N (the LPM2 expectation) rather than n_d. A pure rescale by 1/sqrt(n_d/N),
-    // so magnitude grows in BOTH directions.
-    expect(res.sortinoRatio).toBeCloseTo(-6.538762, 3) // was -5.939125 (n_d); MORE negative
+    // MIGRATION NOTE — Q-143 (2026-12-05): excess Sharpe on invested capital
+    // (portfolio engine). The idle-cash hurdle read −5.21958 on a book that
+    // averaged 5.0% invested; the excess construction gives iid 2.323495 and
+    // the Lo headline 0.601886, beside the equal-weight price-only B&H of the
+    // two instruments (−0.415230) and z 1.80 — inside 3 standard errors.
+    expect(res.sharpeRatio).toBeCloseTo(0.601886, 3) // Q-143: was -5.21958
+    expect(res.comparatorSharpe).toBeCloseTo(-0.41523, 3)
+    expect(res.sharpeDiffZ).toBeCloseTo(1.801558, 3)
+    expect(res.avgGrossExposure).toBeCloseTo(0.050383, 5)
+    // MIGRATION NOTE — Q-143: Sortino on D with target 0 has fewer than 30
+    // shortfalls here: null. (Was −6.538762; Q110-Q4b: −5.939125 with n_d.)
+    expect(res.sortinoRatio).toBeNull() // Q-143: was -6.538762
     expect(res.varMetrics.var95_1d).toBeCloseTo(0.000437, 5)
     expect(res.varMetrics.var99_1d).toBeNull() // < 250 daily returns
 

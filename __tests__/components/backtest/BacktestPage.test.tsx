@@ -37,9 +37,13 @@ describe('BacktestPage (Q-058-NEW snapshot precondition)', () => {
       // Q-139: the count is derived; this used to pin the hand-written "5Y … 56".
       screen.getByText(new RegExp(`Running the backtest over ${UNIVERSE_STOCK_COUNT} stocks and BTC`)),
     ).toBeInTheDocument()
-    // The loading view is a full-bleed centered card — no header, no tabs,
-    // no metrics. Q-054-NEW must preserve this contract.
-    expect(screen.queryByText('Institutional Backtest')).not.toBeInTheDocument()
+    // Q-168 (UX-2): this used to assert the OPPOSITE — "a full-bleed centered
+    // card, no header, no tabs, no metrics" — which pinned the defect: 9–14 s
+    // of spinner with nothing else, and the independent Signals tab held
+    // hostage to /api/backtest. The shell now renders while the backtest runs;
+    // only the figures wait.
+    expect(screen.getByRole('heading', { level: 1, name: 'Institutional Backtest' })).toBeInTheDocument()
+    expect(screen.getByRole('tablist')).toBeInTheDocument()
 
     expect(container.firstChild).toMatchSnapshot()
   })

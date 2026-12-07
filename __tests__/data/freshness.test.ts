@@ -12,6 +12,7 @@ import {
   classifyFreshness,
   parseDelayedMinutes,
   formatAge,
+  formatAgeShort,
   LIVE_MAX_SEC,
   RECENT_MAX_SEC,
 } from '@/lib/data/freshness'
@@ -175,6 +176,78 @@ describe('the closed market is not a fault', () => {
   })
 })
 
+/**
+ * Q-161 (UX-1a) — a DERIVED artifact is not a quote.
+ *
+ * A backtest computed four minutes ago, or a board of daily bars recomputed on
+ * a 5-minute TTL, was fed to the quote classifier with OUR compute clock: green
+ * "live" just after a compute, red "stale" 120 s later, and no refresh clears
+ * it because the server hands back the same artifact until its TTL expires.
+ * The artifact's own question is "is it past its refresh window?", so that is
+ * the only age test this mode applies.
+ */
+describe('artifact mode — judged against its TTL, never called live', () => {
+  const base = { now: MON_MIDDAY, mode: 'artifact' as const, ttlSec: 3600 }
+
+  it('inside the TTL it is `computed`, and carries the age', () => {
+    const s = classifyFreshness({ ...base, quoteTime: MON_MIDDAY - 300_000 })
+    expect(s.kind).toBe('computed')
+    expect(s.ageSec).toBe(300)
+  })
+
+  it('computed one second ago is still not live', () => {
+    expect(classifyFreshness({ ...base, quoteTime: MON_MIDDAY - 1_000 }).kind).toBe('computed')
+  })
+
+  it('past the quote thresholds but inside the TTL is not stale', () => {
+    // 10 minutes: the quote classifier would call this stale five times over.
+    expect(classifyFreshness({ ...base, quoteTime: MON_MIDDAY - 600_000 }).kind).toBe('computed')
+  })
+
+  it('past the TTL it is stale', () => {
+    expect(classifyFreshness({ ...base, quoteTime: MON_MIDDAY - 4_000_000 }).kind).toBe('stale')
+  })
+
+  it('the TTL boundary is exclusive, like RECENT_MAX_SEC: age == ttl is stale', () => {
+    expect(classifyFreshness({ ...base, quoteTime: MON_MIDDAY - 3_599_000 }).kind).toBe('computed')
+    expect(classifyFreshness({ ...base, quoteTime: MON_MIDDAY - 3_600_000 }).kind).toBe('stale')
+  })
+
+  it.each([0, -5, NaN, Infinity, null, undefined])(
+    'a TTL of %s fails CLOSED: the artifact is stale, never silently fresh',
+    (ttlSec) => {
+      expect(classifyFreshness({ now: MON_MIDDAY, mode: 'artifact', ttlSec, quoteTime: MON_MIDDAY - 1_000 }).kind)
+        .toBe('stale')
+    },
+  )
+
+  it('cached still outranks it', () => {
+    expect(classifyFreshness({ ...base, quoteTime: MON_MIDDAY - 1_000, cached: true }).kind).toBe('cached')
+  })
+
+  it('a vendor delay still outranks it', () => {
+    expect(classifyFreshness({ ...base, quoteTime: MON_MIDDAY - 1_000, delayedMinutes: 15 }).kind).toBe('delayed')
+  })
+
+  it('no timestamp is unknown, not computed', () => {
+    const s = classifyFreshness({ ...base, quoteTime: null })
+    expect(s.kind).toBe('unknown')
+    expect(s.ageSec).toBeNull()
+  })
+
+  it('ignores the market calendar: our compute clock does not close on Sunday', () => {
+    const s = classifyFreshness({ now: SUNDAY, mode: 'artifact', ttlSec: 300, calendar: 'us-equity', quoteTime: SUNDAY - 60_000 })
+    expect(s.kind).toBe('computed')
+    const old = classifyFreshness({ now: SUNDAY, mode: 'artifact', ttlSec: 300, calendar: 'us-equity', quoteTime: FRI_CLOSE })
+    expect(old.kind).toBe('stale') // not atClose: the artifact is past its window
+  })
+
+  it('the default mode is unchanged: quote semantics', () => {
+    expect(classifyFreshness({ now: MON_MIDDAY, quoteTime: MON_MIDDAY - 300_000 }).kind).toBe('stale')
+    expect(classifyFreshness({ now: MON_MIDDAY, mode: 'quote', quoteTime: MON_MIDDAY - 1_000 }).kind).toBe('live')
+  })
+})
+
 describe('boundary parsing of dataProvenance', () => {
   it('reads a positive delay', () => {
     expect(parseDelayedMinutes({ provider: 'yahoo-finance2', delayedMinutes: 15, realtime: false }))
@@ -201,6 +274,20 @@ describe('age formatting', () => {
     [151223, '42h 00m'],
   ])('%s seconds renders as %s', (sec, expected) => {
     expect(formatAge(sec as number)).toBe(expected)
+  })
+})
+
+describe('short age formatting (compact badges)', () => {
+  it.each([
+    [0, '0s'],
+    [59, '59s'],
+    [60, '1m'],
+    [185, '3m'],
+    [3599, '59m'],
+    [3600, '1h'],
+    [67 * 3600 + 59 * 60, '67h'],
+  ])('%s seconds renders as %s (floored, one unit)', (sec, expected) => {
+    expect(formatAgeShort(sec as number)).toBe(expected)
   })
 })
 
