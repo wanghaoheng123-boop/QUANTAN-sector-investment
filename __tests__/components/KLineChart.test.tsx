@@ -480,3 +480,23 @@ describe('KLineChart crosshair OHLCV readout (UX-37)', () => {
     expect(getByText('Vol 1.29M')).toBeInTheDocument() // last bar volume is back
   })
 })
+
+// ─── Q-170 (UX-8/UX-10): legend honesty + phone layout ───────────────────────
+
+describe('KLineChart legend (Q-170)', () => {
+  it('does not advertise markers that no longer exist (Dark Pool / News)', async () => {
+    const { getByTestId } = await mountChart(flags())
+    const text = getByTestId('kline-legend').textContent ?? ''
+    expect(text).not.toMatch(/Dark Pool/i)
+    expect(text).not.toMatch(/News/i)
+  })
+
+  it('is in normal flow on phones: absolute positioning only from the sm breakpoint', async () => {
+    const { getByTestId } = await mountChart(flags())
+    const tokens = getByTestId('kline-legend').className.split(/\s+/)
+    // A bare `absolute` would overlay the 280-420px canvas on a phone.
+    expect(tokens).not.toContain('absolute')
+    expect(tokens).toContain('sm:absolute')
+    expect(tokens).toContain('relative')
+  })
+})
