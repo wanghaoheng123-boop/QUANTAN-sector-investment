@@ -56,7 +56,8 @@ export type QuantLabPayload = {
     }
   }
   anchors: Record<string, number | null>
-  volatility: { annualized: number; sampleDays: number }
+  /** Q-162: `annualized` is null below the minimum sample; then there is no band, and `unavailableReason` says why. */
+  volatility: { annualized: number | null; sampleDays: number; unavailableReason: string | null }
   bands: {
     fairValueMid: number | null
     buyZoneHigh: number | null
@@ -90,9 +91,23 @@ export type QuantLabPayload = {
     alignedSessions: number
   }
   researchScore?: {
-    total: number
+    /** Q-162: null when the pillars with a score carry less than `minObservedWeight`. Never imputed. */
+    total: number | null
+    /** Why `total` is null, naming every pillar without a score; null when there is a total. */
+    totalUnavailableReason: string | null
+    observedPillars: number
+    /** Declared weight (0–1) carried by the pillars with a score; the total is rescaled over it. */
+    observedWeight: number
+    minObservedWeight: number
     weights: string
-    pillars: { name: string; score: number; detail: string }[]
+    pillars: {
+      name: string
+      /** Null when the pillar's inputs are absent or not meaningful (a negative P/E). */
+      score: number | null
+      weight: number
+      state: 'observed' | 'missing' | 'not_meaningful'
+      detail: string
+    }[]
     rubricLines?: string[]
     benchmarkNote?: string
   }
