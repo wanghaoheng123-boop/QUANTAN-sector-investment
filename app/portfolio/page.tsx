@@ -1,29 +1,14 @@
-import { readFileSync, existsSync } from 'fs'
 import { join } from 'path'
 import Link from 'next/link'
 import { TailRiskBanner } from '@/components/risk/TailRiskBanner'
-
-interface PortfolioBacktestJson {
-  computedAt?: string
-  ranking?: { label: string; metrics: { winRate: number; maxDrawdown: number; sharpe?: number } }[]
-}
-
-function loadPortfolioResults(): PortfolioBacktestJson | null {
-  try {
-    const p = join(process.cwd(), 'scripts/portfolio-backtest-results.json')
-    if (!existsSync(p)) return null
-    return JSON.parse(readFileSync(p, 'utf-8')) as PortfolioBacktestJson
-  } catch {
-    return null
-  }
-}
+import { OosValidationCard } from '@/components/portfolio/OosValidationCard'
+import { loadPortfolioResults } from '@/lib/backtest/portfolioResults'
 
 export default function PortfolioPage() {
-  const data = loadPortfolioResults()
-  const best = data?.ranking?.[0]
+  const result = loadPortfolioResults(join(process.cwd(), 'scripts/portfolio-backtest-results.json'))
 
   return (
-    <main className="max-w-5xl mx-auto px-4 py-8 space-y-6">
+    <div className="max-w-5xl mx-auto px-4 py-8 space-y-6">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold text-slate-100">Portfolio dashboard</h1>
         <Link href="/risk/scenarios" className="text-sm text-cyan-400 hover:underline">
@@ -31,30 +16,10 @@ export default function PortfolioPage() {
         </Link>
       </div>
       <TailRiskBanner />
-      {!best ? (
-        <p className="text-slate-400 text-sm">
-          Run <code className="text-cyan-300">npm run portfolio:backtest</code> to populate metrics.
-        </p>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-4">
-            <p className="text-xs text-slate-400 uppercase">Best config</p>
-            <p className="text-lg text-slate-100 font-medium">{best.label}</p>
-          </div>
-          <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-4">
-            <p className="text-xs text-slate-400 uppercase">Win rate</p>
-            <p className="text-lg text-emerald-400">{best.metrics.winRate.toFixed(2)}%</p>
-          </div>
-          <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-4">
-            <p className="text-xs text-slate-400 uppercase">Max drawdown</p>
-            <p className="text-lg text-amber-400">{best.metrics.maxDrawdown.toFixed(2)}%</p>
-          </div>
-        </div>
-      )}
-      {data?.computedAt && <p className="text-xs text-slate-400">Computed {data.computedAt}</p>}
+      <OosValidationCard result={result} />
       <Link href="/portfolio/factor-attribution" className="text-sm text-cyan-400 hover:underline">
         Factor attribution →
       </Link>
-    </main>
+    </div>
   )
 }
