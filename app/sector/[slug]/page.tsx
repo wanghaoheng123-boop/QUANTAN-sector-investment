@@ -303,24 +303,24 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
             <div className="flex flex-wrap gap-4 mt-4 text-xs text-slate-400">
               <span className="flex items-center">
                 52W High: <span className="text-white font-mono ml-1">{formatCurrency(quote.high52w)}</span>
-                <MetricTooltip label="52-week high" content="Highest price over the past 52 weeks. Reference for resistance and breakout signals — price approaching 52W high after consolidation often precedes a leg up." compact />
+                <MetricTooltip metricKey="high52w" compact />
               </span>
               <span className="flex items-center">
                 52W Low: <span className="text-white font-mono ml-1">{formatCurrency(quote.low52w)}</span>
-                <MetricTooltip label="52-week low" content="Lowest price over the past 52 weeks. Bouncing off 52W low with rising volume = potential capitulation reversal. Breaking below = often a long-term downtrend continuation." compact />
+                <MetricTooltip metricKey="low52w" compact />
               </span>
               <span className="flex items-center">
                 P/E: <span className="text-white font-mono ml-1">{quote.pe != null ? `${quote.pe.toFixed(1)}×` : '—'}</span>
-                <MetricTooltip label="Price/Earnings" content="Price divided by trailing earnings. Sector P/E < 15× = relatively cheap, > 25× = expensive. Compare across sectors and to the sector's own 5Y average, not just absolute level." compact />
+                <MetricTooltip metricKey="pe" compact />
               </span>
               <span className="flex items-center">
                 Vol: <span className="text-white font-mono ml-1">{formatCompactNumber(quote.volume)}</span>
-                <MetricTooltip label="Daily volume" content="Shares traded today. Higher than 20-day average = institutional activity. Volume confirms price moves — a rally on weak volume is suspect." compact />
+                <MetricTooltip metricKey="volume" compact />
               </span>
               <span className="flex items-center gap-2">
                 <span className="flex items-center">
                   Top Holdings:
-                  <MetricTooltip label="Top holdings" content="Largest single-stock weights in this ETF. They drive most of the sector's daily move. Click to drill into single-name analysis." compact />
+                  <MetricTooltip metricKey="topHoldings" compact />
                 </span>
                 {sector.topHoldings.map(h => (
                   <Link key={h} href={`/stock/${h.toLowerCase()}`}>
@@ -338,63 +338,6 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
       </div>
 
       <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
-        {/* Onboarding guide for sector detail */}
-        <DashboardGuide
-          pageKey={`sector-${sector.slug}`}
-          title={`${sector.name} (${sector.etf})`}
-          summary={`${sector.description}. Use the chart for trend and the right column for today\u2019s session move.`}
-          sections={[
-            {
-              title: 'Chart tab — what to look at',
-              body: (
-                <p>
-                  Top panel = price (candlesticks). Below: <strong>RSI</strong> (overbought/oversold), <strong>MACD</strong> (trend momentum), <strong>ATR</strong> (volatility).
-                  Hover crosshair shows OHLCV at any bar.
-                </p>
-              ),
-            },
-            {
-              // Red-team S2 (2026-10-17): this called the simulated prints
-              // "institutional flow" and read accumulation into them.
-              title: 'Dark Pool tab — what is measured and what is not',
-              body: (
-                <p>
-                  <strong>Measured:</strong> average daily volume, and short interest, days to cover and float where Yahoo publishes them. For sector ETFs it usually does not, so those fields show &mdash;.
-                  {' '}<strong>Not measured:</strong> the block-print table and the flow gauge are simulated for illustration and say nothing about this ETF.
-                </p>
-              ),
-            },
-            {
-              // Q-135: this described a composite BUY/SELL/HOLD signal with a
-              // "Confidence %" that nothing on this page computes or renders.
-              title: 'Right column — session move',
-              body: (
-                <p>
-                  How far the sector ETF has moved today versus the prior close, from the latest Yahoo quote, with the quote&apos;s age.
-                  It is a measurement of the move, not a forecast or a buy/sell signal.
-                </p>
-              ),
-            },
-            {
-              // Red-team S1 (2026-10-17): this was "How to act" — trade setups
-              // and a position-sizing rule, on a page whose signals Q-135
-              // removed, and the kind of personal recommendation Q-083 gates.
-              title: 'What this page is not',
-              body: (
-                <p>
-                  Nothing here is a recommendation to buy or sell. The chart and indicators describe past prices and the session move describes today; none of it forecasts a return.
-                  Research tooling, not investment advice.
-                </p>
-              ),
-            },
-          ]}
-          legend={[
-            { color: '#00d084', label: 'Green', meaning: 'candle closed above its open; session up vs prior close' },
-            { color: '#ff6b7a', label: 'Red', meaning: 'candle closed below its open; session down vs prior close' },
-            { color: '#fbbf24', label: 'Indicator overlay', meaning: 'EMA, MACD, ATR overlays on chart' },
-          ]}
-        />
-
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
           {/* Left: Chart + Tabs */}
           <div className="xl:col-span-2 space-y-6">
@@ -567,8 +510,8 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
                     </div>
                   </div>
                   <div className="bg-slate-900/60 rounded-xl p-3.5 border border-slate-800">
-                    <div className="text-xs text-slate-400 mb-1">Bullish Prints</div>
-                    <div className="text-lg font-bold text-green-400 font-mono">
+                    <div className="text-xs text-slate-400 mb-1">Simulated prints tagged BULLISH (random)</div>
+                    <div className="text-lg font-bold text-slate-200 font-mono">
                       {darkPoolPrintRows.filter(p => p.sentiment === 'BULLISH').length}
                       <span className="text-slate-400 text-sm font-normal">/{darkPoolPrintRows.length}</span>
                     </div>
@@ -599,6 +542,67 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
             </div>
           </div>
         </div>
+
+        {/* Q-171: the guide sits BELOW the data, so it no longer puts ~1.5 screens of
+            prose between a phone reader and the first number. It is collapsed
+            until the user opens it. (/desk still has its guide above the table;
+            moving that is Q-160's job and is not done here.) */}
+        {/* Onboarding guide for sector detail */}
+        <DashboardGuide
+          pageKey={`sector-${sector.slug}`}
+          title={`${sector.name} (${sector.etf})`}
+          summary={`${sector.description}. Use the chart for trend and the right column for today\u2019s session move.`}
+          sections={[
+            {
+              title: 'Chart tab — what to look at',
+              body: (
+                <p>
+                  Top panel = price (candlesticks). Below: <strong>RSI</strong> (overbought/oversold), <strong>MACD</strong> (trend momentum), <strong>ATR</strong> (volatility).
+                  Hover crosshair shows OHLCV at any bar.
+                </p>
+              ),
+            },
+            {
+              // Red-team S2 (2026-10-17): this called the simulated prints
+              // "institutional flow" and read accumulation into them.
+              title: 'Dark Pool tab — what is measured and what is not',
+              body: (
+                <p>
+                  <strong>Measured:</strong> average daily volume, and short interest, days to cover and float where Yahoo publishes them. For sector ETFs it usually does not, so those fields show &mdash;.
+                  {' '}<strong>Not measured:</strong> the block-print table and the flow gauge are simulated for illustration and say nothing about this ETF.
+                </p>
+              ),
+            },
+            {
+              // Q-135: this described a composite BUY/SELL/HOLD signal with a
+              // "Confidence %" that nothing on this page computes or renders.
+              title: 'Right column — session move',
+              body: (
+                <p>
+                  How far the sector ETF has moved today versus the prior close, from the latest Yahoo quote, with the quote&apos;s age.
+                  It measures the move; it does not forecast a return and is not a trading signal.
+                </p>
+              ),
+            },
+            {
+              // Red-team S1 (2026-10-17): this was "How to act" — trade setups
+              // and a position-sizing rule, on a page whose signals Q-135
+              // removed, and the kind of personal recommendation Q-083 gates.
+              title: 'What this page is not',
+              body: (
+                <p>
+                  Nothing here is a recommendation to buy or sell. The chart and indicators describe past prices and the session move describes today; none of it forecasts a return.
+                  Research tooling, not investment advice.
+                </p>
+              ),
+            },
+          ]}
+          legend={[
+            { color: '#00d084', label: 'Green', meaning: 'candle closed above its open; session up vs prior close' },
+            { color: '#ff6b7a', label: 'Red', meaning: 'candle closed below its open; session down vs prior close' },
+            { color: '#fbbf24', label: 'Indicator overlay', meaning: 'EMA, MACD, ATR overlays on chart' },
+          ]}
+        />
       </div>
     </div>
   )
