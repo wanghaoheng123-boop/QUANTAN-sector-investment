@@ -147,8 +147,10 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
                   <td className="px-3 py-2.5 font-mono text-right text-red-400">
                     {r.maxDrawdown > 0 ? `−${(r.maxDrawdown * 100).toFixed(1)}%` : '—'}
                   </td>
-                  <td className={`px-3 py-2.5 font-mono text-right ${r.winRate >= 0.5 ? 'text-emerald-400' : 'text-slate-400'}`}>
-                    {r.totalTrades > 0 ? `${(r.winRate * 100).toFixed(0)}%` : '—'}
+                  {/* Q-167 (QV-2): winRate is null with no closed trades; the
+                      sort above already puts nulls last. */}
+                  <td className={`px-3 py-2.5 font-mono text-right ${r.winRate != null && r.winRate >= 0.5 ? 'text-emerald-400' : 'text-slate-400'}`}>
+                    {r.winRate != null ? `${(r.winRate * 100).toFixed(0)}%` : '—'}
                   </td>
                   <td className="px-3 py-2.5 font-mono text-right text-slate-400">
                     {r.totalTrades}

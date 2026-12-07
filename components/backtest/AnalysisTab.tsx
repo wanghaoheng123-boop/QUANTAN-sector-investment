@@ -11,10 +11,10 @@
  * is a pure move — body identical, only imports differ.
  */
 
-import type { BacktestResult } from '@/lib/backtest/engine'
+import type { BacktestResult, ExcludedMember } from '@/lib/backtest/engine'
 import { formatProfitFactor } from '@/lib/backtest/formatMetrics'
 import { PeriodSplitPanel } from './PeriodSplitPanel'
-import { isUntradeable } from '@/lib/backtest/resultFlags'
+import { isUntradeable, withoutExcludedMembers } from '@/lib/backtest/resultFlags'
 
 interface SectorRow {
   sector: string
@@ -25,12 +25,21 @@ interface SectorRow {
   tickers: string[]
 }
 
-export function AnalysisTab({ results: all, sectorColors }: { results: BacktestResult[]; sectorColors: Record<string, string> }) {
+export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }: {
+  results: BacktestResult[]
+  sectorColors: Record<string, string>
+  /** Q-167: optional so a cached response from before the field existed still renders. */
+  excludedMembers?: readonly ExcludedMember[]
+}) {
   // Q-136 red-team F2: this tab re-averaged EVERY result in the browser, so an
   // instrument that never opened a position (BTC) came back as a "Crypto 0.0%"
   // sector row, a 0.0% risk/return row beside a -59.5% excess, and a choice in
   // the period panel — after the server had excluded it. One rule, shared.
-  const results = all.filter((r) => !isUntradeable(r))
+  // Q-167: the same applies to a member the server excluded from the dated
+  // combine (stale data). The Overview heatmap renders the server's
+  // sectorSummary, which already excludes it; re-averaging it in here would
+  // show a different sector figure on the next tab.
+  const results = withoutExcludedMembers(all, excludedMembers).filter((r) => !isUntradeable(r))
   const omitted = all.filter(isUntradeable).map((r) => r.ticker)
 
   // ── Sector performance table ──────────────────────────────────────────────
@@ -59,6 +68,17 @@ export function AnalysisTab({ results: all, sectorColors }: { results: BacktestR
       {omitted.length > 0 && (
         <p role="status" data-testid="analysis-omitted" className="text-[11px] text-amber-300">
           Not shown here: {omitted.join(', ')} — never opened a position (one unit costs more than a position&apos;s allocation).
+        </p>
+      )}
+      {excludedMembers.length > 0 && (
+        <p role="status" data-testid="analysis-excluded-members" className="text-[11px] text-amber-300">
+          {/* Q-167 F6: the reason decides the sentence — an 'undated' member
+              has no history that "stops before" anything. */}
+          Not shown here:{' '}
+          {excludedMembers.map((m) => (m.reason === 'stale'
+            ? `${m.ticker} (data ends ${m.lastBarDate ?? 'unknown'})`
+            : `${m.ticker} (no usable dates)`)).join(', ')} — left out of the portfolio figures, because
+          their dates cannot be lined up with the rest of the portfolio&apos;s.
         </p>
       )}
       {/* Sector Performance Table */}
@@ -165,8 +185,13 @@ export function AnalysisTab({ results: all, sectorColors }: { results: BacktestR
                           ? r.sortinoRatio.toFixed(2)
                           : <span className="text-slate-500" title="No position was ever opened, so there is no return series to grade">{r.totalTrades === 0 ? 'no trades' : '—'}</span>}
                       </td>
-                      <td className={`px-3 py-2 font-mono ${r.winRate >= 0.5 ? 'text-emerald-400' : 'text-slate-400'}`}>
-                        {(r.winRate * 100).toFixed(0)}%
+                      {/* Q-167 (QV-2): a zero-trade row rendered "0%" here — a
+                          measured-looking loss rate for an instrument that never
+                          traded. winRate is now null, shown like the Sharpe cells. */}
+                      <td className={`px-3 py-2 font-mono ${r.winRate != null && r.winRate >= 0.5 ? 'text-emerald-400' : 'text-slate-400'}`}>
+                        {r.winRate != null
+                          ? `${(r.winRate * 100).toFixed(0)}%`
+                          : <span className="text-slate-500" title="No position was ever closed, so there is no win rate">no trades</span>}
                       </td>
                       <td className="px-3 py-2 font-mono text-slate-400">
                         {formatProfitFactor(r.profitFactor)}

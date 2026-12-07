@@ -5,6 +5,8 @@ import {
   effectiveSampleSize,
   correlation,
   meanPairwiseCorrelation,
+  tradingDayOrdinals,
+  holdingPeriodBlockSizes,
 } from '@/lib/quant/effectiveSampleSize'
 import { deflatedSharpe, probabilisticSharpe } from '@/lib/quant/deflatedSharpe'
 
@@ -129,5 +131,28 @@ describe('deflatedSharpe — the effectiveT argument is load-bearing', () => {
     const a = deflatedSharpe(returns, 45, 114)!
     const b = deflatedSharpe(returns, 1053, 114)!
     expect(b).toBeLessThan(a)
+  })
+})
+
+// Q-167 F1: the block axis the benchmark used inline, now shared with the
+// /api/backtest win-rate interval so both cluster on ONE holding period.
+describe('tradingDayOrdinals / holdingPeriodBlockSizes — one holding period on the trading-day axis', () => {
+  it('numbers weekdays only and carries a weekend date to the preceding trading day', () => {
+    // 2026-01-02 Fri, 03 Sat, 04 Sun, 05 Mon
+    const ord = tradingDayOrdinals(['2026-01-05', '2026-01-03', '2026-01-02', '2026-01-04'])
+    expect(ord.get('2026-01-02')).toBe(0)
+    expect(ord.get('2026-01-03')).toBe(0)
+    expect(ord.get('2026-01-04')).toBe(0)
+    expect(ord.get('2026-01-05')).toBe(1)
+  })
+
+  it('groups trades by floor(ordinal / blockBars), and counts unmapped dates instead of dropping them', () => {
+    const days = Array.from({ length: 10 }, (_, i) => new Date(Date.UTC(2026, 0, 5 + i)).toISOString().slice(0, 10))
+    const ord = tradingDayOrdinals(days) // Mon 5 … Wed 14: weekdays 0..7
+    const { sizes, unmapped } = holdingPeriodBlockSizes(
+      ['2026-01-05', '2026-01-06', '2026-01-07', '2026-01-12', '2026-01-10', '1999-01-01'], ord, 3)
+    // ords 0,1,2 → block 0; 01-12 → ord 5 → block 1; Sat 01-10 → carried ord 4 → block 1
+    expect(sizes.slice().sort()).toEqual([2, 3])
+    expect(unmapped).toBe(1)
   })
 })
