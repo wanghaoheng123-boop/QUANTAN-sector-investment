@@ -23,8 +23,11 @@ function result(over: Partial<BacktestResult>): BacktestResult {
   return {
     ticker: 'AAA', sector: 'Tech', initialPrice: 100, finalPrice: 110,
     totalReturn: 0.05, annualizedReturn: 0.012, sharpeRatio: 0.3, sortinoRatio: 0.4,
+    // Q-143: the comparator fields every result carries.
+    comparatorSharpe: 0.35, comparatorSortino: 0.5, sharpeDiff: -0.05, sharpeDiffSE: 0.3, sharpeDiffZ: -0.17, avgGrossExposure: 0.03, sharpeBasis: null, periodSplit: [],
     maxDrawdown: 0.02, winRate: 0.6, profitFactor: 1.4, avgTradeReturn: 0.01,
     totalTrades: 3, closedTrades: [], openTrade: null, dailyReturns: [], equityCurve: [1, 2],
+    equityDates: ['2026-01-05', '2026-01-06'], positionValueCurve: [0, 0], lastBarDate: '2026-01-06',
     days: 1200, confidenceAvg: 70, bnhReturn: 0.4, excessReturn: -0.35, unaffordableEntries: 0,
     ...over,
   }
@@ -100,6 +103,50 @@ describe('Q-136 red-team F2/F4: no surface scores an instrument that never trade
     expect(html).not.toContain('Crypto')
     expect(html).not.toMatch(/<option[^>]*>BTC</)
     expect(html).not.toContain('-59')
+  })
+
+  it('Q-167: a member excluded from the dated combine is omitted here too, and named with its last date', async () => {
+    // The Overview heatmap renders the SERVER's sectorSummary, which excludes a
+    // stale member; this tab re-averages in the browser, so without the same
+    // exclusion the two tabs would show different Industrials figures.
+    const { AnalysisTab } = await import('@/components/backtest/AnalysisTab')
+    const html = renderToStaticMarkup(
+      <AnalysisTab sectorColors={{}}
+        excludedMembers={[{ ticker: 'CAT', reason: 'stale', lastBarDate: '2026-10-09', sessionsBehind: 34 }]}
+        results={[
+          result({ equityCurve: Array.from({ length: 300 }, (_, i) => 100_000 + i) }),
+          result({ ticker: 'CAT', sector: 'Industrials', totalReturn: 0.9, annualizedReturn: 0.2, equityCurve: Array.from({ length: 300 }, () => 100_000) }),
+        ]} />,
+    )
+    expect(html).toContain('data-testid="analysis-excluded-members"')
+    expect(html).toContain('Not shown here: CAT (data ends 2026-10-09)')
+    expect(html).not.toContain('Industrials')
+    expect(html).not.toMatch(/<option[^>]*>CAT</)
+  })
+
+  it('Q-167 (QV-2): a zero-trade row renders "no trades" in the Win Rate cell, not 0%', async () => {
+    const { AnalysisTab } = await import('@/components/backtest/AnalysisTab')
+    const html = renderToStaticMarkup(
+      <AnalysisTab sectorColors={{}} results={[
+        result({ ticker: 'WELL', totalTrades: 0, winRate: null, sharpeRatio: null, sortinoRatio: null, equityCurve: Array.from({ length: 300 }, () => 100_000) }),
+      ]} />,
+    )
+    expect(html).toContain('no trades')
+    expect(html).not.toMatch(/>0%</)
+  })
+
+  it('Q-167 (QV-2): the Win Rate card with no trades shows a dash and says why', () => {
+    const portfolio: Parameters<typeof KeyMetricsStrip>[0]['portfolio'] = {
+      totalInstruments: 2, avgReturn: 0, avgAnnReturn: 0, bnhAvg: 0.1, alpha: -0.1,
+      maxPortfolioDd: 0, winRate: null, totalTrades: 0,
+    }
+    const html = renderToStaticMarkup(<KeyMetricsStrip portfolio={portfolio} instrumentCount={2} />)
+    // The Win Rate card only: from its label to the next card's label.
+    const card = html.slice(html.indexOf('Win Rate'), html.indexOf('Instruments'))
+    expect(card.length).toBeGreaterThan(0)
+    expect(card).toContain('—')
+    expect(card).toContain('no trades')
+    expect(card).not.toContain('%')
   })
 
   it('an aggregate with no instrument renders no figures, not zeros', () => {

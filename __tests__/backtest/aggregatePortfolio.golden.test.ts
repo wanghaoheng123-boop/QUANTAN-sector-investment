@@ -28,12 +28,38 @@ function mkTrade(pnlPct: number): Trade {
   }
 }
 
+/**
+ * Q-167: the combine is by DATE, so every hand-built curve carries dates —
+ * consecutive weekdays ending on one shared day, which reproduces the
+ * calendar the old end-aligned goldens assumed.
+ */
+const GOLDEN_END = '2026-11-27'
+function weekdaysEnding(n: number, end = GOLDEN_END): string[] {
+  const out: string[] = []
+  let t = Date.parse(`${end}T00:00:00Z`)
+  while (out.length < n) {
+    const d = new Date(t).getUTCDay()
+    if (d !== 0 && d !== 6) out.unshift(new Date(t).toISOString().slice(0, 10))
+    t -= 86_400_000
+  }
+  return out
+}
+const elapsedYears = (dates: string[]) =>
+  (Date.parse(`${dates[dates.length - 1]}T00:00:00Z`) - Date.parse(`${dates[0]}T00:00:00Z`)) / 86_400_000 / 365.25
+
 function mkResult(over: Partial<BacktestResult> & { ticker: string }): BacktestResult {
+  const curve = over.equityCurve ?? []
+  const dates = over.equityDates ?? weekdaysEnding(curve.length)
   return {
+    equityDates: dates,
+    positionValueCurve: curve.map(() => 0),
+    lastBarDate: dates.length > 0 ? dates[dates.length - 1] : null,
     sector: 'Technology',
     initialPrice: 100, finalPrice: 110,
     totalReturn: 0.1, annualizedReturn: 0.05,
     sharpeRatio: 1, sortinoRatio: 1,
+    // Q-143: the comparator fields every result carries.
+    comparatorSharpe: 1, comparatorSortino: 1, sharpeDiff: 0, sharpeDiffSE: 0.3, sharpeDiffZ: 0, avgGrossExposure: 0, sharpeBasis: null, periodSplit: [],
     maxDrawdown: 0.05, winRate: 0.5, profitFactor: 1.5, avgTradeReturn: 0.01,
     totalTrades: 0, closedTrades: [], openTrade: null,
     dailyReturns: [], equityCurve: [], bnhCurve: undefined,
@@ -66,8 +92,11 @@ describe('aggregatePortfolio — end-aligned combine goldens', () => {
   const bnh2 = [...Array(10).fill(50), ...Array(30).fill(80), ...Array(10).fill(88)] // 80→88 = +10%
   const trades = [mkTrade(0.05), mkTrade(0.001), mkTrade(-0.02)]
 
+  // Q-143: r1 holds a position over marks 5..30, so W_{t−1} = ΣP/ΣE is
+  // non-zero on part of the window and the rf charge is exercised.
+  const p1 = c1.map((_, k) => (k >= 5 && k <= 30 ? 50_000 : 0))
   const r1 = mkResult({
-    ticker: 'AAA', sector: 'Technology', equityCurve: c1, bnhCurve: bnh1,
+    ticker: 'AAA', sector: 'Technology', equityCurve: c1, bnhCurve: bnh1, positionValueCurve: p1,
     closedTrades: trades, totalReturn: 0.21, annualizedReturn: 0.11,
   })
   const r2 = mkResult({
@@ -80,24 +109,43 @@ describe('aggregatePortfolio — end-aligned combine goldens', () => {
     expect(s.initialCapital).toBe(300_000)
     expect(s.finalCapital).toBe(321_000)
     expect(s.totalReturn).toBeCloseTo(21_000 / 300_000, 12)
-    // years = 39/252 (both equities → 252d calendar)
-    expect(s.annualizedReturn).toBeCloseTo(Math.pow(1.07, 252 / 39) - 1, 10)
+    // Q-167 MIGRATION: was years = 39/252 (a bar count whose divisor flipped
+    // to 365 with any crypto member). Now elapsed calendar days / 365.25 over
+    // the dated common window — the last 40 of the shared weekday calendar.
+    const years = elapsedYears(weekdaysEnding(40))
+    expect(s.annualizedReturn).toBeCloseTo(Math.pow(1.07, 1 / years) - 1, 10)
     // peak 310k, trough 299k on the dip bar
     expect(s.maxDrawdown).toBeCloseTo(11_000 / 310_000, 12)
     expect(s.totalInstruments).toBe(2)
     expect(s.excludedTickers).toEqual([])
   })
 
-  it('Sharpe matches an independent recomputation of the combined curve', () => {
+  // MIGRATION NOTE — Q-143 (2026-12-05). This test recomputed
+  // ((mean(r) − rf_d)/sd(r))·√q on the combined curve: the idle-cash hurdle.
+  // The oracle is now the excess return on invested capital, recomputed here
+  // from the fixture's own curves (not by calling lib/quant/excessSharpe):
+  //   D_t = r_t − W_{t−1}·rf_d,  W = ΣP/ΣE,  t from the comparator start + 1,
+  // and the basket comparator on the same intervals with W = 1.
+  it('Sharpe matches an independent recomputation of the excess return on invested capital', () => {
     const combined = c1.map((v, k) => v + c2[k + 10])
-    const rets: number[] = []
-    for (let i = 1; i < combined.length; i++) rets.push(combined[i] / combined[i - 1] - 1)
-    const mean = rets.reduce((a, b) => a + b, 0) / rets.length
-    const sd = Math.sqrt(rets.reduce((x, r) => x + (r - mean) ** 2, 0) / (rets.length - 1))
-    const rfD = 0.045 / 252 // cold-cache constant / portfolio calendar
+    const q = 39 / elapsedYears(weekdaysEnding(40))
+    const rfD = 0.045 / q // cold-cache constant / observed periodicity
+    const S = 1 // first common date that is no member's seed
+    const mean = (x: number[]) => x.reduce((a, b) => a + b, 0) / x.length
+    const sd = (x: number[]) => { const m = mean(x); return Math.sqrt(x.reduce((a, v) => a + (v - m) ** 2, 0) / (x.length - 1)) }
+    const D: number[] = []
+    for (let t = S + 1; t < combined.length; t++) {
+      D.push(combined[t] / combined[t - 1] - 1 - (p1[t - 1] / combined[t - 1]) * rfD)
+    }
+    const iid = (mean(D) / sd(D)) * Math.sqrt(q)
     expect(s.sharpeRatio).not.toBeNull()
-    expect(s.sharpeRatio!).toBeCloseTo(((mean - rfD) / sd) * Math.sqrt(252), 10)
-    expect(s.sortinoRatio).not.toBeNull()
+    expect(s.sharpeBasis?.strategyIid).toBeCloseTo(iid, 10)
+    expect(s.sharpeRatio!).toBeLessThanOrEqual(iid + 1e-12)
+    const V = bnh1.map((v, k) => v / bnh1[S] + bnh2[k + 10] / bnh2[S + 10])
+    const DB: number[] = []
+    for (let t = S + 1; t < V.length; t++) DB.push(V[t] / V[t - 1] - 1 - rfD)
+    expect(s.sharpeBasis?.comparatorIid).toBeCloseTo((mean(DB) / sd(DB)) * Math.sqrt(q), 10)
+    expect(s.sharpeDiff).toBeCloseTo(s.sharpeBasis!.strategyIid - s.sharpeBasis!.comparatorIid, 12)
   })
 
   it('F-4/Q-123/Q-124: win and profit factor are exact NET CASH', () => {
@@ -156,11 +204,15 @@ describe('aggregatePortfolio — end-aligned combine goldens', () => {
     })
   })
 
-  it('any crypto constituent flips the portfolio calendar to 365d', () => {
+  // Q-167 MIGRATION: this test was "any crypto constituent flips the portfolio
+  // calendar to 365d" and asserted Math.pow(1.07, 365 / 39) - 1 — it pinned
+  // EX-6, the defect. A crypto label no longer changes anything.
+  it('a crypto constituent does NOT change the portfolio calendar', () => {
     const r2c = mkResult({ ...r2, ticker: 'BTC', sector: 'Crypto', equityCurve: c2, bnhCurve: bnh2 })
     const sc = aggregatePortfolio([r1, r2c])
-    expect(sc.annualizedReturn).toBeCloseTo(Math.pow(1.07, 365 / 39) - 1, 10)
-    expect(sc.totalReturn).toBeCloseTo(s.totalReturn, 12) // unannualized unchanged
+    expect(sc.annualizedReturn).toBe(s.annualizedReturn)
+    expect(sc.sharpeRatio).toBe(s.sharpeRatio)
+    expect(sc.totalReturn).toBeCloseTo(s.totalReturn!, 12)
   })
 })
 
@@ -183,24 +235,29 @@ describe('aggregatePortfolio — stub exclusion and fallbacks', () => {
     expect(s.instruments).toHaveLength(4)
   })
 
-  it('all-stub input collapses to explicit zeros, not NaN', () => {
+  // Q-167 F2 MIGRATION: this was "collapses to explicit zeros" and asserted
+  // toBe(0) on every figure. A figure nobody could compute is MISSING, not 0 —
+  // zeros render as "+0.00%" on any surface that forgets to check the count.
+  it('all-stub input has NO portfolio figures (null, with a reason), not zeros and not NaN', () => {
     const s = aggregatePortfolio([mkResult({ ticker: 'S1', equityCurve: [1] })])
-    expect(s.totalReturn).toBe(0)
-    expect(s.annualizedReturn).toBe(0)
+    expect(s.totalReturn).toBeNull()
+    expect(s.annualizedReturn).toBeNull()
     expect(s.sharpeRatio).toBeNull()
     expect(s.sortinoRatio).toBeNull()
-    expect(s.maxDrawdown).toBe(0)
-    expect(s.finalCapital).toBe(0)
-    expect(s.bnhAvg).toBe(0)
-    expect(s.alpha).toBe(0)
+    expect(s.maxDrawdown).toBeNull()
+    expect(s.finalCapital).toBeNull()
+    expect(s.bnhAvg).toBeNull()
+    expect(s.alpha).toBeNull()
+    expect(s.portfolioUnavailableReason).toMatch(/no instrument/)
     expect(s.excludedTickers).toEqual(['S1'])
-    expect(s.winRate).toBe(0)
+    // Q-167 MIGRATION (QV-2): was toBe(0) — no trades is not a 0% win rate.
+    expect(s.winRate).toBeNull()
     expect(s.profitFactor).toBe(0)
   })
 
-  it('empty input yields the same explicit-zero shape', () => {
+  it('empty input yields the same MISSING shape (Q-167 F2: was explicit zeros)', () => {
     const s = aggregatePortfolio([])
-    expect(s.totalReturn).toBe(0)
+    expect(s.totalReturn).toBeNull()
     expect(s.totalInstruments).toBe(0)
     expect(s.excludedTickers).toEqual([])
   })
@@ -218,9 +275,11 @@ describe('aggregatePortfolio — stub exclusion and fallbacks', () => {
 
   it('corrupt aligned-B&H window (non-positive start) falls back too', () => {
     const good = mkResult({ ticker: 'G', equityCurve: c1, bnhCurve: Array(40).fill(100), bnhReturn: 0.4 })
-    const bad = mkResult({ ticker: 'Z', equityCurve: c1, bnhCurve: [0, ...Array(39).fill(100)], bnhReturn: 0.2 })
+    // Q-167 R7 MIGRATION: the comparator now starts at the first common date
+    // that is no member's seed (index 1 here), so the corrupt value moved there.
+    const bad = mkResult({ ticker: 'Z', equityCurve: c1, bnhCurve: [100, 0, ...Array(38).fill(100)], bnhReturn: 0.2 })
     const s = aggregatePortfolio([good, bad])
-    // bad's window start is curve[0] = 0 → aligned path aborts → field average
+    // bad's window start is curve[1] = 0 → aligned path aborts → field average
     expect(s.bnhAvg).toBeCloseTo(0.3, 12)
   })
 
@@ -286,7 +345,9 @@ describe('backtestInstrument — dividend-reinvested B&H goldens (production pat
     // Reachability: the corrected window really is a different number, so the
     // identity above is not accidentally equivalent to the old one.
     expect(res.bnhReturn).not.toBeCloseTo(computeBuyAndHoldReturn(rows), 3)
-    expect(res.bnhCurve).toHaveLength(180)
+    // Q-167 F3 MIGRATION: 180 → 181. A member flat at the end is now marked at
+    // the final bar too (its cash, and B&H at the final close).
+    expect(res.bnhCurve).toHaveLength(181)
     // These three are DELIBERATELY unchanged by Q110-Q1. bnhCurve's contract is
     // index-alignment with equityCurve for charting and the engine.ts F-2
     // combine, so its endpoint should track the strategy's last mark; the
@@ -296,9 +357,14 @@ describe('backtestInstrument — dividend-reinvested B&H goldens (production pat
     // bnhCurve[0] = shares-after-200-bar-warmup × close[200]: four ex-dates
     // (25/75/125/175) accrued before the walk begins
     // Q-126 migration, all three independently recomputed with compounding.
-    expect(res.bnhCurve![0]).toBeCloseTo(234.673547, 5)   // was 234.423281
+    // Q-167 F7 MIGRATION: 234.673547 → 233.738593. bnhCurve[0] is DATED at the
+    // last warm-up bar (rows[199]) and was PRICED at rows[200]; it is now
+    // shares accrued through bar 199 × close[199]. Independently recomputed
+    // (Python ledger of the same series: dividends at 25/75/125/175 compounded).
+    expect(res.bnhCurve![0]).toBeCloseTo(233.738593, 5)   // was 234.673547 (Q-126: 234.423281)
     expect(res.bnhCurve![50]).toBeCloseTo(287.699760, 5)  // was 287.271853
     expect(res.bnhCurve![179]).toBeCloseTo(340.244837, 5) // was 339.263227
+    expect(res.bnhCurve![180]).toBeCloseTo(341.946061, 5) // Q-167 F3: the final bar (rows[379])
     // Q-125 MIGRATION (2026-09-21): 0.052381 -> 0.053781.
     //
     // The comment that stood here said "dividends touch only the B&H side —

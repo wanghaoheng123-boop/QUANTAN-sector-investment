@@ -26,6 +26,8 @@ import {
   designEffect,
   meanClusterSize,
   meanPairwiseCorrelation,
+  tradingDayOrdinals,
+  holdingPeriodBlockSizes,
 } from '../lib/quant/effectiveSampleSize'
 
 const __filename = fileURLToPath(import.meta.url)
@@ -220,39 +222,23 @@ const dateAxis = [
 // than skipped. Skipping would drop those trades from the cluster-size
 // denominator while `n` stayed 345, re-inflating n_eff by exactly the mechanism
 // this correction exists to remove.
-const isWeekend = (d: string) => {
-  const wd = new Date(`${d}T00:00:00Z`).getUTCDay()
-  return wd === 0 || wd === 6
-}
-const tradingAxis = dateAxis.filter((d) => !isWeekend(d))
-const tradingOrdinal = new Map(tradingAxis.map((d, i) => [d, i]))
-const ordByDate = new Map<string, number>()
-let carriedOrdinal = 0
-for (const d of dateAxis) {
-  const own = tradingOrdinal.get(d)
-  if (own !== undefined) carriedOrdinal = own
-  ordByDate.set(d, carriedOrdinal)
-}
+//
+// Q-167 F1: the axis and the block count now live in
+// lib/quant/effectiveSampleSize.ts (tradingDayOrdinals /
+// holdingPeriodBlockSizes), so /api/backtest's win-rate interval clusters on
+// the same definition. Behaviour is unchanged; `npm run benchmark` was diffed
+// byte-identical across the move.
+const ordByDate = tradingDayOrdinals(dateAxis)
 
 const BLOCK_BARS = LABEL_HOLD_DAYS + 1
-const blockCounts = new Map<number, number>()
-let unmappedTrades = 0
-for (const t of nonOverlapTrades) {
-  const ord = ordByDate.get(t.date)
-  if (ord === undefined) {
-    unmappedTrades++
-    continue
-  }
-  const block = Math.floor(ord / BLOCK_BARS)
-  blockCounts.set(block, (blockCounts.get(block) ?? 0) + 1)
-}
+const { sizes: clusterSizes, unmapped: unmappedTrades } = holdingPeriodBlockSizes(
+  nonOverlapTrades.map((t) => t.date), ordByDate, BLOCK_BARS)
 if (unmappedTrades > 0) {
   // Fail closed: an unmapped trade shrinks the cluster denominator while n is
   // unchanged, which inflates n_eff — an error in the flattering direction.
   console.error(`\nFAIL: ${unmappedTrades} trades could not be mapped onto the trading-day axis.`)
   process.exit(1)
 }
-const clusterSizes = [...blockCounts.values()]
 
 // rho: mean pairwise correlation of instrument daily returns on a common axis.
 const dailySeries = allData.map(({ rows }) => {

@@ -5,8 +5,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
 import { apiUrl } from '@/lib/apiBase'
 import InstrumentTable from '@/components/backtest/InstrumentTable'
-import TradeLog from '@/components/backtest/TradeLog'
-import type { BacktestResult } from '@/lib/backtest/engine'
+import { PortfolioTradeLog } from '@/components/backtest/PortfolioTradeLog'
+import type { BacktestResult, ExcludedMember, PortfolioWindow, StalenessAssessment } from '@/lib/backtest/engine'
 import { formatFreshness } from '@/lib/format'
 import { SECTOR_COLORS_BY_NAME } from '@/lib/sectorColors'
 // Q-054-NEW (Phase 16 S2): god-component decomposition. Previously
@@ -29,14 +29,27 @@ interface BacktestData {
   /** Q-134: optional — a cached response from before the field existed lacks it. */
   signalPath?: SignalPath
   portfolio: {
-    avgReturn: number
-    avgAnnReturn: number
-    bnhAvg: number
-    alpha: number
+    // Q-167 F2: null (was 0) when the dated combine could not run; see
+    // portfolioUnavailableReason.
+    avgReturn: number | null
+    avgAnnReturn: number | null
+    bnhAvg: number | null
+    alpha: number | null
     sharpeRatio: number | null
     sortinoRatio: number | null
-    maxPortfolioDd: number
-    winRate: number
+    // Q-143: the comparator the corrected Sharpe ships with. Optional for
+    // CDN-cached responses from before the fields existed; not rendered on
+    // this page yet (the strip is Q-168's).
+    comparatorSharpe?: number | null
+    comparatorSortino?: number | null
+    sharpeDiff?: number | null
+    sharpeDiffSE?: number | null
+    sharpeDiffZ?: number | null
+    avgGrossExposure?: number | null
+    timingMatchedReturn?: number | null
+    maxPortfolioDd: number | null
+    /** Q-167 (QV-2): null when no trade closed (was 0). */
+    winRate: number | null
     profitFactor: number
     avgTradeReturn: number
     totalTrades: number
@@ -48,6 +61,14 @@ interface BacktestData {
     // Q-136: never opened a position (one unit > allocation); optional for
     // cached responses from before the field existed.
     untradeableTickers?: string[]
+    // Q-167: outside the dated combine (stale data / no usable dates);
+    // optional for cached responses from before the field existed.
+    excludedMembers?: ExcludedMember[]
+    // Q-167 F2: optional for cached responses from before the field existed.
+    portfolioUnavailableReason?: string | null
+    // Q-167 R9: rendered by KeyMetricsStrip; optional for older cached responses.
+    portfolioWindow?: PortfolioWindow | null
+    staleness?: StalenessAssessment
   }
   /**
    * I2 (Q110-P2, 2026-09-05) — /api/backtest holds a ONE-HOUR module-level
@@ -310,7 +331,7 @@ export default function BacktestPage() {
             <span className="font-medium text-amber-300">Excluded from portfolio summary:</span>{' '}
             {portfolio.excludedTickers.join(', ')} — insufficient price history
             (&lt;&nbsp;252&nbsp;sessions) to backtest. These instruments are omitted from
-            the portfolio return, Sharpe, and drawdown figures above; their raw candle
+            the portfolio return and drawdown figures above; their raw candle
             counts still appear in the Instruments tab.
           </div>
         )}
@@ -327,7 +348,28 @@ export default function BacktestPage() {
             <span className="font-medium text-amber-300">Not in the portfolio figures:</span>{' '}
             {portfolio.untradeableTickers.join(', ')} — never opened a position, because one unit costs more
             than a position&apos;s allocation and positions are whole units. Their rows in the Instruments tab
-            are marked; the portfolio return, Sharpe and drawdown above exclude them.
+            are marked; the portfolio return and drawdown above exclude them.
+          </div>
+        )}
+
+        {/* Q-167 (QV-5): a member whose data stops early is no longer shifted
+            into the others' dates — it is left out of the portfolio figures,
+            and this is where that is said, with the date its data ends. */}
+        {portfolio.excludedMembers && portfolio.excludedMembers.length > 0 && (
+          <div
+            role="status"
+            data-testid="excluded-members-disclosure"
+            className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-[11px] leading-relaxed text-amber-200"
+          >
+            <span className="font-medium text-amber-300">Not in the portfolio figures:</span>{' '}
+            {portfolio.excludedMembers.map((m) => (
+              m.reason === 'stale'
+                ? `${m.ticker} (data ends ${m.lastBarDate ?? 'unknown'}, ${m.sessionsBehind} sessions behind the others)`
+                : `${m.ticker} (no usable dates)`
+            )).join(', ')}. These cannot be lined up with the dates the rest of the portfolio covers without
+            inventing prices, so every portfolio figure above (return, excess vs B&amp;H, drawdown, win rate and
+            trade count) excludes them, and so do the equity chart, the Trades tab and the Analysis tab. Their own
+            rows in the Instruments tab are unchanged.
           </div>
         )}
 
@@ -350,6 +392,7 @@ export default function BacktestPage() {
             sectorSummary={sectorSummary}
             initialCapital={INITIAL_CAPITAL}
             signalPath={data.signalPath}
+            excludedMembers={portfolio.excludedMembers ?? []}
           />
         )}
 
@@ -358,7 +401,7 @@ export default function BacktestPage() {
         )}
 
         {activeTab === 'trades' && (
-          <TradeLog trades={results.flatMap(r => r.closedTrades)} />
+          <PortfolioTradeLog results={results} excludedMembers={portfolio.excludedMembers ?? []} />
         )}
 
         {activeTab === 'signals' && (
@@ -366,7 +409,7 @@ export default function BacktestPage() {
         )}
 
         {activeTab === 'analysis' && (
-          <AnalysisTab results={results} sectorColors={sectorColors} />
+          <AnalysisTab results={results} sectorColors={sectorColors} excludedMembers={portfolio.excludedMembers ?? []} />
         )}
       </div>
     </div>
