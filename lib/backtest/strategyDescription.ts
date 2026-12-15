@@ -27,6 +27,7 @@ import { DEFAULT_CONFIG } from './signalTypes'
 import {
   DEFAULT_EXECUTION_COSTS,
   costBpsPerSide,
+  perSideCostPct,
   roundTripCostPct,
 } from './executionModel'
 import {
@@ -58,6 +59,93 @@ const POSITION_FRACTION = DEFAULT_CONFIG.halfKelly
  * copy said "a fixed 15% per BUY".
  */
 const FIRST_ALLOCATION = DEFAULT_CONFIG.initialCapital * POSITION_FRACTION
+
+/**
+ * Q-167 (EX-7) — what the per-instrument drawdown breaker can actually reach,
+ * derived from the constants rather than asserted.
+ *
+ * The rules listed "Drawdown breaker 25% per instrument" beside a 15% position
+ * size without saying what that combination can reach. Positions
+ * open only when flat, so at entry the instrument's equity E is all cash. A
+ * position worth f·E bought at a per-side cost c leaves cash E·k with
+ * k = 1 − f(1 + c). Marked at u times its entry price, equity is E(k + f·u).
+ *
+ *  - FROM ENTRY: the price falling to zero takes equity to E·k, a drawdown of
+ *    f(1 + c) from E. If that is below the cap, a single position cannot trip
+ *    the breaker by losing from its entry price. Whole-share rounding only
+ *    makes the position smaller, so f(1 + c) is an upper bound.
+ *  - AFTER A GAIN: the peak is marked to market, so a position that first
+ *    rises to u·entry sets a peak of E(k + f·u); falling to zero from there is
+ *    a drawdown of f·u / (k + f·u), which reaches the cap when
+ *    u ≥ cap·k / (f(1 − cap)). At f = 15%, cap = 25%, c = 11 bps: a gain of
+ *    about 88.85% — then a fall back to near zero.
+ *  - ACROSS POSITIONS: the peak persists between trades (it resets only when
+ *    the breaker trips), so losses from earlier positions add up — two total
+ *    losses in a row at 15% each are a ~27.75% drawdown.
+ *
+ * So "cannot trigger on a single position", unqualified, would be false; the
+ * copy states the from-entry bound and the cases that remain reachable.
+ */
+export interface BreakerReachability {
+  /** f(1 + c): the largest drawdown, from the equity at entry, one position can cause by falling to zero. */
+  maxLossFromEntry: number
+  /** Whether that bound reaches the cap. */
+  reachableFromEntry: boolean
+  /** Least gain from entry after which a fall back to zero reaches the cap; null when reachable from entry. */
+  minGainToTrip: number | null
+}
+
+export function breakerReachability(
+  positionFraction: number,
+  maxDrawdownCap: number,
+  costPerSide: number,
+): BreakerReachability {
+  const maxLossFromEntry = positionFraction * (1 + costPerSide)
+  if (maxLossFromEntry >= maxDrawdownCap) {
+    return { maxLossFromEntry, reachableFromEntry: true, minGainToTrip: null }
+  }
+  const k = 1 - maxLossFromEntry
+  const multiple = (maxDrawdownCap * k) / (positionFraction * (1 - maxDrawdownCap))
+  return { maxLossFromEntry, reachableFromEntry: false, minGainToTrip: multiple - 1 }
+}
+
+/** Upper bound as a percentage string: rounded UP to 2 dp, so the copy never understates it. */
+function pctCeil(fraction: number): string {
+  return String(Math.ceil(fraction * 10_000) / 100)
+}
+/** Necessary-condition threshold as a percentage string: rounded DOWN to 1 dp, so "at least X%" stays true. */
+function pctFloor1(fraction: number): string {
+  return String(Math.floor(fraction * 1_000) / 10)
+}
+
+const BREAKER_RESET_COPY =
+  'The peak then resets to the equity after that exit, so ' +
+  'later drawdowns are measured from there (or from any new high after it), not from the old peak. ' +
+  'There is no cooldown: the next BUY can open on the following bar.'
+
+/** The Drawdown Breaker rules row, derived from the sizing, the cap and the cost per side. */
+export function drawdownBreakerRule(positionFraction: number, maxDrawdownCap: number, costPerSide: number): string {
+  const r = breakerReachability(positionFraction, maxDrawdownCap, costPerSide)
+  const trigger =
+    `If this instrument's equity falls ${pct(maxDrawdownCap)}% or more from its peak, ` +
+    'the open position closes at the next open. '
+  if (r.reachableFromEntry || r.minGainToTrip == null) return trigger + BREAKER_RESET_COPY
+  return trigger +
+    `Each position is ${pct(positionFraction)}% of cash, so one position falling to zero from its entry price ` +
+    `costs at most ${pctCeil(r.maxLossFromEntry)}% of the equity it was opened with: ` +
+    'on its own, a single position cannot trigger it by falling from its entry price. It can trigger only after ' +
+    'earlier losses since the peak, or when one position first gains at least ' +
+    `${pctFloor1(r.minGainToTrip)}% (setting a new peak) and then falls back. ` +
+    BREAKER_RESET_COPY
+}
+
+/** The Drawdown breaker summary cell, with the same derived qualifier. */
+export function drawdownBreakerSummary(positionFraction: number, maxDrawdownCap: number, costPerSide: number): string {
+  const r = breakerReachability(positionFraction, maxDrawdownCap, costPerSide)
+  return r.reachableFromEntry
+    ? `${pct(maxDrawdownCap)}% per instrument`
+    : `${pct(maxDrawdownCap)}% per instrument; one position alone cannot trigger it from entry`
+}
 
 /**
  * UX-14. The Transaction Costs row was the hardcoded string
@@ -101,10 +189,7 @@ export const ENGINE_RULES: ReadonlyArray<readonly [string, string]> = [
     'There is no stop-loss, no trailing stop and no profit target (all retired on 2026-07-11). ' +
     'A position still open when the data ends is closed at the final close.'],
   ['Drawdown Breaker',
-    `If this instrument's equity falls ${pct(DEFAULT_CONFIG.maxDrawdownCap)}% or more from its peak, ` +
-    'the open position closes at the next open. The peak then resets to the equity after that exit, so ' +
-    'later drawdowns are measured from there (or from any new high after it), not from the old peak. ' +
-    'There is no cooldown: the next BUY can open on the following bar.'],
+    drawdownBreakerRule(POSITION_FRACTION, DEFAULT_CONFIG.maxDrawdownCap, perSideCostPct())],
   ['Position Sizing',
     `${pct(POSITION_FRACTION)}% of the instrument's cash at entry, rounded down to whole shares. A BUY whose ` +
     'allocation cannot buy one share is skipped, so an instrument priced above ' +
@@ -121,7 +206,7 @@ export const ENGINE_SUMMARY: ReadonlyArray<readonly [string, string]> = [
   ['Capital', `$${DEFAULT_CONFIG.initialCapital.toLocaleString('en-US')} per instrument`],
   ['Exit', `${ENGINE_MAX_HOLD_DAYS}-bar time exit, no stop-loss`],
   ['Position size', `${pct(POSITION_FRACTION)}% of cash, whole shares`],
-  ['Drawdown breaker', `${pct(DEFAULT_CONFIG.maxDrawdownCap)}% per instrument`],
+  ['Drawdown breaker', drawdownBreakerSummary(POSITION_FRACTION, DEFAULT_CONFIG.maxDrawdownCap, perSideCostPct())],
 ] as const
 
 // ENGINE_ONE_LINE (the landing CTA's rule clause) was removed by the Q-133

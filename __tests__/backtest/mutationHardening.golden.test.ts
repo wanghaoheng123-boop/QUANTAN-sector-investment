@@ -131,19 +131,25 @@ describe('backtestInstrument — golden run (production signal path)', () => {
     // This fixture's warmup is 53% of its history, so the correction is large
     // here; over the 56 real fixtures it is a mean 0.082pp.
     expect(res.annualizedReturn).toBeCloseTo(0.074093, 5) // was 0.034437 (380-bar window)
-    expect(res.sharpeRatio).toBeCloseTo(4.219479, 4)
+    // MIGRATION NOTE — Q-167 F3 (2026-12-05): a curve that ends flat is now
+    // marked at the final bar (its cash), appending ONE zero to dailyReturns.
+    // Verified as the only cause: dropping that trailing 0 recomputes the old
+    // value exactly (4.219479 / 11.560703; LOSS −25.811418 / −13.532242; BTC 7.707472).
+    expect(res.sharpeRatio).toBeCloseTo(4.162629, 4) // was 4.219479
     // MIGRATION NOTE — Q110-Q4b (2026-09-06): downside deviation now divides by
     // N (the LPM2 expectation) rather than n_d. A pure rescale by 1/sqrt(n_d/N),
     // so magnitude grows in BOTH directions.
-    expect(res.sortinoRatio).toBeCloseTo(11.560703, 4) // was 9.386393 (n_d)
+    expect(res.sortinoRatio).toBeCloseTo(11.373797, 4) // Q-167 F3: was 11.560703; Q110-Q4b: was 9.386393 (n_d)
     expect(res.maxDrawdown).toBeCloseTo(0.000163, 5)
     expect(res.winRate).toBe(1)
     expect(res.profitFactor).toBe(Infinity) // one win, zero losses
     expect(res.avgTradeReturn).toBeCloseTo(0.355594, 5)
     expect(res.confidenceAvg).toBe(90)
-    expect(res.equityCurve).toHaveLength(180)
-    expect(res.bnhCurve).toHaveLength(180)
-    expect(res.dailyReturns).toHaveLength(179)
+    // Q-167 F3: 180/180/179 → 181/181/180 (final-bar mark), and that mark is cash.
+    expect(res.equityCurve).toHaveLength(181)
+    expect(res.bnhCurve).toHaveLength(181)
+    expect(res.dailyReturns).toHaveLength(180)
+    expect(res.dailyReturns[179]).toBe(0)
     // MIGRATION NOTE — Q110-Q1 (2026-09-05): B&H is now measured from bar 200,
     // the first bar the strategy could act on, not bar 0. `excessReturn` had
     // been subtracting 380 bars of market return from 180 bars of strategy
@@ -170,8 +176,9 @@ describe('backtestInstrument — golden run (production signal path)', () => {
     expect(res.totalReturn).toBeCloseTo(-0.025148, 5)
     // MIGRATION NOTE — Q110-Q1: traded-window annualization (see the WIN golden).
     expect(res.annualizedReturn).toBeCloseTo(-0.035029, 5) // was -0.016748
-    expect(res.sharpeRatio).toBeCloseTo(-25.811418, 3)
-    expect(res.sortinoRatio).toBeCloseTo(-13.532242, 3)
+    // Q-167 F3: one appended zero return (see the WIN golden).
+    expect(res.sharpeRatio).toBeCloseTo(-25.782650, 3) // was -25.811418
+    expect(res.sortinoRatio).toBeCloseTo(-13.528057, 3) // was -13.532242
     expect(res.maxDrawdown).toBeCloseTo(0.025148, 5)
     expect(res.winRate).toBe(0)
     expect(res.profitFactor).toBe(0)
@@ -193,7 +200,8 @@ describe('backtestInstrument — golden run (production signal path)', () => {
     // RATIO this test exists to pin is unchanged (0.109077/0.074093 = 365/252
     // in the exponent), only the window it is applied over.
     expect(res.annualizedReturn).toBeCloseTo(0.109077, 5) // vs 0.074093 at 252d
-    expect(res.sharpeRatio).toBeCloseTo(7.707472, 4) // vs 4.219479 at 252d
+    // Q-167 F3: one appended zero return (see the WIN golden).
+    expect(res.sharpeRatio).toBeCloseTo(7.642721, 4) // was 7.707472; vs 4.162629 at 252d
   })
 
   it('win/loss classification is NET of round-trip costs (F-4 boundary)', () => {

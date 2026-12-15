@@ -179,8 +179,13 @@ describe('Portfolio Aggregation', () => {
 
     expect(portfolio.totalInstruments).toBe(2)
     expect(portfolio.totalTrades).toBe(r1.totalTrades + r2.totalTrades)
-    expect(portfolio.winRate).toBeGreaterThanOrEqual(0)
-    expect(portfolio.winRate).toBeLessThanOrEqual(1)
+    // Q-167 (QV-2): null, not 0, when neither instrument closed a trade.
+    if (portfolio.totalTrades === 0) {
+      expect(portfolio.winRate).toBeNull()
+    } else {
+      expect(portfolio.winRate).toBeGreaterThanOrEqual(0)
+      expect(portfolio.winRate).toBeLessThanOrEqual(1)
+    }
   })
 
   it('sector returns are grouped correctly', () => {
@@ -201,7 +206,8 @@ describe('Portfolio Aggregation', () => {
     const portfolio = aggregatePortfolio([])
     expect(portfolio.totalInstruments).toBe(0)
     expect(portfolio.totalTrades).toBe(0)
-    expect(portfolio.winRate).toBe(0)
+    // Q-167 MIGRATION (QV-2): was toBe(0) — no trades is not a 0% win rate.
+    expect(portfolio.winRate).toBeNull()
     expect(portfolio.excludedTickers).toEqual([])
   })
 
@@ -230,13 +236,15 @@ describe('Portfolio Aggregation', () => {
 
     // The stub must not perturb ANY equity-curve-derived figure — it is simply
     // dropped, so the mixed portfolio matches the full-only portfolio exactly.
-    expect(mixed.finalCapital).toBeCloseTo(fullOnly.finalCapital, 6)
-    expect(mixed.initialCapital).toBeCloseTo(fullOnly.initialCapital, 6)
-    expect(mixed.totalReturn).toBeCloseTo(fullOnly.totalReturn, 10)
-    expect(mixed.annualizedReturn).toBeCloseTo(fullOnly.annualizedReturn, 10)
-    expect(mixed.maxDrawdown).toBeCloseTo(fullOnly.maxDrawdown, 10)
-    expect(mixed.bnhAvg).toBeCloseTo(fullOnly.bnhAvg, 10)
-    expect(mixed.alpha).toBeCloseTo(fullOnly.alpha, 10)
+    // Q-167 F2: figures are nullable now; both portfolios computed them.
+    expect(fullOnly.portfolioUnavailableReason).toBeNull()
+    expect(mixed.finalCapital).toBeCloseTo(fullOnly.finalCapital!, 6)
+    expect(mixed.initialCapital).toBeCloseTo(fullOnly.initialCapital!, 6)
+    expect(mixed.totalReturn).toBeCloseTo(fullOnly.totalReturn!, 10)
+    expect(mixed.annualizedReturn).toBeCloseTo(fullOnly.annualizedReturn!, 10)
+    expect(mixed.maxDrawdown).toBeCloseTo(fullOnly.maxDrawdown!, 10)
+    expect(mixed.bnhAvg).toBeCloseTo(fullOnly.bnhAvg!, 10)
+    expect(mixed.alpha).toBeCloseTo(fullOnly.alpha!, 10)
     expect(mixed.sharpeRatio).toStrictEqual(fullOnly.sharpeRatio)
     expect(mixed.sortinoRatio).toStrictEqual(fullOnly.sortinoRatio)
 
@@ -262,8 +270,9 @@ describe('Portfolio Aggregation', () => {
 
     expect(portfolio.excludedTickers.sort()).toEqual(['AAA', 'BBB'])
     expect(portfolio.totalInstruments).toBe(0)
-    expect(portfolio.finalCapital).toBe(0)
-    expect(portfolio.totalReturn).toBe(0)
+    // Q-167 F2 MIGRATION: was toBe(0) — uncomputable is MISSING, not zero.
+    expect(portfolio.finalCapital).toBeNull()
+    expect(portfolio.totalReturn).toBeNull()
     expect(portfolio.sharpeRatio).toBeNull()
   })
 })
@@ -378,21 +387,42 @@ describe('F-9 / F-2 regression (2026-07-06)', () => {
     }
   })
 
-  it('F-2: portfolio bnhAvg is measured over the SAME end-aligned common window', () => {
+  // Q-167 MIGRATION: this fixture gave both instruments the SAME start date
+  // and different lengths, so they ENDED 180 days apart — and the old test
+  // end-aligned them anyway, pinning exactly the QV-5 defect (a member whose
+  // data stops early, shifted into the other's final dates). The histories are
+  // now unequal but end on the same day, and the oracle looks the window up
+  // by DATE.
+  it('F-2: portfolio bnhAvg is measured over the SAME dated common window', () => {
     // Unequal histories: the combine window is the SHORTER curve; B&H must be
     // measured over that window too, not each instrument's full history.
     const r1 = backtestInstrument('AAPL', 'Technology', generateRows(600, 100, 0.0008, 0.02))
-    const r2 = backtestInstrument('MSFT', 'Technology', generateRows(420, 80, 0.0004, 0.02))
+    const shift = 180 * 86_400
+    const r2 = backtestInstrument('MSFT', 'Technology',
+      generateRows(420, 80, 0.0004, 0.02).map((row) => ({ ...row, time: row.time + shift })))
+    expect(r2.lastBarDate).toBe(r1.lastBarDate)
     const portfolio = aggregatePortfolio([r1, r2])
+    expect(portfolio.excludedMembers).toEqual([])
 
-    const minLen = Math.min(r1.equityCurve.length, r2.equityCurve.length)
-    const tailReturn = (curve: number[]) => {
-      const start = curve[curve.length - minLen]
-      return (curve[curve.length - 1] - start) / start
+    // Q-167 R7 MIGRATION: this oracle read B&H from common[0] — r2's SEED date,
+    // a session neither strategy can trade (core.ts Q110-Q1: B&H starts at the
+    // first signal bar). It now starts at the first common date that is no
+    // member's seed: r2's first signal-bar close.
+    const common = r2.equityDates.filter((d) => r1.equityDates.includes(d))
+    const seeds = new Set([r1.equityDates[0], r2.equityDates[0]])
+    const startDate = common.find((d) => !seeds.has(d))!
+    expect(startDate).toBe(r2.equityDates[1])
+    expect(portfolio.portfolioWindow?.bnhStartDate).toBe(startDate)
+    const windowReturn = (r: typeof r1) => {
+      const b = r.bnhCurve as number[]
+      const start = b[r.equityDates.indexOf(startDate)]
+      return (b[r.equityDates.indexOf(common[common.length - 1])] - start) / start
     }
-    const expected = (tailReturn(r1.bnhCurve as number[]) + tailReturn(r2.bnhCurve as number[])) / 2
+    // r2 spans the whole window, so its share is exactly its own bnhReturn.
+    expect(windowReturn(r2)).toBeCloseTo(r2.bnhReturn, 12)
+    const expected = (windowReturn(r1) + windowReturn(r2)) / 2
     expect(portfolio.bnhAvg).toBeCloseTo(expected, 10)
-    expect(portfolio.alpha).toBeCloseTo(portfolio.totalReturn - expected, 10)
+    expect(portfolio.alpha).toBeCloseTo(portfolio.totalReturn! - expected, 10)
   })
 })
 
@@ -409,6 +439,9 @@ describe('F-4: net-of-cost win classification', () => {
     maxDrawdown: 0, winRate: 0, profitFactor: 0, avgTradeReturn: 0,
     totalTrades: trades.length, closedTrades: trades, openTrade: null,
     dailyReturns: [], equityCurve: new Array(40).fill(100_000),
+    // Q-167: the combine is by date; an undated result is excluded.
+    equityDates: Array.from({ length: 40 }, (_, k) => new Date(Date.UTC(2025, 0, 1 + k)).toISOString().slice(0, 10)),
+    positionValueCurve: new Array(40).fill(0), lastBarDate: '2025-02-09',
     days: 300, confidenceAvg: 80, bnhReturn: 0, excessReturn: 0, unaffordableEntries: 0,
   })
 
