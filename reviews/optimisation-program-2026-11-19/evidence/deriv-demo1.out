@@ -1,0 +1,31 @@
+=== A. T convention (expiry Fri 2026-11-20; Yahoo stamp 00:00Z; true close 21:00Z in EST) ===
+Mon 15:00Z (10:00 ET)                T_code=81.0h T_true=102.0h blockIsTradable=true gammaRatio=1.12 thetaRatio=1.12 delta(K=205) code=0.204 true=0.232
+Wed 15:00Z                           T_code=33.0h T_true=54.0h blockIsTradable=true gammaRatio=1.28 thetaRatio=1.27 delta(K=205) code=0.093 true=0.152
+Thu 15:00Z                           T_code=9.0h T_true=30.0h blockIsTradable=true gammaRatio=1.83 thetaRatio=1.81 delta(K=205) code=0.005 true=0.082
+Thu 20:30Z (15:30 ET)                T_code=3.5h T_true=24.5h blockIsTradable=true gammaRatio=2.65 thetaRatio=2.62 delta(K=205) code=0.000 true=0.062
+Thu 23:30Z (18:30 ET, after close)   T_code=0.5h T_true=21.5h blockIsTradable=false gammaRatio=6.56 thetaRatio=6.47 delta(K=205) code=0.000 true=0.050
+Fri 15:00Z (expiry day, 10:00 ET)    T_code=-15.0h T_true=6.0h blockIsTradable=false gammaRatio=n/a thetaRatio=n/a delta(K=205) code=n/a true=0.001
+
+=== B. IV=0 (missing or >5.0 clamp) ===
+deep ITM call S=200 K=150 T=7d sigma=0: {"delta":0,"gamma":0,"theta":0,"vega":0,"rho":0}
+deep ITM put  S=200 K=250 T=7d sigma=0: {"delta":0,"gamma":0,"theta":0,"vega":0,"rho":0}
+same call with sigma=0.30 delta: 1.0000
+
+=== C. near-ask (>=0.98*ask) share under uniform last in [bid,ask] ===
+bid=1 ask=1.1: near-ask=22.0%  => calls labelled BEARISH 78.0%, puts labelled BULLISH 78.0%
+bid=2.4 ask=2.5: near-ask=50.0%  => calls labelled BEARISH 50.0%, puts labelled BULLISH 50.0%
+bid=0.05 ask=0.1: near-ask=4.0%  => calls labelled BEARISH 96.0%, puts labelled BULLISH 96.0%
+bid=10 ask=10.4: near-ask=52.0%  => calls labelled BEARISH 48.0%, puts labelled BULLISH 48.0%
+mid-filled call+put, equal size: CALL:BEARISH, PUT:BULLISH -> aggregate NEUTRAL
+mid-filled, calls 3000 / puts 1000 (call-heavy day): CALL:BEARISH, PUT:BULLISH -> aggregate BEARISH
+mid-filled call, OI=0, vol 3000: [{"s":"BEARISH","ratio":9999}] -> aggregate BEARISH
+
+=== D. P/C sentinel ===
+{"volumeRatio":99,"oiRatio":1}
+
+=== E. r=5.25% vs r=3.75% (ATM, S=K=200, sigma=0.30) ===
+   7d dCallDelta=0.0028 dPutDelta=0.0028 dCallTheta/day=$-0.0041 (theta -0.247) dCallPrice=$0.029
+  30d dCallDelta=0.0057 dPutDelta=0.0057 dCallTheta/day=$-0.0041 (theta -0.124) dCallPrice=$0.123
+  90d dCallDelta=0.0098 dPutDelta=0.0098 dCallTheta/day=$-0.0040 (theta -0.075) dCallPrice=$0.366
+ 365d dCallDelta=0.0191 dPutDelta=0.0191 dCallTheta/day=$-0.0038 (theta -0.041) dCallPrice=$1.434
+ 730d dCallDelta=0.0258 dPutDelta=0.0258 dCallTheta/day=$-0.0034 (theta -0.031) dCallPrice=$2.741

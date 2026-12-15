@@ -1,0 +1,21 @@
+MODE=enhanced SCALE=1000
+portfolio {"totalReturn":0.017374339902404463,"ann":0.005774090712544311,"bnhAvg":1.2261880941562389,"excess":-1.2088137542538344,"sharpe":-12.113166348255689,"sortino":-11.703087307178563,"maxDD":0.0034994544254865513,"winRate":0.7368421052631579,"trades":57,"nInstr":56,"untradeable":[],"excluded":[],"mar":1.649997402592692}
+window NVDA 2021-08-17 -> 2026-10-16 traded from 2022-06-02 bars 1298 curveLen 1098
+exposure {"meanGrossExposure":0.012523996734672022,"maxGrossExposure":0.03952708812215209,"fracDaysAnyPosition":0.8453796889295517,"minLen":1093}
+per-instrument time-in-market mean 0.05154950491725118
+entry allocation fraction of instrument equity: min/med/max 0.150 0.250 0.250
+Sharpe current (r - rf, cash@0): -15.241
+Sharpe excess, cash accrues rf (r - w*rf): 1.270
+Sharpe on invested sleeve (days in market, excess of rf): 1.381 n days 923
+autocorr ex lag1..5 0.073,0.063,-0.080,-0.093,-0.009 Lo factor q=252 approx via q=20 rho 4.263
+B&H EW (no rebal) total 1.2262 excess Sharpe 1.192
+Exposure-matched comparator (meanW in EW basket, rest cash): total@cash0 0.0105 total@rf 0.2250 excess Sharpe 1.192
+Strategy total with cash@rf 0.2334 vs cash@0 0.0174
+years 4.33 ann return cash@0 0.0040 ann excess over rf (cash@rf) 0.0046
+trades 57 wins 42 WR 0.737 Wilson95 0.610-0.834 exitReasons {"time_exit":49,"end_of_data":8} EOD wins 7
+distinct entry months 33 top [["2026-10",4],["2025-03",3],["2026-03",3],["2024-11",3],["2024-08",3],["2025-04",3],["2025-01",3],["2026-07",3]]
+distinct entry dates 53
+wins/trades by entry month [["2022-07",[0,1]],["2022-09",[1,1]],["2022-10",[0,1]],["2023-01",[1,1]],["2023-08",[1,1]],["2023-09",[1,1]],["2023-10",[1,1]],["2023-12",[2,2]],["2024-01",[1,1]],["2024-07",[0,1]],["2024-08",[2,3]],["2024-09",[1,1]],["2024-11",[2,3]],["2024-12",[2,2]],["2025-01",[3,3]],["2025-02",[1,1]],["2025-03",[2,3]],["2025-04",[2,3]],["2025-05",[2,2]],["2025-06",[1,1]],["2025-07",[1,2]],["2025-09",[1,1]],["2025-10",[1,2]],["2025-11",[1,2]],["2025-12",[1,1]],["2026-01",[0,1]],["2026-02",[0,1]],["2026-03",[3,3]],["2026-05",[1,1]],["2026-07",[1,3]],["2026-08",[1,1]],["2026-09",[1,2]],["2026-10",[4,4]]]
+net trade return mean/median 0.0663 0.0475 sum net $ 91174
+notional-weighted WR 0.740
+base rate WR (every bar, 60-bar hold, net 22bps) 0.585 n 58595 | all-55-names on the strategy entry dates 0.594 n 2630
