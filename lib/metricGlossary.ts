@@ -126,12 +126,25 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
   },
 
   // -------- Performance Metrics --------
+  // Q-143 (2026-12-05) — rewritten with the construction. The old entry gave
+  // an unsourced quality scale (">1 good, >2 excellent, >3 elite") and told
+  // the reader to compare strategies on Sharpe alone; the only surface using
+  // this key (InstrumentTable) now shows the figure beside buy-and-hold of the
+  // same name, and a scale invites reading the number without it.
   sharpe: {
     label: 'Sharpe Ratio',
-    definition: 'Annualised excess return divided by total volatility.',
-    range: 'Negative–4. >1 good, >2 excellent, >3 elite.',
-    howToUse: 'Compare strategies on Sharpe, not raw return. Penalises both losses AND upside volatility.',
-    source: 'Sharpe (1966)',
+    definition:
+      'Annualised mean of the return in excess of the risk-free rate on the capital actually invested, ' +
+      'divided by its volatility. Idle cash earns 0% here and is neither charged nor credited the risk-free ' +
+      'rate, so the figure does not change with position size. Where serial correlation would lower it, the ' +
+      'lower (Lo 2002) figure is shown; where it would raise it, it is not.',
+    range: 'Unbounded, and on its own uninformative: it is a noisy estimate over a few years of data.',
+    howToUse:
+      'Read it beside buy-and-hold of the same name on the same basis, and the difference with its standard ' +
+      'error: within 3 standard errors the result is indistinguishable from holding the same name (the |t| > 3 ' +
+      'bar of Harvey, Liu & Zhu 2016). ' +
+      'It says nothing about how little capital was invested — read it with the average invested share.',
+    source: 'Sharpe (1994); Lo (2002); Jobson & Korkie (1981), Memmel (2003)',
   },
   sortino: {
     label: 'Sortino Ratio',

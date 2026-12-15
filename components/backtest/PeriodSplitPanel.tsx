@@ -12,18 +12,33 @@
  *
  * Q-054-NEW (Phase 16 S2): extracted from app/backtest/page.tsx; owns its
  * ticker-select state.
+ *
+ * Q-143 (2026-12-05): the periods are computed on the SERVER
+ * (`BacktestResult.periodSplit`, lib/backtest/periodSplit.ts), because the
+ * excess Sharpe needs the position-value and buy-and-hold curves, which are
+ * not sent to the browser. Each period's Sharpe is shown beside buy-and-hold
+ * of the same name over the same period, with the difference and its standard
+ * error. A response without the split (served from a cache older than the
+ * field) shows "—" and says why; it is NOT recomputed here from the equity
+ * curve, which is what produced the old idle-cash-penalised figure.
  */
 
 import { useEffect, useMemo, useState } from 'react'
-import type { BacktestResult } from '@/lib/backtest/engine'
+import type { BacktestResult, PeriodStats } from '@/lib/backtest/engine'
 import { tradingDaysPerYear } from '@/lib/backtest/calendar'
-import { splitIntoPeriods } from '@/lib/backtest/periodSplit'
-import { BACKTEST_RFR_ANNUAL } from '@/lib/quant/constants'
+import { CLAIM_Z } from '@/lib/quant/excessSharpe'
+import { INDISTINGUISHABLE_TEXT, formatHeadlineSharpe, riskFreeNote } from '@/lib/backtest/formatMetrics'
 
 const PERIODS = 4
 
-function pct(v: number | null, digits = 1): string {
+function pct(v: number | null | undefined, digits = 1): string {
   return v == null || !Number.isFinite(v) ? '—' : `${(v * 100).toFixed(digits)}%`
+}
+function ratio(v: number | null | undefined): string {
+  return v == null || !Number.isFinite(v) ? '—' : v.toFixed(2)
+}
+function signed(v: number): string {
+  return `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`
 }
 
 export function PeriodSplitPanel({ results }: { results: BacktestResult[] }) {
@@ -42,14 +57,12 @@ export function PeriodSplitPanel({ results }: { results: BacktestResult[] }) {
   const selected = results.find(r => r.ticker === selectedTicker)
 
   const daysPerYear = selected ? tradingDaysPerYear(selected.ticker, selected.sector) : 252
-  const periods = useMemo(
-    () => (selected ? splitIntoPeriods(selected.equityCurve, daysPerYear, BACKTEST_RFR_ANNUAL, PERIODS) : []),
-    [selected, daysPerYear],
-  )
+  // Optional at runtime: a CDN-cached response from before Q-143 lacks it.
+  const periods: PeriodStats[] | undefined = (selected as (BacktestResult & { periodSplit?: PeriodStats[] }) | undefined)?.periodSplit
 
   if (!selected) return <div className="text-slate-400 text-sm py-8 text-center">No instrument data available.</div>
 
-  const monthsPerPeriod = periods.length > 0 ? Math.round((periods[0].bars / daysPerYear) * 12) : null
+  const monthsPerPeriod = periods != null && periods.length > 0 ? Math.round((periods[0].bars / daysPerYear) * 12) : null
 
   return (
     <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-6">
@@ -67,7 +80,13 @@ export function PeriodSplitPanel({ results }: { results: BacktestResult[] }) {
         </select>
       </div>
 
-      {periods.length > 0 && (
+      {periods == null && (
+        <p className="mb-4 text-xs text-slate-400" role="status">
+          Period figures: — (not in this response — it was served from a cache older than the period split;
+          recompute the backtest to see them).
+        </p>
+      )}
+      {periods != null && periods.length > 0 && (
         <div className="mb-4">
           <div className="text-xs text-slate-400 mb-2">
             {PERIODS} consecutive periods{monthsPerPeriod != null ? ` of about ${monthsPerPeriod} months` : ''}, oldest first — {selectedTicker}
@@ -81,7 +100,22 @@ export function PeriodSplitPanel({ results }: { results: BacktestResult[] }) {
                 </div>
                 <div className="text-[10px] text-slate-400 mt-0.5">annualised</div>
                 <div className="text-[10px] text-slate-400 mt-0.5">
-                  Sharpe: {p.sharpe != null ? p.sharpe.toFixed(2) : '—'}
+                  {/* Q-143 R1: "(Lo)" marks a Lo-adjusted headline; Δ below is the unadjusted pair's. Never coloured. */}
+                  Sharpe: {formatHeadlineSharpe(p.sharpe, p.sharpeBasisKind)} · B&amp;H {formatHeadlineSharpe(p.comparatorSharpe, p.comparatorBasisKind)}
+                </div>
+                {p.sharpe != null && p.sharpeDiff != null && p.sharpeDiffSE != null && (
+                  <div
+                    className="text-[10px] text-slate-400 mt-0.5"
+                    title={`Difference of the unadjusted Sharpe ratios and its standard error (Jobson & Korkie 1981, Memmel 2003); z = ${ratio(p.sharpeDiffZ)}.${
+                      p.sharpeDiffZ != null && Math.abs(p.sharpeDiffZ) < CLAIM_Z
+                        ? ` ${INDISTINGUISHABLE_TEXT}`
+                        : ''}`}
+                  >
+                    Δ (iid, unadjusted) {signed(p.sharpeDiff)} ± {p.sharpeDiffSE.toFixed(2)}
+                  </div>
+                )}
+                <div className="text-[10px] text-slate-400 mt-0.5">
+                  Invested {pct(p.avgGrossExposure)} · B&amp;H total {pct(p.comparatorTotalReturn)}
                 </div>
                 <div className={`text-[10px] mt-0.5 ${p.totalReturn >= 0 ? 'text-emerald-500' : 'text-red-500'}`}>
                   Period total: {pct(p.totalReturn)}
@@ -117,8 +151,13 @@ export function PeriodSplitPanel({ results }: { results: BacktestResult[] }) {
       <div className="mt-3 text-[10px] text-slate-400">
         The strategy has no fitted parameters, so there is no in-sample or out-of-sample period to compare and this
         is not an overfitting test. The single pass is split into consecutive periods to show whether the result
-        comes from one stretch of the window. Idle cash earns nothing in this simulation, so a strategy that is
-        mostly flat shows a negative Sharpe against the {(BACKTEST_RFR_ANNUAL * 100).toFixed(1)}% risk-free rate.
+        comes from one stretch of the window. Idle cash earns nothing in this simulation. Sharpe here is the return
+        in excess of the risk-free rate on the capital actually invested, so idle cash is neither charged that rate
+        nor credited with it, and the figure does not change with position size. Each period&apos;s Sharpe is shown
+        beside buy-and-hold of the same name over the same period, on the same basis; a difference
+        within {CLAIM_Z} standard errors is indistinguishable from holding the same name.
+        {/* Q-143 red-team R1: this footnote named the rate before Q-143 and must again. */}
+        {' '}<span data-testid="sharpe-rf">{riskFreeNote([selected.sharpeBasis])}</span>
       </div>
     </div>
   )

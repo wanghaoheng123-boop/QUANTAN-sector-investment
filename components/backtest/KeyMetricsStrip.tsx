@@ -10,17 +10,25 @@
 
 import { BacktestMetricCard } from './BacktestMetricCard'
 import { formatPercent } from '@/lib/format'
+import type { PortfolioWindow, StalenessAssessment } from '@/lib/backtest/engine'
 
 interface PortfolioSummary {
   /** Instruments inside the aggregate (Q-136: untradeable ones are not). */
   totalInstruments: number
-  avgReturn: number
-  avgAnnReturn: number
-  bnhAvg: number
-  alpha: number
-  maxPortfolioDd: number
-  winRate: number
+  /** Q-167 F2: the curve-derived figures are null when the combine could not run. */
+  avgReturn: number | null
+  avgAnnReturn: number | null
+  bnhAvg: number | null
+  alpha: number | null
+  maxPortfolioDd: number | null
+  /** Q-167 (QV-2): null when no trade closed. */
+  winRate: number | null
   totalTrades: number
+  /** Q-167 F2: why the figures are null; optional for cached responses that predate it. */
+  portfolioUnavailableReason?: string | null
+  /** Q-167 R9: optional for cached responses that predate them. */
+  portfolioWindow?: PortfolioWindow | null
+  staleness?: StalenessAssessment
 }
 
 interface KeyMetricsStripProps {
@@ -48,6 +56,18 @@ export function KeyMetricsStrip({ portfolio, instrumentCount }: KeyMetricsStripP
       </div>
     )
   }
+  // Q-167 F2: members can be included and still share too few dates to
+  // combine. The aggregator then returns null figures with a reason; this
+  // guard used to check only the member count, so those would have rendered
+  // as "+0.00%". Destructured so the checks below narrow the types.
+  const { avgReturn, avgAnnReturn, bnhAvg, alpha, maxPortfolioDd } = portfolio
+  if (avgReturn == null || avgAnnReturn == null || bnhAvg == null || alpha == null || maxPortfolioDd == null) {
+    return (
+      <div role="status" data-testid="no-portfolio" className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+        No portfolio figures: {portfolio.portfolioUnavailableReason ?? 'the portfolio figures could not be computed'}.
+      </div>
+    )
+  }
   // annualised return / max drawdown — a MAR (Calmar) ratio, NOT a Sharpe.
   // It was labelled "Sharpe Ratio" in the UI while the comment here admitted it
   // was not one (Q-079, Q-103). The label now matches the arithmetic.
@@ -61,17 +81,26 @@ export function KeyMetricsStrip({ portfolio, instrumentCount }: KeyMetricsStripP
   // NaN numerator. Nothing in the engine currently produces one
   // (`truePortfolioAnnReturn`, engine.ts:152), so this is latent, not live.
   const displayedMar =
-    portfolio.maxPortfolioDd > 0
-      ? portfolio.avgAnnReturn / (portfolio.maxPortfolioDd || 1)
+    maxPortfolioDd > 0
+      ? avgAnnReturn / (maxPortfolioDd || 1)
       : null
 
+  // Q-167 R9 (I2): the window these figures cover was payload-only. A lagging
+  // member that is not excluded (staleness not assessed with < 3 members, or
+  // a stale pair setting the reference) silently ended the window early — on
+  // the committed fixtures `?tickers=CAT,AAPL` ended it on 2026-10-09.
+  const w = portfolio.portfolioWindow
+  const st = portfolio.staleness
+  const endIsBehind = w != null && st != null && w.endSessionsBehindNewest > st.maxSessionsBehind
+
   return (
+    <div className="space-y-2">
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
       <BacktestMetricCard
         label="Portfolio Return"
-        value={fmtPct(portfolio.avgReturn)}
-        sub={`Ann: ${fmtPct(portfolio.avgAnnReturn)}`}
-        color={portfolio.avgReturn >= 0 ? 'text-emerald-400' : 'text-red-400'}
+        value={fmtPct(avgReturn)}
+        sub={`Ann: ${fmtPct(avgAnnReturn)}`}
+        color={avgReturn >= 0 ? 'text-emerald-400' : 'text-red-400'}
       />
       <BacktestMetricCard
         // NOT "Alpha": this is the raw arithmetic difference
@@ -79,11 +108,11 @@ export function KeyMetricsStrip({ portfolio, instrumentCount }: KeyMetricsStripP
         // risk adjustment and no significance test. Naming it alpha asserts
         // skill the measurement does not establish — see CLAUDE.md I5.
         label="Excess vs B&H"
-        value={fmtPct(portfolio.alpha)}
+        value={fmtPct(alpha)}
         // F-2 (2026-07-06): B&H is measured over the SAME end-aligned common
         // window as the portfolio return — say so, since the number moved.
-        sub={`B&H avg (matched window): ${fmtPct(portfolio.bnhAvg)}`}
-        color={portfolio.alpha > 0 ? 'text-cyan-400' : 'text-orange-400'}
+        sub={`B&H avg (matched window): ${fmtPct(bnhAvg)}`}
+        color={alpha > 0 ? 'text-cyan-400' : 'text-orange-400'}
       />
       <BacktestMetricCard
         label="Return / Max DD"
@@ -102,15 +131,15 @@ export function KeyMetricsStrip({ portfolio, instrumentCount }: KeyMetricsStripP
         // coded `-` prefix produces the right output today. If the engine
         // ever switches to signed-drawdown convention, the cell would
         // otherwise render `--25.0%`. Math.abs makes us convention-agnostic.
-        value={`-${(Math.abs(portfolio.maxPortfolioDd) * 100).toFixed(1)}%`}
+        value={`-${(Math.abs(maxPortfolioDd) * 100).toFixed(1)}%`}
         sub="Portfolio peak-to-trough"
         color="text-red-400"
       />
       <BacktestMetricCard
         label="Win Rate"
-        value={`${(portfolio.winRate * 100).toFixed(1)}%`}
-        sub={`${portfolio.totalTrades} total trades`}
-        color={portfolio.winRate > 0.5 ? 'text-emerald-400' : 'text-slate-400'}
+        value={portfolio.winRate != null ? `${(portfolio.winRate * 100).toFixed(1)}%` : '—'}
+        sub={portfolio.winRate != null ? `${portfolio.totalTrades} total trades` : 'no trades'}
+        color={portfolio.winRate != null && portfolio.winRate > 0.5 ? 'text-emerald-400' : 'text-slate-400'}
       />
       <BacktestMetricCard
         label="Instruments"
@@ -120,6 +149,24 @@ export function KeyMetricsStrip({ portfolio, instrumentCount }: KeyMetricsStripP
           : `In the portfolio figures, of ${instrumentCount} backtested`}
         color="text-slate-300"
       />
+    </div>
+    {w != null && (
+      <p data-testid="portfolio-window" className="text-[11px] text-slate-400">
+        Portfolio window: {w.startDate} → {w.endDate} (buy-and-hold from the first tradable close, {w.bnhStartDate}).
+      </p>
+    )}
+    {w != null && endIsBehind && (
+      <p role="status" data-testid="window-end-behind" className="text-[11px] text-amber-300">
+        The window ends {w.endDate}, {w.endSessionsBehindNewest} sessions before the newest data
+        ({w.newestLastBarDate}), because {w.endSetBy.join(', ')} {w.endSetBy.length === 1 ? 'has' : 'have'} no
+        data after it. The figures above cover only that window.
+      </p>
+    )}
+    {st != null && !st.assessed && (
+      <p role="status" data-testid="staleness-not-assessed" className="text-[11px] text-amber-300">
+        Stale-data check not run: {st.notAssessedReason ?? 'reason not given'}.
+      </p>
+    )}
     </div>
   )
 }

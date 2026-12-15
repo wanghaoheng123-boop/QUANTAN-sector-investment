@@ -11,10 +11,37 @@
  * is a pure move — body identical, only imports differ.
  */
 
-import type { BacktestResult } from '@/lib/backtest/engine'
-import { formatProfitFactor } from '@/lib/backtest/formatMetrics'
+import type { BacktestResult, ExcludedMember } from '@/lib/backtest/engine'
+import {
+  SHARPE_DIFF_LABEL, formatHeadlineSharpe, formatProfitFactor, formatSharpeDiff, headlineSharpeTitle, pairedSharpe,
+  riskFreeNote, sharpeDiffTitle,
+} from '@/lib/backtest/formatMetrics'
+import { CLAIM_Z } from '@/lib/quant/excessSharpe'
 import { PeriodSplitPanel } from './PeriodSplitPanel'
-import { isUntradeable } from '@/lib/backtest/resultFlags'
+import { isUntradeable, withoutExcludedMembers } from '@/lib/backtest/resultFlags'
+
+/**
+ * Q-143: a Sharpe is coloured only against its own comparator, and only when
+ * the difference is at least CLAIM_Z (3) standard errors — the |t| > 3.0 bar
+ * of Harvey, Liu & Zhu (2016) that CLAUDE.md I5 sets for a claim. It was
+ * emerald at ≥ 1, amber at ≥ 0, red below — thresholds with no source and no
+ * null. The first Q-143 version coloured at 2 SE; across ~54 rows at once
+ * that colours at least one row by chance on most refreshes (red-team R2), and
+ * the committed fixtures coloured exactly that chance row (NVDA, z −2.56).
+ * Below the bar the cell is neutral and the title says the result is
+ * indistinguishable from holding the same name — one threshold for words and
+ * colour (red-team R6; there was a separate 2-SE wording band).
+ */
+function sharpeTone(r: BacktestResult): string {
+  const z = pairedSharpe(r) != null ? r.sharpeDiffZ : null
+  if (z == null || !Number.isFinite(z)) return 'text-slate-300'
+  if (z >= CLAIM_Z) return 'text-emerald-400'
+  if (z <= -CLAIM_Z) return 'text-red-400'
+  return 'text-slate-300'
+}
+
+const NO_RATIO_TITLE = 'No position was ever opened, so there is no return series to grade'
+const UNPAIRED_TITLE = 'Not shown without its buy-and-hold comparator (too few observations, a flat series, or a response older than the comparator)'
 
 interface SectorRow {
   sector: string
@@ -25,12 +52,21 @@ interface SectorRow {
   tickers: string[]
 }
 
-export function AnalysisTab({ results: all, sectorColors }: { results: BacktestResult[]; sectorColors: Record<string, string> }) {
+export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }: {
+  results: BacktestResult[]
+  sectorColors: Record<string, string>
+  /** Q-167: optional so a cached response from before the field existed still renders. */
+  excludedMembers?: readonly ExcludedMember[]
+}) {
   // Q-136 red-team F2: this tab re-averaged EVERY result in the browser, so an
   // instrument that never opened a position (BTC) came back as a "Crypto 0.0%"
   // sector row, a 0.0% risk/return row beside a -59.5% excess, and a choice in
   // the period panel — after the server had excluded it. One rule, shared.
-  const results = all.filter((r) => !isUntradeable(r))
+  // Q-167: the same applies to a member the server excluded from the dated
+  // combine (stale data). The Overview heatmap renders the server's
+  // sectorSummary, which already excludes it; re-averaging it in here would
+  // show a different sector figure on the next tab.
+  const results = withoutExcludedMembers(all, excludedMembers).filter((r) => !isUntradeable(r))
   const omitted = all.filter(isUntradeable).map((r) => r.ticker)
 
   // ── Sector performance table ──────────────────────────────────────────────
@@ -59,6 +95,17 @@ export function AnalysisTab({ results: all, sectorColors }: { results: BacktestR
       {omitted.length > 0 && (
         <p role="status" data-testid="analysis-omitted" className="text-[11px] text-amber-300">
           Not shown here: {omitted.join(', ')} — never opened a position (one unit costs more than a position&apos;s allocation).
+        </p>
+      )}
+      {excludedMembers.length > 0 && (
+        <p role="status" data-testid="analysis-excluded-members" className="text-[11px] text-amber-300">
+          {/* Q-167 F6: the reason decides the sentence — an 'undated' member
+              has no history that "stops before" anything. */}
+          Not shown here:{' '}
+          {excludedMembers.map((m) => (m.reason === 'stale'
+            ? `${m.ticker} (data ends ${m.lastBarDate ?? 'unknown'})`
+            : `${m.ticker} (no usable dates)`)).join(', ')} — left out of the portfolio figures, because
+          their dates cannot be lined up with the rest of the portfolio&apos;s.
         </p>
       )}
       {/* Sector Performance Table */}
@@ -113,12 +160,14 @@ export function AnalysisTab({ results: all, sectorColors }: { results: BacktestR
         <h2 className="text-sm font-semibold text-white mb-4 uppercase tracking-wider text-slate-400">
           Risk/Return Map
         </h2>
+        {/* Q-143 red-team R1: the rate the Sharpe pairs below were computed with. */}
+        <p data-testid="sharpe-rf" className="mb-3 text-[11px] text-slate-400">{riskFreeNote(results.map((r) => r.sharpeBasis))}</p>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
-            <caption className="sr-only">Risk/return matrix — per-ticker annualised return, drawdown, Sharpe, Sortino, win rate, and excess vs buy-and-hold</caption>
+            <caption className="sr-only">Risk/return matrix — per-ticker annualised return, drawdown, Sharpe and Sortino each beside buy-and-hold of the same name, the Sharpe difference with its standard error, average invested share, win rate, and excess vs buy-and-hold</caption>
             <thead>
               <tr className="border-b border-slate-800">
-                {['Ticker', 'Sector', 'Ann. Ret', 'Max DD', 'Sharpe', 'Sortino', 'Win Rate', 'PF', 'B&H Ret', 'Excess'].map(h => (
+                {['Ticker', 'Sector', 'Ann. Ret', 'Max DD', 'Sharpe', 'B&H Sharpe', SHARPE_DIFF_LABEL, 'Sortino', 'B&H Sortino', 'Invested', 'Win Rate', 'PF', 'B&H Ret', 'Excess'].map(h => (
                   <th key={h} scope="col" className="px-3 py-2 text-left text-slate-400 uppercase tracking-wider">{h}</th>
                 ))}
               </tr>
@@ -155,18 +204,39 @@ export function AnalysisTab({ results: all, sectorColors }: { results: BacktestR
                         is explicit that a state must be VISIBLE, not just
                         non-misleading.
                       */}
-                      <td className={`px-3 py-2 font-mono ${(r.sharpeRatio ?? 0) >= 1 ? 'text-emerald-400' : (r.sharpeRatio ?? 0) >= 0 ? 'text-amber-400' : 'text-red-400'}`}>
-                        {r.sharpeRatio != null
-                          ? r.sharpeRatio.toFixed(2)
-                          : <span className="text-slate-500" title="No position was ever opened, so there is no return series to grade">{r.totalTrades === 0 ? 'no trades' : '—'}</span>}
+                      <td className={`px-3 py-2 font-mono ${sharpeTone(r)}`}
+                        title={pairedSharpe(r) != null ? headlineSharpeTitle(r.sharpeBasis?.strategyBasis, r.sharpeBasis?.strategyIid) : undefined}>
+                        {pairedSharpe(r) != null
+                          ? formatHeadlineSharpe(r.sharpeRatio, r.sharpeBasis?.strategyBasis)
+                          : <span className="text-slate-500" title={r.totalTrades === 0 ? NO_RATIO_TITLE : UNPAIRED_TITLE}>{r.totalTrades === 0 ? 'no trades' : '—'}</span>}
                       </td>
-                      <td className={`px-3 py-2 font-mono ${(r.sortinoRatio ?? 0) >= 1 ? 'text-emerald-400' : (r.sortinoRatio ?? 0) >= 0 ? 'text-amber-400' : 'text-red-400'}`}>
-                        {r.sortinoRatio != null
+                      <td className="px-3 py-2 font-mono text-slate-400"
+                        title={pairedSharpe(r) != null ? headlineSharpeTitle(r.sharpeBasis?.comparatorBasis, r.sharpeBasis?.comparatorIid) : undefined}>
+                        {pairedSharpe(r) != null ? formatHeadlineSharpe(r.comparatorSharpe, r.sharpeBasis?.comparatorBasis) : '—'}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-slate-400" title={sharpeDiffTitle(r)}>
+                        {formatSharpeDiff(r)}
+                      </td>
+                      {/* Q-143: Sortino has no standard error here, so it is
+                          never coloured — it sits beside buy-and-hold's. */}
+                      <td className="px-3 py-2 font-mono text-slate-300">
+                        {r.sortinoRatio != null && r.comparatorSortino != null
                           ? r.sortinoRatio.toFixed(2)
-                          : <span className="text-slate-500" title="No position was ever opened, so there is no return series to grade">{r.totalTrades === 0 ? 'no trades' : '—'}</span>}
+                          : <span className="text-slate-500" title={r.totalTrades === 0 ? NO_RATIO_TITLE : UNPAIRED_TITLE}>{r.totalTrades === 0 ? 'no trades' : '—'}</span>}
                       </td>
-                      <td className={`px-3 py-2 font-mono ${r.winRate >= 0.5 ? 'text-emerald-400' : 'text-slate-400'}`}>
-                        {(r.winRate * 100).toFixed(0)}%
+                      <td className="px-3 py-2 font-mono text-slate-400">
+                        {r.sortinoRatio != null && r.comparatorSortino != null ? r.comparatorSortino.toFixed(2) : '—'}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-slate-400">
+                        {r.avgGrossExposure != null && Number.isFinite(r.avgGrossExposure) ? `${(r.avgGrossExposure * 100).toFixed(1)}%` : '—'}
+                      </td>
+                      {/* Q-167 (QV-2): a zero-trade row rendered "0%" here — a
+                          measured-looking loss rate for an instrument that never
+                          traded. winRate is now null, shown like the Sharpe cells. */}
+                      <td className={`px-3 py-2 font-mono ${r.winRate != null && r.winRate >= 0.5 ? 'text-emerald-400' : 'text-slate-400'}`}>
+                        {r.winRate != null
+                          ? `${(r.winRate * 100).toFixed(0)}%`
+                          : <span className="text-slate-500" title="No position was ever closed, so there is no win rate">no trades</span>}
                       </td>
                       <td className="px-3 py-2 font-mono text-slate-400">
                         {formatProfitFactor(r.profitFactor)}

@@ -4,21 +4,24 @@ import { useState, useMemo } from 'react'
 import type { BacktestResult } from '@/lib/backtest/engine'
 import { isUntradeable } from '@/lib/backtest/resultFlags'
 import { MetricTooltip } from '@/components/MetricTooltip'
+import {
+  SHARPE_DIFF_LABEL, formatHeadlineSharpe, formatSharpeDiff, headlineSharpeTitle, pairedSharpe, riskFreeNote, sharpeDiffTitle,
+} from '@/lib/backtest/formatMetrics'
 
 interface Props {
   results: BacktestResult[]
   sectorColors: Record<string, string>
 }
 
-type SortKey = 'ticker' | 'sector' | 'totalReturn' | 'annualizedReturn' | 'sharpeRatio' | 'maxDrawdown' | 'winRate' | 'totalTrades' | 'excessReturn'
+type SortKey = 'ticker' | 'sector' | 'totalReturn' | 'annualizedReturn' | 'sharpeRatio' | 'comparatorSharpe' | 'sharpeDiff' | 'avgGrossExposure' | 'maxDrawdown' | 'winRate' | 'totalTrades' | 'excessReturn'
 
 function fmtPct(v: number, sign = true): string {
   const s = sign && v >= 0 ? '+' : ''
   return `${s}${(v * 100).toFixed(2)}%`
 }
 
-function fmtRatio(v: number | null): string {
-  return v == null ? '—' : v === Infinity ? '∞' : v.toFixed(2)
+function fmtRatio(v: number | null | undefined): string {
+  return v == null || Number.isNaN(v) ? '—' : v === Infinity ? '∞' : v.toFixed(2)
 }
 
 function SortIcon({ k, sortKey, sortDir }: { k: SortKey; sortKey: SortKey; sortDir: 'asc' | 'desc' }) {
@@ -61,6 +64,12 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
     { key: 'totalReturn', label: 'Return', align: 'text-right' },
     { key: 'annualizedReturn', label: 'Ann. Return', align: 'text-right', metricKey: 'annualizedReturn' },
     { key: 'sharpeRatio', label: 'Sharpe', align: 'text-right', metricKey: 'sharpe' },
+    // Q-143: never a Sharpe alone — buy-and-hold of the same name on the same
+    // construction, the difference with its SE, and the capital at risk.
+    { key: 'comparatorSharpe', label: 'B&H Sharpe', align: 'text-right' },
+    // Q-143 R1: Δ is the UNADJUSTED pair's difference; a Lo-based headline is marked "(Lo)".
+    { key: 'sharpeDiff', label: SHARPE_DIFF_LABEL, align: 'text-right' },
+    { key: 'avgGrossExposure', label: 'Invested', align: 'text-right' },
     { key: 'maxDrawdown', label: 'Max DD', align: 'text-right', metricKey: 'maxDrawdown' },
     { key: 'winRate', label: 'Win Rate', align: 'text-right', metricKey: 'winRate' },
     { key: 'totalTrades', label: 'Trades', align: 'text-right' },
@@ -82,6 +91,8 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
         </select>
         <span className="text-xs text-slate-400 self-center">{filtered.length} instruments</span>
       </div>
+      {/* Q-143 red-team R1: the rate the Sharpe pairs below were computed with. */}
+      <p data-testid="sharpe-rf" className="text-[11px] text-slate-400">{riskFreeNote(results.map((r) => r.sharpeBasis))}</p>
 
       <div className="overflow-x-auto rounded-xl border border-slate-800">
         <table className="w-full text-xs">
@@ -141,14 +152,27 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
                   <td className={`px-3 py-2.5 font-mono text-right font-medium ${r.annualizedReturn >= 0 ? 'text-emerald-300' : 'text-red-400'}`}>
                     {untradeable ? '—' : fmtPct(r.annualizedReturn)}
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-right text-slate-300">
-                    {fmtRatio(r.sharpeRatio)}
+                  <td className="px-3 py-2.5 font-mono text-right text-slate-300"
+                    title={pairedSharpe(r) != null ? headlineSharpeTitle(r.sharpeBasis?.strategyBasis, r.sharpeBasis?.strategyIid) : undefined}>
+                    {pairedSharpe(r) != null ? formatHeadlineSharpe(r.sharpeRatio, r.sharpeBasis?.strategyBasis) : fmtRatio(null)}
+                  </td>
+                  <td className="px-3 py-2.5 font-mono text-right text-slate-400"
+                    title={pairedSharpe(r) != null ? headlineSharpeTitle(r.sharpeBasis?.comparatorBasis, r.sharpeBasis?.comparatorIid) : undefined}>
+                    {pairedSharpe(r) != null ? formatHeadlineSharpe(r.comparatorSharpe, r.sharpeBasis?.comparatorBasis) : fmtRatio(null)}
+                  </td>
+                  <td className="px-3 py-2.5 font-mono text-right text-slate-400" title={sharpeDiffTitle(r)}>
+                    {formatSharpeDiff(r)}
+                  </td>
+                  <td className="px-3 py-2.5 font-mono text-right text-slate-400">
+                    {r.avgGrossExposure != null && Number.isFinite(r.avgGrossExposure) ? `${(r.avgGrossExposure * 100).toFixed(1)}%` : '—'}
                   </td>
                   <td className="px-3 py-2.5 font-mono text-right text-red-400">
                     {r.maxDrawdown > 0 ? `−${(r.maxDrawdown * 100).toFixed(1)}%` : '—'}
                   </td>
-                  <td className={`px-3 py-2.5 font-mono text-right ${r.winRate >= 0.5 ? 'text-emerald-400' : 'text-slate-400'}`}>
-                    {r.totalTrades > 0 ? `${(r.winRate * 100).toFixed(0)}%` : '—'}
+                  {/* Q-167 (QV-2): winRate is null with no closed trades; the
+                      sort above already puts nulls last. */}
+                  <td className={`px-3 py-2.5 font-mono text-right ${r.winRate != null && r.winRate >= 0.5 ? 'text-emerald-400' : 'text-slate-400'}`}>
+                    {r.winRate != null ? `${(r.winRate * 100).toFixed(0)}%` : '—'}
                   </td>
                   <td className="px-3 py-2.5 font-mono text-right text-slate-400">
                     {r.totalTrades}
