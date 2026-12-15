@@ -178,7 +178,7 @@ export default function BacktestPage() {
                       structure; the size comes from the classes. */}
                   <h1 className="text-xl font-bold text-white">Institutional Backtest</h1>
                   {/* Q-139: was "5Y Walk-Forward · 56 Instruments" — nothing is re-fitted, and both numbers were hand-written. */}
-                  <p className="text-xs text-slate-400">Single pass, no look-ahead · {results.length} instrument{results.length === 1 ? '' : 's'} · Long only · Regime SSOT (200SMA zones)</p>
+                  <p className="text-xs text-slate-400">Single pass, no look-ahead · {results.length} instrument{results.length === 1 ? '' : 's'} · Long only · Regimes from the 200-day average</p>
                 </div>
               </div>
             </div>

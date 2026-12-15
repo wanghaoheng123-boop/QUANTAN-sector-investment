@@ -373,7 +373,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                 </div>
                 <h1 className="text-2xl font-bold text-white tracking-wide">{ticker}</h1>
                 <p className="text-sm text-slate-400 mt-0.5">
-                  Live prices & charts + Quant Lab (fundamentals, DCF scenarios, Codex frameworks).
+                  Live prices & charts + Quant Lab (fundamentals, DCF scenarios, investing-framework checklists).
                 </p>
               </div>
             </div>
@@ -696,7 +696,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                     ) : <span className="text-sm text-slate-400">—</span>}
                   </div>
                   <p className="text-xs text-slate-400 leading-relaxed">
-                    Open <strong className="text-slate-400">Quant Lab</strong> for live fundamentals, DCF bear/base/bull, volatility-aware buy/sell bands, and Codex-style allocator checklists (not trade advice).
+                    Open <strong className="text-slate-400">Quant Lab</strong> for live fundamentals, DCF bear/base/bull, volatility-aware buy/sell bands, and investing-framework checklists (not trade advice).
                   </p>
                 </div>
               </div>
