@@ -126,12 +126,25 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
   },
 
   // -------- Performance Metrics --------
+  // Q-143 (2026-12-05) — rewritten with the construction. The old entry gave
+  // an unsourced quality scale (">1 good, >2 excellent, >3 elite") and told
+  // the reader to compare strategies on Sharpe alone; the only surface using
+  // this key (InstrumentTable) now shows the figure beside buy-and-hold of the
+  // same name, and a scale invites reading the number without it.
   sharpe: {
     label: 'Sharpe Ratio',
-    definition: 'Annualised excess return divided by total volatility.',
-    range: 'Negative–4. >1 good, >2 excellent, >3 elite.',
-    howToUse: 'Compare strategies on Sharpe, not raw return. Penalises both losses AND upside volatility.',
-    source: 'Sharpe (1966)',
+    definition:
+      'Annualised mean of the return in excess of the risk-free rate on the capital actually invested, ' +
+      'divided by its volatility. Idle cash earns 0% here and is neither charged nor credited the risk-free ' +
+      'rate, so the figure does not change with position size. Where serial correlation would lower it, the ' +
+      'lower (Lo 2002) figure is shown; where it would raise it, it is not.',
+    range: 'Unbounded, and on its own uninformative: it is a noisy estimate over a few years of data.',
+    howToUse:
+      'Read it beside buy-and-hold of the same name on the same basis, and the difference with its standard ' +
+      'error: within 3 standard errors the result is indistinguishable from holding the same name (the |t| > 3 ' +
+      'bar of Harvey, Liu & Zhu 2016). ' +
+      'It says nothing about how little capital was invested — read it with the average invested share.',
+    source: 'Sharpe (1994); Lo (2002); Jobson & Korkie (1981), Memmel (2003)',
   },
   sortino: {
     label: 'Sortino Ratio',
@@ -241,6 +254,40 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     definition: 'A 0–100 label attached to each signal. On the production regime path it is a fixed value per zone — 75 for a buyable mild dip, 90 when RSI is also below 35, 78–88 for deeper buyable dips. The research-only enhanced path adds a weighted confluence score.',
     range: '0–100. The production backtest applies no confidence threshold and does not size by it.',
     howToUse: 'Read it as the strength of the classifier\'s label, not as a probability that the trade will profit.',
+  },
+
+  // -------- Backtest summary (Q-168) --------
+  // returnOverMaxDd, exposure and instrumentsIncluded are copied BYTE-FOR-BYTE
+  // from PR #261 (Q-164), which owns this file and adds them for the /backtest
+  // strip to consume; they are here so Q-168's tiles have definitions on this
+  // branch. On merge, keep #261's block and this file's returnOnCapital — the
+  // three duplicates must not survive (TS1117 would flag a duplicate key).
+  returnOverMaxDd: {
+    label: 'Return / Max DD',
+    // KeyMetricsStrip: portfolio annualizedReturn ÷ portfolio maxDrawdown.
+    definition: 'The portfolio\'s annualised return divided by its maximum drawdown (as a positive number) over the same backtest window.',
+    range: 'Unbounded; negative when the return is negative. Not defined when there was no drawdown.',
+    howToUse: 'One drawdown sets the denominator, so a single bad episode moves it a lot, and it depends heavily on the window chosen. It is a ratio of two historical figures, not a significance test.',
+    source: 'Young (1991), "Calmar Ratio: A Smoother Tool", Futures — the Calmar ratio uses a 36-month window; this figure uses the whole backtest window (the MAR form).',
+  },
+  exposure: {
+    label: 'Exposure',
+    definition: 'Average gross exposure: the share of capital held in open positions, averaged over every bar of the backtest window — 0% when always flat, 100% when always fully invested.',
+    range: '0–100% for a long-only, unlevered backtest.',
+    howToUse: 'A return earned while invested part of the time is not directly comparable with a buy-and-hold that is fully invested throughout; read the two together.',
+  },
+  instrumentsIncluded: {
+    label: 'Instruments Included',
+    definition: 'How many instruments\' results enter the aggregate figures, out of the instruments backtested.',
+    range: 'A count.',
+    howToUse: 'The universe is a present-day list of names that still trade, so names that were delisted or dropped during the window are absent, and aggregates over it are survivor-biased.',
+  },
+  returnOnCapital: {
+    label: 'Return on Capital',
+    // KeyMetricsStrip: portfolio totalReturn on the combined equity curve.
+    definition: 'The change in the backtest\'s combined equity over the window, as a share of its starting capital. Capital not held in a position is idle and is credited 0% (no interest), so the figure reflects how much of the capital was invested as well as how the positions did.',
+    range: 'Percentage of starting capital; negative when the capital shrank.',
+    howToUse: 'Read it with the average invested share: capital that is mostly idle moves little whatever its positions did, so a fully invested buy-and-hold of the same names over the same window is not a like-for-like comparison.',
   },
 
   // -------- Indicators --------
