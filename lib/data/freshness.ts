@@ -34,9 +34,24 @@
  * refreshing" next to the site's own CLOSED pill, naming an action that could
  * not help, for ~80% of every wall-clock week.
  *
- * WHAT THIS DOES NOT DO: it never suppresses the age. `ageSec` and `asOf` ride
- * on every state so the caller can always show the number; the fix is to the
- * ALARM, not to the disclosure.
+ * WHAT THIS DOES NOT DO: it never suppresses the age. `ageSec` rides on every
+ * state that has a timestamp so the caller can always show the number; the fix
+ * is to the ALARM, not to the disclosure.
+ *
+ * TWO MODES (Q-161, 2026-11-22). Everything above is about a QUOTE: a datum a
+ * vendor stamped, whose age says how far behind the market we are. A DERIVED
+ * ARTIFACT — a backtest computed four minutes ago, a board of daily bars
+ * recomputed on a 5-minute TTL — is a different question. Its timestamp is OUR
+ * compute clock, so it can never be "live" (that word claims the vendor's
+ * clock), and it is not "stale" at 120 s, because the server hands back the
+ * same artifact until its TTL expires and no refresh can clear the alarm.
+ * Found by code reading 2026-11-19 (diag-ux UX-1; its render check is still
+ * open): /backtest, /ma-deviation and the live signals panel each feed our
+ * compute clock to the quote thresholds, which classify it `live` just after a
+ * compute and `stale` two minutes later.
+ * `mode: 'artifact'` asks the artifact's own question — is it past its refresh
+ * window? — and nothing else. The precedence above is unchanged: cached and
+ * delayed still outrank it.
  */
 
 import { isMarketOpen, isFromLatestSession } from '@/lib/api/marketHours'
@@ -48,12 +63,49 @@ import { isMarketOpen, isFromLatestSession } from '@/lib/api/marketHours'
  * behaviour — which over-alarms — and an over-alarming default is the safe one
  * to forget. A surface that forgets `'us-equity'` looks noisy; a surface that
  * defaulted the other way would go quiet about a genuinely dead feed.
+ *
+ * Correction (Q-161, 2026-11-22): this comment used to say that
  * `__tests__/architecture/data-state-consumed.test.ts` names the surfaces that
- * must pass it, so the omission is caught rather than relied upon.
+ * must pass `'us-equity'`. No such file exists or has ever existed in git
+ * history (`git log --all -- <path>` is empty), so an omission is NOT caught —
+ * it is relied upon. Recorded here rather than silently deleted.
  */
 export type TradingCalendar = 'us-equity' | 'always-open'
 
-export type FreshnessKind = 'cached' | 'delayed' | 'live' | 'recent' | 'stale' | 'atClose' | 'unknown'
+/**
+ * What the timestamp describes. `'quote'` (default): a vendor-stamped datum,
+ * judged by the live/recent thresholds and the trading calendar. `'artifact'`:
+ * a result WE derived, judged only against its own TTL.
+ */
+export type FreshnessMode = 'quote' | 'artifact'
+
+/**
+ * `computed` exists only in artifact mode: inside its TTL, and deliberately not
+ * `live` — see TWO MODES above.
+ */
+export type FreshnessKind =
+  | 'cached'
+  | 'delayed'
+  | 'live'
+  | 'recent'
+  | 'computed'
+  | 'stale'
+  | 'atClose'
+  | 'unknown'
+
+/**
+ * The states a reader must be TOLD about when they arrive, because each says
+ * the number on screen may not be what it appears to be. A badge announces a
+ * transition INTO one of these and nothing else — not the age ticking, not a
+ * recovery (Q-161, UX-1d). `atClose` is not here: a market closing is the
+ * expected state, not a fault.
+ */
+export const DEGRADED_KINDS: ReadonlySet<FreshnessKind> = new Set<FreshnessKind>([
+  'stale',
+  'cached',
+  'delayed',
+  'unknown',
+])
 
 export interface FreshnessInput {
   /** Unix ms of the datum. null/undefined = no timestamp available. */
@@ -64,7 +116,17 @@ export interface FreshnessInput {
   cached?: boolean
   /** Vendor contractually delays this feed by N minutes (I1 provenance). */
   delayedMinutes?: number | null
+  /** Ignored in artifact mode: our compute clock does not close for the weekend. */
   calendar?: TradingCalendar
+  /** Defaults to `'quote'`, so every pre-Q-161 caller is unchanged. */
+  mode?: FreshnessMode
+  /**
+   * Artifact mode only: seconds the producer keeps serving the same artifact
+   * (the route's cache TTL). A missing, non-finite or non-positive TTL FAILS
+   * CLOSED — the artifact reads `stale` — because "fresh for an unknown window"
+   * is a claim nobody made.
+   */
+  ttlSec?: number | null
 }
 
 export interface Freshness {
@@ -84,7 +146,15 @@ export const RECENT_MAX_SEC = 120
  * Classify a datum's state. Pure: same inputs → same output, no clock read.
  */
 export function classifyFreshness(input: FreshnessInput): Freshness {
-  const { quoteTime, now, cached = false, delayedMinutes = null, calendar = 'always-open' } = input
+  const {
+    quoteTime,
+    now,
+    cached = false,
+    delayedMinutes = null,
+    calendar = 'always-open',
+    mode = 'quote',
+    ttlSec = null,
+  } = input
 
   const hasTime = quoteTime != null && Number.isFinite(quoteTime)
   const ageSec = hasTime ? Math.max(0, Math.floor((now - (quoteTime as number)) / 1000)) : null
@@ -101,7 +171,16 @@ export function classifyFreshness(input: FreshnessInput): Freshness {
 
   const age = ageSec as number
 
-  // 3. Outside the session, "old" is the expected state, not a fault — unless
+  // 3a. A derived artifact answers one question: is it past its refresh window?
+  //     The boundary is exclusive, like RECENT_MAX_SEC — age == ttl is stale.
+  if (mode === 'artifact') {
+    const ttl = ttlSec != null && Number.isFinite(ttlSec) && ttlSec > 0 ? ttlSec : 0
+    return age < ttl
+      ? { kind: 'computed', ageSec: age, delayedMinutes: null }
+      : { kind: 'stale', ageSec: age, delayedMinutes: null }
+  }
+
+  // 3b. Outside the session, "old" is the expected state, not a fault — unless
   //    the stamp predates the latest session's open, which means a whole
   //    session went by with no tick and IS a fault.
   if (calendar === 'us-equity') {
@@ -123,6 +202,17 @@ export function formatAge(ageSec: number): string {
   if (ageSec < 60) return `${ageSec}s`
   if (ageSec < 3600) return `${Math.floor(ageSec / 60)}m ${String(ageSec % 60).padStart(2, '0')}s`
   return `${Math.floor(ageSec / 3600)}h ${String(Math.floor((ageSec % 3600) / 60)).padStart(2, '0')}m`
+}
+
+/**
+ * Short age, ONE unit, floored: "42s", "3m", "67h". For compact badges, where
+ * the full "3m 05s" does not fit but the age must still be visible (I2:
+ * "STALE with age"). Floored so it never claims a datum is older than it is.
+ */
+export function formatAgeShort(ageSec: number): string {
+  if (ageSec < 60) return `${ageSec}s`
+  if (ageSec < 3600) return `${Math.floor(ageSec / 60)}m`
+  return `${Math.floor(ageSec / 3600)}h`
 }
 
 /**
