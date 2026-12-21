@@ -77,6 +77,14 @@ describe('red-team R1: the percent convention is checked against the balance she
     expect(r.reason).toMatch(/unit check failed/)
   })
 
+  it('a figure 100x too LARGE also fails (both directions of the bound are live)', () => {
+    // 6000 / 100 = 60x against an implied 0.6x: a scale error the other way
+    expect(reconcileDebtToEquity(6000, debt, bvps, shares).ratio).toBeNull()
+    // 11x too large fails, 9x passes: the bound is 10x, not merely "100x"
+    expect(reconcileDebtToEquity(660, debt, bvps, shares).ratio).toBeNull()
+    expect(reconcileDebtToEquity(540, debt, bvps, shares).ratio).toBeCloseTo(5.4, 10)
+  })
+
   it('a sign disagreement fails the check (negative book equity against a positive figure)', () => {
     expect(reconcileDebtToEquity(60, debt, -bvps, shares).ratio).toBeNull()
   })
