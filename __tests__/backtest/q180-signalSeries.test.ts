@@ -17,7 +17,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { strictJson } from './q180StrictJson'
-import { resolveBacktestSignal } from '@/lib/backtest/signals'
+import { regimeSignal, resolveBacktestSignal } from '@/lib/backtest/signals'
 import { precomputeSignalSeries } from '@/lib/backtest/signalSeries'
 import { backtestInstrument, backtestInstrumentReference, type OhlcvRow } from '@/lib/backtest/core'
 import { availableTickers, loadBtcHistory, loadStockHistory } from '@/lib/backtest/dataLoader'
@@ -198,6 +198,21 @@ describe('Q-180: a series that does not belong to the history fails closed', () 
     const short = aapl.slice(0, 250)
     const series = precomputeSignalSeries(closesOf(short), barsOf(short))
     expect(() => resolveBacktestSignal(...at(aapl, 300), undefined, series)).toThrow(/does not match/)
+  })
+
+  it('precomputeSignalSeries: bars and closes that disagree throw', () => {
+    const closes = closesOf(aapl)
+    const bars = barsOf(aapl)
+    expect(() => precomputeSignalSeries(closes.slice(1), bars)).toThrow(RangeError)
+    const moved = bars.slice()
+    moved[500] = { ...moved[500], close: moved[500].close + 1 }
+    expect(() => precomputeSignalSeries(closes, moved)).toThrow(/bar 500/)
+  })
+
+  it('regimeSignal: precomputed inputs shorter than the history throw (only a direct call can reach this)', () => {
+    const closes = closesOf(aapl).slice(0, 300)
+    const short = precomputeSignalSeries(closes.slice(0, 250), barsOf(aapl).slice(0, 250))
+    expect(() => regimeSignal(closes[299], closes, 50, short)).toThrow(RangeError)
   })
 
   it('an empty history with a series throws (the reference returns INSUFFICIENT_DATA; the engine never asks)', () => {

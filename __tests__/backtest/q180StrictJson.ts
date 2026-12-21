@@ -6,12 +6,13 @@
  * properties — and the engine result holds Infinity (`profitFactor` with no
  * losing trade) and NaN-capable statistics. This keeps those distinct.
  *
- * Why not `v8.serialize`: it records V8's REPRESENTATION, not the value. The
- * same integer is written as a Smi or as a double depending on the array's
- * elements kind, which allocation-site feedback changes as the JIT warms up —
- * two equal engine results on a flat price series serialised differently once
- * earlier tests had run (seen 2026-12-22 while writing these tests). A check
- * that fails on equal values gets loosened or ignored; this one cannot.
+ * Why not `v8.serialize`: it records how V8 HOLDS a value, not only the value
+ * — an integer-valued number can be written as an int32 or as a double. Seen
+ * 2026-12-22, in one run: after the per-bar resolver comparisons had warmed
+ * the JIT, the reference and the product engine results on a flat 260-bar
+ * series were unequal under v8.serialize (field `periodSplit` only) and equal
+ * under this function. A check that fails on equal values gets loosened or
+ * ignored; this one compares values.
  */
 export function strictJson(value: unknown): string {
   return JSON.stringify(value, (_key, x: unknown) => {

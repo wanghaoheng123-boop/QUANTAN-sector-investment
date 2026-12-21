@@ -145,7 +145,11 @@ describe('Q-180 prefix identity: series[i] === per-bar value on history.slice(0,
 
   it('the synthetic series reach the branches they exist for', () => {
     const flatRsi = rsiArray(flat(260).map((b) => b.close), 14)
-    expect(flatRsi[14]).toBe(100)                                   // avgLoss === 0
+    // Reachability only: the avgLoss === 0 branch. On a series with no gains
+    // AND no losses rsiArray returns 100, where most conventions give 50 or
+    // undefined — this asserts the branch is reached, it does not endorse the
+    // value (logged as a finding in the Q-180 report, not changed here).
+    expect(flatRsi[14]).toBe(100)
     expect(adxArray(flat(260), 14).adx[27]).toBe(0)                 // zero true range
     const h = hostile(400, 2).map((b) => b.close)
     expect(Number.isNaN(smaLatestArray(h, 200)[240])).toBe(true)    // NaN inside the window
@@ -203,6 +207,18 @@ describe('Q-180 prefix identity: series[i] === per-bar value on history.slice(0,
     let differing = 0
     for (let i = 199; i < closes.length; i++) if (!Object.is(fresh[i], rolling[i])) differing++
     expect(differing).toBeGreaterThan(100)
+  })
+})
+
+describe('Q-180: the series helpers refuse inputs they cannot match', () => {
+  it('smaLatestArray: a period that is not a positive integer throws', () => {
+    for (const p of [0, -1, 1.5, NaN]) expect(() => smaLatestArray([1, 2, 3], p), String(p)).toThrow(RangeError)
+    expect(smaLatestArray([1, 2, 3], 1)).toEqual([1, 2, 3])
+  })
+
+  it('sma200SlopeArray: an SMA series of another length throws', () => {
+    const closes = walk(230, 5).map((b) => b.close)
+    expect(() => sma200SlopeArray(closes, smaLatestArray(closes.slice(1), 200))).toThrow(RangeError)
   })
 })
 
