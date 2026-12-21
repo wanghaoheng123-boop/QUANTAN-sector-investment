@@ -43,6 +43,11 @@ export interface ResearchScoreInput {
   excessVsSpy60d: number | null
   /** 0 = deep buy zone, 0.5 neutral, 1 = above sell zone heuristic */
   bandPosition: number | null
+  /**
+   * Q-175 red-team R1: set when the payload rejected a reported debt/equity at
+   * its unit check, so the pillar says so instead of "not reported".
+   */
+  debtToEquityUnavailableReason?: string | null
 }
 
 /**
@@ -204,36 +209,68 @@ function valuePillar(forwardPE: number | null, trailingPE: number | null): Pilla
 
 /** Q-175: what the quality pillar says when debt/equity is negative. */
 const NEGATIVE_EQUITY_DETAIL = 'debt/equity not meaningful (negative book equity)'
+/** Q-175 red-team R2: ROE on a negative denominator has its sign inverted. */
+const NEGATIVE_EQUITY_ROE_DETAIL = 'ROE not meaningful (negative book equity)'
+/** Q-175 red-team R1: a reported debt/equity the payload rejected at its unit check. */
+const DE_UNIT_CHECK_DETAIL = 'debt/equity failed the unit check (not used)'
 
-function qualityScore(de: number | null, roe: number | null, margin: number | null): PillarScore {
+function qualityScore(
+  de: number | null,
+  roe: number | null,
+  margin: number | null,
+  deUnavailableReason: string | null = null,
+): PillarScore {
   const name = 'Quality / balance sheet'
   const weight = PILLAR_WEIGHT_PCT[1] / 100
   // Q-175: debt/equity is a RATIO (the payload converts Yahoo's percent). A
   // negative value means negative book equity: the ratio is not meaningful,
-  // so it takes no leverage adjustment, and on its own it does not make the
-  // pillar observed (that would be an imputed 50).
+  // so it takes no leverage adjustment.
+  //
+  // Red-team R2: ROE = net income / equity, so on negative equity its sign is
+  // inverted. A loss-maker shows a positive "ROE" and a profitable buyback
+  // company a negative one; scoring it ranked the first above the second.
+  // It is not scored either ("leverage-driven ROE is a different animal and
+  // must not score alike", .claude/agents/accountant.md).
+  //
+  // Red-team R6: when the only inputs present are these not-meaningful ones,
+  // the pillar is `not_meaningful` (as a negative P/E is on the value pillar),
+  // not `missing`, and it has no score: a 50 here would be imputed.
   const negativeEquity = present(de) && de < 0
   const deUsable = present(de) && de >= 0
-  if (!deUsable && !present(roe) && !present(margin)) {
+  const roeUsable = present(roe) && !negativeEquity
+  if (!deUsable && !roeUsable && !present(margin)) {
+    if (negativeEquity) {
+      return {
+        name,
+        weight,
+        score: null,
+        state: 'not_meaningful',
+        detail: [
+          NEGATIVE_EQUITY_DETAIL,
+          ...(present(roe) ? [NEGATIVE_EQUITY_ROE_DETAIL] : []),
+          'no profit margin reported — not scored.',
+        ].join(' · '),
+      }
+    }
     return {
       name,
       weight,
       score: null,
       state: 'missing',
-      detail: negativeEquity
-        ? `${NEGATIVE_EQUITY_DETAIL}; no ROE or profit margin reported — not scored.`
+      detail: deUnavailableReason
+        ? `No usable quality inputs (${DE_UNIT_CHECK_DETAIL}; ROE and profit margin not reported) — not scored.`
         : 'No quality inputs reported (ROE, profit margin, debt/equity) — not scored.',
     }
   }
   let s = 50
   const bits: string[] = []
-  if (present(roe) && roe > 0.15) {
+  if (roeUsable && roe > 0.15) {
     s += 20
     bits.push('strong ROE')
-  } else if (present(roe) && roe > 0.08) {
+  } else if (roeUsable && roe > 0.08) {
     s += 10
     bits.push('ok ROE')
-  } else if (present(roe) && roe < 0) {
+  } else if (roeUsable && roe < 0) {
     s -= 15
     bits.push('negative ROE')
   }
@@ -253,6 +290,7 @@ function qualityScore(de: number | null, roe: number | null, margin: number | nu
   }
   if (negativeEquity) {
     bits.push(NEGATIVE_EQUITY_DETAIL)
+    if (present(roe)) bits.push(NEGATIVE_EQUITY_ROE_DETAIL)
   } else if (deUsable) {
     if (de < 0.5) {
       s += 10
@@ -261,11 +299,13 @@ function qualityScore(de: number | null, roe: number | null, margin: number | nu
       s -= 15
       bits.push('high debt/equity')
     }
+  } else if (deUnavailableReason) {
+    bits.push(DE_UNIT_CHECK_DETAIL)
   }
   const absent = [
     ...(present(roe) ? [] : ['ROE']),
     ...(present(margin) ? [] : ['profit margin']),
-    ...(present(de) ? [] : ['debt/equity']),
+    ...(present(de) || deUnavailableReason ? [] : ['debt/equity']),
   ]
   return {
     name,
@@ -412,7 +452,7 @@ function unscoredLabel(p: PillarScore): string {
 export function computeResearchScore(i: ResearchScoreInput): ResearchScoreResult {
   const pillars: PillarScore[] = [
     valuePillar(i.forwardPE, i.trailingPE),
-    qualityScore(i.debtToEquity, i.returnOnEquity, i.profitMargin),
+    qualityScore(i.debtToEquity, i.returnOnEquity, i.profitMargin, i.debtToEquityUnavailableReason ?? null),
     momentumScore(i.rsi14, i.trendScore, i.pctB),
     rsScore(i.excessVsSpy60d),
     valuationBandScore(i.bandPosition),

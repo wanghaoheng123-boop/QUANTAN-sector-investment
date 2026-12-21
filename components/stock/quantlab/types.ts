@@ -20,6 +20,8 @@ export type QuantLabPayload = {
   }
   market: Record<string, number | null | undefined>
   health: Record<string, number | null | undefined>
+  /** Q-175 red-team R1: why health.debtToEquity is null although a figure was reported. */
+  debtToEquityUnavailableReason?: string | null
   balances: {
     endDate: string | null
     totalAssets: number | null

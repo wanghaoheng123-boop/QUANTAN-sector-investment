@@ -162,7 +162,7 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
                   <Metric label="ROE" value={fmtPct(data.health.returnOnEquity)} />
                   <Metric label="Net margin" value={fmtPct(data.health.profitMargin)} />
                   <Metric label="Op. margin" value={fmtPct(data.health.operatingMargin)} />
-                  <Metric label="Debt/Eq" value={fmtDebtToEquity(data.health.debtToEquity)} />
+                  <Metric label="Debt/Eq" value={fmtDebtToEquity(data.health.debtToEquity, data.debtToEquityUnavailableReason)} />
                   <Metric label="Current ratio" value={data.health.currentRatio != null ? data.health.currentRatio.toFixed(2) : '—'} />
                   <Metric label="Quick ratio" value={data.health.quickRatio != null ? data.health.quickRatio.toFixed(2) : '—'} />
                   <Metric label="EBITDA margin" value={fmtPct(data.health.ebitdaMargin)} />
