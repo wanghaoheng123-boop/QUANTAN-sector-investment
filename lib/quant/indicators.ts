@@ -52,12 +52,16 @@ export function smaLatest(values: number[], period: number): number | null {
  * `smaLatest(values.slice(0, i + 1), period)` for EVERY index i, computed once
  * per series (Q-180) — null before the first full window, as smaLatest is.
  *
- * Each window is summed FRESH by smaLatest itself, left to right from 0. The
- * rolling {@link smaArray} carries one running sum forward, and that
- * incremental arithmetic is not bit-identical to a fresh sum: on the committed
- * fixtures the two differ in the last bits at many bars
- * (`__tests__/quant/q180-causalIndicators.test.ts`). The backtest must
- * reproduce its per-bar values exactly, so this pays O(n·period), not O(n).
+ * Each window is summed FRESH with smaLatest's own arithmetic: starting from
+ * 0, adding left to right, then dividing by `period` — the operations of
+ * `slice.reduce((a, b) => a + b, 0) / period`, in the same order, without the
+ * slice. The rolling {@link smaArray} carries one running sum forward instead,
+ * and that incremental arithmetic is not bit-identical to a fresh sum: on
+ * full-precision prices the two differ in the last bits at most bars. The
+ * backtest must reproduce its per-bar values exactly, so this pays
+ * O(n·period), not O(n). Bit-identity with smaLatest on every prefix is
+ * asserted on every fixture and on full-precision synthetic series
+ * (`__tests__/quant/q180-causalIndicators.test.ts`).
  *
  * Causal: index i reads values[i − period + 1 .. i] and nothing later.
  *
@@ -70,7 +74,9 @@ export function smaLatestArray(values: readonly number[], period: number): (numb
   }
   const out = new Array<number | null>(values.length).fill(null)
   for (let i = period - 1; i < values.length; i++) {
-    out[i] = smaLatest(values.slice(i - period + 1, i + 1), period)
+    let sum = 0
+    for (let k = i - period + 1; k <= i; k++) sum += values[k]
+    out[i] = sum / period
   }
   return out
 }

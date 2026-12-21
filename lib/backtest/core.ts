@@ -5,6 +5,7 @@
 
 import type { OhlcBar } from '@/lib/quant/indicators'
 import { resolveBacktestSignal, DEFAULT_CONFIG, type BacktestConfig } from './signals'
+import { precomputeSignalSeries } from './signalSeries'
 import { atrArray as atr } from '@/lib/quant/indicators'
 import { backtestRiskFreeRate } from '@/lib/quant/riskFreeRate'
 import { excessReturns } from '@/lib/quant/excessSharpe'
@@ -463,18 +464,13 @@ function closePosition(state: PortfolioState, fillPrice: number, exitReason: Eng
 export { tradingDaysPerYear } from './calendar'
 
 /**
- * Q-180 — TEST-ONLY REFERENCE engine: recomputes every bar's signal from the
- * sliced history, the computation `backtestInstrument` must reproduce exactly
- * (`__tests__/backtest/q180-engineEquality.test.ts`). Not for product use.
+ * Q-180 — where each bar's signal gets its indicators.
+ *   'precomputed' — the production path: causal indicator series computed ONCE
+ *                   per instrument (lib/backtest/signalSeries.ts), read at bar i.
+ *   'reference'   — the old per-bar recompute from the sliced history, kept so
+ *                   the two can be compared on every fixture. Test-only.
  */
-export function backtestInstrumentReference(
-  ticker: string,
-  sector: string,
-  rows: OhlcvRow[],
-  config: Partial<BacktestConfig> = {},
-): BacktestResult {
-  return backtestInstrument(ticker, sector, rows, config)
-}
+type SignalPath = 'precomputed' | 'reference'
 
 /** Walk-forward backtest for a single instrument. */
 export function backtestInstrument(
@@ -482,6 +478,31 @@ export function backtestInstrument(
   sector: string,
   rows: OhlcvRow[],
   config: Partial<BacktestConfig> = {},
+): BacktestResult {
+  return runBacktestInstrument(ticker, sector, rows, config, 'precomputed')
+}
+
+/**
+ * Q-180 — TEST-ONLY REFERENCE engine: recomputes every bar's signal from the
+ * sliced history, the computation `backtestInstrument` must reproduce exactly
+ * (`__tests__/backtest/q180-engineEquality.test.ts`). Quadratic in the history
+ * length; not for product use.
+ */
+export function backtestInstrumentReference(
+  ticker: string,
+  sector: string,
+  rows: OhlcvRow[],
+  config: Partial<BacktestConfig> = {},
+): BacktestResult {
+  return runBacktestInstrument(ticker, sector, rows, config, 'reference')
+}
+
+function runBacktestInstrument(
+  ticker: string,
+  sector: string,
+  rows: OhlcvRow[],
+  config: Partial<BacktestConfig>,
+  signalPath: SignalPath,
 ): BacktestResult {
   // I3 — the backtest boundary, which the invariant names first. A backtest is
   // the surface where synthetic data does the most damage, because the output
@@ -522,6 +543,11 @@ export function backtestInstrument(
 
   // Pre-compute ATR for all bars (14-period, no look-ahead)
   const atrVals = atr(bars, 14)
+
+  // Q-180: the signal's causal indicators, once for the whole series — value i
+  // uses bars ≤ i only. The per-bar recompute this replaces made the run
+  // quadratic in the history length.
+  const signalSeries = signalPath === 'precomputed' ? precomputeSignalSeries(closes, bars) : undefined
 
   // Walk forward day by day (BACKTEST_WARMUP_BARS of warmup)
   // FIX C2 (Critical): Signal at today's close, execute at TOMORROW's open.
@@ -658,7 +684,9 @@ export function backtestInstrument(
 
     // ── Signal generation (uses today's close data, no look-ahead) ──
     const lookbackOhlcv = rows.slice(0, i + 1)
-    const signal = resolveBacktestSignal(ticker, signalDate, signalPrice, lookbackCloses, lookbackBars, lookbackOhlcv, cfg)
+    const signal = resolveBacktestSignal(
+      ticker, signalDate, signalPrice, lookbackCloses, lookbackBars, lookbackOhlcv, cfg, undefined, signalSeries,
+    )
 
     if (signal.action === 'BUY' && !state.openTrade) {
       const kellyFrac = Math.min(signal.KellyFraction, 0.50)
