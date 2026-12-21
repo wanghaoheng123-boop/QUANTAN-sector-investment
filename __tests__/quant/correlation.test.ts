@@ -158,6 +158,23 @@ describe('Q-179: correlation needs a variance that is real, not rounding error',
     expect(pearsonCorrelation(wave, flat)).toBeNull()
   })
 
+  it('a constant at LARGE magnitude is rejected too: the bound is relative, not absolute (red-team R1)', () => {
+    const big = new Array(60).fill(10000.01)
+    // Precondition: this constant's rounding variance is far above any plausible
+    // ABSOLUTE bound, so only a bound relative to the sum of squares rejects it.
+    expect(twoPassVariance(big)).toBeGreaterThan(1e-30)
+    expect(pearsonCorrelation(big, wave)).toBeNull()
+    expect(pearsonCorrelation(wave, big)).toBeNull()
+  })
+
+  it('a genuine variance just above the bound is measured (relative variance ~5e-17; red-team R3)', () => {
+    // Pins how HIGH the bound may go: 1 + 1e-6 x wave has relative variance ~4.9e-17,
+    // so any bound above that (1e-14, 1e-8, ...) would wrongly return null here.
+    const faint = wave.map((w) => 1 + w * 1e-6)
+    expect(pearsonCorrelation(faint, wave)).toBeCloseTo(1, 6)
+    expect(pearsonCorrelation(wave, faint)).toBeCloseTo(1, 6)
+  })
+
   it('a small but genuine variance is still measured (relative std 1e-3)', () => {
     const tiny = wave.map((w) => 0.001 + w * 1e-4)
     expect(pearsonCorrelation(tiny, wave)).toBeCloseTo(1, 10)

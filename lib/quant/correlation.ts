@@ -14,23 +14,33 @@
  */
 
 /**
- * Q-179: a series whose variance is this small RELATIVE to its sum of squares
- * is treated as constant, and its correlation as undefined (null).
+ * Q-179: a series whose two-pass variance is not above this fraction of its
+ * sum of squares is treated as constant, and its correlation as undefined
+ * (null). The guard is equivalent to requiring kappa^2 < 1e20, where
+ * kappa^2 = sum(x^2) / S is the condition number below.
  *
- * The two-pass variance of a constant non-zero series is not exactly zero: the
- * mean carries a rounding error, so every deviation is about eps * |mean| and
- * the sum of squared deviations about n * (eps * mean)^2, a relative variance
- * near eps^2 ~ 5e-32 (eps = 2^-52). Measured: 60 x 0.001 gives 2.5e-35 and a
- * correlation of -5.6e-17 against any series, which the old exact-zero guard
- * passed as "uncorrelated". Chan, Golub & LeVeque (1983), "Algorithms for
- * Computing the Sample Variance: Analysis and Recommendations", The American
- * Statistician 37(3), 242-247: the two-pass error grows with the condition
- * number kappa^2 = 1 + n * mean^2 / S, which is unbounded as S -> 0. So the
- * test must be relative, not absolute.
+ * Why relative. Chan, Golub & LeVeque (1983), "Algorithms for Computing the
+ * Sample Variance: Analysis and Recommendations", The American Statistician
+ * 37(3), 242-247, bound the two-pass algorithm's relative error by terms in
+ * n*u and n^2*kappa^2*u^2 (u = unit roundoff). For a constant series S = 0, so
+ * what the algorithm returns is pure rounding, of order n^2 * u^2 * sum(x^2).
+ * It scales with the data's magnitude, so no ABSOLUTE bound separates it from
+ * real variation at every scale. Example: 60 x 0.001 gives an absolute
+ * variance of 2.5e-35 (relative 4.2e-31) and correlated at -5.6e-17 with
+ * anything under the old exact-zero guard; 60 x 10000.01 gives 1.8e-21
+ * absolute, which an absolute bound would let through (tested).
  *
- * 1e-20 (a relative standard deviation of 1e-10) sits twelve orders of
- * magnitude above that rounding floor and far below any variance a price or
- * return series genuinely has.
+ * Margin (Q-179 red-team, worst relative variance over 15 constants): the
+ * rounding floor is 2.0e-30 at n = 60, 2.3e-29 at n = 252, 8.0e-28 at
+ * n = 1,260 and 6.3e-22 at n = 1e6. So 1e-20 sits 8.6 orders of magnitude
+ * above it at n = 252 (the longest window any current caller uses), and above
+ * it for n up to about 1e5.
+ *
+ * Domain: return series, or other data whose coefficient of variation is well
+ * above 1e-10. The guard is not shift-invariant: a level of 1e4 moving by 1e-6
+ * (relative std below 1e-10) is rejected although its Pearson correlation is
+ * defined. A genuine relative variance of 5e-17 is measured (tested), so a
+ * pegged price quoted to 4 decimals (relative variance ~3e-9) is too.
  */
 export const CONSTANT_SERIES_RELATIVE_VARIANCE = 1e-20
 
@@ -72,7 +82,8 @@ export function pearsonCorrelation(a: number[], b: number[]): number | null {
   }
 
   // Q-179: relative, not exact-zero (see CONSTANT_SERIES_RELATIVE_VARIANCE).
-  // Written as !(x > bound) so a NaN variance also returns null.
+  // Written as !(x > bound) as belt-and-braces: a NaN variance would already
+  // give a non-finite r, which the Number.isFinite check below rejects.
   if (!(varA > CONSTANT_SERIES_RELATIVE_VARIANCE * sumSqA)) return null
   if (!(varB > CONSTANT_SERIES_RELATIVE_VARIANCE * sumSqB)) return null
   const r = cov / Math.sqrt(varA * varB)
