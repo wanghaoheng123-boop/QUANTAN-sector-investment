@@ -462,6 +462,20 @@ function closePosition(state: PortfolioState, fillPrice: number, exitReason: Eng
 // engine; re-exported here so every existing import keeps working.
 export { tradingDaysPerYear } from './calendar'
 
+/**
+ * Q-180 — TEST-ONLY REFERENCE engine: recomputes every bar's signal from the
+ * sliced history, the computation `backtestInstrument` must reproduce exactly
+ * (`__tests__/backtest/q180-engineEquality.test.ts`). Not for product use.
+ */
+export function backtestInstrumentReference(
+  ticker: string,
+  sector: string,
+  rows: OhlcvRow[],
+  config: Partial<BacktestConfig> = {},
+): BacktestResult {
+  return backtestInstrument(ticker, sector, rows, config)
+}
+
 /** Walk-forward backtest for a single instrument. */
 export function backtestInstrument(
   ticker: string,
