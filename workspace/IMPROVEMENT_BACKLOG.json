@@ -3965,7 +3965,7 @@
     "title": "Debt/equity is scored as a ratio but arrives in percent, so nearly every company with debt takes the high-leverage penalty; negative equity earns low leverage",
     "domain": "Quant/Valuation",
     "priority": "P1",
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Implementer",
     "files": [
       "lib/quant/buildFundamentalsPayload.ts",
@@ -3985,7 +3985,8 @@
       "npm run lint"
     ],
     "notes_2026_11_22": "Found by the accountant gate on Q-162 (2026-11-22); pre-existing, not introduced by Q-162. Rubric thresholds are ratios (researchScore.ts de < 0.5 / > 2); producer passes financialData.debtToEquity raw (buildFundamentalsPayload.ts ~:380); the RICH fixture balance sheet is 0.58x yet carries debtToEquity 55 and its golden includes the -15 penalty. Unit is percent with ~85-90% confidence (unverified in-repo). Cross-reference Q-154/N10.",
-    "notes_2026_11_29": "Unit confirmed on production by the Q-162 red-team: /api/fundamentals health.debtToEquity AAPL 84.286, INTC 38.108, RIVN 94.981, LCID 456.695 - percent. INTC-like inputs: quality 10 at 38.108 vs 35 at 0.381 (total 28.99 vs 35.24). Ledger Q162-R1."
+    "notes_2026_11_29": "Unit confirmed on production by the Q-162 red-team: /api/fundamentals health.debtToEquity AAPL 84.286, INTC 38.108, RIVN 94.981, LCID 456.695 - percent. INTC-like inputs: quality 10 at 38.108 vs 35 at 0.381 (total 28.99 vs 35.24). Ledger Q162-R1.",
+    "notes_2026_12_22": "Draft PR #276 (stacked on #255): unit converted once at the payload boundary and reconciled against total debt / (book value per share x shares) within 10x with the same sign, null + reason otherwise; negative book equity scores neither D/E nor ROE; not_meaningful pillar state; three-decimal tile; migration note with band table. Red-team (Opus) 14/15 mutations killed, 12 findings, R1-R10/R12 fixed except owner/unverified parts; my mutation check 10/10 after adding the upper-bound test. Full suite 196 files green (warehouse 17/17 after rebuilding better-sqlite3). OPEN: R3 owner decision (Q-083 has not reviewed the live score this moves), R10 unverified negative D/E, R11 tripwire gap."
   },
   {
     "id": "Q-176",
@@ -4060,7 +4061,7 @@
     "title": "Correlation-adjusted Kelly treats a near-constant series as uncorrelated: pearsonCorrelation guards variance by exact zero, so a constant non-zero return series yields rho ~ -4e-17 and unshrunk Kelly on the backtest path",
     "domain": "Quant/Backtest",
     "priority": "P2",
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Implementer",
     "files": [
       "lib/quant/correlation.ts",
@@ -4076,7 +4077,8 @@
       "npm run lint",
       "npm run benchmark"
     ],
-    "notes_2026_11_29": "LIVE on the backtest Kelly path (lib/backtest/portfolioBacktest.ts). Found by the risk diagnosis (RP-7) and re-confirmed by both Q-163 red-team rounds; out of Q-163 scope because it needs the benchmark."
+    "notes_2026_11_29": "LIVE on the backtest Kelly path (lib/backtest/portfolioBacktest.ts). Found by the risk diagnosis (RP-7) and re-confirmed by both Q-163 red-team rounds; out of Q-163 scope because it needs the benchmark.",
+    "notes_2026_12_22": "Branch fix/q179-correlation-relative-variance (ac8f788): relative variance guard CONSTANT_SERIES_RELATIVE_VARIANCE=1e-20; benchmark and portfolio:backtest outputs identical except timestamp/elapsed (no committed fixture hits the case); full suite 193 files green; red-team in progress; not yet published."
   },
   {
     "id": "Q-180",
@@ -4106,7 +4108,8 @@
     "blocked_by": [
       "Q-167"
     ],
-    "notes_2026_12_05": "Measured 2026-12-05 (reviews/optimisation-program-2026-11-19/decision-rust-2026-12-05.md). Owner asked to consider a Rust rewrite; the measured cost is algorithmic (O(n^2) from per-bar slice + recompute at core.ts:477-478, 529), so the fix stays in TypeScript and is proven byte-identical. Sequenced after Q-167 because both edit core.ts."
+    "notes_2026_12_05": "Measured 2026-12-05 (reviews/optimisation-program-2026-11-19/decision-rust-2026-12-05.md). Owner asked to consider a Rust rewrite; the measured cost is algorithmic (O(n^2) from per-bar slice + recompute at core.ts:477-478, 529), so the fix stays in TypeScript and is proven byte-identical. Sequenced after Q-167 because both edit core.ts.",
+    "notes_2026_12_22": "In progress: Opus implementer on perf/q180-causal-indicators-once (stacked on #269); equality vs a reference per-bar mode on every fixture, byte-identical benchmark."
   },
   {
     "id": "Q-181",

@@ -2611,3 +2611,15 @@ interval on n_eff at CLAIM_Z = 3 and marks only when it excludes the base rate (
 unchanged), R5 neutral RSI, R8 zero instruments is blamed on the selection only when every token is unmatched, R9
 URL-encoded tokens. Each fix mutated back and a test failed (5/5); full suite 210 files / 3089 tests. 12 rows Q168-R1..R12
 in the ledger. Weekly usage 89%, 5-hour 87%: no agents spawned this stretch.
+
+### 2026-12-22 — Q-175 published as draft PR #276; Q-179 and Q-180 in flight
+
+The weekly limit stopped work from 2026-12-06 to 2026-12-21 (the Q-175 red-team was cut off twice by DNS failures,
+then by the weekly limit, and resumed after the reset with its transcript intact). Red-team of 56bdada: the code held
+(14/15 mutations killed) but the claims did not. The unit was assumed, not checked (R1). ROE was still scored on
+negative equity (R2). The note said Q-083 applied when it never has (R3). The evidence was cited to a ledger row on
+another branch (R4). The note's "Before" value was wrong (R5). And a text-mode Python edit had flipped
+buildFundamentalsPayload.ts from CRLF to LF (R7); a scan of every file this program edited found no other instance.
+All were fixed in 4 commits; my own mutation pass then found the factor bound's upper direction untested. Lesson,
+again: text-mode Python rewrites line endings. Use a byte-preserving edit helper.
+CAT refresh still red every week (CAT only); #252 merge is the owner's.
