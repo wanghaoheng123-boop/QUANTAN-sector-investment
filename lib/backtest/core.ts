@@ -545,8 +545,10 @@ function runBacktestInstrument(
   const atrVals = atr(bars, 14)
 
   // Q-180: the signal's causal indicators, once for the whole series — value i
-  // uses bars ≤ i only. The per-bar recompute this replaces made the run
-  // quadratic in the history length.
+  // uses bars ≤ i only. This removes the per-bar indicator RECOMPUTE. The
+  // per-bar history copies below (`slice(0, i + 1)`) remain and are still
+  // O(n^2) in copying: flat per signal bar up to ~5,000 bars, dominant beyond
+  // ~10,000 (red-team R2; reviews/q180-causal-indicators-once-2026-12-22.md).
   const signalSeries = signalPath === 'precomputed' ? precomputeSignalSeries(closes, bars) : undefined
 
   // Walk forward day by day (BACKTEST_WARMUP_BARS of warmup)

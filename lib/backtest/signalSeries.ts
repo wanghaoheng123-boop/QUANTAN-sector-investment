@@ -7,8 +7,10 @@
  * from bar 0, the 200-SMA slope through a prefix copy, and the near-SMA rule
  * through twenty prefix copies and twenty window sums — so a backtest cost
  * grew with the square of its length (measured 2026-12-05: 325 / 650 / 1,300
- * AAPL bars took 9 / 22 / 68 ms; reviews/optimisation-program-2026-11-19/
- * decision-rust-2026-12-05.md).
+ * AAPL bars took 9 / 22 / 68 ms; the decision note is
+ * reviews/optimisation-program-2026-11-19/decision-rust-2026-12-05.md on the
+ * records PR #258, not yet on main). This module removes the recompute; the
+ * engine's per-bar history copies remain (see core.ts and reviews/q180-causal-indicators-once-2026-12-22.md).
  *
  * Each array here holds, at index i, EXACTLY the value the per-bar code
  * computes from `history.slice(0, i + 1)` — the same functions on the same
@@ -66,13 +68,18 @@ export function precomputeSignalSeries(closes: readonly number[], bars: readonly
 }
 
 /**
- * The bar a history ends on, after checking the series belongs to it. Checks
- * the first and the last close (O(1) per call — comparing every close would
- * reintroduce the quadratic cost this module removes).
+ * The bar a history ends on, after a constant-cost check that the series fits
+ * it: the history's length, first close and last close (comparing every close
+ * would reintroduce the quadratic cost this module removes).
+ *
+ * NOT checked: interior closes and the highs/lows. A series built from a
+ * different history with the same length and endpoints is accepted and returns
+ * that history's signal (red-team R4, measured on AAPL). The engine is the only
+ * caller that passes a series, and it builds the series from the same arrays
+ * it slices, so this is latent; a new caller must keep that invariant.
  *
  * @throws Error when the history is empty, longer than the series, or its
- *         first or last close differs from the series' — fail closed: a
- *         mismatched series would otherwise return another history's signal.
+ *         first or last close differs from the series'.
  */
 export function seriesBarIndex(series: SignalSeries, closes: readonly number[]): number {
   const i = closes.length - 1

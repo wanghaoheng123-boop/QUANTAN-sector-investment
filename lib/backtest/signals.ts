@@ -324,8 +324,9 @@ export function enhancedCombinedSignal(
  *   (`precomputeSignalSeries`). On the regime-only path they replace the
  *   per-call recompute from `closes`/`bars`, which are still the history
  *   ending at this bar; the result is bit-identical either way. Checked
- *   against the history first, on both paths — a series that does not belong
- *   to it throws.
+ *   against the history first, on both paths: a series whose length, first
+ *   close or last close does not match throws. Interior bars are not checked
+ *   (constant cost by design; see seriesBarIndex).
  */
 export function resolveBacktestSignal(
   ticker: string,

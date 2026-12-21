@@ -12,7 +12,8 @@
  *
  * Cost: the reference recomputes per bar, so it is quadratic. The fixtures are
  * compared on their first PREFIX_BARS bars here; the full-length per-bar
- * comparison was run once as a script and is recorded in the Q-180 report.
+ * comparison was run once as a script and is recorded in
+ * reviews/q180-causal-indicators-once-2026-12-22.md.
  * The engine equality test runs every fixture at full length.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -180,7 +181,7 @@ describe('Q-180 causality: the resolver at bar i cannot see bars > i through the
   })
 })
 
-describe('Q-180: a series that does not belong to the history fails closed', () => {
+describe('Q-180: a series whose length or endpoints differ from the history fails closed', () => {
   beforeEach(() => vi.stubEnv('QUANTAN_USE_ENHANCED_SIGNAL', '0'))
   afterEach(() => vi.unstubAllEnvs())
 
@@ -192,6 +193,19 @@ describe('Q-180: a series that does not belong to the history fails closed', () 
   it("another instrument's series throws instead of returning that instrument's signal", () => {
     const series = precomputeSignalSeries(closesOf(msft), barsOf(msft))
     expect(() => resolveBacktestSignal(...at(aapl, 300), undefined, series)).toThrow(/does not match/)
+  })
+
+  it('a different FIRST close throws (red-team R4: that half of the check was untested)', () => {
+    const altered = aapl.map((r, k) => (k === 0 ? { ...r, close: r.close * 1.01 } : r))
+    const series = precomputeSignalSeries(closesOf(altered), barsOf(altered))
+    expect(() => resolveBacktestSignal(...at(aapl, 300), undefined, series)).toThrow(/does not match/)
+  })
+
+  it('NAMED LIMIT: a series with the same length and endpoints but different interior closes is accepted', () => {
+    // Asserted as passing so a green run is not read as "any foreign series throws".
+    const altered = aapl.map((r, k) => (k >= 250 && k < 300 ? { ...r, close: r.close * 1.08 } : r))
+    const series = precomputeSignalSeries(closesOf(altered), barsOf(altered))
+    expect(() => resolveBacktestSignal(...at(aapl, 300), undefined, series)).not.toThrow()
   })
 
   it('a series shorter than the history throws', () => {

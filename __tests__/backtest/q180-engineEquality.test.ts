@@ -3,8 +3,13 @@
  * produce exactly what the per-bar recompute produced. Not "close": the same
  * bytes.
  *
- * `backtestInstrumentReference` keeps the old computation (every bar slices
+ * `backtestInstrumentReference` is the per-bar MODE at HEAD (every bar slices
  * the history so far and the signal recomputes its indicators from scratch).
+ * It is not the base commit's code: it calls helpers this change rewrote to
+ * delegate (priceWasNearSmaRecently, detectRegime, sma200Slope), so a defect in
+ * a shared helper would move both sides alike and this test would not see it
+ * (red-team R8). The comparison against the base commit itself is recorded in
+ * reviews/q180-causal-indicators-once-2026-12-22.md.
  * `backtestInstrument` is the product path. Both run on every committed
  * fixture, and the whole result is compared twice:
  *   - `JSON.stringify` — the acceptance criterion as written;

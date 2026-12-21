@@ -17,7 +17,8 @@
  *
  * Sources: every committed fixture for prefix identity (its first
  * FIXTURE_PREFIX_BARS bars — the per-prefix reference is quadratic; the
- * full-length run was done once and is recorded in the Q-180 report), plus
+ * full-length run was done once and is recorded in
+ * reviews/q180-causal-indicators-once-2026-12-22.md), plus
  * synthetic series that reach the branches real prices never do (flat prices,
  * a zero close, a NaN close, full-precision closes). Cut points sit on every
  * seed boundary: RSI(14) seeds at 14, ADX(14) at 27, SMA-200 at 199, the
@@ -148,7 +149,7 @@ describe('Q-180 prefix identity: series[i] === per-bar value on history.slice(0,
     // Reachability only: the avgLoss === 0 branch. On a series with no gains
     // AND no losses rsiArray returns 100, where most conventions give 50 or
     // undefined — this asserts the branch is reached, it does not endorse the
-    // value (logged as a finding in the Q-180 report, not changed here).
+    // value (ledger row Q180-R7, not changed here).
     expect(flatRsi[14]).toBe(100)
     expect(adxArray(flat(260), 14).adx[27]).toBe(0)                 // zero true range
     const h = hostile(400, 2).map((b) => b.close)
