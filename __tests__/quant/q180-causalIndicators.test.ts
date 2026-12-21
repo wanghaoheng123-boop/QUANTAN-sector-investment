@@ -15,10 +15,13 @@
  *      positive control, so the test cannot pass by never reaching the
  *      perturbation — must change some value after it.
  *
- * Sources: every committed fixture for prefix identity, plus synthetic series
- * that reach the branches real prices never do (flat prices, a zero close, a
- * NaN close). Cut points sit on every seed boundary: RSI(14) seeds at 14,
- * ADX(14) at 27, SMA-200 at 199, the 200-SMA slope at 220, near-SMA at 219.
+ * Sources: every committed fixture for prefix identity (its first
+ * FIXTURE_PREFIX_BARS bars — the per-prefix reference is quadratic; the
+ * full-length run was done once and is recorded in the Q-180 report), plus
+ * synthetic series that reach the branches real prices never do (flat prices,
+ * a zero close, a NaN close, full-precision closes). Cut points sit on every
+ * seed boundary: RSI(14) seeds at 14, ADX(14) at 27, SMA-200 at 199, the
+ * 200-SMA slope at 220, near-SMA at 219.
  */
 import { describe, expect, it } from 'vitest'
 import {
@@ -37,6 +40,8 @@ import { availableTickers, loadBtcHistory, loadStockHistory } from '@/lib/backte
 import { markSynthetic, unwrapSynthetic } from '@/lib/synthetic'
 
 const TICKERS = availableTickers().slice().sort()
+/** Past every seed boundary (the last is 221) by a wide margin. */
+const FIXTURE_PREFIX_BARS = 700
 const load = (t: string) => (t === 'BTC' ? loadBtcHistory() : loadStockHistory(t))
 const barsOf = (rows: OhlcBar[]): OhlcBar[] => rows.map(({ open, high, low, close }) => ({ open, high, low, close }))
 
@@ -120,9 +125,9 @@ describe('Q-180 prefix identity: series[i] === per-bar value on history.slice(0,
     expect(TICKERS.length).toBeGreaterThanOrEqual(50)
   })
 
-  it.each(TICKERS)('%s', (t) => {
-    const bars = barsOf(load(t))
-    expect(bars.length).toBeGreaterThan(221)
+  it.each(TICKERS)(`%s, first ${FIXTURE_PREFIX_BARS} bars`, (t) => {
+    const bars = barsOf(load(t)).slice(0, FIXTURE_PREFIX_BARS)
+    expect(bars).toHaveLength(FIXTURE_PREFIX_BARS)
     for (const name of Object.keys(SERIES)) {
       const s = SERIES[name](bars)
       expect(s).toHaveLength(bars.length)

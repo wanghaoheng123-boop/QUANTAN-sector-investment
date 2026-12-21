@@ -129,6 +129,14 @@ describe('Q-180: resolver with a precomputed series === resolver recomputing per
   })
 })
 
+/**
+ * What this block cannot see: a resolver that reads the series at the WRONG
+ * index changes its output only where that value reaches the signal. RSI(14)
+ * reaches it through one branch (FIRST_DIP confidence), so a `rsi14[at + 1]`
+ * read survived this block when mutation-tested (2026-12-22) and was caught by
+ * the per-bar equality block above and by the engine equality test instead.
+ * Read the three together; this one is the causality statement, not the net.
+ */
 describe('Q-180 causality: the resolver at bar i cannot see bars > i through the series', () => {
   beforeEach(() => vi.stubEnv('QUANTAN_USE_ENHANCED_SIGNAL', '0'))
   afterEach(() => vi.unstubAllEnvs())
