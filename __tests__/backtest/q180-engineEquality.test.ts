@@ -8,9 +8,9 @@
  * `backtestInstrument` is the product path. Both run on every committed
  * fixture, and the whole result is compared twice:
  *   - `JSON.stringify` — the acceptance criterion as written;
- *   - `v8.serialize` — stricter, because JSON writes NaN and ±Infinity as
+ *   - `strictJson` — stricter, because JSON writes NaN and ±Infinity as
  *     `null` and −0 as `0`, and `profitFactor` is Infinity on a run with no
- *     losing trade.
+ *     losing trade. (Not `v8.serialize`: see q180StrictJson.ts.)
  *
  * No golden digests are committed: the fixtures are refreshed weekly by a bot,
  * so a stored hash would break every Sunday. The two paths are run side by
@@ -22,8 +22,8 @@
  * none of those is invisible HERE. The per-bar signal equality test in
  * `q180-signalSeries.test.ts` is the detector for that.
  */
-import { serialize } from 'node:v8'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { strictJson } from './q180StrictJson'
 import { backtestInstrument, backtestInstrumentReference, type BacktestResult } from '@/lib/backtest/core'
 import { availableTickers, loadBtcHistory, loadStockHistory } from '@/lib/backtest/dataLoader'
 
@@ -44,7 +44,7 @@ const ENHANCED_BARS = 320
 
 function expectIdentical(fast: BacktestResult, ref: BacktestResult): void {
   expect(JSON.stringify(fast)).toBe(JSON.stringify(ref))
-  expect(serialize(fast).equals(serialize(ref))).toBe(true)
+  expect(strictJson(fast)).toBe(strictJson(ref))
 }
 
 describe('Q-180: what the equality tests visit', () => {

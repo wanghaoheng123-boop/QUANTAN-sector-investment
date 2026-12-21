@@ -185,17 +185,19 @@ describe('Q-180 prefix identity: series[i] === per-bar value on history.slice(0,
     }
   })
 
-  it('why the SMA series sums each window fresh: the rolling smaArray differs in the last bits', () => {
-    // If this ever stops finding a difference, the fresh sum is still correct,
-    // merely no longer distinguishable on today's fixtures.
+  it('why the SMA series sums each window fresh: on full-precision prices the rolling smaArray differs', () => {
+    // Measured 2026-12-22, and the reason the synthetic series are in the
+    // prefix test at all: on the committed fixtures rolling == fresh at EVERY
+    // bar of AAPL, NVDA and BTC. Their closes are float32 values
+    // (yahoo-finance2), so each 200-bar sum is exact in a double. A
+    // fixture-only test could not tell `smaArray` from `smaLatestArray`.
+    // Not asserted, because a vendor precision change would flip it.
+    const closes = walk(600, 1).map((b) => b.close)
+    const fresh = smaLatestArray(closes, 200)
+    const rolling = smaArray(closes, 200)
     let differing = 0
-    for (const t of ['AAPL', 'NVDA', 'BTC']) {
-      const closes = load(t).map((r) => r.close)
-      const fresh = smaLatestArray(closes, 200)
-      const rolling = smaArray(closes, 200)
-      for (let i = 199; i < closes.length; i++) if (!Object.is(fresh[i], rolling[i])) differing++
-    }
-    expect(differing).toBeGreaterThan(0)
+    for (let i = 199; i < closes.length; i++) if (!Object.is(fresh[i], rolling[i])) differing++
+    expect(differing).toBeGreaterThan(100)
   })
 })
 

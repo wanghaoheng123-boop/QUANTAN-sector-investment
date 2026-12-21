@@ -6,7 +6,7 @@
  * only the decision-level fields of a signal, so an indicator that drifts in
  * its last bits stays invisible there until a weekly fixture refresh puts a
  * value on a threshold. Here the WHOLE signal object — deviation, slope, ADX,
- * vol ratio and every label — is compared with `v8.serialize` at every bar
+ * vol ratio and every label — is compared with `strictJson` at every bar
  * from 0, which covers INSUFFICIENT_DATA (< 200 bars) and the slope-unknown
  * band (200–220 bars) as well as the classified zones.
  *
@@ -15,8 +15,8 @@
  * comparison was run once as a script and is recorded in the Q-180 report.
  * The engine equality test runs every fixture at full length.
  */
-import { serialize } from 'node:v8'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { strictJson } from './q180StrictJson'
 import { resolveBacktestSignal } from '@/lib/backtest/signals'
 import { precomputeSignalSeries } from '@/lib/backtest/signalSeries'
 import { backtestInstrument, backtestInstrumentReference, type OhlcvRow } from '@/lib/backtest/core'
@@ -55,9 +55,9 @@ function walkCloses(n: number, seed: number, drift = 0.0006): number[] {
   let c = 100
   return Array.from({ length: n }, () => (c = c * (1 + drift + (r() - 0.5) * 0.03)))
 }
-/** A dip below a rising 200-SMA, so the BUY branches are reached. */
+/** 15% dips below a 0.1%/day trend, so the price crosses under a rising 200-SMA and BUY is reached. */
 function dipCloses(n: number): number[] {
-  return Array.from({ length: n }, (_, i) => 100 * 1.002 ** i * (i % 90 > 70 ? 0.9 : 1))
+  return Array.from({ length: n }, (_, i) => 100 * 1.001 ** i * (i % 90 > 70 ? 0.85 : 1))
 }
 
 const HOSTILE: Array<[string, OhlcvRow[]]> = [
@@ -85,7 +85,7 @@ function compareEveryBar(ticker: string, rows: OhlcvRow[]): { mismatch: string |
     const ref = resolveBacktestSignal(...args)
     const fast = resolveBacktestSignal(...args, undefined, series)
     actions.add(ref.action)
-    if (!serialize(fast).equals(serialize(ref))) {
+    if (strictJson(fast) !== strictJson(ref)) {
       return { mismatch: `bar ${i}: ${JSON.stringify(fast)} vs ${JSON.stringify(ref)}`, actions }
     }
   }
@@ -119,13 +119,13 @@ describe('Q-180: resolver with a precomputed series === resolver recomputing per
   })
 
   it.each(HOSTILE)('engine on synthetic %s: same result or the same error in both modes', (label, rows) => {
-    const outcome = (f: () => unknown) => {
-      try { return { value: serialize(f()) } } catch (e) { return { error: String(e) } }
+    const outcome = (f: () => unknown): { value: string | null; error: string | null } => {
+      try { return { value: strictJson(f()), error: null } } catch (e) { return { value: null, error: String(e) } }
     }
     const ref = outcome(() => backtestInstrumentReference(label, 'Equity', rows))
     const fast = outcome(() => backtestInstrument(label, 'Equity', rows))
-    expect('error' in fast ? fast.error : null).toBe('error' in ref ? ref.error : null)
-    if ('value' in ref && 'value' in fast) expect(fast.value.equals(ref.value)).toBe(true)
+    expect(fast.error).toBe(ref.error)
+    expect(fast.value).toBe(ref.value)
   })
 })
 
@@ -164,8 +164,8 @@ describe('Q-180 causality: the resolver at bar i cannot see bars > i through the
       // The signal at the cut, given the unchanged history, with each series.
       const closes = closesOf(rows).slice(0, cut + 1)
       const args = [t, dateOf(rows[cut]), rows[cut].close, closes, barsOf(rows).slice(0, cut + 1), rows.slice(0, cut + 1), {}] as const
-      expect(serialize(resolveBacktestSignal(...args, undefined, series))
-        .equals(serialize(resolveBacktestSignal(...args, undefined, base)))).toBe(true)
+      expect(strictJson(resolveBacktestSignal(...args, undefined, series)))
+        .toBe(strictJson(resolveBacktestSignal(...args, undefined, base)))
     }
     // Positive control: the perturbation reached the precomputed arrays.
     expect(reached).toBeGreaterThan(cuts.length)
@@ -201,7 +201,7 @@ describe('Q-180: a series that does not belong to the history fails closed', () 
     vi.stubEnv('QUANTAN_USE_ENHANCED_SIGNAL', '1')
     const own = precomputeSignalSeries(closesOf(aapl), barsOf(aapl))
     const ref = resolveBacktestSignal(...at(aapl, 300))
-    expect(serialize(resolveBacktestSignal(...at(aapl, 300), undefined, own)).equals(serialize(ref))).toBe(true)
+    expect(strictJson(resolveBacktestSignal(...at(aapl, 300), undefined, own))).toBe(strictJson(ref))
     const other = precomputeSignalSeries(closesOf(msft), barsOf(msft))
     expect(() => resolveBacktestSignal(...at(aapl, 300), undefined, other)).toThrow(/does not match/)
   })
