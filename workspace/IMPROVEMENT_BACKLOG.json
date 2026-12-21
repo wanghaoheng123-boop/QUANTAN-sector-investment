@@ -4085,7 +4085,7 @@
     "title": "Backtest engine cost is super-linear: every bar slices the whole history and recomputes indicators from scratch (3.7 s production path, 28-37 s enhanced, 14.3 s cold on Vercel)",
     "domain": "Quant/Backtest",
     "priority": "P2",
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Implementer",
     "files": [
       "lib/backtest/core.ts",
@@ -4109,7 +4109,7 @@
       "Q-167"
     ],
     "notes_2026_12_05": "Measured 2026-12-05 (reviews/optimisation-program-2026-11-19/decision-rust-2026-12-05.md). Owner asked to consider a Rust rewrite; the measured cost is algorithmic (O(n^2) from per-bar slice + recompute at core.ts:477-478, 529), so the fix stays in TypeScript and is proven byte-identical. Sequenced after Q-167 because both edit core.ts.",
-    "notes_2026_12_22": "In progress: Opus implementer on perf/q180-causal-indicators-once (stacked on #269); equality vs a reference per-bar mode on every fixture, byte-identical benchmark."
+    "notes_2026_12_22": "Draft PR #278 (stacked on #269): indicators once per series; base-commit equality 56 fixtures both flags + 74,881 bars, 0 mismatches; 56 instruments 3.9 s -> 0.31 s. Criterion 4 (2.2x) NOT met: 2.56-2.69x (warm-up caps a linear engine at 2.45x; per-bar slices remain, Q-184). Stryker dry-run limit raised to 15 min + Stryker-only vitest config; owner should dispatch stryker-weekly on the branch before merge."
   },
   {
     "id": "Q-181",
@@ -4187,5 +4187,31 @@
       "Q-179"
     ],
     "notes_2026_12_22": "Filed from the Q-179 red-team (Q179-R4/R5/R6). Reachability UNVERIFIED for each."
+  },
+  {
+    "id": "Q-184",
+    "title": "Backtest engine still copies the history prefix at every bar (slice(0, i + 1) x3 in core.ts): O(n^2) in copying, flat per bar to ~5,000 bars, dominant beyond ~10,000",
+    "domain": "Quant/Backtest",
+    "priority": "P3",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/backtest/core.ts",
+      "lib/backtest/signals.ts"
+    ],
+    "acceptance_criteria": [
+      "The resolver takes full arrays plus an end index (or the series) instead of per-bar prefix copies, on the regime-only path",
+      "Engine output byte-identical against the previous commit on every fixture, both flags (same method as Q-180)",
+      "1,300 vs 650 bars within the 2.45x warm-up ceiling; 20,800 vs 10,400 bars within ~2.1x"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/backtest",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "blocked_by": [
+      "Q-180"
+    ],
+    "notes_2026_12_22": "From Q-180 red-team R2. Six existing engine tests script signals through resolveBacktestSignal using the history length; they must keep passing unmodified or be migrated with a note."
   }
 ]

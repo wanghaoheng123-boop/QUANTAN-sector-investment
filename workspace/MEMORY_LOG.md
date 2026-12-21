@@ -2623,3 +2623,15 @@ buildFundamentalsPayload.ts from CRLF to LF (R7); a scan of every file this prog
 All were fixed in 4 commits; my own mutation pass then found the factor bound's upper direction untested. Lesson,
 again: text-mode Python rewrites line endings. Use a byte-preserving edit helper.
 CAT refresh still red every week (CAT only); #252 merge is the owner's.
+
+### 2026-12-22 — Q-179 (#277) and Q-180 (#278) published
+
+Q-179: correct but under-tested; three guard mutants survived until a large-magnitude constant and a 5e-17 genuine-variance
+fixture were added (6/6 killed). LATENT: 0 of 341,756 real return windows affected. Q-183 filed for the remaining
+exact-zero variance guards (incl. a duplicate Pearson feeding n_eff in the flattering direction).
+Q-180: Opus implementer + Opus red-team. The red-team reproduced "no number moved" against the base commit itself
+(56 fixtures both flags; 74,881 bars). It found the Stryker quant-indicators dry run already 5 s from its implicit
+5-minute limit (fixed: explicit 15 min + a Stryker-only vitest config); a test suite that could not see the speed-up
+being reverted (fixed: count ADX builds); and the 2.2x scaling criterion unmet and partly unreachable (2.45x warm-up
+ceiling; per-bar slices remain, Q-184). Process slip: a mutation driver's `git checkout` ate uncommitted comment edits;
+recovered from the scratch edit script; the driver now refuses dirty targets.
