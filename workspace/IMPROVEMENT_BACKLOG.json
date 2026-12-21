@@ -4078,7 +4078,7 @@
       "npm run benchmark"
     ],
     "notes_2026_11_29": "LIVE on the backtest Kelly path (lib/backtest/portfolioBacktest.ts). Found by the risk diagnosis (RP-7) and re-confirmed by both Q-163 red-team rounds; out of Q-163 scope because it needs the benchmark.",
-    "notes_2026_12_22": "Branch fix/q179-correlation-relative-variance (ac8f788): relative variance guard CONSTANT_SERIES_RELATIVE_VARIANCE=1e-20; benchmark and portfolio:backtest outputs identical except timestamp/elapsed (no committed fixture hits the case); full suite 193 files green; red-team in progress; not yet published."
+    "notes_2026_12_22": "Draft PR #277 (head 9530fd0). LATENT: 0 of 341,756 real return windows newly rejected. Red-team: correct; tests did not pin the relative design or the bound's ceiling (3 mutants survived), docstring numbers false; both fixed, 6/6 mutants killed. R4-R6 moved to Q-183."
   },
   {
     "id": "Q-180",
@@ -4155,5 +4155,37 @@
     ],
     "human_blocker": "DarkPoolPanel.tsx is in open PR #251 (Q-149): do this on top of #251 or after it merges.",
     "notes_2026_12_05": "Found by the Q-171 red-team (ledger Q171-R1); production /api/darkpool/XLK returned hasRealData true with shortFloatPct null, so this is the normal path for sector ETFs."
+  },
+  {
+    "id": "Q-183",
+    "title": "Exact-zero variance guards elsewhere: a second Pearson in effectiveSampleSize (feeds n_eff on the benchmark headline, flattering direction), diversification averages undefined correlations as 0, and Sharpe/beta guards in gridSearch, analytics, indicators, portfolioBacktest, deflatedSharpe",
+    "domain": "Quant/Numerics",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/quant/effectiveSampleSize.ts",
+      "lib/portfolio/diversification.ts",
+      "lib/optimize/gridSearch.ts",
+      "app/api/analytics/[ticker]/route.ts",
+      "lib/quant/indicators.ts",
+      "lib/backtest/portfolioBacktest.ts",
+      "lib/quant/deflatedSharpe.ts"
+    ],
+    "acceptance_criteria": [
+      "effectiveSampleSize delegates its pairwise correlation to pearsonCorrelation (SSOT, tail-aligned, clamped, relative guard), with the benchmark diff explained or byte-identical",
+      "diversification excludes unmeasurable pairs from avg/max/min and renders them as missing",
+      "each listed std/variance guard is relative (or justified as unreachable with evidence), with a test that a near-constant non-zero series yields null, not ~1e15"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/quant",
+      "npm run benchmark",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "blocked_by": [
+      "Q-179"
+    ],
+    "notes_2026_12_22": "Filed from the Q-179 red-team (Q179-R4/R5/R6). Reachability UNVERIFIED for each."
   }
 ]

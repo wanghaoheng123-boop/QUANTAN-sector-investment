@@ -1257,7 +1257,8 @@
       "PR #268 Q-171": "Sector page: glossary-driven tooltips, guide below data and collapsed. STACKED on #265.",
       "PR #269 Q-143": "Excess Sharpe beside basket comparator (0.944 vs 0.857, z 0.27; indistinguishable); rf pinned static 4.5% and shown. STACKED on #266.",
       "PR #271 Q-168": "/backtest: progressive render, artifact badges, win rate vs base rate at 3 SE, neutral colours, encoded filter. Contains #269 + #256 (5c273fc); merge after #261 with the R2 glossary resolution.",
-      "PR #276 Q-175": "Debt/equity a ratio, reconciled with the balance sheet; negative book equity not low leverage. Stacked on #255. Owner decision: Q-083 has not reviewed the live score this moves."
+      "PR #276 Q-175": "Debt/equity a ratio, reconciled with the balance sheet; negative book equity not low leverage. Stacked on #255. Owner decision: Q-083 has not reviewed the live score this moves.",
+      "PR #277 Q-179": "Relative variance guard in pearsonCorrelation; latent fail-open on the Kelly path closed; 6/6 mutants killed."
     },
     "ci": "All three drafts: 9 checks SUCCESS, 0 failing, at 2026-11-29. Auto-fix enabled on the session. Nothing merged; merging deploys to production and is not authorised.",
     "in_flight": "Q-164 glossary (fix/q164-glossary-definitions-not-trades, caece9f, local only) under red-team review.",
@@ -1298,7 +1299,6 @@
       "Blocked: Q-166 (#253), Q-174 (#249), Q-182 (#251)"
     ],
     "in_flight_2026_12_22": {
-      "Q-179": "committed, gates green, red-team running",
       "Q-180": "Opus implementer running (stacked on #269)"
     },
     "refresh_status_2026_12_22": "refresh-data.yml failed 2026-11-30..2026-12-21, QUARANTINED: CAT only; PR #252 (owner-decided adoption) unmerged; its row expires 2027-01-05."
