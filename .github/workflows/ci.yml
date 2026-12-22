@@ -61,9 +61,10 @@ jobs:
   # Q-097: the production build. Next.js reads route config and route exports
   # when it builds, so `tsc`, ESLint and vitest cannot see a bad one: an illegal
   # export added to an existing route passed all three (2,796 tests) and failed
-  # only here (measured 2026-12-23). It had already happened for real, in #134
-  # and #138. Before this job, only Vercel's own build caught it, and that is
-  # not a check this repository controls.
+  # only here (measured 2026-12-23). It had already happened on 2026-08-14 (see
+  # `exports ONLY route-legal fields` in streamMultiplex.test.ts). Before this
+  # job, only Vercel's own build caught it, and that is not a check this
+  # repository controls.
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
