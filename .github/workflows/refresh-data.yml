@@ -8,6 +8,8 @@ on:
 
 permissions:
   contents: write
+  # Q-097: land-on-main.sh dispatches ci.yml on the data commit before main moves.
+  actions: write
   # A workflow-level permissions block is a CEILING, not a default: a job may
   # narrow it but never exceed it. The alert job requests `issues: write`, and
   # without this line the whole FILE is rejected — GitHub reports
@@ -167,8 +169,13 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
 
-      - name: Commit & push if changed
+      # Q-097: this step pushed straight to main, which deployed the commit with
+      # no check run on it, and which branch protection rejects. land-on-main.sh
+      # moves main only after CI passes on this exact commit.
+      - name: Commit, check with CI, then land on main
         if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           # A no-diff run stays a SKIP rather than a failure — a same-day
           # workflow_dispatch re-run legitimately produces no diff, and the
@@ -180,7 +187,7 @@ jobs:
           fi
           git add scripts/backtestData/
           git commit -m "chore(data): weekly backtest data refresh ($(date -u +'%Y-%m-%d'))"
-          git push origin HEAD:main
+          bash scripts/ci/land-on-main.sh
 
       # Placed LAST, on purpose: the quarantined data has already been committed
       # by the step above, and this turns the run red so the event is visible.

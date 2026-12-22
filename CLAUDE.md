@@ -557,8 +557,9 @@ is empty. **The required-check set is EMPTY**, so every green check mark in this
 repo's history has been advisory. Evidenced, not hypothetical: PR #120 merged
 **49 seconds after** its `coverage` job reported failure, and `e49b1d1` shipped
 to production with a red `test` job via merge skew.
-`refresh-data.yml:137` (`git push origin HEAD:main`) lands bot commits weekly
-with **zero** typecheck/test/coverage/smoke, each auto-deploying to production.
+Until `Q-097` the weekly `refresh-data.yml` pushed bot commits straight to `main`
+with **zero** checks; it now lands them through `scripts/ci/land-on-main.sh`,
+which moves `main` only after CI passes on that commit (first live run pending).
 A production build — the only gate that catches Next.js route-config errors; CI
 runs one since 2026-12-23, beside Vercel's own — is
 not required either, so a failed build merges, prod silently keeps serving the

@@ -481,6 +481,14 @@ describe('I8 — the guard catches what it claims to catch', () => {
       .toEqual([])
   })
 
+  it('catches republished data when the push lives in a script the workflow runs (Q-097)', () => {
+    const wf = f('.github/workflows/x.yml', '  git add data/vendorDump/\n  bash scripts/ci/land.sh\n')
+    const pushes = f('scripts/ci/land.sh', 'git push origin "HEAD:main"\n')
+    const harmless = f('scripts/ci/land.sh', 'echo done\n')
+    expect(unregistered(detectEgress([...wf, ...pushes]))).not.toEqual([])
+    expect(unregistered(detectEgress([...wf, ...harmless]))).toEqual([])
+  })
+
   it('catches a new host-bearing environment variable', () => {
     expect(unregistered(detectEgress(f('lib/feed.ts', `const b = process.env.REFINITIV_BASE_URL`))))
       .toContain('REFINITIV_BASE_URL')
