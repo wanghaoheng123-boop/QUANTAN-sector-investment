@@ -1,6 +1,6 @@
 import { runDcf, type DcfResult } from './dcf'
 import { computeAdaptiveBands } from './priceBands'
-import { annualizedVolFromCloses } from './volatility'
+import { annualizedVolFromCloses, measureAnnualizedVol } from './volatility'
 import {
   sma,
   rsi,
@@ -26,6 +26,83 @@ type AnyRec = Record<string, unknown>
 function num(x: unknown): number | null {
   if (typeof x === 'number' && Number.isFinite(x)) return x
   return null
+}
+
+/**
+ * Q-175: yahoo-finance2 `financialData.debtToEquity` is total debt / total
+ * equity x 100, a PERCENT. Production values for four large issuers
+ * ranged from about 38 to 457 (backlog Q-175 `notes_2026_11_29`, measured by
+ * the Q-162 red-team; records on PR #258). Read as ratios those are 38x-457x,
+ * which no listed issuer carries. The quality
+ * rubric (`lib/quant/researchScore.ts`, thresholds 0.5x and 2x) and the Debt/Eq
+ * tile read a RATIO, so the value is converted here, once, at the payload
+ * boundary, and nowhere else.
+ */
+export const YAHOO_DEBT_TO_EQUITY_PERCENT_SCALE = 100
+
+/**
+ * Yahoo's percent debt/equity as a ratio (84.5 -> 0.845); null when absent
+ * or not a finite number. A NEGATIVE value (negative book equity) is passed
+ * through unchanged in sign: it is not a leverage measurement, and consumers
+ * must not read it as low leverage (`qualityScore`, the Summary tile).
+ */
+export function debtToEquityRatioFromYahoo(x: unknown): number | null {
+  const v = num(x)
+  return v == null ? null : v / YAHOO_DEBT_TO_EQUITY_PERCENT_SCALE
+}
+
+/**
+ * Q-175 red-team R1: the percent convention is CHECKED against the balance
+ * sheet when the inputs exist, so a vendor that ever sends a ratio is not
+ * divided again and read as low leverage (an I2 fail-open).
+ *
+ * Implied D/E = total debt / (book value per share x shares outstanding). That
+ * equity figure can differ from the vendor's own (share-count timing, preferred
+ * stock, minority interest), but not by orders of magnitude, while a
+ * percent-for-ratio confusion is exactly a factor of 100. The bound is the
+ * geometric midpoint of 1 and 100: two readings within 10x of each other agree.
+ */
+export const DE_UNIT_AGREEMENT_MAX_FACTOR = 10
+
+/** Why a reported debt/equity was not used (the tile and the score say so). */
+export const DE_UNIT_CHECK_FAILED_REASON =
+  'debt/equity unit check failed: the vendor figure does not agree with total debt / book equity'
+
+export interface DebtToEquityReading {
+  /** Debt/equity as a ratio, or null. Negative = negative book equity (not a leverage reading). */
+  ratio: number | null
+  /** Set when a reported figure was rejected; null when it was used or never reported. */
+  reason: string | null
+}
+
+/**
+ * Yahoo's debt/equity as a ratio, reconciled with total debt / book equity
+ * when all three balance-sheet inputs exist; the documented percent convention,
+ * unchecked, when they do not. A zero reading agrees only with zero debt, and
+ * readings of opposite sign never agree.
+ */
+export function reconcileDebtToEquity(
+  rawDebtToEquity: unknown,
+  totalDebt: unknown,
+  bookValuePerShare: unknown,
+  sharesOutstanding: unknown,
+): DebtToEquityReading {
+  const ratio = debtToEquityRatioFromYahoo(rawDebtToEquity)
+  if (ratio == null) return { ratio: null, reason: null }
+  const debt = num(totalDebt)
+  const bvps = num(bookValuePerShare)
+  const shares = num(sharesOutstanding)
+  if (debt == null || debt < 0 || bvps == null || bvps === 0 || shares == null || shares <= 0) {
+    return { ratio, reason: null }
+  }
+  const implied = debt / (bvps * shares)
+  const agree =
+    ratio === 0 || implied === 0
+      ? ratio === 0 && implied === 0
+      : Math.sign(ratio) === Math.sign(implied) &&
+        Math.abs(ratio) / Math.abs(implied) <= DE_UNIT_AGREEMENT_MAX_FACTOR &&
+        Math.abs(implied) / Math.abs(ratio) <= DE_UNIT_AGREEMENT_MAX_FACTOR
+  return agree ? { ratio, reason: null } : { ratio: null, reason: DE_UNIT_CHECK_FAILED_REASON }
 }
 
 /** Yahoo `endDate`-style cells: `{ fmt, raw }`. */
@@ -331,12 +408,23 @@ export function buildFundamentalsPayload(
     forwardHeuristic,
   ]
 
-  const vol = annualizedVolFromCloses(closes)
+  // Q-162 / DV-10b: null — never a default — unless the measured volatility is
+  // finite and positive (too few closes, an overflowing return, or a flat
+  // series are each refused, with the reason). The route maps a failed chart
+  // fetch to closes = [] while quote() can still supply the price, so this is
+  // the live failure path, not an edge.
+  const volMeasure = measureAnnualizedVol(closes)
+  const vol = volMeasure.annualized
+  /** Why there is no volatility (and so no band), when there is none (accountant S4: every null carries a reason). */
+  const volUnavailable = volMeasure.unavailableReason
   const price = currentPrice && currentPrice > 0 ? currentPrice : num(financialData?.currentPrice)
   // Accountant B5: a refused DCF must not reappear as buy/sell zones drawn
   // from the two remaining anchors (the forward heuristic is ~ the price).
+  // Q-162: nor is a band drawn without a measured volatility — the band's
+  // width IS the volatility, so a band on an imputed one is a made-up band.
+  // When volatility exists the band is computed exactly as before.
   const bands =
-    price && price > 0 && dcfNotApplicable === null
+    price && price > 0 && dcfNotApplicable === null && vol != null
       ? computeAdaptiveBands({
           currentPrice: price,
           anchors,
@@ -365,8 +453,16 @@ export function buildFundamentalsPayload(
         grossProfit: num(r.grossProfit),
       }))
 
+  const deReading = reconcileDebtToEquity(
+    financialData?.debtToEquity,
+    financialData?.totalDebt,
+    keyStats?.bookValue,
+    keyStats?.sharesOutstanding,
+  )
   const health = {
-    debtToEquity: num(financialData?.debtToEquity),
+    // Q-175: a ratio from here on (Yahoo sends percent), checked against the
+    // balance sheet when the inputs exist (red-team R1).
+    debtToEquity: deReading.ratio,
     currentRatio: num(financialData?.currentRatio),
     quickRatio: num(financialData?.quickRatio),
     returnOnEquity: num(financialData?.returnOnEquity) ?? num(keyStats?.returnOnEquity),
@@ -455,6 +551,7 @@ export function buildFundamentalsPayload(
     trailingPE: trailingPe,
     forwardPE: forwardPe,
     debtToEquity: health.debtToEquity,
+    debtToEquityUnavailableReason: deReading.reason,
     returnOnEquity: health.returnOnEquity,
     profitMargin: health.profitMargin,
     rsi14,
@@ -516,6 +613,8 @@ export function buildFundamentalsPayload(
     narrative,
     market,
     health,
+    // Q-175 red-team R1: why health.debtToEquity is null when a figure was reported.
+    debtToEquityUnavailableReason: deReading.reason,
     balances,
     incomes,
     dcf: {
@@ -543,7 +642,12 @@ export function buildFundamentalsPayload(
       analystTarget: targetMean,
       forwardEarningsHeuristic: forwardHeuristic,
     },
-    volatility: { annualized: vol, sampleDays: closes.length },
+    volatility: {
+      /** Q-162: null unless finite and positive — then `bands` is null and `unavailableReason` says why. */
+      annualized: vol,
+      sampleDays: closes.length,
+      unavailableReason: volUnavailable,
+    },
     bands,
     price,
     signal,
