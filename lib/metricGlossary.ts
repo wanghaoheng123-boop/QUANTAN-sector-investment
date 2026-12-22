@@ -160,14 +160,25 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
   },
 
   // -------- Performance Metrics --------
+  // Q-143 (2026-12-05) — rewritten with the construction. The old entry gave
+  // an unsourced quality scale (">1 good, >2 excellent, >3 elite") and told
+  // the reader to compare strategies on Sharpe alone; the only surface using
+  // this key (InstrumentTable) now shows the figure beside buy-and-hold of the
+  // same name, and a scale invites reading the number without it.
   sharpe: {
     label: 'Sharpe Ratio',
-    // Q-164 R2 (LIVE: InstrumentTable): ">1 good, >2 excellent, >3 elite" graded
-    // a single-window statistic — a skill claim I5 does not permit.
-    definition: 'Annualised excess return divided by total volatility.',
-    range: 'Unbounded and annualised. No threshold here is calibrated.',
-    howToUse: 'A figure from one historical window, with wide sampling error, before any adjustment for the number of strategy variants tried; on its own it is not evidence of skill. It penalises upside volatility as well as losses.',
-    source: 'Sharpe (1966)',
+    definition:
+      'Annualised mean of the return in excess of the risk-free rate on the capital actually invested, ' +
+      'divided by its volatility. Idle cash earns 0% here and is neither charged nor credited the risk-free ' +
+      'rate, so the figure does not change with position size. Where serial correlation would lower it, the ' +
+      'lower (Lo 2002) figure is shown; where it would raise it, it is not.',
+    range: 'Unbounded, and on its own uninformative: it is a noisy estimate over a few years of data.',
+    howToUse:
+      'Read it beside buy-and-hold of the same name on the same basis, and the difference with its standard ' +
+      'error: within 3 standard errors the result is indistinguishable from holding the same name (the |t| > 3 ' +
+      'bar of Harvey, Liu & Zhu 2016). ' +
+      'It says nothing about how little capital was invested — read it with the average invested share.',
+    source: 'Sharpe (1994); Lo (2002); Jobson & Korkie (1981), Memmel (2003)',
   },
   sortino: {
     label: 'Sortino Ratio',
@@ -220,15 +231,15 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
   },
   // Q-164 / QV-2: "50% baseline" and "60% WR + 1:1 R/R is great" judged the
   // figure against the wrong null. What is on file (scripts/benchmark-results.json
-  // alwaysBuyBaseline) is an always-long base rate above 50% at a 20-day hold;
-  // it has not been measured at the engine's 60-bar hold, and it differs by
+  // alwaysBuyBaseline at 20 days; the engine's own same-hold base rate on
+  // /backtest) is an always-long base rate above 50%, and it differs by
   // instrument and by year. No number is written here: it moves with every
   // data refresh.
   winRate: {
     label: 'Win Rate',
     definition: 'Share of closed trades whose profit, net of the modelled trading cost, was positive.',
     range: '0–100%. With few trades it can land almost anywhere in that range by chance.',
-    howToUse: 'The comparison that matters is the base rate, not 50%: how often an always-long position held for the same period, over the same window and universe, would also have ended positive. On this platform\'s present-day survivor universe that base rate has measured above 50% at a 20-day hold; it has not been measured at the 60-bar hold these trades use, and it differs by instrument, so a win rate above 50% is not by itself evidence of anything. Win rate also says nothing about the size of wins against losses.',
+    howToUse: 'The comparison that matters is the base rate, not 50%: how often an always-long position held for the same period, over the same window and universe, would also have ended positive. On this platform\'s present-day survivor universe that base rate is above 50% (the /backtest summary shows the measured figure for the same hold these trades use), and it differs by instrument, so a win rate above 50% is not by itself evidence of anything. Win rate also says nothing about the size of wins against losses.',
   },
 
   // -------- Risk / Stops --------
@@ -303,10 +314,7 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     howToUse: 'Read it as the strength of the classifier\'s label, not as a probability that the trade will profit.',
   },
 
-  // -------- Backtest summary & quote board (Q-164, WP-1 g) --------
-  // Neutral definitions that the /backtest and quote-board packages will read.
-  // Added here so those packages only consume the glossary; at the time of
-  // writing, `exposure` is not yet computed by the engine.
+  // -------- Backtest summary & quote board (Q-164, Q-168) --------
   returnOverMaxDd: {
     label: 'Return / Max DD',
     // KeyMetricsStrip: portfolio annualizedReturn ÷ portfolio maxDrawdown.
@@ -358,6 +366,13 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     definition: 'Large constituents of the fund, listed for orientation; not weights and not a vendor holdings file.',
     range: 'A short list of tickers, in no stated order.',
     howToUse: 'Typed by hand and undated, so it can differ from what the fund holds today.',
+  },
+  returnOnCapital: {
+    label: 'Return on Capital',
+    // KeyMetricsStrip: portfolio totalReturn on the combined equity curve.
+    definition: 'The change in the backtest\'s combined equity over the window, as a share of its starting capital. Capital not held in a position is idle and is credited 0% (no interest), so the figure reflects how much of the capital was invested as well as how the positions did.',
+    range: 'Percentage of starting capital; negative when the capital shrank.',
+    howToUse: 'Read it with the average invested share: capital that is mostly idle moves little whatever its positions did, so a fully invested buy-and-hold of the same names over the same window is not a like-for-like comparison.',
   },
 
   // -------- Indicators --------
