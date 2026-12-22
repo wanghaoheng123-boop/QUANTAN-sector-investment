@@ -129,7 +129,7 @@ describe('a PBO that measures the production rule carries what noise gives (Q-17
     // 0.55 is above 0.5 and below what noise averages at 3 configurations.
     expect(comparePboWithNoise(parse({ ...PRODUCTION, pbo: 0.55 }))).toMatch(/inside the range noise gives/)
     expect(comparePboWithNoise(parse({ ...PRODUCTION, pbo: 0, null: { ...PRODUCTION.null, shareAtOrBelowObserved: 0.03 } })))
-      .toMatch(/below 5% of shuffles/)
+      .toMatch(/lower than at least 95% of shuffles/)
     expect(comparePboWithNoise(parse(PRODUCTION))).not.toMatch(/no-skill/i)
   })
 

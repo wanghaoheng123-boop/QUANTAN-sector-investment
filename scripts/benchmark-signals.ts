@@ -21,7 +21,7 @@ import {
 import { DEFAULT_EXECUTION_COSTS, netReturnAfterCosts } from '../lib/backtest/executionModel'
 import { probabilisticSharpe, deflatedSharpe, sampleStd } from '../lib/quant/deflatedSharpe'
 import { readTrialCount } from '../lib/quant/trialRegistry'
-import { parsePboReport, describePbo } from '../lib/quant/pboReport'
+import { parsePboReport, describePbo, comparePboWithNoise } from '../lib/quant/pboReport'
 import {
   effectiveSampleSize,
   designEffect,
@@ -741,7 +741,7 @@ console.log(
     `  excess over market     t=${tStat} against a |t| > ${HLZ_SIGNIFICANCE_BAR} bar (Harvey-Liu-Zhu 2016)`,
     pboReport
       ? `  PBO (CSCV)             ${describePbo(pboReport)}` +
-        (pboReport.pbo >= 0.5 ? '  [AT OR ABOVE THE NO-SKILL NULL]' : '')
+        `\n                         [${comparePboWithNoise(pboReport)}]`
       : `  PBO (CSCV)             MISSING — run npm run pbo. I5 requires it.`,
     tStat != null && Math.abs(tStat) < HLZ_SIGNIFICANCE_BAR
       ? '  => NO CLAIM OF SKILL IS SUPPORTED. The selection is not statistically distinguishable'

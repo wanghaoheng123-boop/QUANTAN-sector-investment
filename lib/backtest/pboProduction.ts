@@ -258,15 +258,15 @@ function seededUniform(seed: number): () => number {
  * I3: the reordered prices exist only inside this call, for `statistic` to
  * read. Only its numbers come back; no price series is returned.
  */
-export function permutationDistribution(
+export function permutationDistribution<T extends number | number[]>(
   panel: readonly PanelInstrument[],
   { draws, seed }: { draws: number; seed: number },
-  statistic: (shuffled: readonly PanelInstrument[]) => number,
-): number[] {
+  statistic: (shuffled: readonly PanelInstrument[]) => T,
+): T[] {
   const uniform = seededUniform(seed)
   const days = panel.map(({ rows }) => rows.map(isoDay))
   const allDays = [...new Set(days.flat())].sort()
-  const out: number[] = []
+  const out: T[] = []
   for (let d = 0; d < draws; d++) {
     const key = new Map(allDays.map((day) => [day, uniform()]))
     out.push(statistic(panel.map(({ ticker, rows }, k) => {

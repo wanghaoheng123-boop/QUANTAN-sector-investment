@@ -1,8 +1,20 @@
 /**
- * Compute the Probability of Backtest Overfitting of the Loop-1 slope x ATR
- * RESEARCH GRID. That grid is NOT the production rule the benchmark scores
- * (Q-172, diagnosis QV-3): the output says so in `ruleFamily` and
- * `measuresProductionRule`.
+ * Compute the Probability of Backtest Overfitting (PBO, CSCV) of two choices:
+ *
+ *  1. PRODUCTION RULE (Q-172): choosing the holding period of the shipped rule
+ *     among 20, 40 and 60 bars. Top level of the output. The pieces, with their
+ *     citations, are in lib/backtest/pboProduction.ts.
+ *  2. RESEARCH GRID (Q-085): choosing slope x ATR of the Loop-1 research rule,
+ *     which nobody ships. Kept under `researchGrid`, labelled as such.
+ *
+ * MIGRATION NOTE (Q-172). Until 2026-12 the file held only (2), and the
+ * benchmark printed it beside the production rule's statistics. The two numbers
+ * rank different things and are not comparable: do not read a change from one
+ * to the other as an improvement or a deterioration.
+ *
+ * Every value is a pure function of the committed price files and NULL_SEED;
+ * two runs differ only in `computedAt`. The null re-runs the whole pipeline
+ * NULL_DRAWS times and takes a few minutes.
  *
  * Design invariant I5 requires a PBO before any claim of skill. The Q-079 audit
  * found PBO had ZERO implementation, which made I5 unmeetable by construction.
@@ -12,8 +24,8 @@
  *
  * Usage: npm run pbo   ->   scripts/pbo-results.json
  *
- * WHY THIS GRID AND NOT `BacktestConfig`
- * --------------------------------------
+ * WHY THIS RESEARCH GRID AND NOT `BacktestConfig`
+ * -----------------------------------------------
  * The first version of this script varied `confidenceThreshold` and
  * `stopLossPct` on `backtestInstrument` and produced PBO = 1 with a median logit
  * of exactly 0 — the signature of TIES, not of overfitting. A probe confirmed
@@ -29,19 +41,50 @@
  * PBO must measure the procedure someone actually runs; a grid whose columns are
  * identical measures nothing and returns a comfortable number while doing it.
  */
+process.env.QUANTAN_USE_ENHANCED_SIGNAL = '0'
+
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import type { OhlcvRow } from '../lib/backtest/dataLoader'
 import { simpleBacktestSlice } from '../lib/optimize/gridSearch'
 import { LOOP1_GRID } from '../lib/optimize/parameterSets'
-import { pboFromBlockPerformance } from '../lib/quant/pbo'
-import { RESEARCH_GRID_RULE_FAMILY, PBO_RESEARCH_GRID_LABEL } from '../lib/quant/pboReport'
+import { pboFromBlockPerformance, medianOf } from '../lib/quant/pbo'
+import {
+  PRODUCTION_RULE_FAMILY,
+  RESEARCH_GRID_RULE_FAMILY,
+  PBO_RESEARCH_GRID_LABEL,
+  parsePboReport,
+  describePbo,
+  comparePboWithNoise,
+} from '../lib/quant/pboReport'
+import { runInstrumentLabelBenchmark, LABEL_HOLD_DAYS, WARMUP_BARS } from '../lib/backtest/benchmarkLabel'
+import {
+  PBO_EMBARGO_BARS,
+  PBO_HOLD_BARS,
+  PBO_PURGE_BARS,
+  chooseBlocks,
+  coverageOf,
+  horizonPbo,
+  labelNetReturn,
+  labelsByBlock,
+  permutationDistribution,
+  planBlocks,
+  productionBuyBars,
+  summariseNull,
+} from '../lib/backtest/pboProduction'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const dataDir = join(__dirname, 'backtestData')
 
-/** CSCV blocks. 4 -> C(4,2) = 6 splits. See the honesty note at the bottom. */
+/** Shuffles behind the production-rule null: Monte Carlo error on a 5% share is about 0.7 points. */
+const NULL_DRAWS = 1000
+/** Fixed so the output is reproducible. Chosen once, before the first run. */
+const NULL_SEED = 172
+/** Block counts reported beside the chosen one, so the choice can be seen not to matter (or to matter). */
+const SENSITIVITY_BLOCKS = [4, 6, 8, 10] as const
+
+/** Research grid: CSCV blocks. 4 -> C(4,2) = 6 splits. See its `limitations`. */
 const BLOCKS = 4
 /** `simpleBacktestSlice` returns zeros below this; each block must clear it. */
 const MIN_SLICE_ROWS = 252
@@ -61,7 +104,9 @@ function loadAllTickers(): Array<{ ticker: string; sector: string; rows: OhlcvRo
       return {
         ticker: f.replace('.json', '').replace(/-/g, '.'),
         sector: d.sector ?? 'Unknown',
-        rows: (d.candles ?? []).filter((r) => Number.isFinite(r.close) && r.close > 0),
+        // The benchmark's own filter, so both score the same bars.
+        rows: (d.candles ?? []).filter((c) =>
+          [c.time, c.open, c.high, c.low, c.close].every(Number.isFinite)),
       }
     })
     .filter((d) => d.rows.length >= MIN_SLICE_ROWS * BLOCKS)
@@ -134,8 +179,7 @@ if (distinctColumns < 2) {
 
 const result = pboFromBlockPerformance(blockPerf)
 
-const out = {
-  computedAt: new Date().toISOString(),
+const researchGrid = {
   ruleFamily: RESEARCH_GRID_RULE_FAMILY,
   measuresProductionRule: false,
   method: 'CSCV over contiguous price blocks; per-block performance = mean per-instrument Sharpe',
@@ -155,9 +199,7 @@ const out = {
   instruments: data.length,
   thinCells,
   pbo: Number(result.pbo.toFixed(4)),
-  medianLogit: Number(
-    [...result.logits].sort((a, b) => a - b)[Math.floor(result.logits.length / 2)].toFixed(4),
-  ),
+  medianLogit: Number(medianOf(result.logits).toFixed(4)),
   limitations:
     `Only ${result.splits} splits (C(${BLOCKS},${BLOCKS / 2})), because simpleBacktestSlice needs ` +
     `>= ${MIN_SLICE_ROWS} rows per block and the pinned window holds ~5 years. This is a COARSE ` +
@@ -172,13 +214,159 @@ const out = {
     'Journal of Computational Finance 20(4), 39-69.',
 }
 
-writeFileSync(join(__dirname, 'pbo-results.json'), JSON.stringify(out, null, 2) + '\n', 'utf8')
-console.log(`\nPBO = ${out.pbo}  [${PBO_RESEARCH_GRID_LABEL}]  (${result.splits} splits, ${result.blocks} blocks, ${result.configurations} configs, ${distinctColumns} distinct columns)`)
-console.log(`median logit = ${out.medianLogit}`)
-console.log(
-  out.pbo >= 0.5
-    ? '  => AT OR ABOVE THE NO-SKILL NULL. Selecting the in-sample best is no better than chance.'
-    : '  => below the no-skill null — necessary but NOT sufficient for a claim of skill.',
-)
-console.log(`NOTE: ${result.splits} splits only; read as a direction, not a decimal.`)
+// ── The production rule (Q-172) ─────────────────────────────────────────────
+const panel = data.map(({ ticker, rows }) => ({ ticker, rows }))
+const buyBars = panel.map(productionBuyBars)
+
+// Fail closed if these are not the benchmark's trades. At the benchmark's own
+// holding period the two lists must match value for value on every instrument.
+let parityLabels = 0
+data.forEach(({ ticker, sector, rows }, k) => {
+  const theirs = runInstrumentLabelBenchmark(ticker, sector, rows, { productionPath: true })?.trades ?? []
+  const ours = buyBars[k].filter((i) => labelNetReturn(rows, i, LABEL_HOLD_DAYS) !== null)
+  const same = ours.length === theirs.length && ours.every((i, j) =>
+    theirs[j].barIndex === i && Object.is(theirs[j].netReturn, labelNetReturn(rows, i, LABEL_HOLD_DAYS)))
+  if (!same) {
+    console.error(`\nFAIL: ${ticker}: the production-rule labels are not the benchmark's trades.`)
+    process.exit(1)
+  }
+  parityLabels += ours.length
+})
+
+const round4 = (x: number) => Number(x.toFixed(4))
+const everyBar = panel.map(({ rows }) => rows.map((_, i) => i).slice(WARMUP_BARS))
+const plans = SENSITIVITY_BLOCKS.map((s) => planBlocks(panel, s))
+/** PBO at each block count; NaN where a block has no BUY label at all (a shuffle can do that). */
+const pbosOf = (p: typeof panel, buys: readonly number[][]): number[] =>
+  plans.map((plan) => {
+    const labels = labelsByBlock(p, buys, plan)
+    return labels.some((block) => block[0].length === 0) ? NaN : horizonPbo(labels).pbo
+  })
+
+const chosenBlocks = chooseBlocks(panel, buyBars)
+const chosen = SENSITIVITY_BLOCKS.findIndex((s) => s === chosenBlocks)
+if (chosen < 0) {
+  console.error(`\nFAIL: the coverage rule chose ${chosenBlocks} blocks, which is not among ${SENSITIVITY_BLOCKS.join('/')}.`)
+  process.exit(1)
+}
+
+console.log(`Production rule: ${NULL_DRAWS} shuffles of ${panel.length} instruments; this takes a few minutes...`)
+const observed = pbosOf(panel, buyBars)
+const alwaysBuy = pbosOf(panel, everyBar)
+const nullDraws = permutationDistribution(panel, { draws: NULL_DRAWS, seed: NULL_SEED }, (shuffled) =>
+  pbosOf([...shuffled], shuffled.map(productionBuyBars)))
+
+const sensitivity = SENSITIVITY_BLOCKS.map((blocks, j) => {
+  const estimates = nullDraws.map((d) => d[j]).filter((x) => !Number.isNaN(x))
+  const s = summariseNull(estimates, observed[j])
+  const coverage = coverageOf(panel, buyBars, plans[j])
+  return {
+    blocks,
+    splits: horizonPbo(labelsByBlock(panel, buyBars, plans[j])).splits,
+    keptShareOfPostWarmupBars: coverage.keptShareOfPostWarmupBars,
+    buyLabels: coverage.keptBuyLabels,
+    pbo: round4(observed[j]),
+    alwaysBuyPbo: round4(alwaysBuy[j]),
+    null: {
+      draws: s.draws,
+      drawsWithoutEstimate: nullDraws.length - s.draws,
+      mean: round4(s.mean),
+      p05: round4(s.p05),
+      p95: round4(s.p95),
+      shareAtZero: round4(s.shareAtZero),
+      shareAtOne: round4(s.shareAtOne),
+      shareAtOrBelowObserved: round4(s.shareAtOrBelowObserved),
+      shareAtOrAboveObserved: round4(s.shareAtOrAboveObserved),
+    },
+    measurable: s.measurable,
+  }
+})
+const primary = sensitivity[chosen]
+const plan = plans[chosen]
+const detail = horizonPbo(labelsByBlock(panel, buyBars, plan))
+const windows = Math.floor(plan.axisDays / PBO_PURGE_BARS)
+
+const productionRule = {
+  method:
+    'CSCV on calendar blocks shared by all instruments; score = per-trade net Sharpe / sqrt(holding period) ' +
+    'on the joined labels of each half',
+  holdBars: PBO_HOLD_BARS,
+  configurations: detail.configurations,
+  blocks: detail.blocks,
+  splits: detail.splits,
+  instruments: panel.length,
+  benchmarkParity: { holdBars: LABEL_HOLD_DAYS, labelsMatched: parityLabels },
+  measurable: primary.measurable,
+  coverage: { axisDays: plan.axisDays, axisDaysPerBlock: plan.axisDaysPerBlock, ...coverageOf(panel, buyBars, plan) },
+  purge: {
+    purgeBars: PBO_PURGE_BARS,
+    embargoBars: PBO_EMBARGO_BARS,
+    rule:
+      'a label counts only if its signal bar, entry and 60-bar exit all lie in one block, for all three holding ' +
+      'periods; the first 5 bars after a block boundary are dropped. The 200-bar SMA lookback behind a signal ' +
+      'is not purged.',
+  },
+}
+const productionEstimate = {
+  pbo: primary.pbo,
+  medianLogit: round4(medianOf(detail.logits)),
+  selectedInSample: Object.fromEntries(
+    PBO_HOLD_BARS.map((h, n) => [`${h} bars`, detail.selected.filter((s) => s === n).length])),
+  null: {
+    method:
+      'the same pipeline (signals, labels, blocks, CSCV) on the same panel with its trading days in random order, ' +
+      `seed ${NULL_SEED}`,
+    ...primary.null,
+  },
+  alwaysBuyPbo: primary.alwaysBuyPbo,
+  blockSensitivity: sensitivity,
+  limitations:
+    `A PBO over ${detail.configurations} configurations is a weak statistic: the out-of-sample rank can only be ` +
+    `1, 2 or 3, and the middle one counts as overfit, so noise averages about 2/3 and not 1/2. The ${detail.splits} ` +
+    `splits reuse ${detail.blocks} blocks, and the ${plan.axisDays} trading days hold only about ${windows} ` +
+    'separate 61-bar label windows. The other constants of the rule (slope, dip and proximity thresholds) are ' +
+    'not varied, because the alternatives tried when they were set were never recorded. The universe is a ' +
+    'present-day survivor list.',
+  interpretation:
+    'How often the holding period that scored best on half of the blocks scored at or below the median on the ' +
+    'other half. It is about choosing 20, 40 or 60 bars. It is not evidence that the BUY signal works: compare ' +
+    'alwaysBuyPbo, the same number for buying on every bar. No claim of skill is supported (CLAUDE.md I5).',
+  reference:
+    'Bailey, Borwein, Lopez de Prado & Zhu (2017), J. Computational Finance 20(4), 39-69 (CSCV); Lopez de Prado ' +
+    '(2018), Advances in Financial Machine Learning, ch. 7 (purge, embargo); Lo (2002), Financial Analysts ' +
+    'Journal 58(4), 36-52 (sqrt scaling of the Sharpe ratio).',
+}
+
+// The rule fixed before the first run: when noise alone reaches PBO 0 in more
+// than 5% of shuffles, no value could stand out, so none is published and the
+// file keeps the research grid at the top, labelled as not the production rule.
+const computedAt = new Date().toISOString()
+const out = primary.measurable
+  ? {
+      computedAt,
+      ruleFamily: PRODUCTION_RULE_FAMILY,
+      measuresProductionRule: true,
+      ...productionRule,
+      ...productionEstimate,
+      researchGrid,
+    }
+  : {
+      computedAt,
+      ...researchGrid,
+      productionRule: { ...productionRule, ruleFamily: PRODUCTION_RULE_FAMILY, null: productionEstimate.null },
+    }
+
+const text = JSON.stringify(out, null, 2) + '\n'
+const report = parsePboReport(text) // the reader the benchmark uses must accept it
+writeFileSync(join(__dirname, 'pbo-results.json'), text, 'utf8')
+console.log(`\nPBO ${describePbo(report)}`)
+console.log(`  [${comparePboWithNoise(report)}]`)
+for (const s of sensitivity) {
+  console.log(
+    `  ${String(s.blocks).padStart(2)} blocks, ${String(s.splits).padStart(3)} splits, ${s.buyLabels} BUY labels: ` +
+      `PBO ${s.pbo} | always-buy ${s.alwaysBuyPbo} | noise mean ${s.null.mean}, at 0 in ${(s.null.shareAtZero * 100).toFixed(1)}% ` +
+      `of ${s.null.draws} shuffles${s.measurable ? '' : ' -> NOT MEASURABLE'}`,
+  )
+}
+console.log(`Research grid (${PBO_RESEARCH_GRID_LABEL}): PBO ${researchGrid.pbo}, ${researchGrid.configurations} configurations, ${researchGrid.splits} splits`)
 console.log('Saved to scripts/pbo-results.json')
