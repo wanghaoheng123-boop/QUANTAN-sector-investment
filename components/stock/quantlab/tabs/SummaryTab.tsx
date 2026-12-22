@@ -1,7 +1,7 @@
 'use client'
 
 import { ChevronDown, ChevronRight } from 'lucide-react'
-import { fmtB, fmtDebtToEquity, fmtPct } from '@/components/stock/quantlab/formatters'
+import { fmtB, fmtDebtToEquity, fmtPct, fmtPe } from '@/components/stock/quantlab/formatters'
 import { Metric, PriceRail } from '@/components/stock/quantlab/ui'
 import type { QuantLabPayload } from '@/components/stock/quantlab/types'
 import { formatCurrency } from '@/lib/format'
@@ -58,8 +58,8 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {[
                 ['Price', formatCurrency(data.price)],
-                ['Trailing P/E', data.market.trailingPE != null ? data.market.trailingPE.toFixed(1) : '—'],
-                ['Forward P/E', data.market.forwardPE != null ? data.market.forwardPE.toFixed(1) : '—'],
+                ['Trailing P/E', fmtPe(data.market.trailingPE, data.trailingPEUnavailableReason)],
+                ['Forward P/E', fmtPe(data.market.forwardPE)],
                 ['P/B', data.market.priceToBook != null ? data.market.priceToBook.toFixed(2) : '—'],
                 ['EV (raw)', fmtB(data.market.enterpriseValue as number | null)],
                 ['Analyst target', data.market.targetMeanPrice != null ? `$${data.market.targetMeanPrice.toFixed(2)}` : '—'],
@@ -207,7 +207,10 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
                     {`No band: ${data.volatility.unavailableReason ?? 'Volatility could not be measured.'} A band's width is set by volatility, so no band is drawn without a measured one.`}
                   </p>
                 ) : (
-                  <p className="text-xs text-slate-400">Not enough anchors (DCF / analyst / forward heuristic) to draw bands.</p>
+                  // Q-176: the band says how many anchors it needs and which it has; with no price there is no band object at all.
+                  <p className="text-xs text-amber-300" data-testid="bands-refused-anchors">
+                    {data.bands?.methodology ?? 'No band: the current price is unavailable.'}
+                  </p>
                 )}
               </div>
             </div>

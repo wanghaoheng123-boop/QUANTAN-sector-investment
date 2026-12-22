@@ -124,12 +124,11 @@ export function ValuationTab({
                 </div>
               </div>
               <div className="rounded-lg border border-slate-800 p-3">
-                <div className="text-slate-400">Forward EPS × P/E heuristic</div>
-                <div className="font-mono text-white mt-1">
-                  {data.anchors.forwardEarningsHeuristic != null
-                    ? `$${data.anchors.forwardEarningsHeuristic.toFixed(2)}`
-                    : '—'}
-                </div>
+                <div className="text-slate-400">Forward EPS × P/E</div>
+                <div className="font-mono text-white mt-1">—</div>
+                <p className="text-[10px] text-slate-400 mt-1 leading-snug" data-testid="forward-anchor-refused">
+                  {data.forwardEarningsAnchorRefusal}
+                </p>
               </div>
             </div>
 

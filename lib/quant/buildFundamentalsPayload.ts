@@ -17,7 +17,7 @@ import {
   type MA200Regime,
 } from './technicals'
 import { alignCloses, logReturns, correlation, excessReturn } from './relativeStrength'
-import { bandPosition, computeResearchScore } from './researchScore'
+import { bandPosition, computeResearchScore, type TrailingPeGap } from './researchScore'
 import { classicPivots, priorSessionBar } from './pivots'
 import { parseEarningsSnapshot } from './earningsParse'
 
@@ -104,6 +104,75 @@ export function reconcileDebtToEquity(
         Math.abs(implied) / Math.abs(ratio) <= DE_UNIT_AGREEMENT_MAX_FACTOR
   return agree ? { ratio, reason: null } : { ratio: null, reason: DE_UNIT_CHECK_FAILED_REASON }
 }
+
+/** The three `quote()` fields the payload reads, from ONE answer so they cannot disagree about its age. */
+export interface QuoteEarningsRow {
+  trailingPE?: unknown
+  epsTrailingTwelveMonths?: unknown
+  quoteType?: unknown
+}
+
+export interface TrailingPeReading {
+  /** A positive reported multiple, or null. Never zero, never negative. */
+  value: number | null
+  /** Why `value` is null; null when there is one. */
+  gap: 'negative earnings' | 'quote unavailable' | 'not reported' | null
+}
+
+/**
+ * Q-177: the trailing P/E, from the `quote()` row. It was read from
+ * `defaultKeyStatistics`, where yahoo-finance2 3.13.2 does not declare it and
+ * Yahoo does not send it, so it was always null.
+ *
+ * Yahoo sends no P/E for a loss-maker, only a negative trailing EPS. The EPS is
+ * read for its SIGN alone: dividing the price by it would mix currencies for
+ * a depositary receipt, whose EPS may be in the reporting currency.
+ */
+export function readTrailingPe(row: QuoteEarningsRow | null | undefined): TrailingPeReading {
+  if (row == null) return { value: null, gap: 'quote unavailable' }
+  const pe = num(row.trailingPE)
+  const eps = num(row.epsTrailingTwelveMonths)
+  if (eps != null ? eps < 0 : pe != null && pe < 0) return { value: null, gap: 'negative earnings' }
+  return pe != null && pe > 0 ? { value: pe, gap: null } : { value: null, gap: 'not reported' }
+}
+
+/** Yahoo's `quoteType` for a single operating company. */
+const SINGLE_COMPANY_QUOTE_TYPE = 'EQUITY'
+
+/**
+ * Q-176 / Q-146: why forward EPS × P/E is not a valuation anchor. There is no
+ * input for which it is one, so this always returns a reason:
+ *   - × forward P/E: that ratio is price / forward EPS, so the product is the price.
+ *   - × trailing P/E: price × (forward EPS / trailing EPS). It moves one for one
+ *     with the price, so its gap to the price is only the expected EPS growth.
+ *   - no positive P/E: this used to assume 18, a number from no source.
+ * An anchor here would need a multiple that does not come from this company's
+ * own price (peers, or its own history), and the platform holds neither.
+ */
+export function forwardEarningsAnchorRefusal(
+  forwardEps: number | null,
+  forwardPe: number | null,
+  trailingPe: number | null,
+): string {
+  const lead = 'Not used in the composite:'
+  if (forwardEps == null) return `${lead} Yahoo reported no forward EPS.`
+  if (forwardEps <= 0) return `${lead} the forward EPS estimate is not positive.`
+  if (forwardPe != null && forwardPe > 0) {
+    return `${lead} forward P/E is the price divided by forward EPS, so forward EPS × forward P/E is the current price again, not separate evidence of value.`
+  }
+  if (trailingPe != null && trailingPe > 0) {
+    return `${lead} forward EPS × trailing P/E is the current price scaled by expected EPS growth, so it moves with the price and is not separate evidence of value.`
+  }
+  return `${lead} no positive P/E is available, and none is assumed.`
+}
+
+/**
+ * Q-146: the fewest anchors a composite fair value may have. The two that exist
+ * (DCF base, analyst mean target) are not computed from the price. With one, the
+ * "composite" would be that one anchor under another name, for example the
+ * analyst target alone for a company whose cash flow is negative.
+ */
+export const MIN_BAND_ANCHORS = 2
 
 /** Yahoo `endDate`-style cells: `{ fmt, raw }`. */
 function yahooDateCell(x: unknown): string | number | null {
@@ -302,6 +371,8 @@ export function buildFundamentalsPayload(
    * currency refusal below could never fire in production.
    */
   quoteCurrencyIn?: string | null,
+  /** The route's `quote()` row (Q-177); null when that call failed. */
+  quoteRow?: QuoteEarningsRow | null,
 ) {
   // Narrative text only. Classification (sector, industry) is read field by
   // field below, because the DCF refusal depends on it.
@@ -392,21 +463,18 @@ export function buildFundamentalsPayload(
   const scenarioNote = scenarioOrderNote(q, rates)
 
   const forwardEps = num(keyStats?.forwardEps)
-  const trailingPe = num(keyStats?.trailingPE)
+  const trailingPeReading = readTrailingPe(quoteRow)
+  const trailingPe = trailingPeReading.value
   const forwardPe = num(keyStats?.forwardPE)
   const targetMean = num(financialData?.targetMeanPrice)
+  // Q-177: a fund's trailing P/E is shown, not scored. Scoring it would put a
+  // fund on exactly the 60% weight floor and switch on a total that
+  // `MIN_OBSERVED_WEIGHT_PCT` documents as refused by design. Unknown types too.
+  const scoreTrailingPe = trailingPe == null || quoteRow?.quoteType === SINGLE_COMPANY_QUOTE_TYPE
+  const trailingPeGap: TrailingPeGap | null = scoreTrailingPe ? trailingPeReading.gap : 'not a single company'
 
-  let forwardHeuristic: number | null = null
-  if (forwardEps && forwardEps > 0) {
-    const peFair = forwardPe && forwardPe > 0 ? forwardPe : trailingPe && trailingPe > 0 ? trailingPe : 18
-    forwardHeuristic = forwardEps * peFair
-  }
-
-  const anchors: (number | null)[] = [
-    dcfBase?.valuePerShare ?? null,
-    targetMean,
-    forwardHeuristic,
-  ]
+  // Q-176: two anchors, neither computed from the price.
+  const anchors: (number | null)[] = [dcfBase?.valuePerShare ?? null, targetMean]
 
   // Q-162 / DV-10b: null — never a default — unless the measured volatility is
   // finite and positive (too few closes, an overflowing return, or a flat
@@ -419,7 +487,7 @@ export function buildFundamentalsPayload(
   const volUnavailable = volMeasure.unavailableReason
   const price = currentPrice && currentPrice > 0 ? currentPrice : num(financialData?.currentPrice)
   // Accountant B5: a refused DCF must not reappear as buy/sell zones drawn
-  // from the two remaining anchors (the forward heuristic is ~ the price).
+  // from what remains, which since Q-176 is the analyst target alone.
   // Q-162: nor is a band drawn without a measured volatility — the band's
   // width IS the volatility, so a band on an imputed one is a made-up band.
   // When volatility exists the band is computed exactly as before.
@@ -428,7 +496,8 @@ export function buildFundamentalsPayload(
       ? computeAdaptiveBands({
           currentPrice: price,
           anchors,
-          anchorLabels: ['DCF base', 'analyst mean target', 'forward EPS × P/E heuristic'],
+          anchorLabels: ['DCF base', 'analyst mean target'],
+          minAnchors: MIN_BAND_ANCHORS,
           annualizedVol: vol,
         })
       : null
@@ -548,7 +617,8 @@ export function buildFundamentalsPayload(
       : null
 
   const researchScore = computeResearchScore({
-    trailingPE: trailingPe,
+    trailingPE: scoreTrailingPe ? trailingPe : null,
+    trailingPEGap: trailingPeGap,
     forwardPE: forwardPe,
     debtToEquity: health.debtToEquity,
     debtToEquityUnavailableReason: deReading.reason,
@@ -615,6 +685,8 @@ export function buildFundamentalsPayload(
     health,
     // Q-175 red-team R1: why health.debtToEquity is null when a figure was reported.
     debtToEquityUnavailableReason: deReading.reason,
+    /** Q-177: why market.trailingPE is null; null when there is one. */
+    trailingPEUnavailableReason: trailingPeReading.gap,
     balances,
     incomes,
     dcf: {
@@ -640,8 +712,10 @@ export function buildFundamentalsPayload(
     anchors: {
       dcfBase: dcfBase?.valuePerShare ?? null,
       analystTarget: targetMean,
-      forwardEarningsHeuristic: forwardHeuristic,
+      /** Q-176: always null, and kept so a reader of this field sees a refusal; the reason is `forwardEarningsAnchorRefusal`. */
+      forwardEarningsHeuristic: null,
     },
+    forwardEarningsAnchorRefusal: forwardEarningsAnchorRefusal(forwardEps, forwardPe, trailingPe),
     volatility: {
       /** Q-162: null unless finite and positive — then `bands` is null and `unavailableReason` says why. */
       annualized: vol,
@@ -688,6 +762,7 @@ export function buildFundamentalsPayload(
     dataLineage: {
       sources: [
         'Yahoo Finance quoteSummary: profile, financialData, defaultKeyStatistics, statements (balance, income, cash flow), calendarEvents, earningsHistory, recommendations.',
+        'Yahoo Finance quote: price, currency, trailing P/E, quote type, and the sign of trailing EPS.',
         'Yahoo Finance daily chart (~800 sessions) for volatility, technicals, 52-week range, and SPY alignment for relative strength.',
       ],
       refresh:

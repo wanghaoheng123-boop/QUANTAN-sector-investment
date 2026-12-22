@@ -62,5 +62,16 @@ export function fmtDebtToEquity(de: number | null | undefined, unavailableReason
   return `${de.toFixed(3)}x`
 }
 
+/**
+ * Q-177: a P/E tile prints a positive multiple or a dash with its reason, never
+ * a zero or negative one. `gap` is the payload's reason for a missing trailing
+ * P/E; a negative forward P/E is a negative consensus EPS estimate.
+ */
+export function fmtPe(pe: number | null | undefined, gap?: string | null): string {
+  if (gap) return `— (${gap})`
+  if (pe == null || !Number.isFinite(pe) || pe === 0) return '—'
+  return pe > 0 ? pe.toFixed(1) : '— (negative EPS estimate)'
+}
+
 /** Smallest debt/equity the tile prints as a number (three decimals). */
 const DE_DISPLAY_FLOOR = 0.001

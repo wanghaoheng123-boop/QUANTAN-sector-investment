@@ -72,7 +72,7 @@ describe('Q-176: forward EPS × P/E is never an anchor', () => {
   it.each([
     { path: 'forward P/E', stats: {}, quote: equity(100), reason: /forward EPS × forward P\/E is the current price again/ },
     { path: 'trailing P/E only', stats: { forwardPE: undefined }, quote: equity(100), reason: /current price scaled by expected EPS growth/ },
-    { path: 'no positive P/E', stats: { forwardPE: undefined }, quote: equity(100, -2), reason: /No positive P\/E is available, and none is assumed/ },
+    { path: 'no positive P/E', stats: { forwardPE: undefined }, quote: equity(100, -2), reason: /no positive P\/E is available, and none is assumed/ },
     { path: 'forward EPS missing', stats: { forwardEps: undefined, forwardPE: undefined }, quote: equity(100), reason: /reported no forward EPS/ },
     { path: 'forward EPS negative', stats: { forwardEps: -1, forwardPE: -100 }, quote: equity(100), reason: /forward EPS estimate is not positive/ },
   ])('$path: refused, with a reason the user can read', ({ stats, quote, reason }) => {
@@ -83,7 +83,7 @@ describe('Q-176: forward EPS × P/E is never an anchor', () => {
   })
 
   it('the refusal is a pure function of the three inputs, and 0 is neither a P/E nor an EPS', () => {
-    expect(forwardEarningsAnchorRefusal(5, 0, 0)).toMatch(/No positive P\/E is available/)
+    expect(forwardEarningsAnchorRefusal(5, 0, 0)).toMatch(/no positive P\/E is available/)
     expect(forwardEarningsAnchorRefusal(5, -3, 25)).toMatch(/scaled by expected EPS growth/)
     expect(forwardEarningsAnchorRefusal(0, 20, 25)).toMatch(/not positive/)
     expect(forwardEarningsAnchorRefusal(null, 20, 25)).toMatch(/reported no forward EPS/)
@@ -181,7 +181,7 @@ describe('Q-177: what the Research Score does with a real trailing P/E', () => {
   it('a failed quote() is not "no P/E reported", and does not cost a company its forward-P/E score', () => {
     const none = build(summary(100, { stats: { forwardEps: undefined, forwardPE: undefined } }), 100, null)
     expect(pillar(none)).toMatchObject({ score: null, state: 'missing' })
-    expect(pillar(none).detail).toBe('No forward P/E reported, and the trailing P/E is unavailable (the Yahoo quote did not load) — value pillar not scored.')
+    expect(pillar(none).detail).toBe('No usable forward P/E, and the trailing P/E is unavailable (the Yahoo quote did not load) — value pillar not scored.')
     expect(pillar(build(summary(100), 100, null)).score).toBe(55)
   })
 

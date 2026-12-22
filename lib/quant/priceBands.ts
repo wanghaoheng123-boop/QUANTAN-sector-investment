@@ -16,6 +16,8 @@ export interface BandInputs {
   annualizedVol: number
   /** Base margin of safety before vol adjustment. */
   baseMargin?: number
+  /** Fewest usable anchors a composite may be drawn from (Q-146). Default 1. */
+  minAnchors?: number
 }
 
 export interface PriceBands {
@@ -51,12 +53,22 @@ export function computeAdaptiveBands(i: BandInputs): PriceBands {
   const vol = Math.max(0.05, Math.min(1.5, i.annualizedVol))
   const baseM = i.baseMargin ?? 0.08
 
-  if (anchors.length === 0 || !Number.isFinite(i.currentPrice) || i.currentPrice <= 0) {
+  const minAnchors = Math.max(1, i.minAnchors ?? 1)
+  if (anchors.length < minAnchors) {
+    const left = usedLabels?.length ? ` (${usedLabels.join(', ')})` : ''
     return {
       fairValueMid: null,
       buyZoneHigh: null,
       sellZoneLow: null,
-      methodology: 'Insufficient anchors to compute a composite fair value.',
+      methodology: `No band: a composite fair value needs at least ${minAnchors} anchor${minAnchors === 1 ? '' : 's'}, and ${anchors.length || 'none'} is available${left}.`,
+    }
+  }
+  if (!Number.isFinite(i.currentPrice) || i.currentPrice <= 0) {
+    return {
+      fairValueMid: null,
+      buyZoneHigh: null,
+      sellZoneLow: null,
+      methodology: 'No band: the current price is unavailable.',
     }
   }
 

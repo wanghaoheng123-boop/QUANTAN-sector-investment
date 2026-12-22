@@ -367,7 +367,7 @@ describe('buildFundamentalsPayload — BRANCH fixture (fallback chains)', () => 
 
     const noPe = buildFundamentalsPayload('X', base, closes, dates, ohlc, [], [], 100, Q)
     expect(noPe.anchors.forwardEarningsHeuristic).toBeNull() // was 5 × 18 = 90
-    expect(noPe.forwardEarningsAnchorRefusal).toBe('Not used in the composite. No positive P/E is available, and none is assumed.')
+    expect(noPe.forwardEarningsAnchorRefusal).toBe('Not used in the composite: no positive P/E is available, and none is assumed.')
   })
 
   it('price falls back to financialData.currentPrice when no live price', () => {

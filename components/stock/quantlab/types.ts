@@ -22,6 +22,8 @@ export type QuantLabPayload = {
   health: Record<string, number | null | undefined>
   /** Q-175 red-team R1: why health.debtToEquity is null although a figure was reported. */
   debtToEquityUnavailableReason?: string | null
+  /** Q-177: why market.trailingPE is null; null when there is one. */
+  trailingPEUnavailableReason?: string | null
   balances: {
     endDate: string | null
     totalAssets: number | null
@@ -58,6 +60,8 @@ export type QuantLabPayload = {
     }
   }
   anchors: Record<string, number | null>
+  /** Q-176: why forward EPS × P/E is not an anchor. */
+  forwardEarningsAnchorRefusal?: string
   /** Q-162: `annualized` is null below the minimum sample; then there is no band, and `unavailableReason` says why. */
   volatility: { annualized: number | null; sampleDays: number; unavailableReason: string | null }
   bands: {

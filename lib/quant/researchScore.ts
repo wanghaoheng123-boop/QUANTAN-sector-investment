@@ -28,8 +28,16 @@
  * reduced for them.
  */
 
+/**
+ * Q-177: why `trailingPE` is null, when that is known. "No P/E reported" is
+ * false for a loss-maker, for a quote that did not load, and for a fund whose
+ * P/E is on the page but is not scored.
+ */
+export type TrailingPeGap = 'negative earnings' | 'quote unavailable' | 'not reported' | 'not a single company'
+
 export interface ResearchScoreInput {
   trailingPE: number | null
+  trailingPEGap?: TrailingPeGap | null
   forwardPE: number | null
   debtToEquity: number | null
   returnOnEquity: number | null
@@ -54,7 +62,7 @@ export interface ResearchScoreInput {
  * - `observed`: at least one input present; `score` is a number.
  * - `missing`: no input present; `score` is null.
  * - `not_meaningful`: the input is present but the rubric cannot score it (a
- *   negative P/E); `score` is null.
+ *   negative P/E, or a fund's P/E); `score` is null.
  */
 export type PillarState = 'observed' | 'missing' | 'not_meaningful'
 
@@ -110,9 +118,9 @@ export const PILLAR_WEIGHT_PCT = [20, 25, 20, 20, 15] as const
  *   - It caps the rescaling of any observed pillar's weight at 1/0.6 ≈ 1.67×.
  *     The 55% three-pillar sets (quality missing, band present) would scale their
  *     pillars by 1.82×, and are refused.
- * Consequence, stated so it is not discovered later: a fund or ETF with no P/E,
- * no quality fields and no band carries 40% (momentum + relative strength) and
- * gets no total. That is by design — a blend of two technical pillars is not
+ * Consequence, stated so it is not discovered later: a fund or ETF with no scored
+ * P/E (Yahoo reports a trailing one; it is shown and not scored, Q-177), no quality
+ * fields and no band carries 40% (momentum + relative strength) and gets no total. That is by design — a blend of two technical pillars is not
  * this composite. Of the 32 observed/absent subsets, 13 carry a total; the
  * test suite enumerates all 32.
  */
@@ -159,8 +167,11 @@ const NO_ADJUSTMENT_DETAIL = "reported inputs inside the rubric's no-adjustment 
  * (division by zero), and a positive price over finite EPS is never 0 — so it is
  * an invalid vendor value and is treated as MISSING (accountant gate (ii)): the
  * trailing P/E is used in its place exactly as when the forward one is absent.
+ *
+ * With no P/E at all, `gap` says why (Q-177). Yahoo sends no trailing P/E for a
+ * loss-maker, so its state comes from the sign of trailing EPS and no multiple is printed.
  */
-function valuePillar(forwardPE: number | null, trailingPE: number | null): PillarScore {
+function valuePillar(forwardPE: number | null, trailingPE: number | null, gap: TrailingPeGap | null): PillarScore {
   const name = 'Value (multiples heuristic)'
   const weight = PILLAR_WEIGHT_PCT[0] / 100
   const fwdRaw = present(forwardPE) ? forwardPE : null
@@ -169,6 +180,21 @@ function valuePillar(forwardPE: number | null, trailingPE: number | null): Pilla
   const ttm = ttmRaw === 0 ? null : ttmRaw
   const zeros = [...(fwdRaw === 0 ? ['forward'] : []), ...(ttmRaw === 0 ? ['trailing'] : [])]
   const pe = fwd ?? ttm
+  // A zero that was set aside for another basis or reason; only the forward one
+  // can be (a trailing zero is only set aside when there is no forward P/E).
+  const zeroNote = fwdRaw === 0 ? ' The forward P/E of 0 is not a valid multiple and is ignored.' : ''
+  if (pe == null && gap === 'negative earnings') {
+    const detail = `Negative trailing earnings — P/E not meaningful; value pillar not scored.${zeroNote}`
+    return { name, weight, score: null, state: 'not_meaningful', detail }
+  }
+  if (pe == null && gap === 'not a single company') {
+    const detail = `The trailing P/E is not scored: Yahoo does not list this as a single company, and these ranges are for one company's multiple.${zeroNote}`
+    return { name, weight, score: null, state: 'not_meaningful', detail }
+  }
+  if (pe == null && gap === 'quote unavailable') {
+    const detail = `No usable forward P/E, and the trailing P/E is unavailable (the Yahoo quote did not load) — value pillar not scored.${zeroNote}`
+    return { name, weight, score: null, state: 'missing', detail }
+  }
   if (pe == null) {
     const detail = zeros.length
       ? `No usable P/E: a ${zeros.join(' and ')} P/E of 0 is not a valid multiple (zero earnings leave P/E undefined) — value pillar not scored.`
@@ -177,9 +203,6 @@ function valuePillar(forwardPE: number | null, trailingPE: number | null): Pilla
   }
   const which = fwd != null ? 'forward' : 'trailing'
   const basis = `${which} P/E ${pe.toFixed(1)}`
-  // A zero that was set aside while the other P/E was used; only the forward
-  // one can be (a trailing zero is only set aside when there is no forward P/E).
-  const zeroNote = fwdRaw === 0 ? ' The forward P/E of 0 is not a valid multiple and is ignored.' : ''
   if (pe < 0) {
     const lead = which === 'forward' ? 'Negative forward EPS estimate' : 'Negative earnings'
     const notSubstituted =
@@ -203,7 +226,7 @@ function valuePillar(forwardPE: number | null, trailingPE: number | null): Pilla
           ? { s: 55, d: 'Elevated multiple' }
           : { s: 35, d: 'Very high multiple — growth or hype priced in' }
   const trailingNegative =
-    which === 'forward' && ttm != null && ttm < 0 ? ' Trailing earnings negative; scored on the forward estimate.' : ''
+    which === 'forward' && (gap === 'negative earnings' || (ttm != null && ttm < 0)) ? ' Trailing earnings negative; scored on the forward estimate.' : ''
   return { name, weight, score: tier.s, state: 'observed', detail: `${tier.d} (${basis}).${trailingNegative}${zeroNote}` }
 }
 
@@ -451,7 +474,7 @@ function unscoredLabel(p: PillarScore): string {
  */
 export function computeResearchScore(i: ResearchScoreInput): ResearchScoreResult {
   const pillars: PillarScore[] = [
-    valuePillar(i.forwardPE, i.trailingPE),
+    valuePillar(i.forwardPE, i.trailingPE, i.trailingPEGap ?? null),
     qualityScore(i.debtToEquity, i.returnOnEquity, i.profitMargin, i.debtToEquityUnavailableReason ?? null),
     momentumScore(i.rsi14, i.trendScore, i.pctB),
     rsScore(i.excessVsSpy60d),
