@@ -16,7 +16,9 @@ vendor time as its own type. 4. One copy of each formula. 5. Delete dead code, a
 ## Item 2, step 1: draft #281 (branch feat/q185-yahoo-quote-boundary)
 - `lib/data/yahooQuotes.ts` reads quotes for /api/prices, /api/stream, /api/stream/[ticker]; ESLint bans other imports.
 - Live bug fixed: `?tickers=AAPL,BRK.B` answered 500 in production for both tickers.
-- Independent review (2026-12-23): 19 findings, 18 confirmed by a skeptic. Being fixed; see the PR.
+- Independent review (2026-12-23) of #280 and #281: 19 findings, 18 confirmed, all LOW, fixed (549a61f, ceef188, 13190dc)
+  or corrected in the PR text. Squash #281 with the PR body: two commit messages are inaccurate.
+- Follow-up: pages do not show `unpriced`, so a partly bad answer shows dashes with no notice.
 
 ## Next
 - Item 2, step 2: the 13 files listed in `eslint.config.mjs` (YAHOO_NOT_MOVED_YET), avoiding files in open PRs.
