@@ -920,9 +920,9 @@
       "could_not_verify": "The Vercel PREVIEW deployment is behind Vercel deployment protection and redirects to a login, so the preview surface was never smoked — the preview BUILD check passing is all that was confirmed there. Production was smoked instead, after merge. Noting this because the deploy protocol asks for a preview smoke and it did not happen."
     },
     "residuals_closed": {
+      "pr": "#196, merged 2026-09-13 as 9c351b5; production deploy 2026-09-13T15:01:03Z",
       "1": "The degraded-feed case had NO assertion, in the package whose whole subject is that case. With the useLivePrices fallback removed, quoteTime is null whenever no quote carries a vendor stamp. The source test asserted the substitution was ABSENT; nothing asserted what the badge then RENDERS. It is unknown -> '—' because the !hasTime return precedes the calendar branch — true by construction, not by test. Now pinned, market open and closed.",
       "2": "app/page.tsx shipped a DEAD FLAG inside the package that removes dead flags. It assigned quoteTime into a local shape nothing reads (SectorCard does not take it; the hero pill keys off marketOpen && streamConnected). #194 moved it from the emit time to the vendor stamp, making it correct and leaving it unread — a correct value in that position is still the defect. Assignment and the unread field declaration both deleted; the guard is re-pointed to 'never assigns the emit time', with a negative control proving the comment-stripper is not what makes it pass.",
-      "pr": "#196, merged 2026-09-13 as 9c351b5; production deploy 2026-09-13T15:01:03Z",
       "mutation": "15 run, 14 caught. N4's first anchor matched nothing and the harness reported TARGET-NOT-UNIQUE rather than a verdict — a mutation that never applied must never read as a survivor.",
       "prod_health": "check:smoke 20/20; homepage re-read after deploy — 16 sector cards, MARKET CLOSED pill correct, zero console errors."
     },

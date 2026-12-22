@@ -239,7 +239,7 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     label: 'Win Rate',
     definition: 'Share of closed trades whose profit, net of the modelled trading cost, was positive.',
     range: '0–100%. With few trades it can land almost anywhere in that range by chance.',
-    howToUse: 'The comparison that matters is the base rate, not 50%: how often an always-long position held for the same period, over the same window and universe, would also have ended positive. On this platform\'s present-day survivor universe that base rate is above 50% (the /backtest summary shows the measured figure for the same hold these trades use), and it differs by instrument, so a win rate above 50% is not by itself evidence of anything. Win rate also says nothing about the size of wins against losses.',
+    howToUse: 'The comparison that matters is the base rate, not 50%: how often an always-long position held for the same period, over the same window and universe, would also have ended positive. On this platform\'s present-day survivor universe that base rate has measured above 50% both at a 20-day hold and at the 60-bar hold these trades use (the /backtest summary shows it), and it differs by instrument, so a win rate above 50% is not by itself evidence of anything. Win rate also says nothing about the size of wins against losses.',
   },
 
   // -------- Risk / Stops --------
