@@ -120,8 +120,8 @@ export const PILLAR_WEIGHT_PCT = [20, 25, 20, 20, 15] as const
  *     pillars by 1.82×, and are refused.
  * Consequence, stated so it is not discovered later: a fund or ETF with no scored
  * P/E (Yahoo reports a trailing one; it is shown and not scored, Q-177), no quality
- * fields and no band carries 40% (momentum + relative strength) and gets no total. That is by design — a blend of two technical pillars is not
- * this composite. Of the 32 observed/absent subsets, 13 carry a total; the
+ * fields and no band carries 40% (momentum + relative strength) and gets no total.
+ * That is by design — a blend of two technical pillars is not this composite. Of the 32 observed/absent subsets, 13 carry a total; the
  * test suite enumerates all 32.
  */
 export const MIN_OBSERVED_WEIGHT_PCT = 60
