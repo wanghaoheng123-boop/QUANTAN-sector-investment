@@ -168,8 +168,8 @@ const NO_ADJUSTMENT_DETAIL = "reported inputs inside the rubric's no-adjustment 
  * an invalid vendor value and is treated as MISSING (accountant gate (ii)): the
  * trailing P/E is used in its place exactly as when the forward one is absent.
  *
- * With no P/E at all, `gap` says why (Q-177). Yahoo sends no trailing P/E for a
- * loss-maker, so its state comes from the sign of trailing EPS and no multiple is printed.
+ * With no P/E at all, `gap` says why (Q-177). A loss-maker's state comes from the
+ * sign of its trailing EPS, not from a P/E, so no multiple is printed.
  */
 function valuePillar(forwardPE: number | null, trailingPE: number | null, gap: TrailingPeGap | null): PillarScore {
   const name = 'Value (multiples heuristic)'

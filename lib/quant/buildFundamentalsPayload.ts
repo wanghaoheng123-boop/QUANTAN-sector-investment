@@ -124,9 +124,10 @@ export interface TrailingPeReading {
  * `defaultKeyStatistics`, where yahoo-finance2 3.13.2 does not declare it and
  * Yahoo does not send it, so it was always null.
  *
- * Yahoo sends no P/E for a loss-maker, only a negative trailing EPS. The EPS is
- * read for its SIGN alone: dividing the price by it would mix currencies for
- * a depositary receipt, whose EPS may be in the reporting currency.
+ * For the one loss-maker checked, Yahoo sent no P/E and did send a trailing EPS
+ * (its sign was not recorded; if it were not negative this reads "not reported").
+ * The EPS is read for its SIGN alone: dividing the price by it would mix currencies
+ * for a depositary receipt, whose EPS may be in the reporting currency.
  */
 export function readTrailingPe(row: QuoteEarningsRow | null | undefined): TrailingPeReading {
   if (row == null) return { value: null, gap: 'quote unavailable' }
