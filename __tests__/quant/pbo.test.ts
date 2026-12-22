@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import {
   probabilityOfBacktestOverfitting as pbo,
   pboFromBlockPerformance as blockPbo,
+  pboFromBlockObservations as blockObsPbo,
+  medianOf,
   combinations,
   relativeRank,
   sharpeOf,
@@ -207,5 +209,103 @@ describe('pboFromBlockPerformance — CSCV on block-level performance', () => {
   it('refuses an odd block count and a single configuration', () => {
     expect(() => blockPbo([[1, 2], [2, 1], [1, 2]])).toThrow(/even number of blocks/)
     expect(() => blockPbo([[1], [2]])).toThrow(/at least 2 configurations/)
+  })
+})
+
+describe('pboFromBlockObservations — CSCV on explicit blocks, scored on the concatenated half (Q-172)', () => {
+  /** blockObs[block][config] = that configuration's observations in that block. */
+  const noiseBlocks = (seed: number, blocks: number, configs: number, perBlock: number) => {
+    const z = normals(seed, blocks * configs * perBlock)
+    return Array.from({ length: blocks }, (_, b) =>
+      Array.from({ length: configs }, (_, n) =>
+        z.slice((b * configs + n) * perBlock, (b * configs + n + 1) * perBlock)),
+    )
+  }
+
+  it('one configuration ahead in every block -> PBO 0, and it is the one selected in every split', () => {
+    const obs = noiseBlocks(11, 4, 3, 50).map((block) =>
+      block.map((xs, n) => xs.map((x) => 0.01 * x + (n === 1 ? 0.05 : 0))))
+    const r = blockObsPbo(obs)
+    expect(r.pbo).toBe(0)
+    expect(r.splits).toBe(6)
+    expect(r.selected).toEqual([1, 1, 1, 1, 1, 1])
+  })
+
+  it('scores the CONCATENATED half (BBLZ 2017), not the mean of per-block scores', () => {
+    // Column 0 has block Sharpes of ~100 and 0: their mean is ~50. Column 1 is
+    // ~3 in both blocks. Pooled over both blocks column 0 is far below 3, so
+    // the two aggregations pick different winners on the {0,1} half.
+    const steady = [2, 4, 2, 4, 2, 4] // mean 3, sd ~1.10 -> Sharpe ~2.7
+    const spike = [1, 1.02, 1, 1.02, 1, 1.02] // Sharpe ~92
+    const wide = [-9, 9, -9, 9, -9, 9] // Sharpe 0
+    const obs = [
+      [spike, steady],
+      [wide, steady.map((x) => x + 0.1)],
+      [spike.map((x) => x + 0.5), steady.map((x) => x + 0.2)],
+      [wide.map((x) => x * 1.1), steady.map((x) => x + 0.3)],
+    ]
+    const r = blockObsPbo(obs)
+    // Split {0, 1} is the first of combinations(4, 2).
+    expect(r.selected[0]).toBe(1)
+  })
+
+  it('weights by observations: a block may hold more of them than another', () => {
+    const obs = [
+      [[1, 2, 3], [2, 2.5, 3]],
+      [[1, 2], [2, 2.6]],
+      [[1, 3, 2, 1], [2, 2.7, 3, 2]],
+      [[2, 1], [3, 2.8]],
+    ]
+    expect(blockObsPbo(obs).observations).toBe(11)
+  })
+
+  it('THE NULL FOR THREE CONFIGURATIONS IS 2/3, NOT 1/2', () => {
+    // With N = 3 the out-of-sample rank is 1, 2 or 3 and omega is 0.25, 0.5 or
+    // 0.75. The middle rank gives a logit of exactly 0, which `logit <= 0`
+    // counts as overfit, so noise lands there two times in three. Reading a
+    // 3-configuration PBO against 0.5 would call pure noise "overfit".
+    const draws = 400
+    let sum = 0
+    for (let d = 0; d < draws; d++) sum += blockObsPbo(noiseBlocks(1000 + d, 6, 3, 12)).pbo
+    expect(sum / draws).toBeGreaterThan(0.62)
+    expect(sum / draws).toBeLessThan(0.71)
+  })
+
+  it('passes the configuration index to the score, so columns can be put on one scale', () => {
+    // Identical shape, different scale factor per column: the score decides.
+    const xs = [1, 2, 3, 4]
+    const obs = Array.from({ length: 4 }, (_, b) => [xs.map((x) => x + b), xs.map((x) => x + b + 0.5)])
+    expect(blockObsPbo(obs, (v, n) => sharpeOf(v) * (n === 0 ? 10 : 1)).selected.every((s) => s === 0)).toBe(true)
+    expect(blockObsPbo(obs, (v, n) => sharpeOf(v) * (n === 1 ? 10 : 1)).selected.every((s) => s === 1)).toBe(true)
+  })
+
+  it('refuses two configurations with identical observations: a tie, not a measurement', () => {
+    const block = [[1, 2, 3], [1, 2, 3], [3, 1, 2.5]]
+    expect(() => blockObsPbo([block, block, block, block])).toThrow(/identical/)
+  })
+
+  it('refuses columns that were scored on different entries in the same block', () => {
+    const bad = [[1, 2, 3], [1, 2]]
+    const ok = [[1, 2, 3], [2, 1, 3.5]]
+    expect(() => blockObsPbo([ok, bad, ok, ok])).toThrow(/same number of observations/)
+  })
+
+  it('refuses an empty block, an odd block count and a single configuration', () => {
+    const ok = [[1, 2], [2, 1.5]]
+    expect(() => blockObsPbo([ok, [[], []], ok, ok])).toThrow(/block 1 is empty/)
+    expect(() => blockObsPbo([ok, ok, ok])).toThrow(/even number of blocks/)
+    expect(() => blockObsPbo([[[1, 2]], [[1, 2]]])).toThrow(/at least 2 configurations/)
+  })
+})
+
+describe('medianOf', () => {
+  it('averages the two middle values of an even-length list and leaves its input alone', () => {
+    const xs = [4, 1, 3, 2]
+    expect(medianOf(xs)).toBe(2.5)
+    expect(xs).toEqual([4, 1, 3, 2])
+    expect(medianOf([3, 1, 2])).toBe(2)
+  })
+  it('refuses an empty list', () => {
+    expect(() => medianOf([])).toThrow(/empty/)
   })
 })
