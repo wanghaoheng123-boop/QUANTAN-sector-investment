@@ -139,7 +139,7 @@ describe('a PBO that measures the production rule carries what noise gives (Q-17
     expect(line.startsWith('INCONCLUSIVE: 0.4 (production rule')).toBe(true)
     expect(line).toContain('0.1 to 0.9 with 4 to 10 blocks')
     expect(line).toContain('3 configurations, 70 splits, 8 blocks')
-    expect(line).toContain('54% of bars')
+    expect(line).toContain('54% of post-warm-up bars')
     expect(line).toContain('weak statistic')
     expect(line).toContain('noise alone averages 0.66')
     expect(line).toContain('0.2 to 1')

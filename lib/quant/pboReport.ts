@@ -76,7 +76,7 @@ export function describePbo(r: PboReport): string {
   const counts = r.blockSensitivity.map((s) => s.blocks)
   return (
     `${r.verdict}: ${r.pbo} (production rule, choosing its holding period; says nothing about the signal) — ${size}, ` +
-    `${Math.round(r.coverage.keptShareOfPostWarmupBars * 100)}% of bars after purge and embargo; ` +
+    `${Math.round(r.coverage.keptShareOfPostWarmupBars * 100)}% of post-warm-up bars after purge and embargo; ` +
     `a weak statistic at ${r.configurations} configurations: noise alone averages ${r.null.mean}, ` +
     `5th to 95th percentile ${r.null.p05} to ${r.null.p95} (${r.null.draws} shuffles); ` +
     `the value is ${Math.min(...pbos)} to ${Math.max(...pbos)} with ${Math.min(...counts)} to ${Math.max(...counts)} blocks; ${vintage}`
