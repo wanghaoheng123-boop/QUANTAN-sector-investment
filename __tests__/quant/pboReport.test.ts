@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { parsePboReport, describePbo, PBO_RESEARCH_GRID_LABEL } from '@/lib/quant/pboReport'
+import { parsePboReport, describePbo, PBO_RESEARCH_GRID_LABEL, PRODUCTION_RULE_PBO_STATUS } from '@/lib/quant/pboReport'
 
 /**
  * Q-172 step 1 — the PBO on file says which rule it measures.
@@ -81,8 +81,17 @@ describe('the committed report and the benchmark', () => {
     expect(src).toMatch(/measuresProductionRule: pboReport\.measuresProductionRule/)
   })
 
-  it('the benchmark no longer says PBO has no implementation', () => {
-    // False since Q-085, and printed into the results file beside a PBO value.
-    expect(read('scripts/benchmark-signals.ts')).not.toMatch(/PBO\/CSCV has no implementation/)
+  it('the benchmark says the production rule has no usable PBO, on screen and on file', () => {
+    // "PBO/CSCV has no implementation" was false since Q-085, but its conclusion
+    // still holds for the production rule and must not be lost with it.
+    const src = read('scripts/benchmark-signals.ts')
+    expect(src).not.toMatch(/PBO\/CSCV has no implementation/)
+    expect(src.match(/PRODUCTION_RULE_PBO_STATUS/g)).toHaveLength(3) // import, note, printed block
+    expect(PRODUCTION_RULE_PBO_STATUS).toMatch(/production rule: none usable.*T-0012.*I5.*unmet/i)
+  })
+
+  it('the status points at a trial that is on file', () => {
+    const rows = read('.quantlab/TRIAL_REGISTRY.jsonl').trim().split('\n').map((l) => JSON.parse(l) as { trial_id: string; headline?: { verdict?: string } })
+    expect(rows.filter((r) => r.trial_id === 'T-0012').map((r) => r.headline?.verdict)).toEqual(['INCONCLUSIVE'])
   })
 })
