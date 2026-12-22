@@ -51,6 +51,8 @@ export interface ResearchScoreInput {
   excessVsSpy60d: number | null
   /** 0 = deep buy zone, 0.5 neutral, 1 = above sell zone heuristic */
   bandPosition: number | null
+  /** Q-176: set when no band was drawn because the estimates are on opposite sides of the price. */
+  bandDisagreement?: string | null
   /**
    * Q-175 red-team R1: set when the payload rejected a reported debt/equity at
    * its unit check, so the pillar says so instead of "not reported".
@@ -62,7 +64,7 @@ export interface ResearchScoreInput {
  * - `observed`: at least one input present; `score` is a number.
  * - `missing`: no input present; `score` is null.
  * - `not_meaningful`: the input is present but the rubric cannot score it (a
- *   negative P/E, or a fund's P/E); `score` is null.
+ *   negative P/E, a fund's P/E, or value estimates that disagree); `score` is null.
  */
 export type PillarState = 'observed' | 'missing' | 'not_meaningful'
 
@@ -168,8 +170,8 @@ const NO_ADJUSTMENT_DETAIL = "reported inputs inside the rubric's no-adjustment 
  * an invalid vendor value and is treated as MISSING (accountant gate (ii)): the
  * trailing P/E is used in its place exactly as when the forward one is absent.
  *
- * With no P/E at all, `gap` says why (Q-177). A loss-maker's state comes from the
- * sign of its trailing EPS, not from a P/E, so no multiple is printed.
+ * With no P/E at all, `gap` says why (Q-177). No negative multiple is printed: a
+ * loss-maker's state comes from the sign of its EPS, trailing or estimated.
  */
 function valuePillar(forwardPE: number | null, trailingPE: number | null, gap: TrailingPeGap | null): PillarScore {
   const name = 'Value (multiples heuristic)'
@@ -183,7 +185,8 @@ function valuePillar(forwardPE: number | null, trailingPE: number | null, gap: T
   // A zero that was set aside for another basis or reason; only the forward one
   // can be (a trailing zero is only set aside when there is no forward P/E).
   const zeroNote = fwdRaw === 0 ? ' The forward P/E of 0 is not a valid multiple and is ignored.' : ''
-  if (pe == null && gap === 'negative earnings') {
+  const trailingLoss = gap === 'negative earnings' || (ttm != null && ttm < 0)
+  if (fwd == null && trailingLoss) {
     const detail = `Negative trailing earnings — P/E not meaningful; value pillar not scored.${zeroNote}`
     return { name, weight, score: null, state: 'not_meaningful', detail }
   }
@@ -201,12 +204,10 @@ function valuePillar(forwardPE: number | null, trailingPE: number | null, gap: T
       : 'No P/E reported (forward or trailing) — value pillar not scored.'
     return { name, weight, score: null, state: 'missing', detail }
   }
-  const which = fwd != null ? 'forward' : 'trailing'
-  const basis = `${which} P/E ${pe.toFixed(1)}`
+  // Only a forward P/E can be negative here: a trailing loss without one returned above.
   if (pe < 0) {
-    const lead = which === 'forward' ? 'Negative forward EPS estimate' : 'Negative earnings'
     const notSubstituted =
-      which === 'forward' && ttm != null && ttm > 0
+      ttm != null && ttm > 0
         ? ` The trailing P/E (${ttm.toFixed(1)}) is not substituted for a negative forward one.`
         : ''
     return {
@@ -214,9 +215,10 @@ function valuePillar(forwardPE: number | null, trailingPE: number | null, gap: T
       weight,
       score: null,
       state: 'not_meaningful',
-      detail: `${lead} — P/E not meaningful (${basis}); value pillar not scored.${notSubstituted}${zeroNote}`,
+      detail: `Negative forward EPS estimate — P/E not meaningful; value pillar not scored.${notSubstituted}`,
     }
   }
+  const basis = `${fwd != null ? 'forward' : 'trailing'} P/E ${pe.toFixed(1)}`
   const tier =
     pe < 12
       ? { s: 85, d: 'Low multiple vs. broad market heuristic' }
@@ -225,8 +227,7 @@ function valuePillar(forwardPE: number | null, trailingPE: number | null, gap: T
         : pe < 28
           ? { s: 55, d: 'Elevated multiple' }
           : { s: 35, d: 'Very high multiple — growth or hype priced in' }
-  const trailingNegative =
-    which === 'forward' && (gap === 'negative earnings' || (ttm != null && ttm < 0)) ? ' Trailing earnings negative; scored on the forward estimate.' : ''
+  const trailingNegative = trailingLoss ? ' Trailing earnings negative; scored on the forward estimate.' : ''
   return { name, weight, score: tier.s, state: 'observed', detail: `${tier.d} (${basis}).${trailingNegative}${zeroNote}` }
 }
 
@@ -437,9 +438,12 @@ function rsScore(excess: number | null): PillarScore {
   return { name, weight, score: clamp01(s), state: 'observed', detail }
 }
 
-function valuationBandScore(pos: number | null): PillarScore {
+function valuationBandScore(pos: number | null, disagreement: string | null): PillarScore {
   const name = 'Valuation band fit'
   const weight = PILLAR_WEIGHT_PCT[4] / 100
+  if (disagreement) {
+    return { name, weight, score: null, state: 'not_meaningful', detail: `Not scored: ${disagreement}.` }
+  }
   if (!present(pos)) {
     return { name, weight, score: null, state: 'missing', detail: 'No valuation band was drawn — not scored.' }
   }
@@ -478,7 +482,7 @@ export function computeResearchScore(i: ResearchScoreInput): ResearchScoreResult
     qualityScore(i.debtToEquity, i.returnOnEquity, i.profitMargin, i.debtToEquityUnavailableReason ?? null),
     momentumScore(i.rsi14, i.trendScore, i.pctB),
     rsScore(i.excessVsSpy60d),
-    valuationBandScore(i.bandPosition),
+    valuationBandScore(i.bandPosition, i.bandDisagreement ?? null),
   ]
   const weights =
     '20% value · 25% quality · 20% momentum · 20% vs SPY · 15% band position — heuristic weights, not backtested'

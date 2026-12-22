@@ -131,6 +131,9 @@ export function ValuationTab({
                 </p>
               </div>
             </div>
+            {data.bands && data.bands.fairValueMid == null && (
+              <p role="status" className="text-xs text-amber-300" data-testid="composite-refused">{data.bands.methodology}</p>
+            )}
 
             <div className="text-[10px] text-slate-400 space-y-1">
               {/* Q-086: the second line said the DCF "ignores net cash/debt" — true only by

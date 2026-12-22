@@ -207,7 +207,7 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
                     {`No band: ${data.volatility.unavailableReason ?? 'Volatility could not be measured.'} A band's width is set by volatility, so no band is drawn without a measured one.`}
                   </p>
                 ) : (
-                  // Q-176: the band says how many anchors it needs and which it has; with no price there is no band object at all.
+                  // Q-176: the band says why there is none (too few estimates, or they disagree); with no price there is no band object at all.
                   <p className="text-xs text-amber-300" data-testid="bands-refused-anchors">
                     {data.bands?.methodology ?? 'No band: the current price is unavailable.'}
                   </p>

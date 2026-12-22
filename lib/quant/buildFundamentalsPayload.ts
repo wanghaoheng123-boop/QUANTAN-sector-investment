@@ -167,14 +167,6 @@ export function forwardEarningsAnchorRefusal(
   return `${lead} no positive P/E is available, and none is assumed.`
 }
 
-/**
- * Q-146: the fewest anchors a composite fair value may have. The two that exist
- * (DCF base, analyst mean target) are not computed from the price. With one, the
- * "composite" would be that one anchor under another name, for example the
- * analyst target alone for a company whose cash flow is negative.
- */
-export const MIN_BAND_ANCHORS = 2
-
 /** Yahoo `endDate`-style cells: `{ fmt, raw }`. */
 function yahooDateCell(x: unknown): string | number | null {
   if (!x || typeof x !== 'object') return null
@@ -475,7 +467,10 @@ export function buildFundamentalsPayload(
   const trailingPeGap: TrailingPeGap | null = scoreTrailingPe ? trailingPeReading.gap : 'not a single company'
 
   // Q-176: two anchors, neither computed from the price.
-  const anchors: (number | null)[] = [dcfBase?.valuePerShare ?? null, targetMean]
+  const anchors = [
+    { label: 'DCF base', value: dcfBase?.valuePerShare },
+    { label: 'analyst mean target', value: targetMean },
+  ]
 
   // Q-162 / DV-10b: null — never a default — unless the measured volatility is
   // finite and positive (too few closes, an overflowing return, or a flat
@@ -497,8 +492,6 @@ export function buildFundamentalsPayload(
       ? computeAdaptiveBands({
           currentPrice: price,
           anchors,
-          anchorLabels: ['DCF base', 'analyst mean target'],
-          minAnchors: MIN_BAND_ANCHORS,
           annualizedVol: vol,
         })
       : null
@@ -630,6 +623,7 @@ export function buildFundamentalsPayload(
     pctB: bb.pctB,
     excessVsSpy60d: excess60,
     bandPosition: bPos,
+    bandDisagreement: bands?.disagreement ?? null,
   })
 
   // Floor-trader pivots: derive from the most-recent COMPLETED session's HLC.
