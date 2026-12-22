@@ -2,7 +2,7 @@
   "schema_version": "1.1",
   "project": "QUANTAN-sector-investment",
   "created": "2026-04-28T09:40:00Z",
-  "last_updated": "2026-09-14",
+  "last_updated": "2026-12-05",
   "active_agent": "claude opus-5 (2026-09-14 Q-117 shipped; #201 merged, production-verified)",
   "prod_bug_fix_2026_07_01": {
     "B-2": "News fetch broken by yahoo-finance2 SearchResult schema drift (yf.search validation threw → news silently dropped + 66 prod errors on /api/briefs since 2026-04-03). FOUND via Vercel get_runtime_errors. FIXED with validateResult:false on the 4 news-search callers (mirrors options/chain.ts precedent) → PR #82 → main 2e6137c. LIVE-VERIFIED: /api/briefs now 200 with full news feed (was empty); 0 SearchResult validation logs on new deploy dpl_D29j.",
@@ -920,9 +920,9 @@
       "could_not_verify": "The Vercel PREVIEW deployment is behind Vercel deployment protection and redirects to a login, so the preview surface was never smoked — the preview BUILD check passing is all that was confirmed there. Production was smoked instead, after merge. Noting this because the deploy protocol asks for a preview smoke and it did not happen."
     },
     "residuals_closed": {
-      "pr": "#196, merged 2026-09-13 as 9c351b5; production deploy 2026-09-13T15:01:03Z",
       "1": "The degraded-feed case had NO assertion, in the package whose whole subject is that case. With the useLivePrices fallback removed, quoteTime is null whenever no quote carries a vendor stamp. The source test asserted the substitution was ABSENT; nothing asserted what the badge then RENDERS. It is unknown -> '—' because the !hasTime return precedes the calendar branch — true by construction, not by test. Now pinned, market open and closed.",
       "2": "app/page.tsx shipped a DEAD FLAG inside the package that removes dead flags. It assigned quoteTime into a local shape nothing reads (SectorCard does not take it; the hero pill keys off marketOpen && streamConnected). #194 moved it from the emit time to the vendor stamp, making it correct and leaving it unread — a correct value in that position is still the defect. Assignment and the unread field declaration both deleted; the guard is re-pointed to 'never assigns the emit time', with a negative control proving the comment-stripper is not what makes it pass.",
+      "pr": "#196, merged 2026-09-13 as 9c351b5; production deploy 2026-09-13T15:01:03Z",
       "mutation": "15 run, 14 caught. N4's first anchor matched nothing and the harness reported TARGET-NOT-UNIQUE rather than a verdict — a mutation that never applied must never read as a survivor.",
       "prod_health": "check:smoke 20/20; homepage re-read after deploy — 16 sector cards, MARKET CLOSED pill correct, zero console errors."
     },
@@ -1312,5 +1312,83 @@
     "fix_2026_10_26": "reviews/vendor-licence-register.json withdraws only the detected www.w3.org Sparkline namespace entry, dated 2026-10-26, preserving the row history and explicitly noting that the URI still occurs in public SVG assets. No guard was weakened, no broader licence/exposure claim was made, and no auth/protection setting changed. Security review passed 115/115 targeted tests.",
     "final_tree_verification_2026_10_26": "After the registry metadata correction, the exact current UI plus registry-fix tree passed a fresh COMPLETE suite: 193/193 test files, 2,797/2,797 tests, 15.24 seconds. Evidence: /private/tmp/quantan-ui-final-full-tests.log. This complete run replaces the invalid aggregated final-tree all-clear. The correction is locally verified; the combined metadata follow-up commit/push and its new CI are pending at this snapshot.",
     "preview_access_2026_10_26": "The original Vercel build succeeded, but the preview requires SSO. The local CLI had no existing authenticated session; no authentication was completed and no deployment protection was changed. Preview HTML remains unverified. A successful build is not a claim that preview content was inspected."
+  },
+  "wave_2026_11_19_optimisation_program": {
+    "package": "Optimisation program (user request 2026-11-19): optimise the interface and the quant/risk algorithms with specialist agents and a coordinating manager. 'Better' = more correct, better calibrated, more honest about uncertainty and missing data, easier to use; not higher backtest numbers.",
+    "models": "User asked for Fable 5.2 for thinking and Opus 5.5 for execution. Fable 5.2 returned 'requires usage credits' on this Pro plan (extra usage off), so every specialist, implementer and reviewer ran on Opus 5.5.",
+    "diagnosis": "Five specialists (quant-validator, risk-portfolio, derivatives, execution-realism, frontend-engineer) plus a manager render pass. Reports and seeded evidence: reviews/optimisation-program-2026-11-19/ on branch chore/q161-optimisation-records.",
+    "packages_filed": "Q-161..Q-179 in IMPROVEMENT_BACKLOG.json (Q-175..Q-177 from the Q-162 accountant gate, Q-178 from the Q-162 red-team, Q-179 from the Q-163 red-team).",
+    "owner_decisions_2026_11_19": [
+      "/risk/scenarios and the /portfolio strategy card: LABEL as hypothetical (not refuse)",
+      "Q-143 corrected Sharpe: show beside the basket comparator",
+      "Research Score: keep, dash when sparse",
+      "Publication: push verified packages as draft PRs; never merge"
+    ],
+    "published": {
+      "PR #255 Q-162": "Research Score and valuation bands fail closed. CI green.",
+      "PR #256 Q-161": "Freshness age/artifact mode, formatSignedPercent, Tabs, SortableTh. CI green.",
+      "PR #257 Q-163": "Portfolio risk maths fails closed. CI green. RP-8 not closed.",
+      "PR #258 records": "Diagnoses, backlog Q-161..Q-181, ledger, decisions. CI green.",
+      "PR #261 Q-164": "Glossary defines, not instructs; wording guard. CI green.",
+      "PR #265 Q-165": "Options: zero-gamma level, no flow direction, no placeholders. STACKED on #261.",
+      "PR #266 Q-167 stage 1": "Engine: dated combine, base rate + 61-bar-cluster interval, exposure, window. Label benchmark byte-identical.",
+      "PR #267 Q-173": "Risk pages labelled hypothetical; hold-out card with no performance figure. STACKED on #256.",
+      "PR #268 Q-171": "Sector page: glossary-driven tooltips, guide below data and collapsed. STACKED on #265.",
+      "PR #269 Q-143": "Excess Sharpe beside basket comparator (0.944 vs 0.857, z 0.27; indistinguishable); rf pinned static 4.5% and shown. STACKED on #266.",
+      "PR #271 Q-168": "/backtest: progressive render, artifact badges, win rate vs base rate at 3 SE, neutral colours, encoded filter. Contains #269 + #256 (5c273fc); merge after #261 with the R2 glossary resolution.",
+      "PR #276 Q-175": "Debt/equity a ratio, reconciled with the balance sheet; negative book equity not low leverage. Stacked on #255. Owner decision: Q-083 has not reviewed the live score this moves.",
+      "PR #277 Q-179": "Relative variance guard in pearsonCorrelation; latent fail-open on the Kelly path closed; 6/6 mutants killed.",
+      "PR #278 Q-180": "Signal indicators once per series; 56 instruments 3.9 s -> 0.31 s, byte-identical vs base. Stacked on #269. Owner: dispatch stryker-weekly on the branch before merge."
+    },
+    "ci": "All three drafts: 9 checks SUCCESS, 0 failing, at 2026-11-29. Auto-fix enabled on the session. Nothing merged; merging deploys to production and is not authorised.",
+    "in_flight": "Q-164 glossary (fix/q164-glossary-definitions-not-trades, caece9f, local only) under red-team review.",
+    "pacing_lesson": "On this Pro plan the 5-hour window fits about two to three Opus agent runs; four parallel agents exhausted it before any finished. Run at most two at a time, commit WIP per unit, resume agents with SendMessage after a reset. The session scratchpad (with the node_modules cache the worktrees symlink to) is wiped between days: rebuild with npm ci (~10 s) and relink.",
+    "next": "Finish Q-164 review and publish; then Q-165 (options interpretation), Q-167 stage 1 (engine base rate, exposure, dated combine) then stage 2 (Q-143 Sharpe with comparator), Q-168 (/backtest surface), Q-173 (label risk pages), Q-169..Q-172, Q-174..Q-179. Q-166 waits on PR #253; Q-174 and the /ma-deviation half of Q-169 wait on PR #249.",
+    "decision_2026_12_05_rust": "Owner asked to consider a Rust rewrite for accuracy and efficiency. Coordinator decision: no rewrite. Accuracy is a method problem (IEEE-754 doubles are identical in both languages); the measured efficiency problem is algorithmic (per-bar slice + full recompute, super-linear; production path 3.7 s, enhanced 28-37 s). Filed Q-180 (TypeScript, byte-identical proof). Rust/WASM only for a profiled kernel after Q-180. reviews/optimisation-program-2026-11-19/decision-rust-2026-12-05.md. Owner may override.",
+    "merge_order_note": "Nothing merged (owner merges). Stacks: #261 -> #265 -> #268; #256 -> #267; #266 -> #269. Q-168 (in flight) needs #256 and #269. Q-168 published as #271 (needs #256, #269, and #261 first).",
+    "in_flight_2026_12_05": {
+      "Q-168 /backtest surface": "worktree .claude/worktrees/q168, branch feat/q168-backtest-surface = #269 merged with #256 (5c273fc); Opus implementer running; then red-team, then draft PR based on both stacks."
+    },
+    "next_2026_12_05": [
+      "Q-180 backtest O(n^2) cost fix (stack on #269), byte-identical proof",
+      "Q-169 quote boards (stack on #256)",
+      "Q-170 chart legend/jargon",
+      "Q-172 PBO relabel",
+      "Q-175 D/E percent-vs-ratio (Opus, migration note)",
+      "Q-176, Q-177, Q-178, Q-179",
+      "Blocked: Q-166 (#253), Q-174 (#249), Q-181 CAT (owner decision on #252), Q-182 Dark Pool short interest (#251)"
+    ],
+    "open_owner_questions": [
+      "CAT: adopt the vendor 2026-10-09 volume revision via #252, or keep quarantined (weekly refresh red since 2026-10-25)"
+    ],
+    "environment_notes": "Scratchpad path changes between resumes; deps cache lives at <current scratchpad>/deps/node_modules and every worktree node_modules symlinks to it - rebuild (npm ci ~10 s) and relink when missing. Two-hourly CronCreate check-in (session-only) resumes work after usage resets.",
+    "budget_note_2026_12_05": "Weekly all-models usage 65% with 4.5 days to reset; keep two agents, prefer Sonnet for UI/copy.",
+    "owner_decisions_2026_12_06": {
+      "Q-181_CAT": {
+        "question": "Adopt CAT's revised 2026-10-09 volume (+21.8%, prices unchanged) via PR #252 so the weekly refresh goes green?",
+        "answer": "Yes, adopt it",
+        "effect": "PR #252 adfb746: CAT row decidedAt 2026-12-06, expires 2027-01-05; live-data planSave check: refused without the row, ok with it (+39 bars, 1 restated adopted). Not merged; merge after 2027-01-05 needs a new decision."
+      }
+    },
+    "next_2026_12_06": [
+      "Q-180 backtest cost (stack on #269)",
+      "Q-175 debt/equity percent-vs-ratio (migration note)",
+      "Q-169 quote boards (stack on #256)",
+      "Q-172 PBO relabel",
+      "Q-176..Q-179",
+      "Blocked: Q-166 (#253), Q-174 (#249), Q-182 (#251)"
+    ],
+    "in_flight_2026_12_22": {
+      "Q-169": "PAUSED 2026-12-22. Worktree .claude/worktrees/q169 on fix/q169-quote-boards-vendor-time (from #256 head 250c6b2), nothing written. The Sonnet frontend implementer oriented (design: useLivePrices at existing cadences; keep retrying after SWR errors; mark unstamped or earlier-session rows; chart link in the Symbol cell; SSE unsuitable because it stops while the market is closed), then twice hung retrying its first API request (machine sleep, then a persistent API error); stopped. Restart with a FRESH agent after the weekly reset (2026-12-24 03:00 UTC), not a resume."
+    },
+    "refresh_status_2026_12_22": "refresh-data.yml failed 2026-11-30..2026-12-21, QUARANTINED: CAT only; PR #252 (owner-decided adoption) unmerged; its row expires 2027-01-05.",
+    "next_2026_12_22": [
+      "Q-169 quote boards (stack on #256; Sonnet UI)",
+      "Q-172 PBO relabel/rebuild (Opus)",
+      "Q-176/Q-177/Q-178 fundamentals (stack on #276)",
+      "Q-183 exact-zero variance guards",
+      "Q-184 per-bar slices",
+      "Blocked: Q-166 (#253), Q-174 (#249), Q-182 (#251)"
+    ]
   }
 }
