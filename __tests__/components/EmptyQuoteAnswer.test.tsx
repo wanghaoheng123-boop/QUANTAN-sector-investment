@@ -9,6 +9,8 @@ import HeatmapPage from '@/app/heatmap/page'
 import CommoditiesPage from '@/app/commodities/page'
 import { COMMODITY_TICKERS } from '@/lib/commodities'
 
+vi.mock('next-auth/react', () => ({ useSession: () => ({ data: null, status: 'unauthenticated' }) }))
+
 let quotes: unknown[]
 beforeEach(() => {
   vi.useFakeTimers()
