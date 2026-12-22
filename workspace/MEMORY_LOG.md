@@ -2645,3 +2645,15 @@ Near miss: a rehearsal used a sed-edited copy of a script that hard-coded main; 
 `! grep -q` does not trip `set -e`, so a scratch run would have pushed to main. Cancelled before it could; main never
 moved. The target is now a required argument. Lesson: never rehearse with an edited copy, and write preflight checks as
 `if …; then exit 1`, not `! cmd`.
+
+### 2026-12-23 — Yahoo quote boundary (#281) and the PBO's label (#282)
+
+#281 (Q-185, owner-approved audit item 2, first step): one checked reader for Yahoo quotes on /api/prices and both
+streams. It fixes a live bug: AAPL,BRK.B answered 500 for both. Review of #280 and #281: 18 findings confirmed, all LOW.
+One was a regression of mine: an answer with no prices blanked good ones on three pages. Q-186 to Q-189 filed.
+Slip: a script committed and pushed over a failing test because its steps were not gated; the next commit fixed it.
+#282 (Q-172): the benchmark's PBO ranked a research grid. Now labelled. Measuring the production rule's own PBO is
+INCONCLUSIVE, so the 1,240 lines that tried were kept on a branch and not merged; the trial is on the registry.
+The reviewer's second implementation, written blind, found a wrong day count that a rerun of the same code could not:
+rerunning proves repeatability, not correctness. It led to Q-190 (holidays counted as trading days; n_eff 126, not 121).
+Also: a wording scan crashed and `|| echo none` printed a clean result. A check must fail loudly when it cannot run.

@@ -3900,9 +3900,10 @@
       "npm run pbo",
       "npm run benchmark"
     ],
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Implementer",
-    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites.",
+    "notes_2026_12_23": "Step 1 is draft PR #282. Step 2 was tried and is INCONCLUSIVE (trial T-0012): PBO is 0 / 0 / 0.49 / 0.94 at 4 / 6 / 8 / 10 blocks, every value inside the noise; an independent second implementation agrees. Its code is kept, unmerged, on fix/q172-pbo-production-rule at 35dc48f (keep that branch). I5's PBO requirement is still unmet; do not retry on this window with three configurations."
   },
   {
     "id": "Q-173",
@@ -4337,5 +4338,31 @@
       "Q-185"
     ],
     "notes_2026_12_23": "Behaviour kept as is in #281 on purpose. This is a number change, so it needs a migration note."
+  },
+  {
+    "id": "Q-190",
+    "title": "The trading-day axis counts exchange holidays when BTC is in the panel, which inflates n_eff and the deflated Sharpe",
+    "domain": "Quant/Validity",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/quant/effectiveSampleSize.ts",
+      "scripts/benchmark-signals.ts",
+      "lib/backtest/engine.ts"
+    ],
+    "acceptance_criteria": [
+      "A weekday on which only a 24/7 instrument has a bar is carried to the preceding trading day, as weekends already are",
+      "A test with one 24/7 series and one exchange-traded series across a holiday; a panel of only 24/7 instruments still works",
+      "Migration note with before and after for the benchmark and /api/backtest; no CI floor changed"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/quant __tests__/backtest",
+      "npm run benchmark"
+    ],
+    "blocked_by": [
+      "#266 (it moved tradingDayOrdinals and added the /api/backtest caller)"
+    ],
+    "notes_2026_12_23": "Found by the Q-172 review and reproduced: 52 weekdays in the fixtures have a bar from BTC only. Removing them moves n_eff 126 to 121 and the deflated Sharpe 0.3174 to 0.3045. The error flatters; the verdict does not change. The effect on the /api/backtest win-rate interval is not measured."
   }
 ]

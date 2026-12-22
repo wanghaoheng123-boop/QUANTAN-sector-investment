@@ -26,3 +26,6 @@ vendor time as its own type. 4. One copy of each formula. 5. Delete dead code, a
   after one failed first handshake (getCrumbClear recovers it; offline only); nobody reads the multi-ticker stream's
   `degraded` event, so an outage can read MARKET CLOSED; a missing percent is computed on today's price, not the prior
   close; NEXTAUTH_SECRET is unset in production (owner).
+
+## Optimisation queue (runs beside the audit)
+- #282 Q-172 published. Q-190 filed. Next unblocked: Q-176, Q-177, Q-178, Q-183. Q-169 overlaps audit item 3.
