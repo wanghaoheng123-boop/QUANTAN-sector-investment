@@ -196,6 +196,87 @@ export function pboFromBlockPerformance(blockPerf: readonly (readonly number[])[
   }
 }
 
+export interface BlockObservationPboResult extends PboResult {
+  /** The configuration selected in-sample, one per split, in split order. */
+  selected: number[]
+}
+
+/**
+ * CSCV over blocks the CALLER cut, scored on the concatenated half (Q-172).
+ *
+ * `probabilityOfBacktestOverfitting` cuts its own blocks by row count, which
+ * would move the boundaries of a purged label set; `pboFromBlockPerformance`
+ * averages per-block scores, where BBLZ (2017) score each half's observations
+ * joined together. This takes explicit blocks and does the latter.
+ *
+ * With N = 3 configurations the no-information value is 2/3, not 1/2: the
+ * middle out-of-sample rank gives a logit of exactly 0, which `logit <= 0`
+ * counts as overfit. Compare with a measured null, not with 0.5.
+ *
+ * @param blockObs `blockObs[s][n]` holds configuration `n`'s observations in
+ *                 block `s`. Within a block every configuration must have been
+ *                 scored on the same entries, so the counts must match.
+ * @param performance score of one configuration's joined observations.
+ * @throws on an odd block count, fewer than 2 configurations, an empty block,
+ *         unequal counts, or two configurations with identical observations
+ *         (one configuration counted twice: its ties are an artifact).
+ */
+export function pboFromBlockObservations(
+  blockObs: readonly (readonly (readonly number[])[])[],
+  performance: (xs: readonly number[], config: number) => number = sharpeOf,
+): BlockObservationPboResult {
+  const blocks = blockObs.length
+  if (blocks < 2 || blocks % 2 !== 0) {
+    throw new Error(`[PBO] needs an even number of blocks >= 2; received ${blocks}`)
+  }
+  const nConfigs = blockObs[0].length
+  if (nConfigs < 2) {
+    throw new Error(`[PBO] needs at least 2 configurations to rank; received ${nConfigs}`)
+  }
+  let observations = 0
+  blockObs.forEach((block, b) => {
+    if (block.length !== nConfigs || block.some((col) => col.length !== block[0].length)) {
+      throw new Error(`[PBO] block ${b}: every configuration needs the same number of observations`)
+    }
+    if (block[0].length === 0) throw new Error(`[PBO] block ${b} is empty`)
+    observations += block[0].length
+  })
+  const columns = blockObs[0].map((_, n) => JSON.stringify(blockObs.map((block) => block[n])))
+  if (new Set(columns).size !== nConfigs) {
+    throw new Error('[PBO] two configurations have identical observations: a tie artifact, not a measurement')
+  }
+
+  const score = (idxs: readonly number[]) =>
+    blockObs[0].map((_, n) => performance(idxs.flatMap((b) => blockObs[b][n]), n))
+  const logits: number[] = []
+  const selected: number[] = []
+  for (const inSample of combinations(blocks, blocks / 2)) {
+    const outOfSample = blockObs.map((_, b) => b).filter((b) => !inSample.includes(b))
+    const isPerf = score(inSample)
+    const best = isPerf.indexOf(Math.max(...isPerf))
+    const omega = relativeRank(score(outOfSample), best)
+    selected.push(best)
+    logits.push(Math.log(omega / (1 - omega)))
+  }
+  return {
+    pbo: logits.filter((l) => l <= 0).length / logits.length,
+    logits,
+    splits: logits.length,
+    blocks,
+    configurations: nConfigs,
+    observations,
+    selected,
+  }
+}
+
+/** Median; the mean of the two middle values for an even count. */
+export function medianOf(xs: readonly number[]): number {
+  if (xs.length === 0) throw new Error('[PBO] median of an empty list')
+  const s = [...xs].sort((a, b) => a - b)
+  const mid = s.length >> 1
+  return s.length % 2 === 1 ? s[mid] : (s[mid - 1] + s[mid]) / 2
+}
+
 export function probabilityOfBacktestOverfitting(
   matrix: readonly (readonly number[])[],
   options: PboOptions = {},
