@@ -4214,5 +4214,128 @@
       "Q-180"
     ],
     "notes_2026_12_22": "From Q-180 red-team R2. Six existing engine tests script signals through resolveBacktestSignal using the history length; they must keep passing unmodified or be migrated with a note."
+  },
+  {
+    "id": "Q-185",
+    "title": "One checked entry point for Yahoo data; ESLint bans direct yahoo-finance2 imports",
+    "domain": "Data/Integrity",
+    "priority": "P1",
+    "status": "partial",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/data/yahooQuotes.ts",
+      "eslint.config.mjs",
+      "app/api/prices/route.ts",
+      "app/api/stream/route.ts",
+      "app/api/stream/[ticker]/route.ts"
+    ],
+    "acceptance_criteria": [
+      "Every app, component, hook and lib file reads Yahoo through lib/data/yahooQuotes.ts; the exemption list in eslint.config.mjs is empty",
+      "A missing value stays missing: never zero, never our own clock",
+      "Each moved route is compared old against new on the same answers and the differences are listed"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_23": "Owner-approved audit item 2. Step 1 is draft PR #281 (prices and both stream routes). 13 files remain; several are in open PRs (#249, #251, #253, #255, #265, #268, #276)."
+  },
+  {
+    "id": "Q-186",
+    "title": "The site asks Yahoo for BRK.B but Yahoo uses BRK-B, so /stock/BRK.B has no price, chart or tabs",
+    "domain": "Data/Identity",
+    "priority": "P1",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/data/securityId.ts",
+      "lib/data/yahooQuotes.ts",
+      "lib/sectors.ts"
+    ],
+    "acceptance_criteria": [
+      "/stock/BRK.B shows a price and a chart, reached from the Financials page",
+      "Tickers with a one-letter exchange suffix (.L, .F, .T, .V) are sent unchanged",
+      "Both spellings resolve to one identity in the UI"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_23": "Reproduced on production 2026-12-23: Yahoo answers BRK.B with a stub row that has no price. Q-080 made identity consistent for fixtures and Q110-P1 for the backtest API; live vendor calls were not covered."
+  },
+  {
+    "id": "Q-187",
+    "title": "One failed first Yahoo handshake leaves the library failing until the process restarts",
+    "domain": "Data/Integrity",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/data/yahooQuotes.ts"
+    ],
+    "acceptance_criteria": [
+      "After a failed first crumb request, the next request can succeed without a restart, shown with a fake fetch"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_23": "Reproduced offline only; not seen in production logs. getCrumbClear from yahoo-finance2/lib/getCrumb recovers it. Do not add an abort signal before this is fixed."
+  },
+  {
+    "id": "Q-188",
+    "title": "Pages do not say when quotes are degraded: `unpriced` and the stream `degraded` event have no reader",
+    "domain": "UI/Freshness",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "hooks/useLivePrices.ts",
+      "app/page.tsx",
+      "app/heatmap/page.tsx",
+      "app/commodities/page.tsx",
+      "app/desk/page.tsx"
+    ],
+    "acceptance_criteria": [
+      "A ticker listed in `unpriced` is marked, not shown as a bare dash",
+      "A Yahoo outage in market hours never reads MARKET CLOSED on the landing page"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "blocked_by": [
+      "Q-185"
+    ],
+    "notes_2026_12_23": "Same shape as the I2 cache flag nobody read. From the #281 review."
+  },
+  {
+    "id": "Q-189",
+    "title": "When Yahoo sends no percent change, it is computed on today's price instead of the prior close",
+    "domain": "Data/Integrity",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "app/api/prices/route.ts",
+      "app/api/stream/route.ts",
+      "app/api/stream/[ticker]/route.ts"
+    ],
+    "acceptance_criteria": [
+      "The fallback divides by the prior close (price minus change); a hand-computed test; missing or zero prior close gives a missing percent"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "blocked_by": [
+      "Q-185"
+    ],
+    "notes_2026_12_23": "Behaviour kept as is in #281 on purpose. This is a number change, so it needs a migration note."
   }
 ]
