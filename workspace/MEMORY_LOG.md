@@ -2635,3 +2635,13 @@ Q-180: Opus implementer + Opus red-team. The red-team reproduced "no number move
 being reverted (fixed: count ADX builds); and the 2.2x scaling criterion unmet and partly unreachable (2.45x warm-up
 ceiling; per-bar slices remain, Q-184). Process slip: a mutation driver's `git checkout` ate uncommitted comment edits;
 recovered from the scratch edit script; the driver now refuses dirty targets.
+
+### 2026-12-23 — Codebase audit and Q-097 (#279, #280)
+
+Audit of main@d0e3c36 (no edits): all gates green; top 5 ranked for the owner, who chose item 1. #279 adds the CI
+production build. #280 makes the weekly bot land through CI. The red-team caught a false claim of mine: GitHub does not
+count workflow_dispatch checks toward a ruleset, so results are also recorded as commit statuses.
+Near miss: a rehearsal used a sed-edited copy of a script that hard-coded main; the sed failed silently and
+`! grep -q` does not trip `set -e`, so a scratch run would have pushed to main. Cancelled before it could; main never
+moved. The target is now a required argument. Lesson: never rehearse with an edited copy, and write preflight checks as
+`if …; then exit 1`, not `! cmd`.

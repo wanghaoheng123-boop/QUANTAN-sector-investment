@@ -2134,7 +2134,7 @@
     "title": "I7 VIOLATED: main has no branch protection and an empty required-check set",
     "domain": "Infra/CI",
     "priority": "P0",
-    "status": "pending",
+    "status": "partial",
     "files": [
       ".github/workflows/refresh-data.yml",
       "workspace/VERCEL_OPERATIONS.md"
@@ -2150,7 +2150,8 @@
       "gh api repos/wanghaoheng123-boop/QUANTAN-sector-investment/branches/main --jq '{protected, contexts: .protection.required_status_checks.contexts}'"
     ],
     "notes_2026_08_17": "Q-079 audit. main reports protected:false, required_status_checks.contexts:[], enforcement_level:off, rulesets:[]. Repo is PUBLIC so protection is free - unconfigured, not unavailable. Because the required set is empty, EVERY green check in this repo's history has been advisory. Evidenced: PR #120 merged 49s after its coverage job failed (04:35:56Z fail -> 04:36:45Z merge); e49b1d1 reached production with a red test job via merge skew. refresh-data.yml:137 'git push origin HEAD:main' lands bot commits weekly with zero typecheck/test/coverage/smoke, each auto-deploying to prod. The Vercel build is the ONLY gate that catches Next.js route-config errors and is not required either. No rollback script exists; VERCEL_OPERATIONS.md:351 forbids vercel rollback without owner request. Independently re-verified by the lead against the GitHub API. THE FIRST CRITERION IS AN OWNER ACTION - no agent should change repo settings.",
-    "blocked_by": []
+    "blocked_by": [],
+    "notes_2026_12_23": "Draft PRs #279 (CI runs next build; an illegal export in an existing route passed tsc, lint and 2,796 tests and failed only the build) and #280 (weekly bot lands through CI via scripts/ci/land-through-ci.sh; rehearsed on real GitHub scratch branches, including with the workflow token). OPEN: owner enables protection; acceptance of the bot push on a PROTECTED branch is unverified; benchmark performance floors now also gate data commits; no rollback drill."
   },
   {
     "id": "Q-098",
