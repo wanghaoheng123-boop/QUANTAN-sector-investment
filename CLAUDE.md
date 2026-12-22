@@ -596,7 +596,7 @@ process failure ran live.
   **exposure without new egress** — rendering an already-fetched vendor field on a
   new surface reaches no host, adds no dependency and reads no variable, so nothing
   fires; the `published-data` kind covers `git add` + `git push` in a workflow
-  (`.github/workflows/refresh-data.yml:135`) and **not** a human committing data by
+  (`.github/workflows/refresh-data.yml`) and **not** a human committing data by
   hand. **Non-manifest dependencies** — `package.json` and `requirements*.txt` are
   read; anything vendored, installed ad hoc, or pulled transitively is invisible.
   **A host built by concatenation**, and **a variable that supplies a host without
@@ -648,7 +648,7 @@ second manifest went unvisited.
 
 **And the largest redistribution in this project reaches no host at all.**
 `scripts/backtestData/` is **57 tracked files, 13 MB** of Yahoo-derived daily OHLCV
-in a repository that is **PUBLIC**, and `.github/workflows/refresh-data.yml:135-137`
+in a repository that is **PUBLIC**, and `.github/workflows/refresh-data.yml`
 stages and pushes a refreshed bulk copy to `main` **every week from a bot**, with
 every prior vintage retained in git objects permanently. Bulk historical
 redistribution is the use market-data licences prohibit most explicitly. **The

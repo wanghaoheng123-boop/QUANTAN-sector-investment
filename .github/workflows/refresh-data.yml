@@ -8,8 +8,10 @@ on:
 
 permissions:
   contents: write
-  # Q-097: land-on-main.sh dispatches ci.yml on the data commit before main moves.
+  # Q-097: land-on-main.sh starts ci.yml on the data commit, then records its
+  # results as commit statuses, before main moves.
   actions: write
+  statuses: write
   # A workflow-level permissions block is a CEILING, not a default: a job may
   # narrow it but never exceed it. The alert job requests `issues: write`, and
   # without this line the whole FILE is rejected — GitHub reports
@@ -22,8 +24,10 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       # Exposed so the alert job can say WHICH kind of red this was: a quarantine
-      # (data committed, deliberate) or a real break (nothing committed).
+      # (data landed, deliberate), a refused landing (data NOT on main), or a
+      # break before that.
       quarantine: ${{ steps.refresh.outputs.code }}
+      landing: ${{ steps.land.outcome }}
     steps:
       - uses: actions/checkout@v4
 
@@ -173,6 +177,7 @@ jobs:
       # no check run on it, and which branch protection rejects. land-on-main.sh
       # moves main only after CI passes on this exact commit.
       - name: Commit, check with CI, then land on main
+        id: land
         if: success()
         env:
           GH_TOKEN: ${{ github.token }}
@@ -221,4 +226,4 @@ jobs:
     with:
       workflow: refresh-data.yml
       conclusion: ${{ needs.refresh.result }}
-      detail: ${{ needs.refresh.outputs.quarantine == '2' && 'Instruments were QUARANTINED by the vintage guard and their previous fixtures kept; every OTHER ticker refreshed. This red is deliberate. Investigate the named bars.' || 'The data refresh did not complete. scripts/backtestData/ is now staler than it should be, and the benchmark reads it.' }}
+      detail: ${{ needs.refresh.outputs.landing == 'failure' && 'The new data did NOT land on main. CI did not pass on it, or the push was refused. This is not a deliberate red. Open the run; the commit is on a bot/land- branch.' || needs.refresh.outputs.quarantine == '2' && needs.refresh.outputs.landing == 'success' && 'Instruments were QUARANTINED by the vintage guard and their previous fixtures kept; every OTHER ticker refreshed. This red is deliberate. Investigate the named bars.' || 'The data refresh did not complete. scripts/backtestData/ is now staler than it should be, and the benchmark reads it.' }}
