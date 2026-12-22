@@ -401,20 +401,22 @@ Sub-tiers, which are not level:
 - **DSR · PARTIAL** — implemented correctly (`lib/quant/deflatedSharpe.ts`,
   Bailey & López de Prado), computed on exactly one path, **read by nothing**.
 - **PBO/CSCV · PARTIAL** *(was ASPIRATIONAL — `Q-085` built it)* —
-  `lib/quant/pbo.ts` implements CSCV (Bailey, Borwein, López de Prado & Zhu 2017)
-  and `npm run pbo` is its producer. It measures a **research grid, not the
-  production rule** (`Q-172`): **PBO = 0.67**, i.e. *above* the no-skill null, so
-  picking that grid's in-sample best is no better than chance. **The production
-  rule has no usable PBO**: tried over 20, 40 and 60-bar holds, the value ran from
-  0 to 0.94 with the block count alone (T-0012,
-  `reviews/q172-pbo-production-rule-2026-12-23.md`). Coarse — 6 splits, because `simpleBacktestSlice` needs ≥252 rows per
-  block and the window holds ~5 years — so read it as a direction, not a decimal.
+  `lib/quant/pbo.ts` implements CSCV (Bailey, Borwein, López de Prado & Zhu
+  2017) and `npm run pbo` is its producer. It measures a **research grid, not
+  the production rule** (`Q-172`): **PBO = 0.67**, i.e. *above* the no-skill
+  null, so picking that grid's in-sample best is no better than chance. Coarse —
+  6 splits, because `simpleBacktestSlice` needs ≥252 rows per block and the
+  window holds ~5 years — so read it as a direction, not a decimal. **The
+  production rule has no usable PBO**: tried over 20, 40 and 60-bar holds, the
+  value ran from 0 to 0.94 with the block count alone (T-0012,
+  `reviews/q172-pbo-production-rule-2026-12-23.md`).
 - **Trial registry · PARTIAL** — `lib/quant/trialRegistry.ts` is the reader
   `Q-081` added, and the benchmark hard-fails when the registry contributes zero
   rows. Still no automatic writer; rows are appended by hand.
 
-**Because the production rule has no usable PBO, no strategy has ever met I5's bar — including the
-one shipped result.** `Q-081`/`Q-099` (2026-08-21) corrected the headline and
+**Because the production rule has no usable PBO, no strategy has ever met I5's
+bar — including the one shipped result.** `Q-081`/`Q-099` (2026-08-21) corrected
+the headline and
 `quant-validator` then **REJECTED the claim of skill outright.** The correction
 took three passes, each one flattering:
 
@@ -502,7 +504,9 @@ file**, and prints the verdict above on every run.
 *Why PARTIAL and not better:* the gate enforces that the statistics EXIST and
 reports them; it does not block on their VALUES, and nothing gates the UI path at
 all. No CI job runs an OOS script. PBO is computed by a separate producer and
-read with its vintage, so it can go stale. Those are the named gaps.
+read with its vintage, so it can go stale. The gate checks only that SOME PBO is
+on file; today that is the research grid's, so it passes although the production
+rule has no usable PBO. Those are the named gaps.
 
 The previous claim that this is "the strongest area of the platform" is
 withdrawn. The good layer exists; the published headlines do not come from it.
