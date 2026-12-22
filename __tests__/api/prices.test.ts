@@ -56,7 +56,7 @@ describe('GET /api/prices', () => {
   })
 
   it('returns quotes with expected shape on success', async () => {
-    quoteMock.mockResolvedValue({
+    quoteMock.mockResolvedValue([{
       symbol: 'AAPL',
       regularMarketPrice: 190,
       regularMarketChange: 2,
@@ -67,7 +67,7 @@ describe('GET /api/prices', () => {
       trailingPE: 28,
       marketCap: 3_000_000_000_000,
       regularMarketTime: new Date('2026-05-24T20:00:00Z'),
-    })
+    }])
 
     const res = await GET(request('http://localhost:3000/api/prices?tickers=AAPL'))
     expect(res.status).toBe(200)
@@ -77,7 +77,13 @@ describe('GET /api/prices', () => {
       ticker: 'AAPL',
       price: 190,
       change: 2,
+      changePct: 1.05,
       volume: 50_000_000,
+      high52w: 200,
+      low52w: 150,
+      pe: 28,
+      marketCap: '3T',
+      quoteTime: '2026-05-24T20:00:00.000Z',
     })
     expect(body.dataSources).toMatchObject({
       yahoo: true,
