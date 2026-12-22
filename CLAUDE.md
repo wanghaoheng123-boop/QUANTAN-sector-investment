@@ -558,7 +558,7 @@ repo's history has been advisory. Evidenced, not hypothetical: PR #120 merged
 **49 seconds after** its `coverage` job reported failure, and `e49b1d1` shipped
 to production with a red `test` job via merge skew.
 Until `Q-097` the weekly `refresh-data.yml` pushed bot commits straight to `main`
-with **zero** checks; it now lands them through `scripts/ci/land-on-main.sh`,
+with **zero** checks; it now lands them through `scripts/ci/land-through-ci.sh`,
 which moves `main` only after CI passes on that commit (first live run pending).
 A production build — the only gate that catches Next.js route-config errors; CI
 runs one since 2026-12-23, beside Vercel's own — is

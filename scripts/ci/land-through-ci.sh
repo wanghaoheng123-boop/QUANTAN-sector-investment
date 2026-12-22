@@ -1,25 +1,31 @@
 #!/usr/bin/env bash
 #
-# Land the current commit on `main` only if CI passes on that exact commit.
+# Land the current commit on a branch only if CI passes on that exact commit.
+#
+#   bash scripts/ci/land-through-ci.sh main
 #
 # For workflows that commit (refresh-data.yml). A push made with GITHUB_TOKEN
 # does not trigger CI, so a direct push to main deploys unchecked. Instead:
 #   1. push the commit to a side branch;
 #   2. dispatch ci.yml there (GITHUB_TOKEN may start a workflow_dispatch run);
 #   3. once it succeeds, record each passed job as a commit status;
-#   4. push the same SHA to main.
+#   4. push the same SHA to the target branch.
+#
+# The target is a required argument so that a rehearsal names a scratch branch
+# and runs this file unedited.
 #
 # Step 3 exists for branch protection. GitHub does not count checks from a
 # workflow_dispatch run toward a branch ruleset's required checks, but it does
 # count commit statuses ("Troubleshooting required status checks", GitHub Docs).
 # The statuses only repeat results GitHub already reported for this SHA.
 #
-# Never forces. If anything goes wrong main is untouched, the commit stays on
+# Never forces. If anything goes wrong the target is untouched, the commit stays on
 # the side branch, and this exits non-zero with an ::error.
 #
 # Needs GH_TOKEN with contents, actions and statuses: write.
 set -euo pipefail
 
+TARGET="${1:?usage: land-through-ci.sh <target-branch>}"
 REPO="${GITHUB_REPOSITORY:?}"
 POLL="${POLL_SECONDS:-20}"
 FIND_TRIES="${FIND_RUN_TRIES:-15}"
@@ -29,7 +35,7 @@ SHA="$(git rev-parse HEAD)"
 BRANCH="bot/land-${SHA:0:12}"
 
 fail() {
-  echo "::error title=Not landed on main::$1 The commit is kept on ${BRANCH}."
+  echo "::error title=Not landed on ${TARGET}::$1 The commit is kept on ${BRANCH}."
   exit 1
 }
 
@@ -67,7 +73,7 @@ while IFS= read -r JOB; do
     || fail "The status '${JOB}' could not be recorded."
 done <<<"$JOBS"
 
-git push origin "${SHA}:refs/heads/main" \
-  || fail "The push to main was rejected (main moved, or its rules refused it)."
-echo "Landed ${SHA} on main."
+git push origin "${SHA}:refs/heads/${TARGET}" \
+  || fail "The push to ${TARGET} was rejected (it moved, or its rules refused it)."
+echo "Landed ${SHA} on ${TARGET}."
 git push origin --delete "$BRANCH" || echo "::warning::Could not delete ${BRANCH}."

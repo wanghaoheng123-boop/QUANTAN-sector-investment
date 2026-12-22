@@ -303,7 +303,7 @@ function pipPackages(source: string): { name: string; line: number }[] {
  *
  * Detected as a property of the workflow: a path staged with `git add` in a file
  * that also pushes, itself or through a repository script it runs. The second
- * half was added when Q-097 moved the bot's push into scripts/ci/land-on-main.sh
+ * half was added when Q-097 moved the bot's push into scripts/ci/land-through-ci.sh
  * and this detector went blind to a publication that had not stopped.
  */
 function publishedPaths(

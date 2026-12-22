@@ -4,7 +4,7 @@
  *
  * The weekly refresh used to run `git push origin HEAD:main`, which deployed to
  * production with no typecheck, test or build, and which branch protection
- * would reject. `scripts/ci/land-on-main.sh` is driven here end to end against a
+ * would reject. `scripts/ci/land-through-ci.sh` is driven here end to end against a
  * real local git remote; only the GitHub API (`gh`) is a stub.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const ROOT = join(__dirname, '../..')
-const SCRIPT = join(ROOT, 'scripts/ci/land-on-main.sh')
+const SCRIPT = join(ROOT, 'scripts/ci/land-through-ci.sh')
 
 let dir: string
 let work: string
@@ -54,7 +54,7 @@ esac
 `)
   chmodSync(bin, 0o755)
 }
-const run = () => spawnSync('bash', [SCRIPT], {
+const run = (...args: string[]) => spawnSync('bash', [SCRIPT, ...(args.length ? args : ['main'])], {
   cwd: work, encoding: 'utf8',
   env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, GITHUB_REPOSITORY: 'o/r', POLL_SECONDS: '0', FIND_RUN_TRIES: '3', WAIT_RUN_TRIES: '4' },
 })
@@ -72,7 +72,7 @@ beforeEach(() => {
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
-describe('land-on-main.sh', () => {
+describe('land-through-ci.sh', () => {
   const head = () => git(work, 'rev-parse', 'HEAD')
   const side = (sha: string) => remoteRef(`bot/land-${sha.slice(0, 12)}`)
 
@@ -97,6 +97,18 @@ describe('land-on-main.sh', () => {
     expect(side(sha)).toBe('')
     expect(remoteRef('bot/land-other')).not.toBe('')
     expect(calls()).toMatch(/dispatches.*ref=bot\/land-/)
+  })
+
+  it('touches only the branch it is given, and refuses to guess one', () => {
+    const base = remoteRef('main')
+    git(work, 'push', '-q', 'origin', 'HEAD~1:refs/heads/scratch/x')
+    stubGh({ find: ['77'] })
+    expect(run('scratch/x').status).toBe(0)
+    expect(remoteRef('scratch/x')).toBe(head())
+    expect(remoteRef('main')).toBe(base)
+    const none = spawnSync('bash', [SCRIPT], { cwd: work, encoding: 'utf8', env: { ...process.env, GITHUB_REPOSITORY: 'o/r' } })
+    expect(none.status).not.toBe(0)
+    expect(none.stderr).toMatch(/target-branch/)
   })
 
   it('looks CI up by this exact commit', () => {
@@ -174,7 +186,7 @@ describe('no workflow pushes on its own', () => {
     expect(files).toContain('refresh-data.yml')
     expect(files.filter((f) => direct.test(code(f)))).toEqual([])
     // The whole line: `|| true` here would turn a refused landing green.
-    expect(refresh).toMatch(/^\s*bash scripts\/ci\/land-on-main\.sh$/m)
+    expect(refresh).toMatch(/^\s*bash scripts\/ci\/land-through-ci\.sh main$/m)
   })
 
   it('the workflow grants what the script needs, and ci.yml can be dispatched', () => {
