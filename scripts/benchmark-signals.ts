@@ -21,6 +21,7 @@ import {
 import { DEFAULT_EXECUTION_COSTS, netReturnAfterCosts } from '../lib/backtest/executionModel'
 import { probabilisticSharpe, deflatedSharpe, sampleStd } from '../lib/quant/deflatedSharpe'
 import { readTrialCount } from '../lib/quant/trialRegistry'
+import { parsePboReport, describePbo } from '../lib/quant/pboReport'
 import {
   effectiveSampleSize,
   designEffect,
@@ -293,14 +294,9 @@ const excessT = excessSharpe == null ? null : excessSharpe * Math.sqrt(Math.max(
 // separate producer whose output is reported here WITH ITS VINTAGE. Reporting a
 // stale PBO as current would be the same defect as an unread flag.
 const pboPath = join(__dirname, 'pbo-results.json')
-const pboReport = existsSync(pboPath)
-  ? (JSON.parse(readFileSync(pboPath, 'utf8')) as {
-      pbo: number
-      splits: number
-      configurations: number
-      computedAt: string
-    })
-  : null
+// Q-172: the report says which rule it ranked; a report that does not is read
+// as NOT the production rule.
+const pboReport = existsSync(pboPath) ? parsePboReport(readFileSync(pboPath, 'utf8')) : null
 
 const psr = probabilisticSharpe(netRetsEffective, 0, nEff)
 const dsrLower = deflatedSharpe(netRetsEffective, trials.lower, nEff)
@@ -441,7 +437,14 @@ const benchmark = {
         : [Number(dsrUpper.toFixed(4)), Number(dsrLower.toFixed(4))],
     nTrials: { lower: trials.lower, upper: trials.upper, registryRows: trials.rows, uncertainTrials: trials.uncertain },
     pbo: pboReport
-      ? { value: pboReport.pbo, splits: pboReport.splits, configurations: pboReport.configurations, computedAt: pboReport.computedAt }
+      ? {
+          value: pboReport.pbo,
+          splits: pboReport.splits,
+          configurations: pboReport.configurations,
+          computedAt: pboReport.computedAt,
+          ruleFamily: pboReport.ruleFamily,
+          measuresProductionRule: pboReport.measuresProductionRule,
+        }
       : null,
     // The two superseded headlines, kept so the correction is auditable.
     supersededHeadlines: {
@@ -469,8 +472,8 @@ const benchmark = {
       nEff +
       ' for cross-sectional clustering, against nTrials=' +
       trials.upper +
-      ' counted from .quantlab/TRIAL_REGISTRY.jsonl. NOT A SKILL CERTIFICATION: PBO/CSCV has no implementation (Q-085), so ' +
-      'I5 is unmet by construction, and DSR tests a straw-man null (SR>0) that a long-only survivor-list strategy clears ' +
+      ' counted from .quantlab/TRIAL_REGISTRY.jsonl. NOT A SKILL CERTIFICATION: the PBO on file describes only the ' +
+      'configurations named in pbo.ruleFamily, and DSR tests a straw-man null (SR>0) that a long-only survivor-list strategy clears ' +
       'automatically. Trial bounds are LOWER bounds: discarded-without-record configurations are absent by construction.',
   },
   // 2026-07-11 rethink (additive): "BUY every bar" base rate on the same
@@ -737,8 +740,7 @@ console.log(
     `  deflated Sharpe        ${dsrPublished} (n_eff=${benchmark.tradeStats.nEffective}, nTrials=${benchmark.tradeStats.nTrials.upper})`,
     `  excess over market     t=${tStat} against a |t| > ${HLZ_SIGNIFICANCE_BAR} bar (Harvey-Liu-Zhu 2016)`,
     pboReport
-      ? `  PBO (CSCV)             ${pboReport.pbo} over ${pboReport.splits} splits, ${pboReport.configurations} configs` +
-        ` — computed ${pboReport.computedAt.slice(0, 10)} by npm run pbo` +
+      ? `  PBO (CSCV)             ${describePbo(pboReport)}` +
         (pboReport.pbo >= 0.5 ? '  [AT OR ABOVE THE NO-SKILL NULL]' : '')
       : `  PBO (CSCV)             MISSING — run npm run pbo. I5 requires it.`,
     tStat != null && Math.abs(tStat) < HLZ_SIGNIFICANCE_BAR
