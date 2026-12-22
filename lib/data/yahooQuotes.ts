@@ -1,0 +1,123 @@
+/**
+ * Q-185 — the one place a Yahoo quote row is read.
+ *
+ * Library validation is off on purpose. Left on, one unexpected value in one row
+ * rejects the WHOLE batch: on 2026-12-22 production answered 500 for
+ * `?tickers=AAPL,BRK.B`, losing AAPL. With it off a row arrives either converted
+ * (numbers, a Date) or exactly as Yahoo sent it, so each row is parsed here.
+ *
+ * Cannot catch: yahoo-finance2 runs parseFloat on text before returning it, so a
+ * price of "1,234.56" would already be 1.
+ */
+import YahooFinance from 'yahoo-finance2'
+import { z } from 'zod'
+import { parseQuoteTime } from '@/lib/format'
+import { normalizedChangePercent } from '@/lib/yahooQuoteFields'
+
+const yahoo = new YahooFinance()
+
+/** null is "Yahoo did not supply it", never 0. */
+export interface YahooQuote {
+  ticker: string
+  /** Finite and above 0. A row without one is not a quote. */
+  price: number
+  change: number | null
+  /** Percent form: 1.6 means 1.6%. */
+  changePct: number | null
+  volume: number | null
+  high52w: number | null
+  low52w: number | null
+  pe: number | null
+  marketCap: number | null
+  /** Yahoo's last trade (ISO), never our clock. */
+  quoteTime: string | null
+}
+
+const optional = z.number().finite().nullable().catch(null)
+const optionalSize = z.number().finite().nonnegative().nullable().catch(null)
+
+/**
+ * Only the symbol and the price can make a row unreadable. An ABSENT price is
+ * Yahoo saying it has none; a price that is present but not a number is not.
+ */
+const VendorRow = z.object({
+  symbol: z.string().min(1),
+  regularMarketPrice: z.number().finite().optional(),
+  regularMarketChange: optional,
+  regularMarketChangePercent: optional,
+  regularMarketVolume: optionalSize,
+  fiftyTwoWeekHigh: optional,
+  fiftyTwoWeekLow: optional,
+  trailingPE: optional,
+  marketCap: optionalSize,
+  regularMarketTime: z.unknown(),
+})
+
+/**
+ * Allowance for a trade time ahead of our clock. Measured on 63 live quotes
+ * (2026-12-22, market open): the closest was 0.7 s behind. A stamp in
+ * milliseconds reads as the year 58761, which a freshness badge shows as "live".
+ */
+const MAX_AHEAD_MS = 5 * 60_000
+
+function lastTrade(stamp: unknown, now: number): string | null {
+  const iso = parseQuoteTime(stamp)
+  if (iso === null) return null
+  const ms = Date.parse(iso)
+  return ms > 0 && ms <= now + MAX_AHEAD_MS ? iso : null
+}
+
+function nameOf(row: unknown): string {
+  const symbol = row !== null && typeof row === 'object' && 'symbol' in row ? row.symbol : undefined
+  return typeof symbol === 'string' && symbol ? symbol : 'a row with no symbol'
+}
+
+/**
+ * Priced quotes by ticker, in the order Yahoo sent them. `unusable` names rows
+ * that were unreadable, or for a symbol nobody asked for: those are refused, so
+ * one security's price is never shown under another's name.
+ *
+ * @throws when nothing could be read, so a broken feed is not an empty answer.
+ */
+export function parseYahooQuotes(raw: unknown, tickers: readonly string[], now: number): {
+  quotes: ReadonlyMap<string, YahooQuote>
+  unusable: string[]
+} {
+  if (!Array.isArray(raw)) throw new Error('Yahoo quote answer is not a list')
+  const quotes = new Map<string, YahooQuote>()
+  const unusable: string[] = []
+  let unreadable = 0
+  for (const item of raw as unknown[]) {
+    const parsed = VendorRow.safeParse(item)
+    if (!parsed.success) unreadable++
+    if (!parsed.success || !tickers.includes(parsed.data.symbol)) {
+      unusable.push(nameOf(item))
+      continue
+    }
+    const row = parsed.data
+    const price = row.regularMarketPrice
+    if (price === undefined || price <= 0) continue
+    quotes.set(row.symbol, {
+      ticker: row.symbol,
+      price,
+      change: row.regularMarketChange,
+      changePct: normalizedChangePercent(row.regularMarketChangePercent, row.regularMarketChange, price),
+      volume: row.regularMarketVolume,
+      high52w: row.fiftyTwoWeekHigh,
+      low52w: row.fiftyTwoWeekLow,
+      pe: row.trailingPE,
+      marketCap: row.marketCap,
+      quoteTime: lastTrade(row.regularMarketTime, now),
+    })
+  }
+  if (quotes.size === 0 && unreadable > 0) throw new Error(`Yahoo sent no readable quote: ${unusable.join(', ')}`)
+  return { quotes, unusable }
+}
+
+/** One request for all tickers. A ticker Yahoo did not price is absent. The caller owns retry and timeout. */
+export async function fetchYahooQuotes(tickers: readonly string[]): Promise<ReadonlyMap<string, YahooQuote>> {
+  const raw: unknown = await yahoo.quote([...tickers], undefined, { validateResult: false })
+  const { quotes, unusable } = parseYahooQuotes(raw, tickers, Date.now())
+  if (unusable.length > 0) console.warn('[yahoo quotes] unusable rows:', unusable.join(', '))
+  return quotes
+}

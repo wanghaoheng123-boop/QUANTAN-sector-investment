@@ -96,7 +96,7 @@ describe('Bloomberg redistribution gate through public prices consumer', () => {
 
     expect(response.status).toBe(200)
     expect(fetchMock).not.toHaveBeenCalled()
-    expect(quoteMock).toHaveBeenCalledExactlyOnceWith(['AAPL'])
+    expect(quoteMock).toHaveBeenCalledExactlyOnceWith(['AAPL'], undefined, { validateResult: false })
     expect(body.quotes).toHaveLength(1)
     expect(body.quotes[0]).toMatchObject({
       ticker: 'AAPL',

@@ -42,7 +42,7 @@
       "recorded_on": "2026-08-27",
       "evidence": [
         "package.json#dependencies",
-        "app/api/prices/route.ts",
+        "lib/data/yahooQuotes.ts",
         "app/api/news/ticker/[ticker]/route.ts",
         "lib/briefs/sectorBrief.ts"
       ],

@@ -36,14 +36,10 @@
 
 import { isMarketOpen } from '@/lib/api/marketHours'
 import { applyRateLimit } from '@/lib/api/rateLimit'
-import YahooFinance from 'yahoo-finance2'
-import { normalizedChangePercent } from '@/lib/yahooQuoteFields'
+import { fetchYahooQuotes } from '@/lib/data/yahooQuotes'
 import { withRetry } from '@/lib/api/reliability'
-import { parseQuoteTime } from '@/lib/format'
 import { STREAM_AUTO_CLOSE_MS, STREAM_CLOSE_WARN_LEAD_MS } from '@/lib/api/streamBudget'
 import { parseTickerParam } from '@/lib/api/streamTickers'
-
-const yahooFinance = new YahooFinance()
 
 /**
  * Vercel function timeout for this route, in SECONDS (Next.js route segment
@@ -94,31 +90,8 @@ interface QuoteEvent {
   quoteTime: string | null
 }
 
-/** Minimal structural view of a yahoo-finance2 quote row (validateResult: false). */
-interface RawQuoteRow {
-  symbol?: unknown
-  regularMarketPrice?: unknown
-  regularMarketChange?: unknown
-  regularMarketChangePercent?: unknown
-  regularMarketVolume?: unknown
-  regularMarketTime?: unknown
-}
-
-function finite(v: unknown): number | null {
-  return typeof v === 'number' && Number.isFinite(v) ? v : null
-}
-
 /**
  * ONE batched upstream call for the whole subscription.
- *
- * yahoo-finance2's `quote()` accepts an array and returns an array (a single
- * object when one symbol is requested — see app/api/prices/route.ts for the
- * same shape guard). Results are matched back BY SYMBOL, never by index:
- * Yahoo does not guarantee one row per requested symbol nor stable ordering,
- * so index-matching would silently mislabel prices.
- *
- * `validateResult: false` matches the singular route — without it a schema
- * mismatch on ONE symbol throws and blanks the entire batch.
  *
  * Never throws: a rejected promise inside the setInterval callback below
  * would surface as an unhandled rejection (the interval callback is async and
@@ -126,48 +99,22 @@ function finite(v: unknown): number | null {
  */
 async function fetchQuotes(symbols: readonly string[]): Promise<QuoteEvent[]> {
   try {
-    const raw = await withRetry(
-      () => yahooFinance.quote([...symbols], undefined, { validateResult: false }),
+    const quotes = await withRetry(
+      () => fetchYahooQuotes(symbols),
       { attempts: 2, timeoutMs: 7000, retryLabel: 'stream quote batch' },
     )
-    const rows: RawQuoteRow[] = Array.isArray(raw) ? raw : raw ? [raw] : []
     const marketOpen = isMarketOpen()
     const timestamp = new Date().toISOString()
-    const out: QuoteEvent[] = []
-    for (const row of rows) {
-      if (!row) continue
-      const symbol = typeof row.symbol === 'string' && row.symbol.length > 0 ? row.symbol : null
-      const price = finite(row.regularMarketPrice)
-      // Red-team Q145-R8: a price of 0 or below is not a quote — the same rule
-      // as /api/prices and the single-ticker stream.
-      if (!symbol || price == null || price <= 0) continue
-      out.push({
-        ticker: symbol,
-        price,
-        change: finite(row.regularMarketChange),
-        // SAME derivation as /api/prices (route.ts:146-150) — both surfaces
-        // render this number on the same dashboard, so it must be the same
-        // number. Yahoo occasionally serves the percent change in DECIMAL form
-        // (0.016 meaning 1.6%); normalizedChangePercent disambiguates against
-        // an independently implied (change/price)*100. Taking the field raw
-        // here made the streamed tile read +0.016% while the polled tile read
-        // +1.6% for the same symbol — a 100× understatement, directionally
-        // correct and therefore invisible to eyeballing (DQ-5/DQ-2). The
-        // normalizer is remediation the platform already paid for once; the
-        // multiplex route reintroduced the unguarded path on 2026-08-14.
-        // Cross-route parity is pinned by __tests__/api/changePctParity.test.ts.
-        changePct: normalizedChangePercent(
-          row.regularMarketChangePercent as number | null,
-          row.regularMarketChange as number | null,
-          price,
-        ),
-        volume: finite(row.regularMarketVolume) ?? undefined,
-        marketOpen,
-        timestamp,
-        quoteTime: parseQuoteTime(row.regularMarketTime),
-      })
-    }
-    return out
+    return [...quotes.values()].map((q) => ({
+      ticker: q.ticker,
+      price: q.price,
+      change: q.change,
+      changePct: q.changePct,
+      volume: q.volume ?? undefined,
+      marketOpen,
+      timestamp,
+      quoteTime: q.quoteTime,
+    }))
   } catch (err) {
     // Mirrors the singular route's diagnostic: a silent catch left operators
     // with no signal when stream quotes started failing (Phase 13 S2).

@@ -170,8 +170,8 @@ Sunday, on the committed tree at localhost against live production data:
 CLOSED badge.** Not a missing flag — a flag
 asserting the opposite of the truth, which is the failure I2 exists to forbid.
 2124 tests were green on it. Closed by `Q-101`: the contract now carries a
-separate `quoteTime` from `parseQuoteTime(regularMarketTime)`
-(`app/api/stream/[ticker]/route.ts:88`, `app/api/stream/route.ts:164`), null
+separate `quoteTime` from Yahoo's own trade time
+(`lib/data/yahooQuotes.ts`), null
 when the vendor gives none, and consumers may never fall back to the emit time.
 Verified by re-render: the same page now reads `42h ago`.
 
