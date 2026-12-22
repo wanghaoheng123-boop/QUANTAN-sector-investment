@@ -43,8 +43,8 @@ host-bearing environment variable that it did not before?**
 
 > There is no third option today, and an earlier draft of this template wrongly
 > implied one — that a claim is permissible if you quote DSR and `n_eff`. It is
-> not. On the measured evidence (PBO 0.67, *above* the no-skill null; excess over
-> the universe t ≈ 0.17), CLAUDE.md I5 states plainly: **"No claim of skill is
+> not. On the measured evidence (excess over the universe t ≈ 0.17; no usable
+> PBO for the production rule), CLAUDE.md I5 states plainly: **"No claim of skill is
 > supported."** Only the permitted-wording paragraph in I5 may be used, verbatim.
 
 ## Regulated advice (MAS/FAA — `Q-083`)

@@ -35,7 +35,7 @@ import { fileURLToPath } from 'url'
 import type { OhlcvRow } from '../lib/backtest/dataLoader'
 import { simpleBacktestSlice } from '../lib/optimize/gridSearch'
 import { LOOP1_GRID } from '../lib/optimize/parameterSets'
-import { pboFromBlockPerformance } from '../lib/quant/pbo'
+import { medianOf, pboFromBlockPerformance } from '../lib/quant/pbo'
 import { RESEARCH_GRID_RULE_FAMILY, PBO_RESEARCH_GRID_LABEL } from '../lib/quant/pboReport'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -155,9 +155,7 @@ const out = {
   instruments: data.length,
   thinCells,
   pbo: Number(result.pbo.toFixed(4)),
-  medianLogit: Number(
-    [...result.logits].sort((a, b) => a - b)[Math.floor(result.logits.length / 2)].toFixed(4),
-  ),
+  medianLogit: Number(medianOf(result.logits).toFixed(4)),
   limitations:
     `Only ${result.splits} splits (C(${BLOCKS},${BLOCKS / 2})), because simpleBacktestSlice needs ` +
     `>= ${MIN_SLICE_ROWS} rows per block and the pinned window holds ~5 years. This is a COARSE ` +

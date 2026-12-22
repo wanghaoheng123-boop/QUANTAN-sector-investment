@@ -21,7 +21,7 @@ import {
 import { DEFAULT_EXECUTION_COSTS, netReturnAfterCosts } from '../lib/backtest/executionModel'
 import { probabilisticSharpe, deflatedSharpe, sampleStd } from '../lib/quant/deflatedSharpe'
 import { readTrialCount } from '../lib/quant/trialRegistry'
-import { parsePboReport, describePbo } from '../lib/quant/pboReport'
+import { parsePboReport, describePbo, PRODUCTION_RULE_PBO_STATUS } from '../lib/quant/pboReport'
 import {
   effectiveSampleSize,
   designEffect,
@@ -472,8 +472,10 @@ const benchmark = {
       nEff +
       ' for cross-sectional clustering, against nTrials=' +
       trials.upper +
-      ' counted from .quantlab/TRIAL_REGISTRY.jsonl. NOT A SKILL CERTIFICATION: the PBO on file describes only the ' +
-      'configurations named in pbo.ruleFamily, and DSR tests a straw-man null (SR>0) that a long-only survivor-list strategy clears ' +
+      ' counted from .quantlab/TRIAL_REGISTRY.jsonl. NOT A SKILL CERTIFICATION: the PBO on file ranks a research ' +
+      'grid (pbo.ruleFamily). PBO, ' +
+      PRODUCTION_RULE_PBO_STATUS +
+      '. DSR tests a straw-man null (SR>0) that a long-only survivor-list strategy clears ' +
       'automatically. Trial bounds are LOWER bounds: discarded-without-record configurations are absent by construction.',
   },
   // 2026-07-11 rethink (additive): "BUY every bar" base rate on the same
@@ -743,6 +745,7 @@ console.log(
       ? `  PBO (CSCV)             ${describePbo(pboReport)}` +
         (pboReport.pbo >= 0.5 ? '  [AT OR ABOVE THE NO-SKILL NULL]' : '')
       : `  PBO (CSCV)             MISSING — run npm run pbo. I5 requires it.`,
+    `  PBO, ${PRODUCTION_RULE_PBO_STATUS}`,
     tStat != null && Math.abs(tStat) < HLZ_SIGNIFICANCE_BAR
       ? '  => NO CLAIM OF SKILL IS SUPPORTED. The selection is not statistically distinguishable'
         + '\n     from holding the same universe over the same windows.'

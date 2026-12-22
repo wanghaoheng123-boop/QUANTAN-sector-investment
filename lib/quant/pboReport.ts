@@ -12,6 +12,11 @@ import { z } from 'zod'
 /** Words the benchmark prints for a PBO that does not measure the shipped rule. */
 export const PBO_RESEARCH_GRID_LABEL = 'research grid, not the production rule'
 
+/** What is known about the shipped rule's own PBO. Change it only with a new registry row. */
+export const PRODUCTION_RULE_PBO_STATUS =
+  'production rule: none usable. Tried for 20, 40 and 60-bar holds and INCONCLUSIVE (trial T-0012), ' +
+  "so I5's PBO requirement is UNMET"
+
 /** The rule `simpleBacktestSlice` trades (lib/optimize/gridSearch.ts). */
 export const RESEARCH_GRID_RULE_FAMILY =
   'loop1-simpleBacktestSlice: price 0-20% below SMA200, SMA200 slope > parameter, RSI(14) < 40, ' +
