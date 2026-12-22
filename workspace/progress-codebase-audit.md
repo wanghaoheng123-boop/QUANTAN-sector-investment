@@ -1,0 +1,26 @@
+# Progress: codebase audit and fixes (owner request, 2026-12-23)
+
+**Goal (owner):** good code is the easy path and common mistakes are caught automatically; behaviour stays the same
+unless the owner approves a change. Never merge, deploy, force-push or change repository settings.
+
+**Top 5 (owner approved 1, then 2 starting with prices and the stream routes):**
+1. CI runs the build and `main` is protected. 2. One checked entry point for Yahoo data. 3. One shared refresh hook with
+vendor time as its own type. 4. One copy of each formula. 5. Delete dead code, add free guards.
+
+## Item 1: done, in review
+- #279 CI `build` job. #280 the weekly bot lands through CI (`scripts/ci/land-through-ci.sh main`).
+- Proven on real GitHub, including a classic protected scratch branch (any source, and GitHub Actions as source). All
+  scratch branches and the temporary rule are removed. A ruleset is not tested.
+- Owner: merge #279, #280, then add a classic rule on `main` (settings in #280).
+
+## Item 2, step 1: draft #281 (branch feat/q185-yahoo-quote-boundary)
+- `lib/data/yahooQuotes.ts` reads quotes for /api/prices, /api/stream, /api/stream/[ticker]; ESLint bans other imports.
+- Live bug fixed: `?tickers=AAPL,BRK.B` answered 500 in production for both tickers.
+- Independent review (2026-12-23): 19 findings, 18 confirmed by a skeptic. Being fixed; see the PR.
+
+## Next
+- Item 2, step 2: the 13 files listed in `eslint.config.mjs` (YAHOO_NOT_MOVED_YET), avoiding files in open PRs.
+- Found, not fixed: the site asks Yahoo for `BRK.B` (Yahoo uses `BRK-B`), so that page is dead; the library stays broken
+  after one failed first handshake (getCrumbClear recovers it; offline only); nobody reads the multi-ticker stream's
+  `degraded` event, so an outage can read MARKET CLOSED; a missing percent is computed on today's price, not the prior
+  close; NEXTAUTH_SECRET is unset in production (owner).
