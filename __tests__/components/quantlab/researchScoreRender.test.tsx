@@ -11,7 +11,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { buildFundamentalsPayload } from '@/lib/quant/buildFundamentalsPayload'
+import { buildFundamentalsPayload, type QuoteEarningsRow } from '@/lib/quant/buildFundamentalsPayload'
 import { SummaryTab } from '@/components/stock/quantlab/tabs/SummaryTab'
 import { fmtDebtToEquity } from '@/components/stock/quantlab/formatters'
 import type { QuantLabPayload } from '@/components/stock/quantlab/types'
@@ -35,14 +35,16 @@ function series(n: number, rate = 0.0015) {
 const RICH = {
   summaryProfile: { longName: 'X Corp', sector: 'Technology', industry: 'Software' },
   financialData: { freeCashflow: 8e9, targetMeanPrice: 180, returnOnEquity: 0.2, profitMargins: 0.2, debtToEquity: 50 },
-  defaultKeyStatistics: { sharesOutstanding: 1e9, forwardEps: 8, forwardPE: 20, trailingPE: 22 },
+  defaultKeyStatistics: { sharesOutstanding: 1e9, forwardEps: 8, forwardPE: 20 },
 }
+/** __SYNTHETIC__ fixture: the quote() fields (Q-177: trailing P/E is on the quote, not in defaultKeyStatistics). */
+const RICH_QUOTE: QuoteEarningsRow = { quoteType: 'EQUITY', trailingPE: 22, epsTrailingTwelveMonths: 150 / 22 }
 
-function build(summary: Record<string, unknown>, closes: number[], withHistory = true): QuantLabPayload {
+function build(summary: Record<string, unknown>, closes: number[], withHistory = true, quote: QuoteEarningsRow | null = RICH_QUOTE): QuantLabPayload {
   const s = series(closes.length)
   const spy = series(320, 0.0008)
   const p = buildFundamentalsPayload(
-    'X', summary, closes, s.dates, s.ohlc, withHistory ? spy.closes : [], withHistory ? spy.dates : [], 150, Q,
+    'X', summary, closes, s.dates, s.ohlc, withHistory ? spy.closes : [], withHistory ? spy.dates : [], 150, Q, null, quote,
   )
   // Typed assignments, so `tsc` checks the builder's fields against the client
   // type the tab renders (the tests elsewhere cast through `unknown`, which
@@ -69,7 +71,7 @@ const TOTAL_DASH = /data-testid="research-score-total"[^>]*>—</
 
 describe('Q-162 — the Summary tab renders a missing total as "—" with its reason', () => {
   it('A1: a payload with no score inputs at all renders "—" and the reason, not 50', () => {
-    const data = build({}, [], false)
+    const data = build({}, [], false, null)
     expect(data.researchScore?.total).toBeNull()
     const card = scoreCard(render(data))
     expect(card).toMatch(TOTAL_DASH)
@@ -82,7 +84,7 @@ describe('Q-162 — the Summary tab renders a missing total as "—" with its re
   })
 
   it('A2: an ETF-like payload (no P/E, no quality fields, no band) renders "—", naming the missing pillars', () => {
-    const data = build({ summaryProfile: { longName: 'Some Index ETF' } }, series(320).closes)
+    const data = build({ summaryProfile: { longName: 'Some Index ETF' } }, series(320).closes, true, { quoteType: 'ETF' })
     expect(data.researchScore?.observedWeight).toBe(0.4)
     const card = scoreCard(render(data))
     expect(card).toMatch(TOTAL_DASH)
@@ -94,9 +96,9 @@ describe('Q-162 — the Summary tab renders a missing total as "—" with its re
   it('A3: a negative P/E renders its own state, never "unavailable", and the rest still blends', () => {
     const neg = {
       ...RICH,
-      defaultKeyStatistics: { ...RICH.defaultKeyStatistics, forwardEps: -1, forwardPE: -8, trailingPE: -5 },
+      defaultKeyStatistics: { ...RICH.defaultKeyStatistics, forwardEps: -1, forwardPE: -8 },
     }
-    const data = build(neg, series(320).closes)
+    const data = build(neg, series(320).closes, true, { quoteType: 'EQUITY', epsTrailingTwelveMonths: -30 })
     const card = scoreCard(render(data))
     expect(card).toMatch(/Negative forward EPS estimate — P\/E not meaningful/)
     expect(card).not.toMatch(/unavailable/i)

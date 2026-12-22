@@ -5,12 +5,12 @@
  * Three fixtures: RICH (every Yahoo module present → full payload), MINIMAL
  * (empty quoteSummary + short history → fail-closed nulls, no throw), and
  * BRANCHES (FCF fallback via OCF−|capex|, short-term-debt name variants,
- * forward-heuristic PE fallback chain).
+ * forward-earnings anchor refusals).
  */
 import { describe, it, expect } from 'vitest'
 import {
   buildFundamentalsPayload, dcfApplicability, scenarioRates, scenarioOrderNote, MIN_RATE_SPREAD,
-  type FundamentalsQuery,
+  type FundamentalsQuery, type QuoteEarningsRow,
 } from '@/lib/quant/buildFundamentalsPayload'
 import type { OhlcBar } from '@/lib/quant/technicals'
 
@@ -69,7 +69,6 @@ const richQuoteSummary = {
   defaultKeyStatistics: {
     sharesOutstanding: 1_000_000_000,
     forwardEps: 8,
-    trailingPE: 25,
     forwardPE: 20,
     pegRatio: 1.8,
     priceToBook: 10,
@@ -100,11 +99,16 @@ const richQuoteSummary = {
   },
 }
 
+// MIGRATION NOTE (Q-177): `trailingPE` sat in `defaultKeyStatistics` above, where
+// Yahoo never sends it, so this suite was green while production showed a dash.
+/** __SYNTHETIC__ fixture: the three quote() fields the builder reads. */
+const richQuote: QuoteEarningsRow = { quoteType: 'EQUITY', trailingPE: 25, epsTrailingTwelveMonths: 6 }
+
 describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
   const { closes, dates, ohlc } = series(320)
   const spy = series(320, 0.0008)
   const payload = buildFundamentalsPayload(
-    'ACME', richQuoteSummary, closes, dates, ohlc, spy.closes, spy.dates, 150, Q,
+    'ACME', richQuoteSummary, closes, dates, ohlc, spy.closes, spy.dates, 150, Q, null, richQuote,
   )
 
   it('assembles narrative / market / health from the Yahoo modules', () => {
@@ -145,8 +149,8 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
     expect(base!.valuePerShare).toBeLessThan(bull!.valuePerShare)
     expect(payload.anchors.dcfBase).toBe(base!.valuePerShare)
     expect(payload.anchors.analystTarget).toBe(180)
-    // forwardEps 8 × forwardPE 20
-    expect(payload.anchors.forwardEarningsHeuristic).toBe(160)
+    // MIGRATION NOTE (Q-176): was 160 (forwardEps 8 × forwardPE 20), the price restated.
+    expect(payload.anchors.forwardEarningsHeuristic).toBeNull()
   })
 
   it('computes bands, signal, technicals, and 52w range coherently', () => {
@@ -233,7 +237,7 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
     // carries a balance sheet (30e9 + 5e9 debt, 20e9 cash) of the kind Yahoo
     // stopped sending on the tickers measured, so here every per-share value
     // rises by exactly 15e9 / 1e9 shares = $15 and the composite bands (median
-    // anchor 160) do not move. That holds for an ADMITTED name only: a refused
+    // anchor 160 at the time) did not move. That holds for an ADMITTED name only: a refused
     // name loses its bands and signal (see the B1 + B5 suite below).
     const base = payload.dcf.scenarios.base!
     expect(payload.dcf.model).toBe('FCFE')
@@ -248,11 +252,15 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
     expect(payload.dcf.scenarios.bear!.valuePerShare).toBeCloseTo(96, 4)
     expect(payload.dcf.scenarios.bull!.valuePerShare).toBeCloseTo(205.6943245, 5)
 
-    expect(payload.bands!.fairValueMid).toBeCloseTo(160, 8) // median of 146.5/180/160
-    expect(payload.bands!.buyZoneHigh).toBeCloseTo(142.4, 6)
-    expect(payload.bands!.sellZoneLow).toBeCloseTo(171.6, 6)
+    // MIGRATION NOTE (Q-176): was 160 / 142.4 / 171.6, the median of 146.5, 180 and
+    // forward EPS × forward P/E (160). That third value restates the price and is no
+    // longer an anchor, so the composite is the midpoint of the DCF and the target.
+    // Values from the formulas (m = 0.08 + 0.6 × 0.05), not captured from the builder.
+    expect(payload.bands!.fairValueMid).toBeCloseTo(163.26944450411412, 8)
+    expect(payload.bands!.buyZoneHigh).toBeCloseTo(145.30980560866158, 6)
+    expect(payload.bands!.sellZoneLow).toBeCloseTo(175.1064792306624, 6)
     expect(payload.anchors).toEqual({
-      dcfBase: base.valuePerShare, analystTarget: 180, forwardEarningsHeuristic: 160,
+      dcfBase: base.valuePerShare, analystTarget: 180, forwardEarningsHeuristic: null,
     })
     expect(payload.volatility.annualized).toBeCloseTo(0.04488440636, 9)
     expect(payload.volatility.sampleDays).toBe(320)
@@ -263,12 +271,15 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
     // 55 (percent) was read as 55x and took the -15 high-leverage penalty; as 0.55x it
     // takes no adjustment, so quality is 50+20+10 = 80 and the total moves by
     // 15 x 25% (quality weight; every pillar observed) = +3.75.
-    expect(payload.researchScore.total).toBeCloseTo(59.66357202, 6)
+    // MIGRATION NOTE (Q-176): total was 59.66357202 and the band pillar 66.78082192.
+    // The composite moved from 160 to 163.27, so the band pillar moved by +7.2007
+    // and the total by 7.2007 x 15% = +1.0801.
+    expect(payload.researchScore.total).toBeCloseTo(60.74367898, 6)
     expect(payload.researchScore.pillars.map((p) => p.score)[0]).toBe(55)
     expect(payload.researchScore.pillars.map((p) => p.score)[1]).toBe(80)
     expect(payload.researchScore.pillars[2].score).toBeCloseTo(37.78752805, 6)
     expect(payload.researchScore.pillars[3].score).toBeCloseTo(55.44471564, 6)
-    expect(payload.researchScore.pillars[4].score).toBeCloseTo(66.78082192, 6)
+    expect(payload.researchScore.pillars[4].score).toBeCloseTo(73.98153493, 6)
 
     expect(payload.range52w.high).toBeCloseTo(162.7683461, 6)
     expect(payload.range52w.low).toBeCloseTo(111.1727783, 6)
@@ -291,7 +302,7 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
 
     expect(payload.signal).toEqual({
       label: 'Inside neutral band',
-      detail: 'Between buy-zone and sell-zone vs fair value ~160.00 — model is not aggressive either way.',
+      detail: 'Between buy-zone and sell-zone vs fair value ~163.27 — model is not aggressive either way.',
     })
     expect(payload.ma200Regime!.zone).toBe('HEALTHY_BULL')
     expect(payload.ma200Regime!.dipSignal).toBe('IN_TREND')
@@ -345,17 +356,18 @@ describe('buildFundamentalsPayload — BRANCH fixture (fallback chains)', () => 
     expect(p.dcf.scenarios.base).not.toBeNull()
   })
 
-  it('forward heuristic: forwardPE → trailingPE → 18 fallback', () => {
-    const base = { financialData: { currentPrice: 100 } }
-    const viaTrailing = buildFundamentalsPayload('X', {
-      ...base, defaultKeyStatistics: { forwardEps: 5, trailingPE: 22 },
-    }, closes, dates, ohlc, [], [], 100, Q)
-    expect(viaTrailing.anchors.forwardEarningsHeuristic).toBe(110)
+  // MIGRATION NOTE (Q-176): this test pinned the fallback chain
+  // "forwardPE → trailingPE → 18", including 5 × 18 = 90 from an invented P/E.
+  it('forward-earnings anchor: no P/E is imputed, and a trailing P/E does not stand in for one', () => {
+    const base = { financialData: { currentPrice: 100 }, defaultKeyStatistics: { forwardEps: 5 } }
+    const viaTrailing = buildFundamentalsPayload('X', base, closes, dates, ohlc, [], [], 100, Q, null,
+      { quoteType: 'EQUITY', trailingPE: 22, epsTrailingTwelveMonths: 100 / 22 })
+    expect(viaTrailing.anchors.forwardEarningsHeuristic).toBeNull() // was 5 × 22 = 110
+    expect(viaTrailing.forwardEarningsAnchorRefusal).toMatch(/current price scaled by expected EPS growth/)
 
-    const viaDefault = buildFundamentalsPayload('X', {
-      ...base, defaultKeyStatistics: { forwardEps: 5 },
-    }, closes, dates, ohlc, [], [], 100, Q)
-    expect(viaDefault.anchors.forwardEarningsHeuristic).toBe(90) // 5 × 18
+    const noPe = buildFundamentalsPayload('X', base, closes, dates, ohlc, [], [], 100, Q)
+    expect(noPe.anchors.forwardEarningsHeuristic).toBeNull() // was 5 × 18 = 90
+    expect(noPe.forwardEarningsAnchorRefusal).toBe('Not used in the composite. No positive P/E is available, and none is assumed.')
   })
 
   it('price falls back to financialData.currentPrice when no live price', () => {
@@ -474,14 +486,18 @@ describe('Q-086 accountant B1 + B5: a refused name gets no bands, signal or band
     expect(bandPillar(admitted)?.state).toBe('observed')
   })
 
-  it('a missing input (not a refusal) still draws bands, and the methodology names only the anchors used', () => {
+  // MIGRATION NOTE (Q-176 / Q-146): this test asserted a band "median of 2
+  // anchor(s) (analyst mean target, forward EPS × P/E heuristic)". The second
+  // was the price, so that band was the analyst target pulled halfway to the price.
+  it('a missing DCF input leaves one anchor: no band, and the methodology names the anchor that is left', () => {
     const { defaultKeyStatistics, ...rest } = richQuoteSummary as Record<string, unknown>
     const p = buildFundamentalsPayload('X', { ...rest, defaultKeyStatistics: { ...(defaultKeyStatistics as object), sharesOutstanding: undefined } },
       closes, dates, ohlc, spy.closes, spy.dates, 150, Q)
     expect(p.dcf.unavailable).toMatch(/no shares outstanding/)
     expect(p.dcf.notApplicable).toBeNull()
-    expect(p.bands?.methodology).toMatch(/median of 2 anchor\(s\) \(analyst mean target, forward EPS × P\/E heuristic\)/)
-    expect(p.bands?.methodology).not.toMatch(/DCF/)
+    expect(p.bands?.fairValueMid).toBeNull()
+    expect(p.bands?.methodology).toBe('No band: a composite fair value needs at least 2 anchors, and 1 is available (analyst mean target).')
+    expect(p.signal).toBeNull()
   })
 })
 
@@ -647,7 +663,7 @@ describe('Q-162 DV-10b: no measured volatility → the bands are refused, never 
   })
 
   // The no-regression evidence for bands WITH a volatility is the untouched
-  // RICH golden above (buy 142.4 / sell 171.6 depend on volatility); this test
+  // RICH golden above (its buy and sell values depend on volatility); this test
   // pins only the boundary, and fairValueMid does not depend on volatility.
   it('A6: the boundary — 7 usable closes refuse the bands, 8 draw them', () => {
     const s = series(8)
@@ -658,7 +674,7 @@ describe('Q-162 DV-10b: no measured volatility → the bands are refused, never 
     expect(seven.bands).toBeNull()
     expect(eight.volatility.annualized).not.toBeNull()
     expect(eight.volatility.unavailableReason).toBeNull()
-    expect(eight.bands?.fairValueMid).toBeCloseTo(160, 8) // the same median anchor as the RICH golden
+    expect(eight.bands?.fairValueMid).toBeCloseTo(163.26944450411412, 8) // the same composite as the RICH golden
   })
 })
 
@@ -707,8 +723,8 @@ describe('Q-162 accountant gate: a volatility that is not a finite positive meas
     expect(p.researchScore.pillars[4].score).toBeNull()
   })
 
-  it('F2: a band golden that can SEE volatility — measured vol inside the live range, values byte-identical to the pre-gate code', () => {
-    // The RICH golden (142.4 / 171.6) sits on the 0.05 floor: its measured vol
+  it('F2: a band golden that can SEE volatility — measured vol inside the live range, values from the formula', () => {
+    // The RICH golden sits on the 0.05 floor: its measured vol
     // is 0.0449, so ANY vol in [0, 0.05] — a wrong 0 included — reproduces it.
     // Here 0.05 < vol and 0.6 × vol < 0.12, so both margins move with vol.
     const s = liveVolSeries(320)
@@ -717,13 +733,16 @@ describe('Q-162 accountant gate: a volatility that is not a finite positive meas
     expect(vol).toBe(0.1460239063591944) // captured on 8437c2d, before the gate
     expect(vol).toBeGreaterThan(0.05)
     expect(0.6 * vol).toBeLessThan(0.12)
-    expect(p.bands?.fairValueMid).toBe(160)
-    expect(p.bands?.buyZoneHigh).toBe(133.18170498951733) // captured on 8437c2d
-    expect(p.bands?.sellZoneLow).toBe(181.58648626135624) // captured on 8437c2d
-    // And the same values from the formula, independently: m = 0.08 + 0.6·vol, sell = 0.5·m + 0.35·vol.
+    // MIGRATION NOTE (Q-176): was 160 / 133.18170498951733 / 181.58648626135624
+    // (captured on 8437c2d); the centre moved when the price-derived anchor left.
+    const mid = (p.dcf.scenarios.base!.valuePerShare + 180) / 2
+    expect(p.bands?.fairValueMid).toBeCloseTo(163.26944450411412, 9)
+    expect(p.bands?.buyZoneHigh).toBeCloseTo(135.90314369843313, 9)
+    expect(p.bands?.sellZoneLow).toBeCloseTo(185.2970296334099, 9)
+    // The same values from the formula: m = 0.08 + 0.6·vol, sell = 0.5·m + 0.35·vol.
     const m = 0.08 + 0.6 * vol
-    expect(p.bands?.buyZoneHigh).toBeCloseTo(160 * (1 - m), 9)
-    expect(p.bands?.sellZoneLow).toBeCloseTo(160 * (1 + 0.5 * m + 0.35 * vol), 9)
+    expect(p.bands?.buyZoneHigh).toBeCloseTo(mid * (1 - m), 9)
+    expect(p.bands?.sellZoneLow).toBeCloseTo(mid * (1 + 0.5 * m + 0.35 * vol), 9)
     expect(p.bands?.methodology).toContain('annualized vol (~14.6%)')
   })
 })
