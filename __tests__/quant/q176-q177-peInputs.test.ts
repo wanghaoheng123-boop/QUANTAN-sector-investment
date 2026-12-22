@@ -79,7 +79,10 @@ describe('Q-176: forward EPS × P/E is never an anchor', () => {
     const p = build(summary(100, { stats }), 100, quote)
     expect(p.anchors.forwardEarningsHeuristic).toBeNull()
     expect(p.forwardEarningsAnchorRefusal).toMatch(reason)
-    expect(p.bands!.methodology).not.toMatch(/forward EPS/)
+    // The refusal must reach the NUMBER: mutations that put forward EPS × trailing
+    // P/E, or × 18, back into the composite survived when only the text was checked.
+    expect(p.bands!.fairValueMid).toBeCloseTo((p.dcf.scenarios.base!.valuePerShare + 115) / 2, 10)
+    expect(p.bands!.methodology).toMatch(/median of 2 anchor\(s\) \(DCF base, analyst mean target\)/)
   })
 
   it('the refusal is a pure function of the three inputs, and 0 is neither a P/E nor an EPS', () => {
