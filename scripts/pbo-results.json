@@ -1,39 +1,235 @@
 {
-  "computedAt": "2026-12-22T22:36:34.416Z",
-  "ruleFamily": "loop1-simpleBacktestSlice: price 0-20% below SMA200, SMA200 slope > parameter, RSI(14) < 40, EMA50 > EMA200, ATR stop, 20-bar exit (a research rule; the production rule has no RSI gate, no EMA cross and no stop)",
-  "measuresProductionRule": false,
-  "method": "CSCV over contiguous price blocks; per-block performance = mean per-instrument Sharpe",
-  "grid": {
-    "live": {
-      "slopeThreshold": [
-        0.003,
-        0.005,
-        0.008,
-        0.01
-      ],
-      "atrStopMultiplier": [
-        1.2,
-        1.5,
-        2,
-        2.5
-      ]
-    },
-    "inertHeldFixed": [
-      "buyWScoreThreshold",
-      "sellWScoreThreshold",
-      "confidenceThreshold"
-    ],
-    "note": "Only the two dimensions simpleBacktestSlice consumes are varied. The other three are legacy enhanced-signal parameters the evaluator never reads (lib/optimize/gridSearch.ts:70-83); iterating them inflates the count while producing identical columns. This is the resolution of the 1024-vs-16 discrepancy recorded as UNRESOLVED against T-0001 (Q-084)."
-  },
-  "configurations": 16,
-  "distinctColumns": 16,
-  "blocks": 4,
-  "splits": 6,
+  "computedAt": "2026-12-22T23:01:29.888Z",
+  "ruleFamily": "production regime rule (resolveBacktestSignal, regime-only path) as the benchmark labels it: next-close entry, fixed exit, net of round-trip costs; the configurations are holding periods of 20, 40 and 60 bars",
+  "measuresProductionRule": true,
+  "method": "CSCV on calendar blocks shared by all instruments; score = per-trade net Sharpe / sqrt(holding period) on the joined labels of each half",
+  "holdBars": [
+    20,
+    40,
+    60
+  ],
+  "configurations": 3,
+  "blocks": 8,
+  "splits": 70,
   "instruments": 56,
-  "thinCells": 0,
-  "pbo": 0.6667,
-  "medianLogit": -0.1178,
-  "limitations": "Only 6 splits (C(4,2)), because simpleBacktestSlice needs >= 252 rows per block and the pinned window holds ~5 years. This is a COARSE estimate: with 6 splits the resolution of PBO is 1/6, so read it as a direction, not a decimal. BBLZ use S=16 where the sample allows.",
-  "interpretation": "PBO is the probability that a configuration selected as best IN-SAMPLE lands at or below the median OUT-OF-SAMPLE. 0.5 is the no-skill null. This measures the SELECTION PROCEDURE and is not on its own a claim of skill — see CLAUDE.md I5.",
-  "reference": "Bailey, Borwein, Lopez de Prado & Zhu (2017), The Probability of Backtest Overfitting, Journal of Computational Finance 20(4), 39-69."
+  "benchmarkParity": {
+    "holdBars": 20,
+    "labelsMatched": 3702
+  },
+  "lowValueCouldStandOut": true,
+  "highValueCouldStandOut": false,
+  "coverage": {
+    "axisDays": 1172,
+    "axisDaysPerBlock": [
+      147,
+      146,
+      147,
+      146,
+      147,
+      146,
+      147,
+      146
+    ],
+    "postWarmupBars": 63681,
+    "keptBars": 34393,
+    "keptShareOfPostWarmupBars": 0.5401,
+    "keptShareOfAllBars": 0.4593,
+    "buySignals": 3803,
+    "keptBuyLabels": 1923,
+    "perBlock": [
+      {
+        "postWarmupBars": 8161,
+        "keptBars": 4745,
+        "keptBuyLabels": 241
+      },
+      {
+        "postWarmupBars": 7794,
+        "keptBars": 4098,
+        "keptBuyLabels": 89
+      },
+      {
+        "postWarmupBars": 8015,
+        "keptBars": 4319,
+        "keptBuyLabels": 365
+      },
+      {
+        "postWarmupBars": 7959,
+        "keptBars": 4263,
+        "keptBuyLabels": 76
+      },
+      {
+        "postWarmupBars": 7907,
+        "keptBars": 4211,
+        "keptBuyLabels": 323
+      },
+      {
+        "postWarmupBars": 7959,
+        "keptBars": 4263,
+        "keptBuyLabels": 279
+      },
+      {
+        "postWarmupBars": 7960,
+        "keptBars": 4264,
+        "keptBuyLabels": 259
+      },
+      {
+        "postWarmupBars": 7926,
+        "keptBars": 4230,
+        "keptBuyLabels": 291
+      }
+    ]
+  },
+  "purge": {
+    "purgeBars": 61,
+    "embargoBars": 5,
+    "rule": "a label counts only if its signal bar, entry and 60-bar exit all lie in one block, for all three holding periods; the first 5 bars after a block boundary are dropped. The 200-bar SMA lookback behind a signal is not purged."
+  },
+  "verdict": "INCONCLUSIVE",
+  "pbo": 0.4857,
+  "medianLogit": 1.0986,
+  "splitsWonInSample": {
+    "20 bars": 17,
+    "40 bars": 0,
+    "60 bars": 53
+  },
+  "null": {
+    "method": "the same pipeline (signals, labels, blocks, CSCV) on the same panel with its trading days in random order, seed 172",
+    "draws": 998,
+    "drawsWithoutEstimate": 2,
+    "mean": 0.6277,
+    "p05": 0.0571,
+    "p95": 1,
+    "shareAtZero": 0.0351,
+    "shareAtOne": 0.0681,
+    "shareAtOrBelowObserved": 0.3233,
+    "shareAtOrAboveObserved": 0.6957
+  },
+  "alwaysBuyPbo": 0.2,
+  "blockSensitivity": [
+    {
+      "blocks": 4,
+      "splits": 6,
+      "keptShareOfPostWarmupBars": 0.7722,
+      "buyLabels": 2856,
+      "pbo": 0,
+      "alwaysBuyPbo": 0,
+      "null": {
+        "draws": 1000,
+        "drawsWithoutEstimate": 0,
+        "mean": 0.638,
+        "p05": 0,
+        "p95": 1,
+        "shareAtZero": 0.156,
+        "shareAtOne": 0.403,
+        "shareAtOrBelowObserved": 0.1568,
+        "shareAtOrAboveObserved": 1
+      },
+      "lowValueCouldStandOut": false,
+      "highValueCouldStandOut": false
+    },
+    {
+      "blocks": 6,
+      "splits": 20,
+      "keptShareOfPostWarmupBars": 0.6562,
+      "buyLabels": 2401,
+      "pbo": 0,
+      "alwaysBuyPbo": 0.8,
+      "null": {
+        "draws": 1000,
+        "drawsWithoutEstimate": 0,
+        "mean": 0.6338,
+        "p05": 0,
+        "p95": 1,
+        "shareAtZero": 0.061,
+        "shareAtOne": 0.202,
+        "shareAtOrBelowObserved": 0.0619,
+        "shareAtOrAboveObserved": 1
+      },
+      "lowValueCouldStandOut": false,
+      "highValueCouldStandOut": false
+    },
+    {
+      "blocks": 8,
+      "splits": 70,
+      "keptShareOfPostWarmupBars": 0.5401,
+      "buyLabels": 1923,
+      "pbo": 0.4857,
+      "alwaysBuyPbo": 0.2,
+      "null": {
+        "draws": 998,
+        "drawsWithoutEstimate": 2,
+        "mean": 0.6277,
+        "p05": 0.0571,
+        "p95": 1,
+        "shareAtZero": 0.0351,
+        "shareAtOne": 0.0681,
+        "shareAtOrBelowObserved": 0.3233,
+        "shareAtOrAboveObserved": 0.6957
+      },
+      "lowValueCouldStandOut": true,
+      "highValueCouldStandOut": false
+    },
+    {
+      "blocks": 10,
+      "splits": 252,
+      "keptShareOfPostWarmupBars": 0.424,
+      "buyLabels": 1538,
+      "pbo": 0.9365,
+      "alwaysBuyPbo": 0.4841,
+      "null": {
+        "draws": 987,
+        "drawsWithoutEstimate": 13,
+        "mean": 0.6345,
+        "p05": 0.0794,
+        "p95": 0.9841,
+        "shareAtZero": 0.0081,
+        "shareAtOne": 0.0213,
+        "shareAtOrBelowObserved": 0.8613,
+        "shareAtOrAboveObserved": 0.1538
+      },
+      "lowValueCouldStandOut": true,
+      "highValueCouldStandOut": true
+    }
+  ],
+  "limitations": "A PBO over 3 configurations is a weak statistic: the out-of-sample rank can only be 1, 2 or 3, and the middle one counts as overfit, so noise averages about 2/3 and not 1/2. The 70 splits reuse 8 blocks, and the 1172 trading days hold only about 19 separate 61-bar label windows. The number of blocks has no right value and was chosen on coverage; blockSensitivity shows how far the PBO moves with it. Where highValueCouldStandOut is false, noise alone reaches PBO 1 more than 5% of the time, so not even the highest value could show that the choice was overfit. The other constants of the rule (slope, dip and proximity thresholds) are not varied, because the alternatives tried when they were set were never recorded. The universe is a present-day survivor list.",
+  "interpretation": "How often the holding period that scored best on half of the blocks scored at or below the median on the other half. It is about choosing 20, 40 or 60 bars and is no evidence that the BUY signal works or that any of the three is the right one. Read it against null, not against 0.5, and only with its verdict. alwaysBuyPbo is the same number for buying on every bar. No claim of skill is supported (CLAUDE.md I5).",
+  "reference": "Bailey, Borwein, Lopez de Prado & Zhu (2017), J. Computational Finance 20(4), 39-69 (CSCV); Lopez de Prado (2018), Advances in Financial Machine Learning, ch. 7 (purge, embargo); Lo (2002), Financial Analysts Journal 58(4), 36-52 (sqrt scaling of the Sharpe ratio).",
+  "researchGrid": {
+    "ruleFamily": "loop1-simpleBacktestSlice: price 0-20% below SMA200, SMA200 slope > parameter, RSI(14) < 40, EMA50 > EMA200, ATR stop, 20-bar exit (a research rule; the production rule has no RSI gate, no EMA cross and no stop)",
+    "measuresProductionRule": false,
+    "method": "CSCV over contiguous price blocks; per-block performance = mean per-instrument Sharpe",
+    "grid": {
+      "live": {
+        "slopeThreshold": [
+          0.003,
+          0.005,
+          0.008,
+          0.01
+        ],
+        "atrStopMultiplier": [
+          1.2,
+          1.5,
+          2,
+          2.5
+        ]
+      },
+      "inertHeldFixed": [
+        "buyWScoreThreshold",
+        "sellWScoreThreshold",
+        "confidenceThreshold"
+      ],
+      "note": "Only the two dimensions simpleBacktestSlice consumes are varied. The other three are legacy enhanced-signal parameters the evaluator never reads (lib/optimize/gridSearch.ts:70-83); iterating them inflates the count while producing identical columns. This is the resolution of the 1024-vs-16 discrepancy recorded as UNRESOLVED against T-0001 (Q-084)."
+    },
+    "configurations": 16,
+    "distinctColumns": 16,
+    "blocks": 4,
+    "splits": 6,
+    "instruments": 56,
+    "thinCells": 0,
+    "pbo": 0.6667,
+    "medianLogit": -0.362,
+    "limitations": "Only 6 splits (C(4,2)), because simpleBacktestSlice needs >= 252 rows per block and the pinned window holds ~5 years. This is a COARSE estimate: with 6 splits the resolution of PBO is 1/6, so read it as a direction, not a decimal. BBLZ use S=16 where the sample allows.",
+    "interpretation": "PBO is the probability that a configuration selected as best IN-SAMPLE lands at or below the median OUT-OF-SAMPLE. 0.5 is the no-skill null. This measures the SELECTION PROCEDURE and is not on its own a claim of skill — see CLAUDE.md I5.",
+    "reference": "Bailey, Borwein, Lopez de Prado & Zhu (2017), The Probability of Backtest Overfitting, Journal of Computational Finance 20(4), 39-69."
+  }
 }
