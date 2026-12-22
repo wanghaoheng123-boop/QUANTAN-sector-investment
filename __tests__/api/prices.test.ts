@@ -92,6 +92,22 @@ describe('GET /api/prices', () => {
     expect(res.headers.get('Cache-Control')).toContain('s-maxage=3')
   })
 
+  // Q-185: `?tickers=AAPL,BRK.B` answered 500 in production, so AAPL was lost too.
+  it('an unreadable row costs one ticker, not the batch', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    quoteMock.mockResolvedValue([{ symbol: 'AAPL', regularMarketPrice: 'N/A' }, null, { symbol: 'SPY', regularMarketPrice: 500 }])
+    const res = await GET(request('http://localhost:3000/api/prices?tickers=AAPL,SPY'))
+    warn.mockRestore()
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.unpriced).toEqual(['AAPL'])
+    expect(body.quotes).toHaveLength(1)
+    expect(body.quotes[0]).toMatchObject({
+      ticker: 'SPY', price: 500, change: null, changePct: null, volume: null,
+      high52w: null, low52w: null, pe: null, marketCap: 'N/A', quoteTime: null,
+    })
+  })
+
   it('returns standardized error schema when Yahoo fails', async () => {
     quoteMock.mockRejectedValue(new Error('upstream 503'))
     const res = await GET(request('http://localhost:3000/api/prices?tickers=MSFT'))
