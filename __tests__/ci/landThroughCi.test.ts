@@ -29,25 +29,40 @@ const remoteRef = (ref: string) =>
  * the error body to STDOUT and exits 1.
  */
 const API_ERROR = '{"message":"Server Error","status":"502"}'
-interface Gh { find: string[]; poll?: string[]; jobs?: string[]; dispatchFails?: boolean }
-function stubGh({ find, poll = ['completed success'], jobs = ['test', 'build'], dispatchFails = false }: Gh) {
-  writeFileSync(join(dir, 'find.txt'), find.join('\n') + '\n')
-  writeFileSync(join(dir, 'poll.txt'), poll.join('\n') + '\n')
-  writeFileSync(join(dir, 'jobs.txt'), jobs.join('\n') + '\n')
+interface Gh { find: string[]; poll?: string[]; jobs?: Record<string, string>; fail?: 'dispatches' | 'jobs' | 'statuses' }
+/** Answers are GitHub-shaped JSON run through the script's own --jq filter, as real `gh` does. */
+function stubGh({ find, poll = ['completed success'], jobs = { test: 'success', build: 'success' }, fail }: Gh) {
+  const json = (v: unknown) => JSON.stringify(v)
+  const lines = {
+    find: find.map((f) => (f === API_ERROR ? f : json({ workflow_runs: f ? [{ id: Number(f) }] : [] }))),
+    poll: poll.map((p) => {
+      if (p === API_ERROR) return p
+      const [status, conclusion] = p.split(' ')
+      return json({ status, conclusion: conclusion === 'none' ? null : conclusion })
+    }),
+    jobs: [json({ jobs: Object.entries(jobs).map(([name, conclusion]) => ({ name, conclusion })) })],
+  }
+  for (const [k, v] of Object.entries(lines)) {
+    writeFileSync(join(dir, `${k}.txt`), v.join('\n') + '\n')
+    rmSync(join(dir, `${k}.n`), { force: true })
+  }
   const bin = join(dir, 'gh')
   writeFileSync(bin, `#!/usr/bin/env bash
 echo "$*" >> "${dir}/calls.log"
+filter=.; prev=
+for a in "$@"; do [ "$prev" = --jq ] && filter="$a"; prev="$a"; done
 answer() { # nth line of the script file, the last one repeating
   n=$(( $(cat "${dir}/$1.n" 2>/dev/null || echo 0) + 1 )); echo $n > "${dir}/$1.n"
   total=$(wc -l < "${dir}/$1.txt"); [ $n -gt $total ] && n=$total
   line="$(sed -n "\${n}p" "${dir}/$1.txt")"
-  echo "$line"; case "$line" in *'"status":"502"'*) exit 1 ;; esac
+  case "$line" in *'"status":"502"'*) echo "$line"; exit 1 ;; esac
+  printf '%s' "$line" | jq -r "$filter"
 }
+case "$*" in *${fail ?? 'nothing-fails'}*) echo '${API_ERROR}'; exit 1 ;; esac
 case "$*" in
-  *dispatches*) ${dispatchFails ? 'echo nope >&2; exit 1' : 'exit 0'} ;;
+  *dispatches*|*statuses/*) exit 0 ;;
   *workflows/ci.yml/runs*) answer find ;;
-  *actions/runs/77/jobs*) cat "${dir}/jobs.txt" ;;
-  *statuses/*) exit 0 ;;
+  *actions/runs/77/jobs*) answer jobs ;;
   *actions/runs/77*) answer poll ;;
   *) echo "unexpected: $*" >&2; exit 9 ;;
 esac
@@ -120,14 +135,15 @@ describe('land-through-ci.sh', () => {
   it('records each passed job as a commit status BEFORE pushing, which rulesets need', () => {
     // GitHub does not count checks from a workflow_dispatch run toward a branch
     // ruleset's required checks; commit statuses do count.
-    stubGh({ find: ['77'], jobs: ['test', 'build'] })
+    stubGh({ find: ['77'], jobs: { test: 'success', build: 'success', optional: 'skipped' } })
     expect(run().status).toBe(0)
+    expect(calls()).not.toContain('context=optional')
     for (const job of ['test', 'build']) {
       expect(calls()).toMatch(new RegExp(`statuses/${head()}.*state=success.*context=${job}\\b`))
     }
   })
 
-  it.each(['failure', 'cancelled', 'timed_out', 'skipped'])('refuses when CI ends "%s", and posts no status', (c) => {
+  it.each(['failure', 'cancelled', 'timed_out', 'skipped', 'neutral', 'action_required', 'stale', 'startup_failure'])('refuses when CI ends "%s", and posts no status', (c) => {
     const base = remoteRef('main')
     stubGh({ find: ['77'], poll: [`completed ${c}`] })
     expectRefused(base, new RegExp(`CI ended '${c}'`))
@@ -140,8 +156,12 @@ describe('land-through-ci.sh', () => {
     expectRefused(base, /CI did not start/)
     stubGh({ find: ['77'], poll: ['in_progress none'] })
     expectRefused(base, /did not finish/)
-    stubGh({ find: ['77'], dispatchFails: true })
+    stubGh({ find: ['77'], fail: 'dispatches' })
     expectRefused(base, /could not be started/)
+    stubGh({ find: ['77'], fail: 'jobs' })
+    expectRefused(base, /job list could not be read/)
+    stubGh({ find: ['77'], fail: 'statuses' })
+    expectRefused(base, /could not be recorded/)
   })
 
   it('survives a failed API call while looking up and while polling', () => {
@@ -154,6 +174,16 @@ describe('land-through-ci.sh', () => {
     const base = remoteRef('main')
     stubGh({ find: ['77'], poll: [API_ERROR] })
     expectRefused(base, /did not finish/)
+  })
+
+  it('says nothing was kept when even the side branch cannot be pushed', () => {
+    const base = remoteRef('main')
+    stubGh({ find: ['77'] })
+    writeFileSync(join(dir, 'remote.git/hooks/pre-receive'), '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+    const r = run()
+    expect(r.status).not.toBe(0)
+    expect(r.stdout).toMatch(/::error title=Not landed on main::.*nothing was kept/)
+    expect(remoteRef('main')).toBe(base)
   })
 
   it('never overwrites a main that moved while CI ran', () => {
@@ -170,14 +200,14 @@ describe('land-through-ci.sh', () => {
 describe('no workflow pushes on its own', () => {
   // Any `git push` at all: a bare one, or `git push origin HEAD`, also reaches
   // main from a checkout of main.
-  const direct = /\bgit\s+(?:-C\s+\S+\s+)?push\b/
+  const direct = /\bgit\b[^\n|;&]*\bpush\b|git\/refs\/heads/
   const dir = join(ROOT, '.github/workflows')
   const files = readdirSync(dir).filter((f) => /\.ya?ml$/.test(f))
   const code = (f: string) => readFileSync(join(dir, f), 'utf8').replace(/^\s*#.*$/gm, '')
   const refresh = code('refresh-data.yml')
 
-  it('the detector fires on every way to write it', () => {
-    for (const s of ['git push origin HEAD:main', 'git push', 'git push origin HEAD', 'git -C . push origin HEAD:main']) {
+  it('the detector fires on these ways to write it', () => {
+    for (const s of ['git push origin HEAD:main', 'git push', 'git push origin HEAD', 'git -C . push origin HEAD:main', 'git -c a=b push', 'gh api -X PATCH repos/o/r/git/refs/heads/main']) {
       expect(s).toMatch(direct)
     }
   })
@@ -187,6 +217,8 @@ describe('no workflow pushes on its own', () => {
     expect(files.filter((f) => direct.test(code(f)))).toEqual([])
     // The whole line: `|| true` here would turn a refused landing green.
     expect(refresh).toMatch(/^\s*bash scripts\/ci\/land-through-ci\.sh main$/m)
+    expect(refresh).toMatch(/id: land\n {8}if: success\(\)\n/)
+    expect(refresh).not.toMatch(/continue-on-error/)
   })
 
   it('the workflow grants what the script needs, and ci.yml can be dispatched', () => {

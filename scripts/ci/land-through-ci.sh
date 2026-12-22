@@ -19,8 +19,8 @@
 # count commit statuses ("Troubleshooting required status checks", GitHub Docs).
 # The statuses only repeat results GitHub already reported for this SHA.
 #
-# Never forces. If anything goes wrong the target is untouched, the commit stays on
-# the side branch, and this exits non-zero with an ::error.
+# Never forces. If anything goes wrong the target is untouched and this exits
+# non-zero with an ::error. Once pushed, the commit stays on the side branch.
 #
 # Needs GH_TOKEN with contents, actions and statuses: write.
 set -euo pipefail
@@ -39,7 +39,10 @@ fail() {
   exit 1
 }
 
-git push origin "HEAD:refs/heads/${BRANCH}"
+git push origin "HEAD:refs/heads/${BRANCH}" || {
+  echo "::error title=Not landed on ${TARGET}::The side branch could not be pushed, so nothing was kept. Re-run the workflow."
+  exit 1
+}
 gh api -X POST "repos/${REPO}/actions/workflows/ci.yml/dispatches" -f "ref=${BRANCH}" \
   || fail "CI could not be started."
 
