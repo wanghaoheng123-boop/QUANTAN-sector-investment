@@ -63,8 +63,10 @@ describe('describePbo', () => {
     const line = describePbo(parsePboReport(JSON.stringify({
       ...RESEARCH,
       measuresProductionRule: true,
+      verdict: 'INCONCLUSIVE',
+      blockSensitivity: [{ blocks: 4, pbo: 0.6667 }],
       coverage: { keptShareOfPostWarmupBars: 0.5 },
-      null: { draws: 100, mean: 0.66, p05: 0.2, p95: 1, shareAtOrBelowObserved: 0.4 },
+      null: { draws: 100, mean: 0.66, p05: 0.2, p95: 1 },
     })))
     expect(line).not.toContain(PBO_RESEARCH_GRID_LABEL)
   })
@@ -75,7 +77,17 @@ describe('the committed report and the benchmark', () => {
     const raw = JSON.parse(read('scripts/pbo-results.json')) as Record<string, unknown>
     expect(typeof raw.ruleFamily).toBe('string')
     expect((raw.ruleFamily as string).length).toBeGreaterThan(20)
-    expect(raw.measuresProductionRule).toBe(false)
+    expect(typeof raw.measuresProductionRule).toBe('boolean')
+    // The reader the benchmark uses accepts it, which for a production-rule
+    // number means a verdict, a null, the coverage and the other block counts.
+    expect(() => parsePboReport(read('scripts/pbo-results.json'))).not.toThrow()
+  })
+
+  it('the research grid stays on file, labelled as not the production rule', () => {
+    const raw = JSON.parse(read('scripts/pbo-results.json')) as Record<string, unknown>
+    const grid = (raw.researchGrid ?? raw) as Record<string, unknown>
+    expect(grid.measuresProductionRule).toBe(false)
+    expect(grid.ruleFamily).toMatch(/research rule/)
   })
 
   it('the benchmark prints and persists the PBO through the labelled reader', () => {
@@ -85,6 +97,10 @@ describe('the committed report and the benchmark', () => {
     expect(src).toMatch(/comparePboWithNoise\(pboReport\)/)
     expect(src).toMatch(/ruleFamily: pboReport\.ruleFamily/)
     expect(src).toMatch(/measuresProductionRule: pboReport\.measuresProductionRule/)
+    // A bare value in the results JSON would be read against 0.5.
+    for (const field of ['blocks', 'verdict', 'coverage', 'null', 'blockSensitivity']) {
+      expect(src).toMatch(new RegExp(`${field}: pboReport\\.${field}`))
+    }
   })
 
   it('the benchmark no longer says PBO has no implementation', () => {
@@ -102,21 +118,26 @@ describe('a PBO that measures the production rule carries what noise gives (Q-17
     configurations: 3,
     ruleFamily: 'production rule, three holding periods',
     measuresProductionRule: true,
+    verdict: 'INCONCLUSIVE',
+    blockSensitivity: [{ blocks: 4, pbo: 0.1 }, { blocks: 8, pbo: 0.4 }, { blocks: 10, pbo: 0.9 }],
     coverage: { keptShareOfPostWarmupBars: 0.5401 },
-    null: { draws: 1000, mean: 0.66, p05: 0.2, p95: 1, shareAtOrBelowObserved: 0.21 },
+    null: { draws: 1000, mean: 0.66, p05: 0.2, p95: 1 },
   }
   const parse = (o: object) => parsePboReport(JSON.stringify(o))
 
-  it('is rejected without a null or without coverage: 0.5 is not what 3 configurations of noise give', () => {
-    const { null: _n, ...noNull } = PRODUCTION
-    const { coverage: _c, ...noCoverage } = PRODUCTION
-    expect(() => parse(noNull)).toThrow(/null/)
-    expect(() => parse(noCoverage)).toThrow(/coverage/)
+  it('is rejected without its null, coverage, verdict or other block counts', () => {
+    // 0.5 is not what 3 configurations of noise give, so the bare value misleads.
+    for (const field of ['null', 'coverage', 'verdict', 'blockSensitivity'] as const) {
+      const { [field]: _dropped, ...rest } = PRODUCTION
+      expect(() => parse(rest)).toThrow(new RegExp(field))
+    }
   })
 
   it('prints the size, the coverage, the noise range and that three configurations are few', () => {
     const line = describePbo(parse(PRODUCTION))
-    expect(line).toContain('0.4 (production rule')
+    // The verdict comes before the value, so quoting the value drags it along.
+    expect(line.startsWith('INCONCLUSIVE: 0.4 (production rule')).toBe(true)
+    expect(line).toContain('0.1 to 0.9 with 4 to 10 blocks')
     expect(line).toContain('3 configurations, 70 splits, 8 blocks')
     expect(line).toContain('54% of bars')
     expect(line).toContain('weak statistic')
@@ -126,11 +147,11 @@ describe('a PBO that measures the production rule carries what noise gives (Q-17
   })
 
   it('compares with the measured noise, not with 0.5', () => {
-    // 0.55 is above 0.5 and below what noise averages at 3 configurations.
-    expect(comparePboWithNoise(parse({ ...PRODUCTION, pbo: 0.55 }))).toMatch(/inside the range noise gives/)
-    expect(comparePboWithNoise(parse({ ...PRODUCTION, pbo: 0, null: { ...PRODUCTION.null, shareAtOrBelowObserved: 0.03 } })))
-      .toMatch(/lower than at least 95% of shuffles/)
-    expect(comparePboWithNoise(parse(PRODUCTION))).not.toMatch(/no-skill/i)
+    const said = (verdict: string) => comparePboWithNoise(parse({ ...PRODUCTION, verdict }))
+    expect(said('INCONCLUSIVE')).toMatch(/not distinguishable from day-shuffled returns/)
+    expect(said('LOWER THAN NOISE')).toMatch(/holding period only/)
+    expect(said('HIGHER THAN NOISE')).toMatch(/holding period/)
+    for (const v of ['INCONCLUSIVE', 'LOWER THAN NOISE', 'HIGHER THAN NOISE']) expect(said(v)).not.toContain('0.5')
   })
 
   it('a research-grid PBO of 16 configurations is still read against 0.5', () => {

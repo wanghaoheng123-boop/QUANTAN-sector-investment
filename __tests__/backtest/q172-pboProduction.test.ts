@@ -18,6 +18,7 @@ import {
   PBO_HOLD_BARS,
   PBO_EMBARGO_BARS,
   PBO_PURGE_BARS,
+  pboVerdict,
   chooseBlocks,
   coverageOf,
   horizonPbo,
@@ -298,14 +299,35 @@ describe('the shuffled null', () => {
   })
 })
 
-describe('the pre-stated measurability rule', () => {
-  it('not measurable when noise reaches PBO 0 more than 5% of the time', () => {
-    // 0 is the lowest value there is. If noise lands on it often, no value the
-    // real data could give would be distinguishable from noise.
+describe('what the null allows to be said', () => {
+  it('no low value can stand out when noise reaches PBO 0 more than 5% of the time', () => {
+    // 0 is the lowest value there is. If noise lands on it often, no low value
+    // the real data could give would be distinguishable from noise. This is the
+    // rule that was fixed before the first run.
     const often = [...Array(10).fill(0), ...Array(90).fill(0.6)]
     const rarely = [...Array(2).fill(0), ...Array(98).fill(0.6)]
-    expect(summariseNull(often, 0).measurable).toBe(false)
-    expect(summariseNull(rarely, 0).measurable).toBe(true)
+    expect(summariseNull(often, 0).lowValueCouldStandOut).toBe(false)
+    expect(summariseNull(rarely, 0).lowValueCouldStandOut).toBe(true)
+  })
+
+  it('no HIGH value can stand out when noise reaches PBO 1 more than 5% of the time', () => {
+    // The end that matters for "this choice was overfit". Added after the first
+    // run: the pre-stated rule looked at the low end only.
+    const often = [...Array(10).fill(1), ...Array(90).fill(0.6)]
+    const rarely = [...Array(2).fill(1), ...Array(98).fill(0.6)]
+    expect(summariseNull(often, 1).highValueCouldStandOut).toBe(false)
+    expect(summariseNull(rarely, 1).highValueCouldStandOut).toBe(true)
+  })
+
+  it('is INCONCLUSIVE unless the same tail is reached at EVERY block count', () => {
+    const noise = Array.from({ length: 100 }, (_, i) => i / 100)
+    const [low, mid, high] = [-1, 0.5, 2].map((x) => summariseNull(noise, x))
+    expect(pboVerdict([low, low])).toBe('LOWER THAN NOISE')
+    expect(pboVerdict([high, high])).toBe('HIGHER THAN NOISE')
+    expect(pboVerdict([low, mid])).toBe('INCONCLUSIVE')
+    expect(pboVerdict([low, high])).toBe('INCONCLUSIVE')
+    expect(pboVerdict([mid])).toBe('INCONCLUSIVE')
+    expect(pboVerdict([])).toBe('INCONCLUSIVE')
   })
 
   it('reports where the observed value sits, counting the observation itself (Phipson & Smyth 2010)', () => {
