@@ -440,10 +440,15 @@ const benchmark = {
       ? {
           value: pboReport.pbo,
           splits: pboReport.splits,
+          blocks: pboReport.blocks,
           configurations: pboReport.configurations,
           computedAt: pboReport.computedAt,
           ruleFamily: pboReport.ruleFamily,
           measuresProductionRule: pboReport.measuresProductionRule,
+          verdict: pboReport.verdict,
+          coverage: pboReport.coverage,
+          null: pboReport.null,
+          blockSensitivity: pboReport.blockSensitivity,
         }
       : null,
     // The two superseded headlines, kept so the correction is auditable.

@@ -18,9 +18,6 @@ export const RESEARCH_GRID_RULE_FAMILY =
   'EMA50 > EMA200, ATR stop, 20-bar exit (a research rule; the production rule has no RSI gate, ' +
   'no EMA cross and no stop)'
 
-/** Conventional 5% level for "lower than the shuffles". */
-const LOW_TAIL = 0.05
-
 /** The shipped rule, at the three holding periods registered in T-0009. */
 export const PRODUCTION_RULE_FAMILY =
   'production regime rule (resolveBacktestSignal, regime-only path) as the benchmark labels it: next-close ' +
@@ -43,14 +40,22 @@ const PboReportSchema = z.object({
     mean: z.number().min(0).max(1),
     p05: z.number().min(0).max(1),
     p95: z.number().min(0).max(1),
-    shareAtOrBelowObserved: z.number().min(0).max(1),
   }).optional(),
+  verdict: z.enum(['INCONCLUSIVE', 'LOWER THAN NOISE', 'HIGHER THAN NOISE']).optional(),
+  // The same PBO at other block counts: the choice of blocks has no right value.
+  blockSensitivity: z.array(z.object({
+    blocks: z.number().int().positive(),
+    pbo: z.number().min(0).max(1),
+  })).min(1).optional(),
 }).superRefine((r, ctx) => {
-  // Three configurations of noise average 2/3, not 1/2, so a production-rule
-  // PBO without its measured null cannot be read at all.
+  // Three configurations of noise average about 2/3, not 1/2, so a
+  // production-rule PBO without these cannot be read at all.
   if (!r.measuresProductionRule) return
-  if (!r.null) ctx.addIssue({ code: 'custom', path: ['null'], message: 'a production-rule PBO needs its null' })
-  if (!r.coverage) ctx.addIssue({ code: 'custom', path: ['coverage'], message: 'a production-rule PBO needs its coverage' })
+  for (const field of ['null', 'coverage', 'verdict', 'blockSensitivity'] as const) {
+    if (r[field] === undefined) {
+      ctx.addIssue({ code: 'custom', path: [field], message: `a production-rule PBO needs ${field}` })
+    }
+  }
 })
 
 export type PboReport = z.infer<typeof PboReportSchema>
@@ -64,26 +69,29 @@ export function parsePboReport(text: string): PboReport {
 export function describePbo(r: PboReport): string {
   const size = `${r.configurations} configurations, ${r.splits} splits, ${r.blocks} blocks`
   const vintage = `computed ${r.computedAt.slice(0, 10)} by npm run pbo`
-  if (!r.measuresProductionRule || !r.null || !r.coverage) {
+  if (!r.measuresProductionRule || !r.null || !r.coverage || !r.blockSensitivity) {
     return `${r.pbo} (${PBO_RESEARCH_GRID_LABEL}) — ${size}; ${vintage}`
   }
+  const pbos = r.blockSensitivity.map((s) => s.pbo)
+  const counts = r.blockSensitivity.map((s) => s.blocks)
   return (
-    `${r.pbo} (production rule, choosing its holding period; says nothing about the signal) — ${size}, ` +
+    `${r.verdict}: ${r.pbo} (production rule, choosing its holding period; says nothing about the signal) — ${size}, ` +
     `${Math.round(r.coverage.keptShareOfPostWarmupBars * 100)}% of bars after purge and embargo; ` +
     `a weak statistic at ${r.configurations} configurations: noise alone averages ${r.null.mean}, ` +
-    `5th to 95th percentile ${r.null.p05} to ${r.null.p95} (${r.null.draws} shuffles); ${vintage}`
+    `5th to 95th percentile ${r.null.p05} to ${r.null.p95} (${r.null.draws} shuffles); ` +
+    `the value is ${Math.min(...pbos)} to ${Math.max(...pbos)} with ${Math.min(...counts)} to ${Math.max(...counts)} blocks; ${vintage}`
   )
 }
 
-/** Where the value sits against noise: the measured null when there is one, else 0.5. */
+/** Where the value sits against noise: the recorded verdict for the production rule, else 0.5. */
 export function comparePboWithNoise(r: PboReport): string {
-  if (!r.measuresProductionRule || !r.null) {
+  if (!r.measuresProductionRule) {
     // An even number of exchangeable configurations: half the ranks are below the median.
     return r.pbo >= 0.5
       ? 'at or above 0.5, what noise gives for this many configurations'
       : 'below 0.5, what noise gives for this many configurations'
   }
-  return r.null.shareAtOrBelowObserved <= LOW_TAIL
-    ? 'lower than at least 95% of shuffles; that is about the holding period only'
-    : 'inside the range noise gives: no evidence either way'
+  if (r.verdict === 'LOWER THAN NOISE') return 'lower than 95% of shuffles at every block count; about the holding period only'
+  if (r.verdict === 'HIGHER THAN NOISE') return 'higher than 95% of shuffles at every block count: the holding period choice looks overfit'
+  return 'not distinguishable from day-shuffled returns: no evidence either way'
 }

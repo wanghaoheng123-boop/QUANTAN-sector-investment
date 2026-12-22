@@ -39,8 +39,8 @@ const MIN_KEPT_SHARE_PER_BLOCK = 0.5
 const MIN_BUY_LABELS_PER_BLOCK = 30
 /** 4 is the fewest blocks that give more than two splits; 16 is what BBLZ (2017) use. */
 export const PBO_BLOCK_CANDIDATES = [4, 6, 8, 10, 12, 14, 16] as const
-/** Conventional 5% level: how often noise may reach PBO 0 before PBO 0 means nothing. */
-export const MAX_NULL_SHARE_AT_ZERO = 0.05
+/** Conventional 5% level for every comparison with the null. */
+const NULL_TAIL = 0.05
 
 export interface PanelInstrument {
   ticker: string
@@ -301,11 +301,13 @@ export interface NullSummary {
   /** (b + 1) / (m + 1), Phipson & Smyth (2010). */
   shareAtOrBelowObserved: number
   shareAtOrAboveObserved: number
-  /** Noise reaches PBO 0 in at most 5% of draws, so a low PBO could mean something. */
-  measurable: boolean
+  /** Noise reaches PBO 0 in at most 5% of draws, so some low value could differ from noise. */
+  lowValueCouldStandOut: boolean
+  /** The same at PBO 1, the end that would say the choice was overfit. */
+  highValueCouldStandOut: boolean
 }
 
-/** Where the observed PBO sits in the null, and whether any low value could stand out from it. */
+/** Where the observed PBO sits in the null, and which ends of the scale noise already occupies. */
 export function summariseNull(nullPbos: readonly number[], observed: number): NullSummary {
   const m = nullPbos.length
   if (m === 0) throw new Error('[PBO] empty null distribution')
@@ -313,15 +315,31 @@ export function summariseNull(nullPbos: readonly number[], observed: number): Nu
   const at = (q: number) => sorted[Math.round(q * (m - 1))]
   const count = (f: (x: number) => boolean) => nullPbos.filter(f).length
   const shareAtZero = count((x) => x === 0) / m
+  const shareAtOne = count((x) => x === 1) / m
   return {
     draws: m,
     mean: nullPbos.reduce((a, b) => a + b, 0) / m,
     p05: at(0.05),
     p95: at(0.95),
     shareAtZero,
-    shareAtOne: count((x) => x === 1) / m,
+    shareAtOne,
     shareAtOrBelowObserved: (count((x) => x <= observed) + 1) / (m + 1),
     shareAtOrAboveObserved: (count((x) => x >= observed) + 1) / (m + 1),
-    measurable: shareAtZero <= MAX_NULL_SHARE_AT_ZERO,
+    lowValueCouldStandOut: shareAtZero <= NULL_TAIL,
+    highValueCouldStandOut: shareAtOne <= NULL_TAIL,
   }
+}
+
+export type PboVerdict = 'INCONCLUSIVE' | 'LOWER THAN NOISE' | 'HIGHER THAN NOISE'
+
+/**
+ * The reading of one PBO computed at several block counts. The number of blocks
+ * has no right value, so an answer that depends on it is not an answer: the
+ * same 5% tail must be reached at every one.
+ */
+export function pboVerdict(byBlockCount: readonly NullSummary[]): PboVerdict {
+  if (byBlockCount.length === 0) return 'INCONCLUSIVE'
+  if (byBlockCount.every((s) => s.shareAtOrBelowObserved <= NULL_TAIL)) return 'LOWER THAN NOISE'
+  if (byBlockCount.every((s) => s.shareAtOrAboveObserved <= NULL_TAIL)) return 'HIGHER THAN NOISE'
+  return 'INCONCLUSIVE'
 }

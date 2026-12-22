@@ -69,6 +69,7 @@ import {
   labelNetReturn,
   labelsByBlock,
   permutationDistribution,
+  pboVerdict,
   planBlocks,
   productionBuyBars,
   summariseNull,
@@ -256,9 +257,10 @@ const alwaysBuy = pbosOf(panel, everyBar)
 const nullDraws = permutationDistribution(panel, { draws: NULL_DRAWS, seed: NULL_SEED }, (shuffled) =>
   pbosOf([...shuffled], shuffled.map(productionBuyBars)))
 
+const summaries = SENSITIVITY_BLOCKS.map((_, j) =>
+  summariseNull(nullDraws.map((d) => d[j]).filter((x) => !Number.isNaN(x)), observed[j]))
 const sensitivity = SENSITIVITY_BLOCKS.map((blocks, j) => {
-  const estimates = nullDraws.map((d) => d[j]).filter((x) => !Number.isNaN(x))
-  const s = summariseNull(estimates, observed[j])
+  const s = summaries[j]
   const coverage = coverageOf(panel, buyBars, plans[j])
   return {
     blocks,
@@ -278,7 +280,8 @@ const sensitivity = SENSITIVITY_BLOCKS.map((blocks, j) => {
       shareAtOrBelowObserved: round4(s.shareAtOrBelowObserved),
       shareAtOrAboveObserved: round4(s.shareAtOrAboveObserved),
     },
-    measurable: s.measurable,
+    lowValueCouldStandOut: s.lowValueCouldStandOut,
+    highValueCouldStandOut: s.highValueCouldStandOut,
   }
 })
 const primary = sensitivity[chosen]
@@ -296,7 +299,8 @@ const productionRule = {
   splits: detail.splits,
   instruments: panel.length,
   benchmarkParity: { holdBars: LABEL_HOLD_DAYS, labelsMatched: parityLabels },
-  measurable: primary.measurable,
+  lowValueCouldStandOut: primary.lowValueCouldStandOut,
+  highValueCouldStandOut: primary.highValueCouldStandOut,
   coverage: { axisDays: plan.axisDays, axisDaysPerBlock: plan.axisDaysPerBlock, ...coverageOf(panel, buyBars, plan) },
   purge: {
     purgeBars: PBO_PURGE_BARS,
@@ -308,9 +312,10 @@ const productionRule = {
   },
 }
 const productionEstimate = {
+  verdict: pboVerdict(summaries),
   pbo: primary.pbo,
   medianLogit: round4(medianOf(detail.logits)),
-  selectedInSample: Object.fromEntries(
+  splitsWonInSample: Object.fromEntries(
     PBO_HOLD_BARS.map((h, n) => [`${h} bars`, detail.selected.filter((s) => s === n).length])),
   null: {
     method:
@@ -324,13 +329,16 @@ const productionEstimate = {
     `A PBO over ${detail.configurations} configurations is a weak statistic: the out-of-sample rank can only be ` +
     `1, 2 or 3, and the middle one counts as overfit, so noise averages about 2/3 and not 1/2. The ${detail.splits} ` +
     `splits reuse ${detail.blocks} blocks, and the ${plan.axisDays} trading days hold only about ${windows} ` +
-    'separate 61-bar label windows. The other constants of the rule (slope, dip and proximity thresholds) are ' +
+    'separate 61-bar label windows. The number of blocks has no right value and was chosen on coverage; ' +
+    'blockSensitivity shows how far the PBO moves with it. Where highValueCouldStandOut is false, noise alone ' +
+    'reaches PBO 1 more than 5% of the time, so not even the highest value could show that the choice was overfit. The other constants of the rule (slope, dip and proximity thresholds) are ' +
     'not varied, because the alternatives tried when they were set were never recorded. The universe is a ' +
     'present-day survivor list.',
   interpretation:
     'How often the holding period that scored best on half of the blocks scored at or below the median on the ' +
-    'other half. It is about choosing 20, 40 or 60 bars. It is not evidence that the BUY signal works: compare ' +
-    'alwaysBuyPbo, the same number for buying on every bar. No claim of skill is supported (CLAUDE.md I5).',
+    'other half. It is about choosing 20, 40 or 60 bars and is no evidence that the BUY signal works or that any ' +
+    'of the three is the right one. Read it against null, not against 0.5, and only with its verdict. ' +
+    'alwaysBuyPbo is the same number for buying on every bar. No claim of skill is supported (CLAUDE.md I5).',
   reference:
     'Bailey, Borwein, Lopez de Prado & Zhu (2017), J. Computational Finance 20(4), 39-69 (CSCV); Lopez de Prado ' +
     '(2018), Advances in Financial Machine Learning, ch. 7 (purge, embargo); Lo (2002), Financial Analysts ' +
@@ -338,10 +346,12 @@ const productionEstimate = {
 }
 
 // The rule fixed before the first run: when noise alone reaches PBO 0 in more
-// than 5% of shuffles, no value could stand out, so none is published and the
-// file keeps the research grid at the top, labelled as not the production rule.
+// than 5% of shuffles, no low value could stand out, so none is published and
+// the file keeps the research grid at the top, labelled as not the production
+// rule. It is a weak rule (it ignores the high end and the block count), which
+// is why a value that passes it still carries pboVerdict.
 const computedAt = new Date().toISOString()
-const out = primary.measurable
+const out = primary.lowValueCouldStandOut
   ? {
       computedAt,
       ruleFamily: PRODUCTION_RULE_FAMILY,
@@ -364,8 +374,8 @@ console.log(`  [${comparePboWithNoise(report)}]`)
 for (const s of sensitivity) {
   console.log(
     `  ${String(s.blocks).padStart(2)} blocks, ${String(s.splits).padStart(3)} splits, ${s.buyLabels} BUY labels: ` +
-      `PBO ${s.pbo} | always-buy ${s.alwaysBuyPbo} | noise mean ${s.null.mean}, at 0 in ${(s.null.shareAtZero * 100).toFixed(1)}% ` +
-      `of ${s.null.draws} shuffles${s.measurable ? '' : ' -> NOT MEASURABLE'}`,
+      `PBO ${s.pbo} | always-buy ${s.alwaysBuyPbo} | ${s.null.draws} shuffles: mean ${s.null.mean}, ${(s.null.shareAtZero * 100).toFixed(1)}% at 0, ` +
+      `${(s.null.shareAtOne * 100).toFixed(1)}% at 1`,
   )
 }
 console.log(`Research grid (${PBO_RESEARCH_GRID_LABEL}): PBO ${researchGrid.pbo}, ${researchGrid.configurations} configurations, ${researchGrid.splits} splits`)
