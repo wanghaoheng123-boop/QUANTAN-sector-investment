@@ -86,15 +86,16 @@ describe('land-on-main.sh', () => {
     expect(side(head())).toBe(head())
   }
 
-  it('waits for CI, then moves main to the commit and removes landing branches, old ones included', () => {
+  it('waits for CI, then moves main to the commit and removes its own side branch only', () => {
     const sha = head()
-    git(work, 'push', '-q', 'origin', 'HEAD~1:refs/heads/bot/land-old')
+    // Another run's branch: deleting it would break a landing in progress.
+    git(work, 'push', '-q', 'origin', 'HEAD~1:refs/heads/bot/land-other')
     stubGh({ find: ['', '77'], poll: ['queued none', 'in_progress none', 'completed success'] })
     const r = run()
     expect(r.status, r.stderr + r.stdout).toBe(0)
     expect(remoteRef('main')).toBe(sha)
     expect(side(sha)).toBe('')
-    expect(remoteRef('bot/land-old')).toBe('')
+    expect(remoteRef('bot/land-other')).not.toBe('')
     expect(calls()).toMatch(/dispatches.*ref=bot\/land-/)
   })
 

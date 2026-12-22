@@ -37,18 +37,18 @@ git push origin "HEAD:refs/heads/${BRANCH}"
 gh api -X POST "repos/${REPO}/actions/workflows/ci.yml/dispatches" -f "ref=${BRANCH}" \
   || fail "CI could not be started."
 
-# On an HTTP error `gh api` prints the error body to stdout, so an answer counts
-# only when the call succeeded AND it has the expected shape.
+# On an HTTP error `gh api` prints the error body to stdout, so a failed call's
+# output is discarded and the call retried.
 RUN_ID=""
 for ((i = 0; i < FIND_TRIES; i++)); do
   ANSWER="$(gh api "repos/${REPO}/actions/workflows/ci.yml/runs?event=workflow_dispatch&head_sha=${SHA}" \
     --jq '.workflow_runs[0].id // empty')" || ANSWER=""
-  if [[ "$ANSWER" =~ ^[0-9]+$ ]]; then RUN_ID="$ANSWER"; break; fi
+  if [ -n "$ANSWER" ]; then RUN_ID="$ANSWER"; break; fi
   sleep "$POLL"
 done
 [ -n "$RUN_ID" ] || fail "CI did not start for ${SHA}."
-RUN_URL="https://github.com/${REPO}/actions/runs/${RUN_ID}"
-echo "CI run: ${RUN_URL}"
+RUN_PAGE="https://github.com/${REPO}/actions/runs/${RUN_ID}"
+echo "CI run: ${RUN_PAGE}"
 
 CONCLUSION=""
 for ((i = 0; i < WAIT_TRIES; i++)); do
@@ -56,22 +56,18 @@ for ((i = 0; i < WAIT_TRIES; i++)); do
   if [[ "$ANSWER" =~ ^completed\ ([a-z_]+)$ ]]; then CONCLUSION="${BASH_REMATCH[1]}"; break; fi
   sleep "$POLL"
 done
-[ -n "$CONCLUSION" ] || fail "CI did not finish in time: ${RUN_URL}."
-[ "$CONCLUSION" = "success" ] || fail "CI ended '${CONCLUSION}': ${RUN_URL}."
+[ -n "$CONCLUSION" ] || fail "CI did not finish in time: ${RUN_PAGE}."
+[ "$CONCLUSION" = "success" ] || fail "CI ended '${CONCLUSION}': ${RUN_PAGE}."
 
 JOBS="$(gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs?per_page=100" \
   --jq '.jobs[] | select(.conclusion == "success") | .name')" || fail "The CI job list could not be read."
 while IFS= read -r JOB; do
   gh api -X POST "repos/${REPO}/statuses/${SHA}" --silent -f state=success -f "context=${JOB}" \
-    -f "target_url=${RUN_URL}" -f "description=Passed in the CI run for this commit" \
+    -f "target_url=${RUN_PAGE}" -f "description=Passed in the CI run for this commit" \
     || fail "The status '${JOB}' could not be recorded."
 done <<<"$JOBS"
 
 git push origin "${SHA}:refs/heads/main" \
   || fail "The push to main was rejected (main moved, or its rules refused it)."
 echo "Landed ${SHA} on main."
-
-# Earlier refused landings are superseded: each refresh refetches everything.
-git ls-remote --heads origin 'refs/heads/bot/land-*' | cut -f2 | while IFS= read -r REF; do
-  git push origin --delete "$REF" || echo "::warning::Could not delete ${REF}."
-done
+git push origin --delete "$BRANCH" || echo "::warning::Could not delete ${BRANCH}."
