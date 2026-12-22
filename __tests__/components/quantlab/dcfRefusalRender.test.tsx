@@ -28,13 +28,14 @@ function series(n: number) {
   return { closes, dates, ohlc: closes.map((c) => ({ open: c, high: c + 0.4, low: c - 0.4, close: c })) }
 }
 
-function payload(sector: string, industry: string): QuantLabPayload {
+/** Price 146: the DCF (146.54) and the target (180) are both above it (Q-176). */
+function payload(sector: string, industry: string, price = 146): QuantLabPayload {
   const { closes, dates, ohlc } = series(320)
   return buildFundamentalsPayload('X', {
     summaryProfile: { longName: 'X Corp', sector, industry },
     financialData: { freeCashflow: 8e9, targetMeanPrice: 180 },
     defaultKeyStatistics: { sharesOutstanding: 1e9, forwardEps: 8, forwardPE: 20 },
-  }, closes, dates, ohlc, closes, dates, 150, Q) as unknown as QuantLabPayload
+  }, closes, dates, ohlc, closes, dates, price, Q) as unknown as QuantLabPayload
 }
 
 const noop = () => {}
@@ -64,6 +65,8 @@ describe('DCF refusal reaches the screen', () => {
     expect(v).toMatch(/9\.0%/)          // base rate column
     expect(v).toMatch(/\d{2}%<\/td>/)   // terminal-value share column
     expect(summary(payload('Technology', 'Software'))).toMatch(/buy-zone ceiling/)
+    // MIGRATION NOTE (Q-176): this asserted the ceiling at 150, between the two estimates.
+    expect(summary(payload('Technology', 'Software', 150))).not.toMatch(/buy-zone ceiling/)
   })
 
   it('the scenario note renders when the growth inputs are out of order (re-gate M12)', () => {

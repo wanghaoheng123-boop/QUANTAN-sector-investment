@@ -5,6 +5,8 @@
  * P/E that product is the current price; with the trailing P/E it is the price
  * scaled by expected EPS growth; with neither it used an invented P/E of 18.
  * None is evidence of value that does not come from the price, so all three are refused.
+ * The two estimates that are left (DCF base, analyst target) are averaged only when
+ * they fall on the same side of the price.
  *
  * Q-177: `trailingPE` was read from `defaultKeyStatistics`, where Yahoo never
  * sends it. It is on the `quote()` row the route already fetches.
@@ -13,10 +15,9 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
-  buildFundamentalsPayload, forwardEarningsAnchorRefusal, readTrailingPe, MIN_BAND_ANCHORS,
+  buildFundamentalsPayload, forwardEarningsAnchorRefusal, readTrailingPe,
   type FundamentalsQuery, type QuoteEarningsRow,
 } from '@/lib/quant/buildFundamentalsPayload'
-import { computeAdaptiveBands } from '@/lib/quant/priceBands'
 import { computeResearchScore, type ResearchScoreInput } from '@/lib/quant/researchScore'
 
 const Q: FundamentalsQuery = { wacc: 0.09, terminalGrowth: 0.025, gBear: 0.02, gBase: 0.05, gBull: 0.09 }
@@ -40,7 +41,7 @@ function summary(price: number, over: { stats?: Record<string, unknown>; fin?: R
   return {
     summaryProfile: { longName: 'X Corp', sector: 'Technology', industry: 'Software' },
     financialData: {
-      freeCashflow: 4e9, targetMeanPrice: 115, returnOnEquity: 0.18, profitMargins: 0.15, debtToEquity: 80, ...over.fin,
+      freeCashflow: 4e9, targetMeanPrice: 90, returnOnEquity: 0.18, profitMargins: 0.15, debtToEquity: 80, ...over.fin,
     },
     defaultKeyStatistics: { sharesOutstanding: 1e9, forwardEps: 5, forwardPE: price / 5, trailingEps: 4, ...over.stats },
   }
@@ -52,21 +53,22 @@ const build = (qs: Record<string, unknown>, price: number | null, quoteRow?: Quo
   buildFundamentalsPayload('X', qs, S.closes, S.dates, S.ohlc, SPY.closes, SPY.dates, price, Q, 'USD', quoteRow)
 
 describe('Q-176: forward EPS × P/E is never an anchor', () => {
-  it('property: the composite fair value does not move when only the price moves', () => {
-    // An anchor computed from the price would move it. Same DCF, same target;
-    // price and both P/Es double together, as they do when only the price moves.
+  it('property: where both estimates are on one side, the composite does not move when only the price moves', () => {
+    // An anchor computed from the price would move it. Same DCF (~70), same target (90);
+    // price and both P/Es scale together, as they do when only the price moves.
     const at = (price: number) => build(summary(price), price, equity(price))
-    const mids = [40, 80, 100, 160].map((p) => at(p).bands!.fairValueMid)
+    const mids = [40, 60, 100, 160].map((p) => at(p).bands!.fairValueMid)
     expect(mids[0]).not.toBeNull()
     for (const m of mids) expect(m).toBe(mids[0])
+    expect(at(80).bands!.fairValueMid).toBeNull() // between them
   })
 
   it('the composite is the DCF base and the analyst target only, and the methodology names them', () => {
     const p = build(summary(100), 100, equity(100))
     const dcf = p.dcf.scenarios.base!.valuePerShare
-    expect(p.bands!.fairValueMid).toBeCloseTo((dcf + 115) / 2, 10)
+    expect(p.bands!.fairValueMid).toBeCloseTo((dcf + 90) / 2, 10)
     expect(p.bands!.methodology).toMatch(/median of 2 anchor\(s\) \(DCF base, analyst mean target\)/)
-    expect(p.anchors).toEqual({ dcfBase: dcf, analystTarget: 115, forwardEarningsHeuristic: null })
+    expect(p.anchors).toEqual({ dcfBase: dcf, analystTarget: 90, forwardEarningsHeuristic: null })
   })
 
   it.each([
@@ -81,7 +83,7 @@ describe('Q-176: forward EPS × P/E is never an anchor', () => {
     expect(p.forwardEarningsAnchorRefusal).toMatch(reason)
     // The refusal must reach the NUMBER: mutations that put forward EPS × trailing
     // P/E, or × 18, back into the composite survived when only the text was checked.
-    expect(p.bands!.fairValueMid).toBeCloseTo((p.dcf.scenarios.base!.valuePerShare + 115) / 2, 10)
+    expect(p.bands!.fairValueMid).toBeCloseTo((p.dcf.scenarios.base!.valuePerShare + 90) / 2, 10)
     expect(p.bands!.methodology).toMatch(/median of 2 anchor\(s\) \(DCF base, analyst mean target\)/)
   })
 
@@ -93,9 +95,25 @@ describe('Q-176: forward EPS × P/E is never an anchor', () => {
   })
 })
 
-describe('Q-146 / Q-176: a composite states its minimum anchor count', () => {
-  it('two is the minimum', () => {
-    expect(MIN_BAND_ANCHORS).toBe(2)
+describe('Q-146 / Q-176: when there is no composite, the payload says why', () => {
+  it('the DCF below the price and the target above it: no band, no signal, no band score, and both estimates stay visible', () => {
+    const p = build(summary(100, { fin: { targetMeanPrice: 115 } }), 100, equity(100))
+    const why = 'the estimates disagree (above the price: analyst mean target; below the price: DCF base)'
+    expect(p.bands).toEqual({
+      fairValueMid: null, buyZoneHigh: null, sellZoneLow: null, disagreement: why,
+      methodology: `No composite fair value: ${why}, so they are not averaged.`,
+    })
+    expect(p.signal).toBeNull()
+    expect(p.researchScore.pillars[4]).toMatchObject({ score: null, state: 'not_meaningful', detail: `Not scored: ${why}.` })
+    expect(p.researchScore.observedWeight).toBe(0.85)
+    expect(p.anchors.dcfBase).toBeLessThan(100)
+    expect(p.anchors.analystTarget).toBe(115)
+  })
+
+  it('the other way round names them the other way round', () => {
+    const p = build(summary(100, { fin: { freeCashflow: 8e9 } }), 100, equity(100))
+    expect(p.anchors.dcfBase).toBeGreaterThan(100)
+    expect(p.bands!.disagreement).toBe('the estimates disagree (above the price: DCF base; below the price: analyst mean target)')
   })
 
   it.each([
@@ -106,21 +124,17 @@ describe('Q-146 / Q-176: a composite states its minimum anchor count', () => {
     expect(p.dcf.notApplicable).toBeNull() // not the DCF's own refusal
     expect(p.volatility.annualized).not.toBeNull() // nor volatility's
     expect(p.bands).toEqual({
-      fairValueMid: null, buyZoneHigh: null, sellZoneLow: null,
+      fairValueMid: null, buyZoneHigh: null, sellZoneLow: null, disagreement: null,
       methodology: `No band: a composite fair value needs at least 2 anchors, and 1 is available (${left}).`,
     })
     expect(p.signal).toBeNull()
     expect(p.researchScore.pillars[4]).toMatchObject({ score: null, state: 'missing' })
   })
 
-  it('computeAdaptiveBands: the minimum counts usable anchors, not array slots', () => {
-    const run = (anchors: (number | null)[], minAnchors?: number) =>
-      computeAdaptiveBands({ currentPrice: 100, anchors, anchorLabels: ['a', 'b'], annualizedVol: 0.2, minAnchors })
-    expect(run([120, null], 2).fairValueMid).toBeNull()
-    expect(run([120, -5], 2).fairValueMid).toBeNull()
-    expect(run([120, 100], 2).fairValueMid).toBe(110)
-    expect(run([null, null], 2).methodology).toBe('No band: a composite fair value needs at least 2 anchors, and none is available.')
-    expect(run([120, null]).fairValueMid).toBe(120) // the function's own default is unchanged
+  it('no estimate at all says none, and is still "no data", not a disagreement', () => {
+    const p = build(summary(100, { fin: { freeCashflow: -1e9, targetMeanPrice: undefined } }), 100, equity(100))
+    expect(p.bands!.methodology).toBe('No band: a composite fair value needs at least 2 anchors, and none is available.')
+    expect(p.researchScore.pillars[4]).toMatchObject({ state: 'missing', detail: 'No valuation band was drawn — not scored.' })
   })
 })
 

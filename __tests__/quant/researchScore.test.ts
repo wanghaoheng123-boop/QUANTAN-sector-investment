@@ -408,7 +408,7 @@ describe('Q-162 acceptance — the Research Score fails closed', () => {
     const v = computeResearchScore({ ...neutralInput, forwardPE: -8, trailingPE: 15 }).pillars[0]
     expect(v.score).toBeNull()
     expect(v.state).toBe('not_meaningful')
-    expect(v.detail).toMatch(/forward P\/E -8\.0/)
+    expect(v.detail).not.toMatch(/-8/) // Q-177: no negative multiple is printed
     expect(v.detail).toMatch(/trailing P\/E \(15\.0\) is not substituted/)
   })
 
@@ -416,7 +416,7 @@ describe('Q-162 acceptance — the Research Score fails closed', () => {
     const v = computeResearchScore({ ...neutralInput, forwardPE: null, trailingPE: -5 }).pillars[0]
     expect(v.score).toBeNull()
     expect(v.state).toBe('not_meaningful')
-    expect(v.detail).toMatch(/negative earnings — P\/E not meaningful \(trailing P\/E -5\.0\)/i)
+    expect(v.detail).toBe('Negative trailing earnings — P/E not meaningful; value pillar not scored.')
   })
 
   it('A3d: a MISSING P/E is a different state from a negative one', () => {
@@ -552,9 +552,9 @@ describe('Q-162 accountant gate: the value pillar names its basis; a P/E of 0 is
 
   it('(i) a negative forward P/E is a negative EPS ESTIMATE, a negative trailing one is negative earnings', () => {
     expect(computeResearchScore({ ...neutralInput, forwardPE: -8 }).pillars[0].detail)
-      .toBe('Negative forward EPS estimate — P/E not meaningful (forward P/E -8.0); value pillar not scored.')
+      .toBe('Negative forward EPS estimate — P/E not meaningful; value pillar not scored.')
     expect(computeResearchScore({ ...neutralInput, trailingPE: -5 }).pillars[0].detail)
-      .toBe('Negative earnings — P/E not meaningful (trailing P/E -5.0); value pillar not scored.')
+      .toBe('Negative trailing earnings — P/E not meaningful; value pillar not scored.')
   })
 
   it('(ii) a P/E of exactly 0 is an invalid vendor value — treated as missing, not as "zero earnings"', () => {

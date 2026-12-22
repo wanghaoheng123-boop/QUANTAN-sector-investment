@@ -31,7 +31,7 @@ function series(n: number, rate = 0.0015) {
   return { closes, dates, ohlc: closes.map((c) => ({ open: c, high: c + 0.4, low: c - 0.4, close: c })) }
 }
 
-/** __SYNTHETIC__ fixture: an operating company with every module the score reads. */
+/** __SYNTHETIC__ fixture: an operating company with every module the score reads. Priced at 146, below both the DCF (146.54) and the target (180). */
 const RICH = {
   summaryProfile: { longName: 'X Corp', sector: 'Technology', industry: 'Software' },
   financialData: { freeCashflow: 8e9, targetMeanPrice: 180, returnOnEquity: 0.2, profitMargins: 0.2, debtToEquity: 50 },
@@ -40,11 +40,11 @@ const RICH = {
 /** __SYNTHETIC__ fixture: the quote() fields (Q-177: trailing P/E is on the quote, not in defaultKeyStatistics). */
 const RICH_QUOTE: QuoteEarningsRow = { quoteType: 'EQUITY', trailingPE: 22, epsTrailingTwelveMonths: 150 / 22 }
 
-function build(summary: Record<string, unknown>, closes: number[], withHistory = true, quote: QuoteEarningsRow | null = RICH_QUOTE): QuantLabPayload {
+function build(summary: Record<string, unknown>, closes: number[], withHistory = true, quote: QuoteEarningsRow | null = RICH_QUOTE, price = 146): QuantLabPayload {
   const s = series(closes.length)
   const spy = series(320, 0.0008)
   const p = buildFundamentalsPayload(
-    'X', summary, closes, s.dates, s.ohlc, withHistory ? spy.closes : [], withHistory ? spy.dates : [], 150, Q, null, quote,
+    'X', summary, closes, s.dates, s.ohlc, withHistory ? spy.closes : [], withHistory ? spy.dates : [], price, Q, null, quote,
   )
   // Typed assignments, so `tsc` checks the builder's fields against the client
   // type the tab renders (the tests elsewhere cast through `unknown`, which
@@ -116,6 +116,14 @@ describe('Q-162 — the Summary tab renders a missing total as "—" with its re
     expect(card).toMatch(/data-testid="research-score-total"[^>]*>\d{1,3}</)
     expect(card).not.toContain('research-score-coverage')
     expect(card).not.toContain('research-score-unavailable')
+  })
+
+  // MIGRATION NOTE (Q-176): the test above ran at 150, between the two estimates, on a composite that is now refused.
+  it('Q-176: the same company priced between its estimates says they disagree, on the pillar card and in the coverage caption', () => {
+    const card = scoreCard(render(build(RICH, series(320).closes, true, RICH_QUOTE, 150)))
+    expect(card).toMatch(/data-testid="research-score-coverage"[^>]*>Based on 4 of 5 pillars \(85% of the declared weight\), rescaled/)
+    expect(card).toContain('Not scored: the estimates disagree (above the price: analyst mean target; below the price: DCF base).')
+    expect(card).not.toMatch(/No valuation band was drawn/)
   })
 })
 

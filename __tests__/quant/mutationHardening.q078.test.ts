@@ -190,15 +190,15 @@ describe('computeResearchScore — exact pillar arithmetic', () => {
       'No total is shown: the pillars with a score carry less than 60% of the declared weight. A pillar with no score (no data, or a value the rubric cannot score) is never filled in with 50.',
       'Only the “Relative strength (vs SPY)” pillar uses a benchmark (60d excess vs SPY). Value, quality, momentum, and band fit are symbol-specific Yahoo fields, not vs a peer basket.',
     ])
-    expect(one.pillars[0].detail).toBe('Negative forward EPS estimate — P/E not meaningful (forward P/E -8.0); value pillar not scored.')
+    expect(one.pillars[0].detail).toBe('Negative forward EPS estimate — P/E not meaningful; value pillar not scored.')
     expect(computeResearchScore({ ...NULLS, forwardPE: 0 }).pillars[0].detail)
       .toBe('No usable P/E: a forward P/E of 0 is not a valid multiple (zero earnings leave P/E undefined) — value pillar not scored.')
     expect(computeResearchScore({ ...NULLS, forwardPE: -8, trailingPE: 15 }).pillars[0].detail)
-      .toBe('Negative forward EPS estimate — P/E not meaningful (forward P/E -8.0); value pillar not scored. The trailing P/E (15.0) is not substituted for a negative forward one.')
+      .toBe('Negative forward EPS estimate — P/E not meaningful; value pillar not scored. The trailing P/E (15.0) is not substituted for a negative forward one.')
     expect(computeResearchScore({ ...NULLS, trailingPE: 0, forwardPE: null }).pillars[0].detail)
       .toBe('No usable P/E: a trailing P/E of 0 is not a valid multiple (zero earnings leave P/E undefined) — value pillar not scored.')
     expect(computeResearchScore({ ...NULLS, forwardPE: 0, trailingPE: -5 }).pillars[0].detail)
-      .toBe('Negative earnings — P/E not meaningful (trailing P/E -5.0); value pillar not scored. The forward P/E of 0 is not a valid multiple and is ignored.')
+      .toBe('Negative trailing earnings — P/E not meaningful; value pillar not scored. The forward P/E of 0 is not a valid multiple and is ignored.')
     // Tier details name their basis.
     expect(computeResearchScore({ ...NULLS, forwardPE: 11 }).pillars[0].detail).toBe('Low multiple vs. broad market heuristic (forward P/E 11.0).')
     expect(computeResearchScore({ ...NULLS, forwardPE: 20 }).pillars[0].detail).toBe('Elevated multiple (forward P/E 20.0).')

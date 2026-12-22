@@ -110,6 +110,11 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
   const payload = buildFundamentalsPayload(
     'ACME', richQuoteSummary, closes, dates, ohlc, spy.closes, spy.dates, 150, Q, null, richQuote,
   )
+  // Q-176: at 150 the DCF (146.54) is below the price and the target (180) above
+  // it, so there is no composite. At 146 both are above it: the band goldens use this one.
+  const agreeing = buildFundamentalsPayload(
+    'ACME', richQuoteSummary, closes, dates, ohlc, spy.closes, spy.dates, 146, Q, null, richQuote,
+  )
 
   it('assembles narrative / market / health from the Yahoo modules', () => {
     expect(payload.symbol).toBe('ACME')
@@ -155,10 +160,12 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
 
   it('computes bands, signal, technicals, and 52w range coherently', () => {
     expect(payload.price).toBe(150)
-    expect(payload.bands).not.toBeNull()
-    expect(payload.signal).not.toBeNull()
+    // MIGRATION NOTE (Q-176): a band and a label were pinned here at 150, between the two estimates.
+    expect(payload.bands!.fairValueMid).toBeNull()
+    expect(payload.signal).toBeNull()
+    expect(agreeing.bands!.fairValueMid).not.toBeNull()
     expect(['Below buy-zone upper bound', 'Above sell-zone lower bound', 'Inside neutral band'])
-      .toContain(payload.signal!.label)
+      .toContain(agreeing.signal!.label)
 
     const t = payload.technicals
     expect(t.sma20).not.toBeNull()
@@ -254,11 +261,17 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
 
     // MIGRATION NOTE (Q-176): was 160 / 142.4 / 171.6, the median of 146.5, 180 and
     // forward EPS × forward P/E (160). That third value restates the price and is no
-    // longer an anchor, so the composite is the midpoint of the DCF and the target.
+    // longer an anchor. The composite is the midpoint of the DCF and the target where
+    // both are on the same side of the price, and refused where they are not.
     // Values from the formulas (m = 0.08 + 0.6 × 0.05), not captured from the builder.
-    expect(payload.bands!.fairValueMid).toBeCloseTo(163.26944450411412, 8)
-    expect(payload.bands!.buyZoneHigh).toBeCloseTo(145.30980560866158, 6)
-    expect(payload.bands!.sellZoneLow).toBeCloseTo(175.1064792306624, 6)
+    expect(agreeing.bands!.fairValueMid).toBeCloseTo(163.26944450411412, 8)
+    expect(agreeing.bands!.buyZoneHigh).toBeCloseTo(145.30980560866158, 6)
+    expect(agreeing.bands!.sellZoneLow).toBeCloseTo(175.1064792306624, 6)
+    expect(payload.bands).toEqual({
+      fairValueMid: null, buyZoneHigh: null, sellZoneLow: null,
+      disagreement: 'the estimates disagree (above the price: analyst mean target; below the price: DCF base)',
+      methodology: 'No composite fair value: the estimates disagree (above the price: analyst mean target; below the price: DCF base), so they are not averaged.',
+    })
     expect(payload.anchors).toEqual({
       dcfBase: base.valuePerShare, analystTarget: 180, forwardEarningsHeuristic: null,
     })
@@ -271,15 +284,20 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
     // 55 (percent) was read as 55x and took the -15 high-leverage penalty; as 0.55x it
     // takes no adjustment, so quality is 50+20+10 = 80 and the total moves by
     // 15 x 25% (quality weight; every pillar observed) = +3.75.
-    // MIGRATION NOTE (Q-176): total was 59.66357202 and the band pillar 66.78082192.
-    // The composite moved from 160 to 163.27, so the band pillar moved by +7.2007
-    // and the total by 7.2007 x 15% = +1.0801.
-    expect(payload.researchScore.total).toBeCloseTo(60.74367898, 6)
+    // MIGRATION NOTE (Q-176): total was 59.66357202 with a band pillar of 66.78082192
+    // on a composite of 160. The estimates disagree at 150, so the band pillar has no
+    // score and the total is the other four over 85%.
+    expect(payload.researchScore.total).toBeCloseTo(58.40758675, 6)
+    expect(agreeing.researchScore.total).toBeCloseTo(62.15323229, 6)
     expect(payload.researchScore.pillars.map((p) => p.score)[0]).toBe(55)
     expect(payload.researchScore.pillars.map((p) => p.score)[1]).toBe(80)
     expect(payload.researchScore.pillars[2].score).toBeCloseTo(37.78752805, 6)
     expect(payload.researchScore.pillars[3].score).toBeCloseTo(55.44471564, 6)
-    expect(payload.researchScore.pillars[4].score).toBeCloseTo(73.98153493, 6)
+    expect(agreeing.researchScore.pillars[4].score).toBeCloseTo(83.37855702, 6)
+    expect(payload.researchScore.pillars[4]).toEqual({
+      name: 'Valuation band fit', score: null, weight: 0.15, state: 'not_meaningful',
+      detail: 'Not scored: the estimates disagree (above the price: analyst mean target; below the price: DCF base).',
+    })
 
     expect(payload.range52w.high).toBeCloseTo(162.7683461, 6)
     expect(payload.range52w.low).toBeCloseTo(111.1727783, 6)
@@ -300,7 +318,7 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
     expect(payload.pivots!.s2).toBeCloseTo(161.8550492, 6)
     expect(payload.pivots!.s3).toBeCloseTo(161.4267249, 6)
 
-    expect(payload.signal).toEqual({
+    expect(agreeing.signal).toEqual({
       label: 'Inside neutral band',
       detail: 'Between buy-zone and sell-zone vs fair value ~163.27 — model is not aggressive either way.',
     })
@@ -461,7 +479,7 @@ describe('Q-086 accountant B1 + B5: a refused name gets no bands, signal or band
   const spy = series(320, 0.0008)
   const build = (industry: string, sector = 'Technology') => buildFundamentalsPayload(
     'X', { ...richQuoteSummary, summaryProfile: { ...(richQuoteSummary.summaryProfile as object), sector, industry } },
-    closes, dates, ohlc, spy.closes, spy.dates, 150, Q,
+    closes, dates, ohlc, spy.closes, spy.dates, 146, Q, // 146: both estimates above the price (Q-176)
   )
 
   it('the same company, refused, draws no buy/sell zones from the remaining anchors', () => {
@@ -668,7 +686,7 @@ describe('Q-162 DV-10b: no measured volatility → the bands are refused, never 
   it('A6: the boundary — 7 usable closes refuse the bands, 8 draw them', () => {
     const s = series(8)
     const seven = buildFundamentalsPayload('X', richQuoteSummary, s.closes.slice(0, 7), s.dates.slice(0, 7), s.ohlc.slice(0, 7), [], [], 150, Q)
-    const eight = buildFundamentalsPayload('X', richQuoteSummary, s.closes, s.dates, s.ohlc, [], [], 150, Q)
+    const eight = buildFundamentalsPayload('X', richQuoteSummary, s.closes, s.dates, s.ohlc, [], [], 146, Q)
     expect(seven.volatility.annualized).toBeNull()
     expect(seven.volatility.unavailableReason).toMatch(/^Volatility could not be measured: 7 usable daily closes/)
     expect(seven.bands).toBeNull()
@@ -728,7 +746,7 @@ describe('Q-162 accountant gate: a volatility that is not a finite positive meas
     // is 0.0449, so ANY vol in [0, 0.05] — a wrong 0 included — reproduces it.
     // Here 0.05 < vol and 0.6 × vol < 0.12, so both margins move with vol.
     const s = liveVolSeries(320)
-    const p = buildFundamentalsPayload('X', richQuoteSummary, s.closes, s.dates, s.ohlc, [], [], 150, Q)
+    const p = buildFundamentalsPayload('X', richQuoteSummary, s.closes, s.dates, s.ohlc, [], [], 146, Q)
     const vol = p.volatility.annualized as number
     expect(vol).toBe(0.1460239063591944) // captured on 8437c2d, before the gate
     expect(vol).toBeGreaterThan(0.05)

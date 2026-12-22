@@ -81,6 +81,36 @@ describe('Valuation tab: the forward-earnings anchor is refused in words', () =>
   })
 })
 
+describe('Q-176: estimates on opposite sides of the price', () => {
+  // Price 150, DCF 146.54, target 180.
+  const REASON = 'No composite fair value: the estimates disagree (above the price: analyst mean target; below the price: DCF base), so they are not averaged.'
+  const data = payload(EQUITY)
+
+  it('Summary: the reason replaces the fair value, the zones and the label', () => {
+    const html = summary(data)
+    expect(html).toContain(`data-testid="bands-refused-anchors">${REASON}`)
+    expect(html).not.toMatch(/buy-zone ceiling|Inside neutral band|Below buy-zone|Above sell-zone|Margin of safety/)
+  })
+
+  it('Valuation: the same reason, with each estimate still on its own tile', () => {
+    const html = valuation(data)
+    expect(html).toContain(`data-testid="composite-refused">${REASON}`)
+    expect(html).toMatch(/DCF base anchor<\/div><div[^>]*>\$146\.54</)
+    expect(html).toMatch(/Analyst mean target<\/div><div[^>]*>\$180\.00</)
+  })
+
+  it('Valuation: too few anchors is said there too, and nothing is said when there is a composite', () => {
+    expect(valuation(payload(EQUITY, { fin: { freeCashflow: -1e9 } }))).toMatch(/data-testid="composite-refused"[^>]*>No band: a composite fair value needs at least 2 anchors/)
+    expect(valuation(payload(EQUITY, { price: 146 }))).not.toContain('composite-refused')
+  })
+
+  it('a negative forward P/E prints no negative multiple anywhere on the Summary tab', () => {
+    const html = summary(payload(EQUITY, { stats: { forwardEps: -2, forwardPE: -75 } }))
+    expect(html).toContain('Negative forward EPS estimate — P/E not meaningful; value pillar not scored.')
+    expect(html).not.toMatch(/-75/)
+  })
+})
+
 describe('Summary tab: too few anchors', () => {
   it('says how many are needed and which one is left', () => {
     const html = summary(payload(EQUITY, { fin: { freeCashflow: -1e9 } }))
