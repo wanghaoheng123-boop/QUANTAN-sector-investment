@@ -10,7 +10,7 @@ export function FrameworksTab() {
   return (
     <div className="space-y-4">
             <p className="text-xs text-slate-400 leading-relaxed">
-              Seven <strong className="text-slate-400">framework themes</strong> distilled from your QUANTAN Investment Codex (pillars / sprints). They are checklists for disciplined thinking — not impersonations of any investor and not trade instructions.
+              Seven <strong className="text-slate-400">framework themes</strong> of general investing practice, each with a checklist of questions to ask. They are checklists for disciplined thinking — not impersonations of any investor and not trade instructions.
             </p>
             <div className="space-y-3">
               {CODEX_FRAMEWORKS.map((f) => {
