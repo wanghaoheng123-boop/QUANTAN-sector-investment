@@ -77,7 +77,8 @@ function nameOf(row: unknown): string {
  * that were unreadable, or for a symbol nobody asked for: those are refused, so
  * one security's price is never shown under another's name.
  *
- * @throws when nothing could be read, so a broken feed is not an empty answer.
+ * @throws when rows came back and none could be read: a broken feed, not an
+ *   empty answer. Rows that simply carry no price do not throw.
  */
 export function parseYahooQuotes(raw: unknown, tickers: readonly string[], now: number): {
   quotes: ReadonlyMap<string, YahooQuote>

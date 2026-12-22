@@ -1,16 +1,15 @@
 // Q-093 — the lint CLAUDE.md's definition of done has always named and nothing
 // ran. Next.js's own recommended sets (core-web-vitals + typescript), so the
 // rules are the framework's, not invented here.
-import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { FlatCompat } from '@eslint/eslintrc'
 
-const root = dirname(fileURLToPath(import.meta.url))
-const compat = new FlatCompat({ baseDirectory: root })
+const compat = new FlatCompat({ baseDirectory: dirname(fileURLToPath(import.meta.url)) })
 
 // Q-185: Yahoo rows are read in lib/data/yahooQuotes.ts. These files still call
 // yahoo-finance2 themselves. When one moves, delete its line; do not add any.
+// __tests__/architecture/yahoo-entry-point.test.ts keeps this list exact.
 const YAHOO_NOT_MOVED_YET = [
   'app/api/analytics/[ticker]/route.ts',
   'app/api/briefs/route.ts',
@@ -26,12 +25,7 @@ const YAHOO_NOT_MOVED_YET = [
   'lib/briefs/sectorBrief.ts',
   'lib/options/chain.ts',
 ]
-for (const file of YAHOO_NOT_MOVED_YET) {
-  if (!/from ['"]yahoo-finance2/.test(readFileSync(join(root, file), 'utf8'))) {
-    throw new Error(`${file} no longer imports yahoo-finance2. Delete it from YAHOO_NOT_MOVED_YET in eslint.config.mjs.`)
-  }
-}
-const USE_YAHOO_ENTRY_POINT = 'Yahoo data is unchecked here. Call fetchYahooQuotes from @/lib/data/yahooQuotes, or add a checked reader beside it.'
+const USE_YAHOO_ENTRY_POINT = 'Yahoo data is unchecked here. Call fetchYahooQuotes from @/lib/data/yahooQuotes, or add a checked reader in that file.'
 
 const config = [
   {

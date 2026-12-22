@@ -64,6 +64,13 @@ describe('fetchYahooQuotes, over the real library', () => {
     expect((await fetchYahooQuotes(['AAPL'])).get('AAPL')).toEqual(EXPECTED)
   })
 
+  it("BRK.B's stub row (no price, and invalid to the library) costs BRK.B only", async () => {
+    answer = (s) => s.map((x) => __SYNTHETIC__row(x, x === 'BRK.B' ? { regularMarketPrice: undefined, esgPopulated: undefined } : {}))
+    const quotes = await fetchYahooQuotes(['AAPL', 'BRK.B'])
+    expect(quotes.get('AAPL')).toEqual(EXPECTED)
+    expect(quotes.has('BRK.B')).toBe(false)
+  })
+
   it('an unknown ticker is an empty answer, not a failure', async () => {
     answer = () => []
     expect((await fetchYahooQuotes(['ZZZZ'])).size).toBe(0)
@@ -140,6 +147,10 @@ describe('parseYahooQuotes', () => {
 
   it.each([null, 'N/A'])('throws when every price is %j: the feed is broken, not empty', (regularMarketPrice) => {
     expect(() => parseYahooQuotes([__SYNTHETIC__row('AAPL', { regularMarketPrice })], ['AAPL'], NOW)).toThrow(/no readable quote.*AAPL/)
+  })
+
+  it.each([undefined, ''])('throws when every row has symbol %j: Yahoo renamed or dropped the field', (symbol) => {
+    expect(() => parseYahooQuotes([__SYNTHETIC__row('AAPL', { symbol })], ['AAPL'], NOW)).toThrow(/no readable quote/)
   })
 
   it.each([null, undefined, {}, 'x'])('throws when the answer is %j, not a list', (raw) => {
