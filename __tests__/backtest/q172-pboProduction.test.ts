@@ -41,18 +41,23 @@ afterAll(() => {
 
 /** Three calendars on purpose: a full equity, one that ends early, and a 7-day market. */
 const TICKERS = ['AAPL', 'XOM', 'CAT', 'BTC'] as const
-const panel: PanelInstrument[] = TICKERS.map((ticker) => {
+const fixture = (ticker: string): PanelInstrument => {
   const d = loadLocalData(ticker)
   if (!d) throw new Error(`fixture ${ticker} is missing`)
   return { ticker, rows: d.candles }
-})
+}
+const panel: PanelInstrument[] = TICKERS.map(fixture)
 const day = (r: OhlcvRow) => new Date(r.time * 1000).toISOString().slice(0, 10)
 const clone = (p: PanelInstrument[]) => p.map((x) => ({ ...x, rows: x.rows.map((r) => ({ ...r })) }))
 const BLOCKS = 6
 
 describe('the columns are the production rule', () => {
   it('H = 20 reproduces the canonical benchmark trade list exactly', () => {
-    for (const { ticker, rows } of panel) {
+    // SLB says BUY on bar 220, the first bar the rule can (the SMA slope needs
+    // 221 closes). Without it, a producer that skips early bars looks correct.
+    const early = fixture('SLB')
+    expect(productionBuyBars(early)[0]).toBeLessThan(WARMUP_BARS + 25)
+    for (const { ticker, rows } of [...panel, early]) {
       const bench = runInstrumentLabelBenchmark(ticker, 'n/a', rows, { productionPath: true })
       const ours = productionBuyBars({ ticker, rows })
         .map((barIndex) => ({ barIndex, netReturn: labelNetReturn(rows, barIndex, 20) }))
