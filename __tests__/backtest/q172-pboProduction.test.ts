@@ -285,6 +285,12 @@ describe('the shuffled null', () => {
     })
   })
 
+  it('a statistic may return several numbers per draw, one row each', () => {
+    const rows = permutationDistribution(small, { draws: 3, seed: 6 }, (p) => [p[0].rows[5].close, p[1].rows[5].close])
+    expect(rows).toHaveLength(3)
+    expect(rows.every((r) => r.length === 2)).toBe(true)
+  })
+
   it('leaves the input panel untouched', () => {
     const before = JSON.stringify(small)
     permutationDistribution(small, { draws: 2, seed: 5 }, () => 0)
