@@ -112,7 +112,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
         avgDailyReturn: finiteOrNull(avgDailyRet),
         betaVsSpyLogReturns: finiteOrNull(betaProxy),
         correlationVsSpy1y: finiteOrNull(corr1y),
-        dividendYield: finiteOrNull(q?.dividendYield),
+        // Yahoo's quote has it in percent (2.5); every rate we send is a fraction (0.025).
+        dividendYield: finiteOrNull((q?.dividendYield ?? NaN) / 100),
         avgVolume3m: finiteOrNull(q?.averageDailyVolume3Month),
         note:
           'Beta is a quick OLS slope on overlapping log returns vs SPY (~1y window when available), not Bloomberg-adjusted beta.',
