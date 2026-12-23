@@ -19,16 +19,19 @@ it('requests without an answer give their place back', async () => {
     return c.signal
   })
   let silent = false
+  const sent: (string | null)[] = []
   vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const { pathname } = new URL(String(input instanceof Request ? input.url : input))
     if (silent) return new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason as Error)))
     if (pathname === '/v1/test/getcrumb') return Promise.resolve(new Response('test-crumb'))
+    if (pathname === '/v7/finance/quote') sent.push(new Headers(init?.headers).get('cookie'))
     if (pathname === '/v7/finance/quote') return Promise.resolve(Response.json({ quoteResponse: { error: null, result: [{ symbol: 'TEST', regularMarketPrice: 123 }] } }))
     return Promise.resolve(new Response('<html></html>', { headers: { 'set-cookie': 'A3=test; Domain=.yahoo.com; Path=/; Max-Age=86400' } }))
   }))
   const yahoo = new YahooFinance(yahooOptions)
   const ask = () => withRetry(() => yahoo.quote('TEST', undefined, { validateResult: false }), { attempts: 1, timeoutMs: 7_000 })
   await ask()
+  expect(sent).toEqual([expect.stringContaining('A3=test')]) // the library's own settings still go out
 
   silent = true
   const stuck = Promise.allSettled([ask(), ask(), ask(), ask()])
