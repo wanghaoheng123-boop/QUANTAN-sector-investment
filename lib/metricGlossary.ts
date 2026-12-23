@@ -448,8 +448,8 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     // "$ billions" and asserted "net dealer gamma" as a fact rather than as the
     // output of a positioning assumption.
     definition: 'A modelled estimate, per strike, of how many dollars of delta option dealers would need to trade for a 1% move in the underlying: (call open interest × call gamma − put open interest × put gamma) × 100 shares × spot² × 1%. It ASSUMES customers are net sellers of calls and net buyers of puts, so dealers are long the calls and short the puts; if dealers hold the other side, the sign is reversed.',
-    range: 'US dollars of delta per 1% move in the underlying — per strike, and as a total over every strike of the expiry. Positive or negative.',
-    howToUse: 'Open interest does not say who holds which side, so the dealer-positioning assumption cannot be checked from this data. The panel covers the front expiry only, and open interest is normally published once a day for the previous session, and the vendor does not say when its figure was last updated. This platform has not tested whether a positive or negative total is followed by a narrower or wider trading range.',
+    range: 'US dollars of delta per 1% move in the underlying — per strike, and as a total over the expiry. Positive or negative. When part of the open interest has no usable implied volatility, the total says from what share it is made; below 50% there is no total.',
+    howToUse: 'Open interest does not say who holds which side, so the dealer-positioning assumption cannot be checked from this data. The panel covers the front expiry only (in the last hour before its close, the next one), and open interest is normally published once a day for the previous session, and the vendor does not say when its figure was last updated. This platform has not tested whether a positive or negative total is followed by a narrower or wider trading range.',
   },
   maxPain: {
     label: 'Max Pain',
@@ -468,13 +468,13 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     // range is ZERO_GAMMA_RANGE_FRACTION; the calibration pin in
     // trade-instruction-wording.test.ts reads it from gex.ts.
     definition: 'The hypothetical underlying price, within ±15% of the current price, at which modelled dealer gamma changes sign when every contract\'s gamma is recomputed at that price: (call open interest × call gamma − put open interest × put gamma) × 100 × price² × 1%, summed over the expiry, with each contract\'s implied volatility, time to expiry and open interest held fixed. Where there are several such prices, the one nearest the current price is shown. It is not the strike at which a running total of per-strike GEX changes sign.',
-    range: 'Same units as price. Shown as "—" with the reason when modelled dealer gamma does not change sign within ±15%, or when the recomputed gammas do not reproduce the chain\'s own at the current price (the inputs are inconsistent).',
+    range: 'Same units as price. Shown as "—" with the reason when modelled dealer gamma does not change sign within ±15%, when less than 50% of the open interest has a usable implied volatility, or when the recomputed gammas do not reproduce the chain\'s own at the current price (the inputs are inconsistent).',
     howToUse: 'Carries every assumption of GEX: customers are assumed to be net sellers of calls and net buyers of puts, open interest is normally published once a day for the previous session and the vendor does not say when its figure was last updated, and only the front expiry is included. Implied volatility and open interest do not stay fixed when the price moves, so this is a static calculation, not a forecast. This platform has not tested whether price behaves differently on either side of it.',
   },
   iv: {
     label: 'Implied Volatility (IV)',
     definition: 'The annualised volatility that, put into an option-pricing model, reproduces the option\'s quoted price. Each strike and expiry has its own.',
-    range: 'Annualised percentage. Varies widely by underlying, strike and expiry.',
+    range: 'Annualised percentage. Varies widely by underlying, strike and expiry. Shown as "—" when the contract has no bid and ask to take it from, or when the vendor\'s figure is below 0.1% or above 500%.',
     howToUse: 'The market\'s price of volatility, not a forecast this platform has validated. The platform computes no IV rank or percentile, so there is no history here to say whether a given IV is high or low for this name. Quotes are delayed by at least 15 minutes at the vendor, the response can come from a cache up to 15 minutes older, and the panel loads once and does not refresh while you stay on the page, so the figures can be older still.',
   },
   delta: {
@@ -485,9 +485,9 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     // for a call (N(−d2) for a put), and it is a pricing-measure quantity, not
     // a real-world forecast.
     // R2: q comes from the route (trailingAnnualDividendYield, 0 outside
-    // [0, 0.20]); a missing vendor IV becomes sigma 0 and renders 0.00 (Q-166).
+    // [0, 0.20]).
     definition: 'Change in the option\'s model price for a $1 move in the underlying, holding volatility and time fixed. Computed here as Black-Scholes-Merton delta: e^(−qT)·N(d1) for calls, e^(−qT)·(N(d1) − 1) for puts, where q is the trailing annual dividend yield, or 0 when unavailable or above 20%.',
-    range: 'Calls 0 to 1, puts −1 to 0. At the money, near ±0.5. When the vendor\'s implied volatility is missing or implausible (above 500%), the platform currently shows 0.00, which is a placeholder, not a measurement.',
+    range: 'Calls 0 to 1, puts −1 to 0. At the money, near ±0.5. Shown as "—" when the contract has no usable implied volatility.',
     howToUse: 'A sensitivity, not a probability. It is often quoted as the chance of finishing in the money, but under the same model that chance is N(d2) for a call and N(−d2) for a put, not delta — and both are risk-neutral quantities, not estimates of the real-world chance.',
     source: 'Black & Scholes (1973); Merton (1973)',
   },

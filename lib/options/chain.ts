@@ -79,7 +79,9 @@ function toDate(d: unknown): Date {
  * value, so no volatility fits it. Before the open on 2026-12-23, 5% of 7,821 contracts with
  * a bid and an ask had 0.00001.
  */
-const MIN_IV = 0.001
+export const MIN_IV = 0.001
+/** 500%: above it Yahoo's figure is taken for an error. */
+export const MAX_IV = 5
 
 /**
  * Yahoo's implied volatility (0.25 is 25%), or null when it does not come from a bid and an ask.
@@ -93,7 +95,7 @@ function impliedVolatilityOf(raw: Record<string, unknown>): number | null {
   if (!(Number(raw.bid) > 0 && Number(raw.ask) > 0) || !(iv >= MIN_IV)) return null
   // Q3-H-3 (Phase 14): above 500% it is most likely a percentage, which would
   // blow up every Greek. Logged, so that a change of Yahoo's format shows early.
-  if (iv > 5.0) {
+  if (iv > MAX_IV) {
     console.warn(JSON.stringify({
       event: 'options.iv_out_of_range',
       symbol: String(raw.contractSymbol ?? ''),
