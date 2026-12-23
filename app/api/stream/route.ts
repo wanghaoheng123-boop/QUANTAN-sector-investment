@@ -198,7 +198,7 @@ export async function GET(req: Request): Promise<Response> {
       const initial = await fetchQuotes(symbols)
       if (closed) return
       let answered = initial !== null
-      let misses = initial?.length ? 0 : 1
+      let misses = initial?.length ? 0 : 2 // below, a first batch without a price is reported at once
       if (initial?.length) {
         for (const q of initial) {
           if (!emit('quote', q)) return

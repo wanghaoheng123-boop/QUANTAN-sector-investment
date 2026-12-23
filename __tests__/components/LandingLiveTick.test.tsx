@@ -86,8 +86,8 @@ describe('landing page — what the status pill may claim (Q-209)', () => {
   }
   afterEach(() => { vi.useRealTimers() })
 
-  it('LIVE needs a trade of the last two minutes, from any of the funds', async () => {
-    const { quote, text } = await pill()
+  it('LIVE needs a trade of the last two minutes, from any of the funds, and a connection', async () => {
+    const { es, quote, text } = await pill()
     expect(text()).toMatch(/^CONNECTING/)
     quote('XLK', 121, true)
     expect(text()).toMatch(/^MARKET OPEN.*last trade Dec 23, 10:27 AM EST/)
@@ -95,6 +95,8 @@ describe('landing page — what the status pill may claim (Q-209)', () => {
     expect(text()).toMatch(/^LIVE.*last trade Dec 23, 10:29 AM EST/)
     quote('XLF', 3_600, true)
     expect(text()).toMatch(/^LIVE/)
+    act(() => (es as unknown as { onerror: () => void }).onerror())
+    expect(text()).toMatch(/^CONNECTING.*last trade/)
   })
 
   it('an outage reads DEGRADED with its reason, until the next price', async () => {

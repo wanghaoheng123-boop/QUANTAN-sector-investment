@@ -43,6 +43,8 @@ it('two failed updates in a row are reported once, and the next price ends it', 
   quoteMock.mockImplementation(failure)
   await vi.advanceTimersByTimeAsync(15_000)
   expect(events).toEqual(['quote'])
+  await vi.advanceTimersByTimeAsync(16_000)
+  expect(events).toEqual(['quote', 'degraded'])
   await vi.advanceTimersByTimeAsync(60_000)
   expect(events).toEqual(['quote', 'degraded'])
   quoteMock.mockImplementation(answer)
@@ -63,6 +65,7 @@ it('one failed update is no outage', async () => {
 it('in a closed market a first request that failed is asked again, and an answered one is not', async () => {
   quoteMock.mockImplementation(failure)
   const events = await connect(SHUT)
+  await vi.advanceTimersByTimeAsync(60_000)
   expect(events).toEqual(['degraded'])
   quoteMock.mockImplementation(answer)
   await vi.advanceTimersByTimeAsync(60_000)
