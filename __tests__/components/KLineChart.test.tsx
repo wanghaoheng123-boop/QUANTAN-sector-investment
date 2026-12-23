@@ -482,7 +482,7 @@ describe('KLineChart crosshair OHLCV readout (UX-37)', () => {
   })
 })
 
-// ─── Q-195: every price on the chart carries its own unit ────────────────────
+// ─── Q-195: last price, H, L and ATR carry the unit of the candles ───────────
 
 describe('KLineChart price unit (Q-195)', () => {
   /** Every bar identical, so last price, H, L and ATR(14) = high − low are known. */

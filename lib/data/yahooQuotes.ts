@@ -40,10 +40,12 @@ const optionalSize = z.number().finite().nonnegative().nullable().catch(null)
 
 /**
  * The unit of a Yahoo price, from the currency and instrument type of the same
- * answer (a quote row, or a chart's `meta`). Measured on 30 live symbols,
- * 2026-12-23: GBp, ZAc and ILA are hundredths and USX is US cents, while
- * marketCap on GBp, ZAc and ILA rows was in the full unit. An INDEX (^VIX, ^TNX,
- * ^GSPC) says USD but is points or a percent, so it has no unit here.
+ * answer (a quote row, or a chart's `meta`). Measured on 55 live symbols,
+ * 2026-12-23: GBp, ZAc and ILA are hundredths, KWF thousandths and USX US cents,
+ * while marketCap on GBp, ZAc, ILA and KWF rows was in the full unit. An INDEX
+ * (^VIX, ^TNX, ^GSPC) says USD but is points or a percent, so it has no unit here.
+ * Index and bond futures (ES=F, ZN=F) say USD and FUTURE exactly as gold does, so
+ * their points still read as dollars.
  */
 export function priceUnit(currency: unknown, instrumentType: unknown): string | null {
   return instrumentType !== 'INDEX' && typeof currency === 'string' && currency !== '' ? currency : null

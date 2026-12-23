@@ -58,8 +58,8 @@ export function formatPrice(value: number | null | undefined, currency: string |
   return currency ? `${n} ${currency}` : n
 }
 
-/** Price unit to market-cap unit, for the units Yahoo quotes in hundredths. */
-const FULL_UNIT = new Map([['GBp', 'GBP'], ['ZAc', 'ZAR'], ['ILA', 'ILS'], ['USX', 'USD']])
+/** Price unit to market-cap unit, where Yahoo prices in hundredths (KWF: thousandths). */
+const FULL_UNIT = new Map([['GBp', 'GBP'], ['ZAc', 'ZAR'], ['ILA', 'ILS'], ['KWF', 'KWD'], ['USX', 'USD']])
 
 export function formatMarketCap(value: number, currency: string | null): string {
   const unit = currency && (FULL_UNIT.get(currency) ?? currency)

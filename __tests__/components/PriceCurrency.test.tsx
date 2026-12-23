@@ -4,7 +4,7 @@
  * price of 512.25 pence. Drives the real pages; only the chart is replaced, to
  * read the currency each caller hands it.
  */
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Suspense } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import BtcChartPanel from '@/components/crypto/BtcChartPanel'
@@ -97,6 +97,15 @@ describe('/stock/[ticker] — the header and the chart each print the unit of th
     stubNetwork(boot('AAPL', 'USD'))
     await mountStock('AAPL')
     await waitFor(() => expect(screen.getByText('$512.25')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('chart-currency').textContent).toBe('null'))
+  })
+
+  it('another range replaces the unit together with the candles', async () => {
+    stubNetwork(boot('VOD.L', 'GBp'), 'GBp')
+    await mountStock('VOD.L')
+    await waitFor(() => expect(screen.getByTestId('chart-currency').textContent).toBe('"GBp"'))
+    stubNetwork(boot('VOD.L', 'GBp'))
+    fireEvent.click(screen.getByRole('button', { name: '6M' }))
     await waitFor(() => expect(screen.getByTestId('chart-currency').textContent).toBe('null'))
   })
 

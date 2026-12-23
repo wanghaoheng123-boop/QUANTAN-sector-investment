@@ -33,6 +33,7 @@ describe('formatMarketCap (Q-195)', () => {
     ['GBp', '1.2T GBP'],
     ['ZAc', '1.2T ZAR'],
     ['ILA', '1.2T ILS'],
+    ['KWF', '1.2T KWD'],
     ['USX', '1.2T'],
     ['JPY', '1.2T JPY'],
     ['EUR', '1.2T EUR'],
