@@ -60,6 +60,12 @@ it('the board shows the last session\'s price and names the session', async () =
   expect((await answerOf('ma-deviation', 'meta')).rows[0]).toMatchObject({ price: 320, tradingDays: SESSIONS, session: '2026-12-22' })
 })
 
+it('the ranking scores every close up to and including the last session', async () => {
+  const { momentumScore } = await import('@/lib/quant/sectorRotation')
+  const closes = Array.from({ length: SESSIONS }, (_, i) => closeOf(i))
+  expect((await answerOf('sector-rotation', 'meta')).scores[0].momentum).toBe(momentumScore(closes))
+})
+
 describe('Yahoo has one fund\'s last session a day later than the others\' (Q-201 review)', () => {
   it('the board says which row is from which day', async () => {
     const { rows } = await answerOf('ma-deviation', 'meta', { XLK: 'nowhere' })
