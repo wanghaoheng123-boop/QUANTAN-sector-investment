@@ -52,7 +52,7 @@ export async function GET(
     headers: {
       // Red-team L8: an `unavailable` brief says "try again shortly" — it must
       // not sit at the CDN for the healthy window.
-      'Cache-Control': brief.dataQuality === 'live' ? 's-maxage=60, stale-while-revalidate=300' : DEGRADED_CACHE_CONTROL,
+      'Cache-Control': brief.dataQuality === 'complete' ? 's-maxage=60, stale-while-revalidate=300' : DEGRADED_CACHE_CONTROL,
     },
   })
 }

@@ -9,13 +9,17 @@
  * property hydration needs, rather than the implementation that provides it.
  */
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import BriefCard from '@/app/briefs/BriefCard'
+import BriefsPage from '@/app/briefs/page'
 import LiveBriefClient from '@/app/briefs/sector/[sector]/LiveBriefClient'
 import type { SectorBrief } from '@/lib/briefs/sectorBrief'
 import { formatEtDateTime } from '@/lib/format'
+
+const { getAllSectorBriefs } = vi.hoisted(() => ({ getAllSectorBriefs: vi.fn() }))
+vi.mock('@/lib/briefs/sectorBrief', async (original) => ({ ...await original<object>(), getAllSectorBriefs }))
 
 const ORIGINAL_TZ = process.env.TZ
 afterEach(() => { process.env.TZ = ORIGINAL_TZ })
@@ -33,7 +37,7 @@ function brief(over: Partial<SectorBrief> = {}): SectorBrief {
     dividendYield: null,
     holdings: [], holdingsAvgChange: null,
     news: [{ title: 'Headline', publisher: 'Wire', publishedAt: '2026-10-01T03:05:00.000Z', snippet: null, link: 'https://example.com/a', tickers: [] }],
-    signals: [], summary: 'summary', source: 'Yahoo Finance', dataQuality: 'live', dataQualityNote: null,
+    signals: [], summary: 'summary', source: 'Yahoo Finance', dataQuality: 'complete', dataQualityNote: null,
     ...over,
   }
 }
@@ -99,5 +103,23 @@ describe('formatEtDateTime', () => {
     expect(formatEtDateTime(null)).toBe('—')
     expect(formatEtDateTime(undefined)).toBe('—')
     expect(formatEtDateTime('not a date')).toBe('—')
+  })
+})
+
+describe('Q-219: complete data is not live data', () => {
+  const text = (html: string) => html.replace(/<[^>]*>/g, ' ')
+
+  it('a brief with an old close says its data is loaded, never LIVE', () => {
+    const page = text(renderToStaticMarkup(<LiveBriefClient slug="technology" initialBrief={brief()} />))
+    expect(page).toContain('All data loaded')
+    expect(page).toContain('Thu, Oct 1, 11:15 AM EDT')
+    expect(page).not.toMatch(/\blive\b/i)
+  })
+
+  it('the overview claims neither live data, nor a refresh or ratings it does not have', async () => {
+    getAllSectorBriefs.mockResolvedValue({ briefs: [brief()], failedSlugs: [] })
+    const page = text(renderToStaticMarkup(await BriefsPage()))
+    expect(page).toContain('All data loaded from Yahoo Finance')
+    expect(page).not.toMatch(/\blive\b|every 5 minutes|analyst rating/i)
   })
 })

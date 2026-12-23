@@ -29,10 +29,10 @@ export const dynamic = 'force-dynamic'
  * misattribution is half of what made the outage so hard to read.
  */
 const QUALITY_PILL = {
-  live: {
+  complete: {
     className: 'text-green-400',
-    dotClassName: 'bg-green-400 animate-pulse',
-    label: 'Live data from Yahoo Finance',
+    dotClassName: 'bg-green-400',
+    label: 'All data loaded from Yahoo Finance',
   },
   partial: {
     className: 'text-amber-400',
@@ -63,8 +63,8 @@ export default async function BriefsPage() {
         </Link>
         <h1 className="text-3xl font-bold text-white mt-4 mb-2">Intelligence Briefs</h1>
         <p className="text-slate-400">
-          Live sector intelligence sourced from Yahoo Finance — analyst ratings, top holdings,
-          key statistics, and latest headlines. Refreshes every 5 minutes.
+          One brief per sector from Yahoo Finance: price, top holdings, key statistics and the
+          latest headlines. Each card shows when its price was last traded.
         </p>
         {/* The pill reports what actually loaded. It used to be a literal. */}
         <div className={`mt-3 flex items-center gap-2 text-xs ${pill.className}`}>

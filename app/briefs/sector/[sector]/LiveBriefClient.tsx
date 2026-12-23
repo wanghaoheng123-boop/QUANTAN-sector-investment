@@ -94,16 +94,16 @@ export default function LiveBriefClient({ slug, initialBrief }: { slug: string; 
                 className="text-xs px-1.5 py-0.5 rounded"
                 style={{
                   backgroundColor:
-                    brief.dataQuality === 'live' ? 'rgba(0,208,132,0.15)' :
+                    brief.dataQuality === 'complete' ? 'rgba(0,208,132,0.15)' :
                     brief.dataQuality === 'partial' ? 'rgba(251,191,36,0.15)' :
                     'rgba(239,68,68,0.15)',
                   color:
-                    brief.dataQuality === 'live' ? '#00d084' :
+                    brief.dataQuality === 'complete' ? '#00d084' :
                     brief.dataQuality === 'partial' ? '#fbbf24' :
                     '#ef4444',
                 }}
               >
-                {brief.dataQuality === 'live' ? '● LIVE' : brief.dataQuality === 'partial' ? '◐ PARTIAL' : '✕ UNAVAILABLE'}
+                {brief.dataQuality === 'complete' ? '● All data loaded' : brief.dataQuality === 'partial' ? '◐ PARTIAL' : '✕ UNAVAILABLE'}
               </span>
             </div>
 
