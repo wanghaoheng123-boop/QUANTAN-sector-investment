@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import YahooFinance from 'yahoo-finance2'
 import { buildFundamentalsPayload, type FundamentalsQuery } from '@/lib/quant/buildFundamentalsPayload'
 import { fetchBloombergQuotesViaBridge, isBloombergBridgeConfigured } from '@/lib/data/bloomberg/bridgeClient'
-import { dailyCandles } from '@/lib/data/yahooBars'
+import { dailyCandles, dayTiming } from '@/lib/data/yahooBars'
 import { errorResponse, withRetry } from '@/lib/api/reliability'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
 import { applyRateLimit } from '@/lib/api/rateLimit'
@@ -91,11 +91,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
         }),
     ])
 
-    const { candles } = dailyCandles(chart?.quotes ?? [], chart?.meta)
+    const candles = dailyCandles(chart?.quotes ?? [], chart?.meta).candles.filter((c) => c.close > 0)
     const closes = candles.map((c) => c.close)
     const dates = candles.map((c) => c.time)
 
-    const spy = dailyCandles(spyChart?.quotes ?? [], spyChart?.meta).candles
+    const spy = dailyCandles(spyChart?.quotes ?? [], spyChart?.meta).candles.filter((c) => c.close > 0)
     const spyCloses = spy.map((c) => c.close)
     const spyDates = spy.map((c) => c.time)
 
@@ -136,6 +136,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
         : typeof (chart as { meta?: { currency?: unknown } } | null)?.meta?.currency === 'string'
           ? ((chart as { meta: { currency: string } }).meta.currency)
           : null,
+      dayTiming(dates.at(-1), chart?.meta),
     )
 
     return NextResponse.json(

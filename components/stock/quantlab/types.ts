@@ -85,6 +85,8 @@ export type QuantLabPayload = {
   }
   relative?: {
     correlationVsSpy: number | null
+    /** Why there is no correlation, when the reason is the market's hours. */
+    correlationUnavailable: string | null
     excessReturn20dVsSpy: number | null
     excessReturn60dVsSpy: number | null
     alignedSessions: number

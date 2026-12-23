@@ -16,9 +16,10 @@ import {
   type OhlcBar,
   type MA200Regime,
 } from './technicals'
-import { alignCloses, logReturns, correlation, excessReturn } from './relativeStrength'
+import type { DayTiming } from '@/lib/data/yahooBars'
+import { alignCloses, logReturns, correlation, excessReturn, SPY_DAY_MISMATCH } from './relativeStrength'
 import { bandPosition, computeResearchScore } from './researchScore'
-import { classicPivots, priorSessionBar } from './pivots'
+import { classicPivots } from './pivots'
 import { parseEarningsSnapshot } from './earningsParse'
 import { displayTicker } from '@/lib/tickerNormalize'
 
@@ -226,6 +227,8 @@ export function buildFundamentalsPayload(
    * currency refusal below could never fire in production.
    */
   quoteCurrencyIn?: string | null,
+  /** When the newest day of `closes` ends. Left out, nothing is claimed that needs it. */
+  timing: DayTiming = { running: true, endsWithNewYork: false },
 ) {
   // Narrative text only. Classification (sector, industry) is read field by
   // field below, because the DCF refusal depends on it.
@@ -441,7 +444,7 @@ export function buildFundamentalsPayload(
   const lrB = logReturns(aligned.b)
   const nRet = Math.min(lrA.length, lrB.length)
   const corrSpy =
-    nRet >= 30 ? correlation(lrA.slice(-126), lrB.slice(-126)) : null
+    timing.endsWithNewYork && nRet >= 30 ? correlation(lrA.slice(-126), lrB.slice(-126)) : null
   const excess20 =
     aligned.a.length > 25 ? excessReturn(aligned.a, aligned.b, 20) : null
   const excess60 =
@@ -465,13 +468,9 @@ export function buildFundamentalsPayload(
     bandPosition: bPos,
   })
 
-  // Floor-trader pivots: derive from the most-recent COMPLETED session's HLC.
-  // priorSessionBar inspects dates to distinguish "last bar is today's intraday"
-  // (use length-2) from "last bar IS yesterday/the prior complete session"
-  // (use length-1). Previous code always took length-2 and silently returned
-  // 2-day-old data on weekends, holidays, and pre-market hits.
+  // Floor-trader pivots come from the last finished session (Murphy 1999, p. 290).
   let pivots: ReturnType<typeof classicPivots> | null = null
-  const prior = priorSessionBar(ohlc, dates)
+  const prior = ohlc.at(timing.running ? -2 : -1)
   if (prior) {
     pivots = classicPivots(prior.high, prior.low, prior.close)
   }
@@ -568,6 +567,7 @@ export function buildFundamentalsPayload(
     },
     relative: {
       correlationVsSpy: corrSpy,
+      correlationUnavailable: timing.endsWithNewYork ? null : SPY_DAY_MISMATCH,
       excessReturn20dVsSpy: excess20,
       excessReturn60dVsSpy: excess60,
       alignedSessions: aligned.a.length,

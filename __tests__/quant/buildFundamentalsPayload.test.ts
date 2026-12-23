@@ -104,7 +104,7 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
   const { closes, dates, ohlc } = series(320)
   const spy = series(320, 0.0008)
   const payload = buildFundamentalsPayload(
-    'ACME', richQuoteSummary, closes, dates, ohlc, spy.closes, spy.dates, 150, Q,
+    'ACME', richQuoteSummary, closes, dates, ohlc, spy.closes, spy.dates, 150, Q, undefined, { running: false, endsWithNewYork: true },
   )
 
   it('assembles narrative / market / health from the Yahoo modules', () => {
@@ -292,6 +292,31 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
     expect(payload.ma200Regime!.deviationPct).toBeCloseTo(7.044192642, 6)
     expect(payload.ma200Regime!.slopePct).toBeCloseTo(0.03041242190, 8)
     expect(payload.ma200Regime!.slopePositive).toBe(true)
+  })
+})
+
+describe('buildFundamentalsPayload — when the stock\'s day ends (Q-203)', () => {
+  const { closes, dates, ohlc } = series(320)
+  const spy = series(320, 0.0008)
+  const build = (timing?: { running: boolean; endsWithNewYork: boolean }) =>
+    buildFundamentalsPayload('X', {}, closes, dates, ohlc, spy.closes, spy.dates, 150, Q, undefined, timing)
+
+  it('a day that ends with New York\'s gets a correlation and no reason', () => {
+    expect(build({ running: false, endsWithNewYork: true }).relative).toMatchObject({ correlationVsSpy: expect.closeTo(1, 8), correlationUnavailable: null })
+  })
+
+  it.each([[{ running: false, endsWithNewYork: false }], [undefined]])('any other day (%o) gets the reason, and keeps the excess returns', (timing) => {
+    const { relative } = build(timing)
+    expect(relative.correlationVsSpy).toBeNull()
+    expect(relative.correlationUnavailable).toMatch(/closes at another time/)
+    expect(relative.excessReturn60dVsSpy).not.toBeNull()
+  })
+
+  it('pivots come from the last finished day', () => {
+    const mid = (i: number) => (ohlc.at(i)!.high + ohlc.at(i)!.low + ohlc.at(i)!.close) / 3
+    expect(build({ running: false, endsWithNewYork: true }).pivots!.pivot).toBeCloseTo(mid(-1), 10)
+    expect(build({ running: true, endsWithNewYork: true }).pivots!.pivot).toBeCloseTo(mid(-2), 10)
+    expect(build(undefined).pivots!.pivot).toBeCloseTo(mid(-2), 10)
   })
 })
 

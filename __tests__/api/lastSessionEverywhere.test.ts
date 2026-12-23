@@ -94,17 +94,43 @@ it.each(Object.keys(ROUTES))('/api/%s: a close of zero is no price', async (rout
   Object.assign(answer.quotes[SESSIONS - 1], { close: 0, low: 0 })
   chartMock.mockResolvedValue(answer)
   const body = await (await ROUTES[route]()).json()
-  expect(body).toMatchObject(route === 'ma-deviation' ? { rows: good.rows } : { scores: good.scores })
+  const same = { 'ma-deviation': { rows: good.rows }, 'sector-rotation': { scores: good.scores }, analytics: { historyDays: SESSIONS - 1, betaVsSpyLogReturns: good.betaVsSpyLogReturns }, fundamentals: { technicals: good.technicals, relative: good.relative } }
+  expect(body).toMatchObject(same[route as keyof typeof same])
 })
 
-it('a stock and SPY are paired by the exchange\'s day: Sydney\'s Monday opens on the UTC Sunday', async () => {
-  const at = (hour: string) => ({ ...__SYNTHETIC__answer('row'), quotes: __SYNTHETIC__answer('row').quotes.map((q) => ({ ...q, date: new Date(`${q.date.toISOString().slice(0, 10)}T${hour}:00Z`) })) })
-  const spy = at('14:30')
-  const sydney = at('23:00')
-  // Sydney's bar for the same trading day is stamped 15.5 hours earlier, on the UTC day before.
-  const shifted = { quotes: sydney.quotes.map((q) => ({ ...q, date: new Date(q.date.getTime() - DAY) })), meta: { ...sydney.meta, exchangeTimezoneName: 'Australia/Sydney' } }
-  vi.resetModules()
-  chartMock.mockImplementation(async (symbol: string) => (symbol === 'SPY' ? spy : shifted))
-  const body = await (await ROUTES.analytics()).json()
-  expect(body.correlationVsSpy1y).toBeCloseTo(1, 10)
+describe('beta and correlation to SPY (Q-203)', () => {
+  /** Tokyo's days carry New York's dates and end 14.5 hours earlier. */
+  async function bodyFor(route: 'analytics' | 'fundamentals', exchangeTimezoneName: string) {
+    vi.resetModules()
+    chartMock.mockImplementation(async (symbol: string) => {
+      const answer = __SYNTHETIC__answer('row')
+      return symbol === 'SPY' ? answer : { ...answer, meta: { ...answer.meta, exchangeTimezoneName } }
+    })
+    return (await ROUTES[route]()).json()
+  }
+
+  it('are shown for a market whose day ends with New York\'s', async () => {
+    expect(await bodyFor('analytics', 'America/Toronto')).toMatchObject({ betaVsSpyLogReturns: expect.closeTo(1, 10), correlationVsSpy1y: expect.closeTo(1, 10), note: expect.stringMatching(/OLS slope/) })
+    expect((await bodyFor('fundamentals', 'America/Toronto')).relative).toMatchObject({ correlationVsSpy: expect.closeTo(1, 10), correlationUnavailable: null })
+  })
+
+  it.each(['Asia/Tokyo', 'Europe/London'])('are refused with the reason for %s', async (zone) => {
+    expect(await bodyFor('analytics', zone)).toMatchObject({ betaVsSpyLogReturns: null, correlationVsSpy1y: null, note: expect.stringMatching(/closes at another time/) })
+    const { relative } = await bodyFor('fundamentals', zone)
+    expect(relative).toMatchObject({ correlationVsSpy: null, correlationUnavailable: expect.stringMatching(/closes at another time/) })
+    expect(relative.excessReturn60dVsSpy).not.toBeNull()
+  })
+
+  it('days are paired by the exchange\'s date: Sydney\'s Monday opens on the UTC Sunday', async () => {
+    vi.resetModules()
+    chartMock.mockImplementation(async (symbol: string) => {
+      const answer = __SYNTHETIC__answer('row')
+      if (symbol === 'SPY') return answer
+      // Sydney's bar for the same trading day is stamped 15.5 hours earlier.
+      const quotes = answer.quotes.map((q) => ({ ...q, date: new Date(q.date.getTime() - 15.5 * 3_600_000) }))
+      return { quotes, meta: { ...answer.meta, exchangeTimezoneName: 'Australia/Sydney' } }
+    })
+    const { relative } = await (await ROUTES.fundamentals()).json()
+    expect(relative).toMatchObject({ alignedSessions: SESSIONS, excessReturn20dVsSpy: 0 })
+  })
 })

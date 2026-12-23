@@ -34,6 +34,7 @@ interface ChartMeta {
   instrumentType?: unknown
   regularMarketPrice?: unknown
   regularMarketTime?: unknown
+  currentTradingPeriod?: { regular?: { start?: unknown; end?: unknown } }
 }
 
 /** Yahoo stores bars as 32-bit floats and `meta` prices as 64-bit: a low of 490.1 arrives as 490.1000061. */
@@ -92,4 +93,36 @@ export function dailyCandles(
   // Outside the bar's own range it is not this session's close.
   const isItsClose = bar && bar.close >= bar.low * (1 - FLOAT32_TOLERANCE) && bar.close <= bar.high * (1 + FLOAT32_TOLERANCE)
   return { candles: isItsClose ? sortChartCandles([...candles, bar]) : candles, lastTradeDay }
+}
+
+export interface DayTiming {
+  /** The newest day is still trading, so its high, low and close can change. */
+  running: boolean
+  /** The day ends within about an hour of New York's, or holds all of New York's session. */
+  endsWithNewYork: boolean
+}
+
+/** Their day runs from midnight to midnight, so New York's session of the same date lies inside it. */
+const MIDNIGHT_TO_MIDNIGHT: ReadonlySet<unknown> = new Set(['CRYPTOCURRENCY', 'CURRENCY'])
+
+/**
+ * When the newest candle's day ends. What we cannot tell reads as still running and as
+ * not ending with New York.
+ *
+ * `endsWithNewYork` goes by the exchange's time zone. Measured over two years on 28
+ * symbols, 2026-12-23: for exchanges in the Americas and for Bitcoin the SPY return of
+ * the day before adds next to nothing to beta. For most European shares it raises beta
+ * by half or more, and for Japan the same-day beta has the wrong sign.
+ */
+export function dayTiming(newestDay: string | undefined, meta: ChartMeta | undefined, now = Date.now()): DayTiming {
+  const dayOf = dayNamer(meta)
+  const start = parseQuoteTime(meta?.currentTradingPeriod?.regular?.start)
+  const end = parseQuoteTime(meta?.currentTradingPeriod?.regular?.end)
+  const running = start && end
+    ? newestDay === dayOf(start) && now < Date.parse(end)
+    : newestDay === dayOf(now)
+  return {
+    running,
+    endsWithNewYork: MIDNIGHT_TO_MIDNIGHT.has(meta?.instrumentType) || String(meta?.exchangeTimezoneName).startsWith('America/'),
+  }
 }

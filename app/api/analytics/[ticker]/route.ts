@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
 import YahooFinance from 'yahoo-finance2'
 import { dailyReturns } from '@/lib/quant/technicals'
-import { alignCloses, logReturns, correlation } from '@/lib/quant/relativeStrength'
-import { dailyCandles } from '@/lib/data/yahooBars'
+import { alignCloses, logReturns, correlation, SPY_DAY_MISMATCH } from '@/lib/quant/relativeStrength'
+import { dailyCandles, dayTiming } from '@/lib/data/yahooBars'
 import { errorResponse, withRetry } from '@/lib/api/reliability'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
 import { applyRateLimit } from '@/lib/api/rateLimit'
@@ -53,11 +53,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
         }),
     ])
 
-    const { candles } = dailyCandles(chart?.quotes ?? [], chart?.meta)
+    const candles = dailyCandles(chart?.quotes ?? [], chart?.meta).candles.filter((c) => c.close > 0)
     const closes = candles.map((c) => c.close)
     const dates = candles.map((c) => c.time)
 
-    const spy = dailyCandles(spyChart?.quotes ?? [], spyChart?.meta).candles
+    const spy = dailyCandles(spyChart?.quotes ?? [], spyChart?.meta).candles.filter((c) => c.close > 0)
     const spyCloses = spy.map((c) => c.close)
     const spyDates = spy.map((c) => c.time)
 
@@ -71,8 +71,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
     const lrA = logReturns(aligned.a)
     const lrB = logReturns(aligned.b)
     const n = Math.min(lrA.length, lrB.length)
+    const { endsWithNewYork } = dayTiming(dates.at(-1), chart?.meta)
     let betaProxy: number | null = null
-    if (n >= 120) {
+    if (endsWithNewYork && n >= 120) {
       const xa = lrA.slice(-252)
       const xb = lrB.slice(-252)
       const m = Math.min(xa.length, xb.length)
@@ -91,7 +92,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
       betaProxy = varB > 0 ? cov / varB : null
     }
 
-    const corr1y = n >= 30 ? correlation(lrA.slice(-252), lrB.slice(-252)) : null
+    const corr1y = endsWithNewYork && n >= 30 ? correlation(lrA.slice(-252), lrB.slice(-252)) : null
 
     const q = quote as { dividendYield?: number; averageDailyVolume3Month?: number } | null
 
@@ -110,8 +111,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
         correlationVsSpy1y: finiteOrNull(corr1y),
         dividendYield: finiteOrNull(q?.dividendYield),
         avgVolume3m: finiteOrNull(q?.averageDailyVolume3Month),
-        note:
-          'Beta is a quick OLS slope on overlapping log returns vs SPY (~1y window when available), not Bloomberg-adjusted beta.',
+        note: endsWithNewYork
+          ? 'Beta is a quick OLS slope on overlapping log returns vs SPY (~1y window when available), not Bloomberg-adjusted beta.'
+          : SPY_DAY_MISMATCH,
       },
       { headers: { 'Cache-Control': 's-maxage=300, stale-while-revalidate=600' } }
     )
