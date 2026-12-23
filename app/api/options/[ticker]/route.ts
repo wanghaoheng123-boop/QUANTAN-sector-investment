@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import YahooFinance from 'yahoo-finance2'
+import { yahooOptions } from '@/lib/data/yahooOptions'
 import { fetchOptionsChain } from '@/lib/options/chain'
 import { putCallRatio, maxPain } from '@/lib/options/sentiment'
 import { computeGex } from '@/lib/options/gex'
@@ -7,7 +8,7 @@ import { unusualFlow, flowSentiment } from '@/lib/options/flow'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
 
-const yahooFinance = new YahooFinance()
+const yahooFinance = new YahooFinance(yahooOptions)
 
 export async function GET(req: Request, { params }: { params: Promise<{ ticker: string }> }) {
   const { ticker: tickerParam } = await params

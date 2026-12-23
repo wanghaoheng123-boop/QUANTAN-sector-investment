@@ -28,3 +28,12 @@ it('only files that import yahoo-finance2 are exempt from the ban, and all of th
   expect(importing).toContain('lib/data/yahooQuotes.ts')
   expect(exempt).toEqual(importing)
 })
+
+it('a client without the shared time limit is refused, also in an exempt file (Q-210)', async () => {
+  const eslint = new ESLint({ cwd: ROOT })
+  const messages = async (args: string) => (await eslint.lintText(
+    `import YahooFinance from 'yahoo-finance2'\nexport const y = new YahooFinance(${args})\n`,
+    { filePath: join(ROOT, 'app/api/chart/[ticker]/route.ts') },
+  ))[0].messages.filter((m) => m.ruleId === 'no-restricted-syntax').length
+  expect([await messages(''), await messages("{ suppressNotices: ['yahooSurvey'] }"), await messages('yahooOptions')]).toEqual([1, 1, 0])
+})

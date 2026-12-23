@@ -4,6 +4,7 @@
  */
 
 import YahooFinance from 'yahoo-finance2'
+import { yahooOptions } from '@/lib/data/yahooOptions'
 import { greeks } from './greeks'
 import type { Greeks } from './greeks'
 import { withRetry } from '@/lib/api/reliability'
@@ -50,7 +51,7 @@ export interface EnrichedChain {
 
 // ─── Internals ────────────────────────────────────────────────────────────────
 
-const yahooFinance = new YahooFinance()
+const yahooFinance = new YahooFinance(yahooOptions)
 
 // Phase 13 S2 (F1.4 partial) + Phase 15 Q-052-NEW (2026-05-24):
 // Switched from the static OPTIONS_RFR_ANNUAL constant to the tenor-matched

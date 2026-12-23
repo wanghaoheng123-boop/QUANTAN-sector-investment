@@ -10,11 +10,12 @@
  * price of "1,234.56" would already be 1.
  */
 import YahooFinance from 'yahoo-finance2'
+import { yahooOptions } from '@/lib/data/yahooOptions'
 import { z } from 'zod'
 import { parseQuoteTime } from '@/lib/format'
 import { normalizedChangePercent } from '@/lib/yahooQuoteFields'
 
-const yahoo = new YahooFinance()
+const yahoo = new YahooFinance(yahooOptions)
 
 /** null is "Yahoo did not supply it", never 0. */
 export interface YahooQuote {

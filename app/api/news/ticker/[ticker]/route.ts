@@ -16,12 +16,13 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import YahooFinance from 'yahoo-finance2'
+import { yahooOptions } from '@/lib/data/yahooOptions'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
 import { isSafeHttpUrl } from '@/lib/security/urlValidation'
 import { newsPublishTime } from '@/lib/news/publishTime'
 
-const yahooFinance = new YahooFinance({ suppressNotices: ['yahooSurvey'] })
+const yahooFinance = new YahooFinance(yahooOptions)
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

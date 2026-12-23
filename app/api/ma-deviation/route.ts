@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server'
 import YahooFinance from 'yahoo-finance2'
+import { yahooOptions } from '@/lib/data/yahooOptions'
 import { SECTORS } from '@/lib/sectors'
 import { sma, rsi, ma200Regime } from '@/lib/quant/technicals'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 import { sanitizeError } from '@/lib/api/sanitize'
 import { withRetry, DEGRADED_CACHE_CONTROL } from '@/lib/api/reliability'
 
-const yahooFinance = new YahooFinance()
+const yahooFinance = new YahooFinance(yahooOptions)
 
 // 5-minute server-side cache — balances freshness vs Yahoo rate limits
 const _cache = new Map<string, { data: unknown; expiresAt: number; storedAt: number }>()
