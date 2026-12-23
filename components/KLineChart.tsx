@@ -45,7 +45,7 @@ interface KLineChartProps {
   ticker: string
   /** Unit of the candle prices. null prints no sign. */
   currency: string | null
-  /** Day of the ticker's last trade, for daily bars. null: the bars are not days, so none is named. */
+  /** Day the newest daily bar should have. null: the bars are not days, so none is named. */
   lastTradeDay: string | null
   range?: string
   showRSI?: boolean
@@ -314,6 +314,8 @@ export default function KLineChart({
     : ''
 
   const previousCandle = sortedCandlesPreview[sortedCandlesPreview.length - 2]
+  // Same condition as legendChangePct: otherwise the % is measured from the bar's own open.
+  const basisDay = previousCandle?.close > 0 ? barDay(previousCandle.time) : null
   const latestDay = lastTradeDay && latestCandle ? barDay(latestCandle.time) : null
   const missingSession = lastTradeDay && latestCandle && chartTimeKey(lastTradeDay) > chartTimeKey(latestCandle.time)
     ? `${barDay(lastTradeDay)} is not in Yahoo's daily history yet`
@@ -416,7 +418,7 @@ export default function KLineChart({
             </span>
             {latestDay && (
               <span className="text-[10px] font-mono text-slate-400">
-                {latestDay}{previousCandle && ` vs ${barDay(previousCandle.time)}`}
+                {latestDay}{basisDay && ` vs ${basisDay}`}
               </span>
             )}
             {missingSession && <span className="text-[10px] text-amber-300">{missingSession}</span>}
