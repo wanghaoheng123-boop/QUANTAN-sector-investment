@@ -19,7 +19,7 @@ export interface UnusualFlowItem {
   openInterest: number
   /** Ratio of volume to OI. Infinity when OI is 0. */
   volumeToOI: number
-  impliedVolatility: number
+  impliedVolatility: number | null
   lastPrice: number
   bid: number | null
   ask: number | null

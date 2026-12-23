@@ -7,6 +7,7 @@ import YahooFinance from 'yahoo-finance2'
 import { greeks } from './greeks'
 import type { Greeks } from './greeks'
 import { withRetry } from '@/lib/api/reliability'
+import { sessionEndInstant } from '@/lib/api/marketHours'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -23,20 +24,23 @@ export interface CallOrPut {
   bid?: number
   ask?: number
   contractSize: string
+  /** The close of the expiry day in New York. */
   expiration: Date
   lastTradeDate: Date
-  impliedVolatility: number
+  /** null when Yahoo has none that comes from a quote. */
+  impliedVolatility: number | null
   inTheMoney: boolean
 }
 
+/** The Greeks are null together, when there is no implied volatility to compute them from. */
 export interface EnrichedContract extends CallOrPut {
-  delta: number
-  gamma: number
+  delta: number | null
+  gamma: number | null
   /** $/day */
-  theta: number
+  theta: number | null
   /** per 1 vol-point */
-  vega: number
-  rho: number
+  vega: number | null
+  rho: number | null
 }
 
 export interface EnrichedChain {
@@ -67,23 +71,30 @@ function toDate(d: unknown): Date {
   return new Date(d as string | number)
 }
 
-function normaliseContract(raw: Record<string, unknown>): CallOrPut {
-  // Q3-H-3 (Phase 14): Yahoo returns IV as decimal (0.25 = 25%). If we see
-  // > 5.0, it's almost certainly a percentage-vs-decimal upstream bug — a
-  // raw value like 25 would propagate to Black-Scholes and blow up every
-  // Greek for the contract. Clamp to 0 (Greeks reported as zeros) and log
-  // for forensics so we can spot upstream schema drift early.
-  let ivRaw = Number(raw.impliedVolatility ?? 0)
-  if (Number.isFinite(ivRaw) && ivRaw > 5.0) {
+/**
+ * Yahoo's implied volatility (0.25 is 25%), or null when it measures nothing.
+ *
+ * Without a bid and an ask Yahoo sends a placeholder. On 2026-12-23, before the open, all
+ * 1,007 contracts of seven front expiries had neither, and their volatilities were 0.00001,
+ * 0.0156, 0.0313, 0.0625, 0.125, 0.25 and 0.5: the steps of a search that had no price.
+ */
+function impliedVolatilityOf(raw: Record<string, unknown>): number | null {
+  const iv = Number(raw.impliedVolatility)
+  if (!(Number(raw.bid) > 0 && Number(raw.ask) > 0) || !(iv > 0)) return null
+  // Q3-H-3 (Phase 14): above 500% it is most likely a percentage, which would
+  // blow up every Greek. Logged, so that a change of Yahoo's format shows early.
+  if (iv > 5.0) {
     console.warn(JSON.stringify({
       event: 'options.iv_out_of_range',
       symbol: String(raw.contractSymbol ?? ''),
-      raw: ivRaw,
+      raw: iv,
     }))
-    ivRaw = 0
+    return null
   }
-  if (!Number.isFinite(ivRaw)) ivRaw = 0
+  return iv
+}
 
+function normaliseContract(raw: Record<string, unknown>): CallOrPut {
   return {
     contractSymbol: String(raw.contractSymbol ?? ''),
     strike: Number(raw.strike ?? 0),
@@ -96,9 +107,9 @@ function normaliseContract(raw: Record<string, unknown>): CallOrPut {
     bid: raw.bid != null ? Number(raw.bid) : undefined,
     ask: raw.ask != null ? Number(raw.ask) : undefined,
     contractSize: String(raw.contractSize ?? 'REGULAR'),
-    expiration: toDate(raw.expiration),
+    expiration: sessionEndInstant(toDate(raw.expiration)),
     lastTradeDate: toDate(raw.lastTradeDate ?? raw.expiration),
-    impliedVolatility: ivRaw,
+    impliedVolatility: impliedVolatilityOf(raw),
     inTheMoney: Boolean(raw.inTheMoney),
   }
 }
@@ -143,43 +154,25 @@ function enrichContract(
   const daysToExpiry = T * 365
   const RISK_FREE_RATE = getRiskFreeRateSync(daysToExpiry)
 
-  // Phase 14 wave 39 — OPTIONS CHAIN GREEKS FIX.
-  //
-  // Bug: the prior gate `sigma > 0 && T > 0` returned `{delta:0,...all zeros}`
-  // whenever EITHER condition failed. This made the intrinsic-delta logic
-  // inside greeks() (greeks.ts:145-150 — returns delta=1 for ITM call at
-  // expiry, -1 for ITM put, 0 for OTM) DEAD CODE, never reached.
-  //
-  // Real-world impact: every contract in the closest expiry of a stock's
-  // chain reports delta=0 for the entire trading day of expiration because
-  // Yahoo sets `expiration` to midnight UTC of the expiry day, so by any
-  // mid-day request `(expiration - today)` is already negative → T=0 → gate
-  // returns all zeros. Deep-ITM calls expiring today reported delta=0
-  // instead of 1. The MaxPainGauge / GexChart / FlowScanner all rendered
-  // degenerate values because their inputs were these zero-Greek contracts.
-  //
-  // Fix: call greeks() unconditionally. The function correctly handles
-  // every edge case internally:
-  //   - T <= 0 (expired):    intrinsic delta (1/0/-1) + other Greeks 0
-  //   - sigma <= 0:           all Greeks 0
-  //   - S <= 0 or K <= 0:     all Greeks 0
-  //   - normal path:          full Black-Scholes-Merton
-  //
-  // Reference: Hull (2017) op cit. p373 — at expiry, delta is the
-  //   intrinsic indicator (sign of moneyness), not zero.
-  const g: Greeks = greeks(spot, contract.strike, T, RISK_FREE_RATE, sigma, type, q)
+  // After its close a contract is worth its intrinsic value, whatever its volatility was:
+  // greeks() gives a delta of 0 or ±1 there and zero for the rest (Hull 2017, p. 373).
+  if (sigma === null && T > 0) return { ...contract, delta: null, gamma: null, theta: null, vega: null, rho: null }
+  const g: Greeks = greeks(spot, contract.strike, T, RISK_FREE_RATE, sigma ?? 0, type, q)
 
   return { ...contract, ...g }
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
+/** In its last hour an option's gamma says little: at the strike it grows without limit. */
+const LAST_HOUR_MS = 60 * 60_000
+
 /**
  * Fetches an enriched options chain for `symbol`.
  *
  * @param symbol  Yahoo-normalized ticker (e.g. 'AAPL', '^SPX').
- * @param date    Optional target expiration. If omitted, returns the
- *                first available expiration.
+ * @param date    Optional target expiration. If omitted, returns the first
+ *                one with more than an hour left until its close.
  * @param dividendYield  Optional continuous dividend yield (e.g. 0.014 for
  *                       SPY's 1.4%). Forwarded to greeks() for Merton-
  *                       extended pricing. Defaults to 0 for back-compat —
@@ -200,7 +193,7 @@ export async function fetchOptionsChain(
   // Use validateResult: false to tolerate Yahoo schema drift.
   // Wrapped in withRetry to apply a per-call timeout and one retry,
   // matching the pattern used by /api/prices and /api/fundamentals.
-  const raw = await withRetry(
+  const ask = (expiry?: Date) => withRetry(
     () =>
       (yahooFinance as unknown as {
         options(
@@ -208,10 +201,24 @@ export async function fetchOptionsChain(
           queryOptions?: { date?: Date },
           moduleOptions?: { validateResult: boolean },
         ): Promise<Record<string, unknown>>
-      }).options(symbol, date ? { date } : {}, { validateResult: false }),
+      }).options(symbol, expiry ? { date: expiry } : {}, { validateResult: false }),
     { attempts: 2, timeoutMs: 7000, retryLabel: `options chain ${symbol}` },
   )
+  const blockOf = (answer: Record<string, unknown>) =>
+    (answer.options as { calls?: Record<string, unknown>[]; puts?: Record<string, unknown>[]; expirationDate?: unknown }[] | undefined)?.[0]
+  const hasTime = (expiry: Date) => sessionEndInstant(expiry).getTime() - Date.now() > LAST_HOUR_MS
 
+  let raw = await ask(date)
+  const expirationDates = ((raw.expirationDates as unknown[]) ?? []).map(toDate)
+  // An answer holds the contracts of one expiry, the first when none was asked for. Once
+  // that one is as good as over, the next one is worth showing, and has to be asked for.
+  const front = blockOf(raw)
+  if (!date && front && !hasTime(toDate(front.expirationDate))) {
+    const next = expirationDates.find(hasTime)
+    if (next) raw = await ask(next)
+  }
+
+  const block = blockOf(raw)
   const quote = raw.quote as Record<string, unknown> | undefined
   const spot = Number(quote?.regularMarketPrice ?? 0)
   const today = Date.now()
@@ -222,72 +229,12 @@ export async function fetchOptionsChain(
   const q = Number.isFinite(dividendYield) && dividendYield >= 0 && dividendYield <= 0.20
     ? dividendYield : 0
 
-  const expirationDatesRaw = (raw.expirationDates as unknown[]) ?? []
-  const expirationDates = expirationDatesRaw.map(toDate)
-
-  const optionsArr = (raw.options as Record<string, unknown>[]) ?? []
-
-  // Phase 14 wave 40 — OPTIONS PICK-EXPIRY FIX.
-  //
-  // Bug (user-reported as "options-related functions still broken" after wave 39):
-  //   The "first expiration" Yahoo returns is the EARLIEST one in the chain —
-  //   which is typically the current week's Friday. Mid-day on expiration day,
-  //   T <= 0 for every contract in that expiry, so every contract has gamma = 0
-  //   (correct intrinsic behaviour). GexChart then shows totalGex = 0 with no
-  //   flip point and the per-strike bars are all empty.
-  //
-  // Fix: skip expirations whose contracts are already expired (T <= 0). Pick
-  // the first expiration with at least one contract that still has measurable
-  // gamma exposure — i.e. T > MIN_TRADABLE_TIME_YEARS (1 hour in calendar years).
-  //
-  // This does NOT change the UX for normal trading days — the front month is
-  // still selected on Mondays through Thursdays, and on Fridays before the
-  // expiration cut-off. It ONLY shifts the chain on Fridays POST-expiration
-  // (or weekly cycles where today IS the expiry day) — exactly the scenario
-  // that produced the user's bug.
-  //
-  // Reference: CBOE settlement rules — equity options expire 4 pm ET on the
-  // third Friday of the month (or designated weekly expiry days). Yahoo's
-  // `expiration` field is set to midnight UTC of that day; by 4 pm ET the
-  // option has already settled. We adopt T <= 0 as the conservative cutoff.
-  const MIN_TRADABLE_TIME_YEARS = 1 / (365 * 24) // 1 hour
-  type ExpirationBlock = {
-    calls?: Record<string, unknown>[]
-    puts?: Record<string, unknown>[]
-    expirationDate?: unknown
-  }
-
-  function blockIsTradable(block: Record<string, unknown> | undefined): boolean {
-    if (!block) return false
-    const expDate = toDate((block as ExpirationBlock).expirationDate ?? null)
-    if (!Number.isFinite(expDate.getTime())) return false
-    const T = (expDate.getTime() - today) / (365 * 24 * 60 * 60 * 1000)
-    return T > MIN_TRADABLE_TIME_YEARS
-  }
-
-  // Find the first tradable (non-expired) expiration; fall back to the
-  // earliest expiration in the chain if EVERY block is expired (defensive —
-  // would be a strange Yahoo response but possible for halted symbols).
-  const tradableIdx = optionsArr.findIndex(blockIsTradable)
-  const chosenIdx = tradableIdx >= 0 ? tradableIdx : 0
-  const firstExpiration = (optionsArr[chosenIdx] ?? null) as ExpirationBlock | null
-
-  const rawCalls = (firstExpiration?.calls as Record<string, unknown>[]) ?? []
-  const rawPuts  = (firstExpiration?.puts  as Record<string, unknown>[]) ?? []
-
-  const calls = rawCalls.map((c) => enrichContract(normaliseContract(c), spot, today, 'call', q))
-  const puts  = rawPuts.map((p)  => enrichContract(normaliseContract(p),  spot, today, 'put',  q))
-
-  const currentExpiry = firstExpiration?.expirationDate != null
-    ? toDate(firstExpiration.expirationDate)
-    : null
-
   return {
     ticker: String(raw.underlyingSymbol ?? symbol),
     underlyingPrice: spot,
     expirationDates,
-    currentExpiry,
-    calls,
-    puts,
+    currentExpiry: block?.expirationDate != null ? toDate(block.expirationDate) : null,
+    calls: (block?.calls ?? []).map((c) => enrichContract(normaliseContract(c), spot, today, 'call', q)),
+    puts: (block?.puts ?? []).map((p) => enrichContract(normaliseContract(p), spot, today, 'put', q)),
   }
 }
