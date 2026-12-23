@@ -41,6 +41,7 @@ describe('normalizedChangePercent', () => {
     expect(normalizedChangePercent(2.3, null, 100)).toBe(2.3)
     expect(normalizedChangePercent(2.3, 2.3, null)).toBe(2.3)
     expect(normalizedChangePercent(2.3, 2.3, 0)).toBe(2.3)
+    expect(normalizedChangePercent(null, -50, 0)).toBeNull() // a missing price, not a fall of 100%
     expect(normalizedChangePercent(Number.NaN, Number.NaN, 100)).toBeNull()
     expect(normalizedChangePercent(null, null, 100)).toBeNull()
   })
