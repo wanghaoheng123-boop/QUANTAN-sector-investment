@@ -5,7 +5,7 @@
  * Every price here is invented.
  */
 import { NextRequest } from 'next/server'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { chartMock } = vi.hoisted(() => ({ chartMock: vi.fn() }))
 vi.mock('yahoo-finance2', () => ({ default: class { chart = chartMock } }))
@@ -44,7 +44,11 @@ async function answerOf(route: string, closeIn: 'row' | 'meta' | 'nowhere', exce
   return JSON.parse(await res.text(), (key, value) => (/(At|_cachedAt)$/.test(key) ? undefined : value))
 }
 
-beforeEach(() => { vi.spyOn(console, 'warn').mockImplementation(() => {}) })
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T02:00:00Z') })
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+})
+afterEach(() => { vi.useRealTimers() })
 
 describe.each(Object.keys(ROUTES))('/api/%s', (route) => {
   it('works on the last session as soon as Yahoo knows its price', async () => {
@@ -75,7 +79,7 @@ describe('Yahoo has one fund\'s last session a day later than the others\' (Q-20
 
   it('the ranking compares all funds on the newest session they share, and names it', async () => {
     const behind = await answerOf('sector-rotation', 'meta', { XLK: 'nowhere' })
-    expect(behind).toEqual(await answerOf('sector-rotation', 'nowhere'))
+    expect(behind.scores).toEqual((await answerOf('sector-rotation', 'nowhere')).scores)
     expect(behind.session).toBe('2026-12-21')
     expect((await answerOf('sector-rotation', 'meta')).session).toBe('2026-12-22')
   })
@@ -106,18 +110,55 @@ describe('the ranking, when the funds\' days differ (second Q-201 review)', () =
     const body = await ranking({ XLRE: last(253), XLE: last(254), XLK: without(1) })
     expect(body.scores).toHaveLength(10)
     expect(body.excludedSectors).toEqual([{ etf: 'XLRE', reason: 'insufficient_data', closes: 252 }])
-    expect(body.degraded).toBeUndefined() // a young fund is no outage
   })
 
-  it('leaves out a fund that stopped more than a week ago, and says the ranking is incomplete', async () => {
-    const body = await ranking({ XLK: without(8) })
-    expect(body).toMatchObject({ session: '2026-12-22', degraded: true, excludedSectors: [{ etf: 'XLK', reason: 'stale' }] })
+  // XLK is the first fund in the list, XLC is in the middle and XLP the last.
+  it.each(['XLK', 'XLP', 'XLC'])('leaves out %s, which stopped long ago, and says the ranking is incomplete', async (etf) => {
+    const body = await ranking({ [etf]: without(8) })
+    expect(body).toMatchObject({ session: '2026-12-22', degraded: true, excludedSectors: [{ etf, reason: 'no_close_for_session' }] })
+    expect(body.error.message).toBe('1 of 11 sectors have no close for 2026-12-22 and are not ranked.')
     expect(body.scores).toHaveLength(10)
     expect(body.cache).not.toContain('3600')
   })
 
-  it('waits for a fund that is a week behind', async () => {
-    expect(await ranking({ XLK: without(7) })).toMatchObject({ session: '2026-12-15', excludedSectors: [] })
+  it.each(['XLK', 'XLP', 'XLC'])('waits for %s, which has everything but the last session, and says that newer closes exist', async (etf) => {
+    const body = await ranking({ [etf]: without(1) })
+    expect(body).toMatchObject({ session: '2026-12-21', degraded: true, excludedSectors: [] })
+    expect(body.error.message).toBe('Some sectors have a newer close; ranks are as of 2026-12-21.')
+    expect(body.scores).toHaveLength(11)
+    expect(body.cache).not.toContain('3600')
+  })
+
+  it('one fund with a row from the future does not throw out the others', async () => {
+    const body = await ranking({ XLP: (a) => ({ ...a, quotes: [...a.quotes, { ...a.quotes[0], date: new Date(LAST + 8 * DAY) }] }) })
+    expect(body).toMatchObject({ session: '2026-12-22', excludedSectors: [] })
+    expect(body.degraded).toBeUndefined()
+  })
+
+  it('holes in one fund do not move the others back by weeks', async () => {
+    const body = await ranking({ XLP: (a) => ({ ...a, quotes: [...a.quotes.slice(0, -21), ...a.quotes.slice(-1)] }), others: without(1) })
+    expect(body).toMatchObject({ session: '2026-12-21', degraded: true, excludedSectors: [{ etf: 'XLP', reason: 'no_close_for_session' }] })
+  })
+
+  it('does not present month-old prices as today\'s ranking', async () => {
+    const body = await ranking({ others: without(30) })
+    expect(body).toMatchObject({ session: null, scores: [], degraded: true })
+    expect(body.error.message).toBe('11 of 11 sectors have no close from the past week and are not ranked. No sector could be ranked.')
+  })
+
+  it('ranks the best fund first, with each fund\'s own prices', async () => {
+    const { SECTORS } = await import('@/lib/sectors')
+    // The steeper the rise of the invented series, the better the momentum at every horizon.
+    const slope = (i: number) => 1 + ((i * 7) % 11) / 10
+    const body = await ranking(Object.fromEntries(SECTORS.map(({ etf }, i) => [etf, () => ({
+      quotes: Array.from({ length: SESSIONS }, (_, d) => {
+        const close = 1000 * Math.exp((slope(i) * d) / SESSIONS)
+        return { date: new Date(LAST - (SESSIONS - 1 - d) * DAY), open: close, high: close, low: close, close, volume: 1 }
+      }),
+      meta: __SYNTHETIC__answer('row').meta,
+    })])))
+    const best = SECTORS.map(({ etf }, i) => ({ etf, slope: slope(i) })).sort((a, b) => b.slope - a.slope).map(({ etf }) => etf)
+    expect([...body.scores].sort((a, b) => a.rank - b.rank).map((s) => s.etf)).toEqual(best)
   })
 })
 
