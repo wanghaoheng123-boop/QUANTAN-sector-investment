@@ -163,6 +163,20 @@ describe('useLiveQuotes — marketOpen is derived, not latched (DQ-1)', () => {
     unmount()
   })
 
+  it('keeps the reason for an outage until the next price (Q-209)', () => {
+    const { result, es, unmount } = mount(['XLK', 'XLE'])
+    es.emit('quote', quoteEvent('XLK', true))
+    expect(result.current.error).toBeNull()
+    es.emit('degraded', { code: 'quote_unavailable', message: 'The last two price updates failed.' })
+    expect(result.current.error).toBe('The last two price updates failed.')
+    expect(result.current.quotes.XLK?.price).toBe(100)
+    es.emit('quote', quoteEvent('XLK', true))
+    expect(result.current.error).toBeNull()
+    es.emit('degraded', {})
+    expect(result.current.error).toBe('Stream degraded')
+    unmount()
+  })
+
   it('ALL-CLOSED: every symbol reporting closed ⇒ marketOpen false', () => {
     const { result, es, unmount } = mount(['XLK', 'XLE'])
     es.emit('quote', quoteEvent('XLK', false))
@@ -309,7 +323,7 @@ describe('useLiveQuotes — marketOpen is derived, not latched (DQ-1)', () => {
   it('keeps the public API surface unchanged', () => {
     const { result, unmount } = mount(['XLK', 'XLE'])
     expect(Object.keys(result.current).sort()).toEqual(
-      ['active', 'connections', 'dropped', 'marketOpen', 'quotes', 'supported'],
+      ['active', 'connections', 'dropped', 'error', 'marketOpen', 'quotes', 'supported'],
     )
     expect(result.current.active).toBe(2)
     expect(result.current.dropped).toBe(0)

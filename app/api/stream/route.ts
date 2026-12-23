@@ -96,9 +96,10 @@ interface QuoteEvent {
  *
  * Never throws: a rejected promise inside the setInterval callback below
  * would surface as an unhandled rejection (the interval callback is async and
- * nothing awaits it), so failures are logged and reported as an empty batch.
+ * nothing awaits it), so a failure is logged and is null; an empty batch means that
+ * Yahoo answered and has no price.
  */
-async function fetchQuotes(symbols: readonly string[]): Promise<QuoteEvent[]> {
+async function fetchQuotes(symbols: readonly string[]): Promise<QuoteEvent[] | null> {
   try {
     const quotes = await withRetry(
       () => fetchYahooQuotes(symbols),
@@ -121,7 +122,7 @@ async function fetchQuotes(symbols: readonly string[]): Promise<QuoteEvent[]> {
     // Mirrors the singular route's diagnostic: a silent catch left operators
     // with no signal when stream quotes started failing (Phase 13 S2).
     console.warn('[stream:multi] batch quote fetch failed for', symbols.join(','), err)
-    return []
+    return null
   }
 }
 
@@ -196,7 +197,9 @@ export async function GET(req: Request): Promise<Response> {
       // render, and the poll below is what's gated on market hours.
       const initial = await fetchQuotes(symbols)
       if (closed) return
-      if (initial.length > 0) {
+      let answered = initial !== null
+      let misses = initial?.length ? 0 : 1
+      if (initial?.length) {
         for (const q of initial) {
           if (!emit('quote', q)) return
         }
@@ -224,12 +227,21 @@ export async function GET(req: Request): Promise<Response> {
           lastMarketOpen = open
           if (!emit('market_state', { open, timestamp: new Date().toISOString() })) return
         }
-        if (!open) return  // skip the upstream fetch outside market hours
+        // Outside market hours one answer is enough, but it has to come.
+        if (!open && answered) return
         const batch = await fetchQuotes(symbols)
         if (closed) return
-        for (const q of batch) {
+        answered = batch !== null
+        misses = batch?.length ? 0 : misses + 1
+        for (const q of batch ?? []) {
           if (!emit('quote', q)) return
         }
+        // One miss is a blip. After two, the prices on screen no longer follow the market.
+        if (misses === 2) emit('degraded', {
+          code: 'quote_unavailable',
+          message: 'The last two price updates failed.',
+          timestamp: new Date().toISOString(),
+        })
       }, QUOTE_INTERVAL_MS)
 
       heartbeatTimer = setInterval(() => {
