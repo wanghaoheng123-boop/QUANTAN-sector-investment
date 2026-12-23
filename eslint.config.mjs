@@ -27,6 +27,12 @@ const YAHOO_NOT_MOVED_YET = [
 ]
 const USE_YAHOO_ENTRY_POINT = 'Yahoo data is unchecked here. Call fetchYahooQuotes from @/lib/data/yahooQuotes, or add a checked reader in that file.'
 
+// Q-210: a client without these options has no time limit, and four silent requests then block all others.
+const YAHOO_CLIENT_NEEDS_LIMIT = {
+  selector: "NewExpression[callee.name='YahooFinance']:not([arguments.0.name='yahooOptions'])",
+  message: 'Build Yahoo clients with yahooOptions from @/lib/data/yahooOptions: it ends requests that Yahoo never answers.',
+}
+
 const config = [
   {
     ignores: [
@@ -54,11 +60,15 @@ const config = [
   },
   {
     files: ['app/**', 'components/**', 'hooks/**', 'lib/**'],
+    rules: { 'no-restricted-syntax': ['error', YAHOO_CLIENT_NEEDS_LIMIT] },
+  },
+  {
+    files: ['app/**', 'components/**', 'hooks/**', 'lib/**'],
     // `[ticker]` is a folder name here, not a glob character class.
     ignores: ['lib/data/yahooQuotes.ts', ...YAHOO_NOT_MOVED_YET.map((f) => f.replace(/[[\]]/g, '\\$&'))],
     rules: {
       'no-restricted-imports': ['error', { patterns: [{ group: ['yahoo-finance2', 'yahoo-finance2/*'], message: USE_YAHOO_ENTRY_POINT }] }],
-      'no-restricted-syntax': ['error', { selector: 'ImportExpression[source.value=/^yahoo-finance2/]', message: USE_YAHOO_ENTRY_POINT }],
+      'no-restricted-syntax': ['error', YAHOO_CLIENT_NEEDS_LIMIT, { selector: 'ImportExpression[source.value=/^yahoo-finance2/]', message: USE_YAHOO_ENTRY_POINT }],
     },
   },
 ]

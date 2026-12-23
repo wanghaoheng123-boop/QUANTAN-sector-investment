@@ -34,6 +34,7 @@
  */
 
 import YahooFinance from 'yahoo-finance2'
+import { yahooOptions } from '@/lib/data/yahooOptions'
 import { SECTORS } from '@/lib/sectors'
 import { parseQuoteTime } from '@/lib/format'
 import { isSafeHttpUrl } from '@/lib/security/urlValidation'
@@ -124,7 +125,7 @@ let _yf: InstanceType<typeof YahooFinance> | null = null
 
 /** Lazily constructed so importing this module (e.g. from a test) costs nothing. */
 function yahoo(): InstanceType<typeof YahooFinance> {
-  if (!_yf) _yf = new YahooFinance({ suppressNotices: ['yahooSurvey'] })
+  if (!_yf) _yf = new YahooFinance(yahooOptions)
   return _yf
 }
 

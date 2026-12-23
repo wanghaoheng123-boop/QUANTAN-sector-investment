@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import YahooFinance from 'yahoo-finance2'
+import { yahooOptions } from '@/lib/data/yahooOptions'
 import { SECTORS } from '@/lib/sectors'
 import { sectorScores } from '@/lib/quant/sectorRotation'
 import { hasPositiveClose } from '@/lib/quant/chartQuoteFilter'
@@ -7,7 +8,7 @@ import { applyRateLimit } from '@/lib/api/rateLimit'
 import { sanitizeError } from '@/lib/api/sanitize'
 import { withRetry, DEGRADED_CACHE_CONTROL } from '@/lib/api/reliability'
 
-const yahooFinance = new YahooFinance()
+const yahooFinance = new YahooFinance(yahooOptions)
 
 /**
  * Fetch 1yr of daily closes for an ETF.

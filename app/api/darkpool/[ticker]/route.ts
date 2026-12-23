@@ -13,6 +13,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { yahooOptions } from '@/lib/data/yahooOptions'
 import YahooFinance from 'yahoo-finance2'
 import { parseQuoteTime } from '@/lib/format'
 import { applyRateLimit } from '@/lib/api/rateLimit'
@@ -32,7 +33,7 @@ import {
   type PricePoint,
 } from '@/lib/darkpool'
 
-const yahooFinance = new YahooFinance({ suppressNotices: ['yahooSurvey'] })
+const yahooFinance = new YahooFinance(yahooOptions)
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
