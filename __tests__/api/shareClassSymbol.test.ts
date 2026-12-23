@@ -206,8 +206,8 @@ describe('the site\'s own symbol lists', () => {
     expect(brief!.holdings.map((h) => h.ticker)).toEqual(['BRK.B', 'JPM', 'V', 'MA', 'BAC'])
   })
 
-  // These two routes hold literal lists and do not normalise. Nothing in them is
-  // dotted today; this fails if a dotted class is added.
+  // These two routes hold literal lists and do not normalise. This fails if a dotted
+  // class is added where it is sent; /api/briefs sends the first 3 of each 5.
   it('/api/briefs and /api/news/[sector] send only spellings Yahoo uses', async () => {
     const briefs = await import('@/app/api/briefs/route')
     await briefs.GET(req('/api/briefs'))
