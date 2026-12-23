@@ -29,9 +29,5 @@ vendor time as its own type. 4. One copy of each formula. 5. Delete dead code, a
 
 ## Optimisation queue (runs beside the audit)
 - #282 Q-172 published. Q-190 filed. Next unblocked: Q-176, Q-177, Q-178, Q-183. Q-169 overlaps audit item 3.
-- In progress: Q-176 + Q-177 on fix/q176-pe-inputs (stacked on #276, pushed at 86fea54, no PR yet). Finding on 34 live
-  tickers, counts only: forward EPS x P/E equalled the price, so 21 of 25 companies with both estimates showed the
-  current price as fair value. Averaging the DCF and the analyst target instead would label 15 of 32 companies "Above
-  sell-zone", so the agent was sent back: when the two point opposite ways, refuse the composite and say so.
-  Then: independent review, check in the running app, draft PR. Needs the owner's Q-083 decision before merging.
-- To file: the default DCF base case is far below the price for most large companies (2% to 81% of it in 21 of 25).
+- Done as a draft: Q-176 + Q-177, #283 (stacked on #276). Needs the owner's Q-083 decision. The accountant gate for Q-146 is
+  not recorded yet. Q-191 to Q-193 filed.

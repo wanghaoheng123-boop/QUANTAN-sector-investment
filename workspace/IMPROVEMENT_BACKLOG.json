@@ -3289,7 +3289,7 @@
     "title": "The forward-earnings band anchor is circular: forwardEps x forwardPE is approximately the current price",
     "domain": "Quant/Valuation",
     "priority": "P2",
-    "status": "pending",
+    "status": "partial",
     "files": [
       "lib/quant/buildFundamentalsPayload.ts",
       "lib/quant/priceBands.ts"
@@ -3301,7 +3301,8 @@
     "verify_commands": [
       "npm run test"
     ],
-    "notes_2026_10_17": "Accountant gate on #240, backlog item L1 (reviews/q086-accountant-2026-10-17.md). Pre-existing; pulls every composite fair value toward the price."
+    "notes_2026_10_17": "Accountant gate on #240, backlog item L1 (reviews/q086-accountant-2026-10-17.md). Pre-existing; pulls every composite fair value toward the price.",
+    "notes_2026_12_23": "Implemented in draft PR #283: the forward-earnings anchor is dropped and a composite needs two estimates (MIN_ANCHORS), which replaces decision N3b of reviews/q086-dcf-fcfe-2026-10-17.md. Done when #283 merges and the accountant gate named in the first criterion is recorded."
   },
   {
     "id": "Q-147",
@@ -3995,7 +3996,7 @@
     "title": "The forward-heuristic valuation anchor falls back to a hard-coded P/E of 18, and with forwardPE present the anchor is approximately the current price",
     "domain": "Quant/Valuation",
     "priority": "P2",
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Implementer",
     "files": [
       "lib/quant/buildFundamentalsPayload.ts"
@@ -4009,14 +4010,15 @@
       "npx vitest run __tests__/quant/buildFundamentalsPayload.test.ts",
       "npm run typecheck"
     ],
-    "notes_2026_11_22": "Found by the accountant gate on Q-162 (2026-11-22); pre-existing, not introduced by Q-162. buildFundamentalsPayload.ts ~:323-325; pinned by the test \"forward heuristic: forwardPE -> trailingPE -> 18 fallback\" (~:341-352). Related to Q-146 (circular forward-earnings anchor)."
+    "notes_2026_11_22": "Found by the accountant gate on Q-162 (2026-11-22); pre-existing, not introduced by Q-162. buildFundamentalsPayload.ts ~:323-325; pinned by the test \"forward heuristic: forwardPE -> trailingPE -> 18 fallback\" (~:341-352). Related to Q-146 (circular forward-earnings anchor).",
+    "notes_2026_12_23": "Draft PR #283, stacked on #276. Live on 32 companies (counts only): the old fair value was within 0.2% of the price in 21 of the 25 with both estimates. Final rule: no composite when the DCF and the analyst target are on opposite sides of the price. Labels before/after: neutral 26/1, below buy-zone 3/3, none 3/28. The target was above the price in 32 of 32, so a sell-zone label cannot occur on this sample. Owner decision (Q-083) needed before merge."
   },
   {
     "id": "Q-177",
     "title": "Probe: trailingPE is read from defaultKeyStatistics, which yahoo-finance2 does not declare there, and the route does not request summaryDetail",
     "domain": "Data/Integrity",
     "priority": "P2",
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Implementer",
     "files": [
       "lib/quant/buildFundamentalsPayload.ts",
@@ -4031,7 +4033,8 @@
       "npm run typecheck"
     ],
     "notes_2026_11_22": "Found by the accountant gate on Q-162 (2026-11-22); pre-existing, not introduced by Q-162. buildFundamentalsPayload.ts ~:318; yahoo-finance2 3.13.2 quoteSummary-iface.d.ts declares trailingPE on SummaryDetail (~:711), not DefaultKeyStatistics (~:123-178). Same shape as the ordinarySharesNumber note and Q-140 B1. If confirmed, loss-makers show as No P/E reported rather than negative earnings (fail-closed either way).",
-    "notes_2026_11_29": "Confirmed: market.trailingPE null in 6 of 6 production fetches (Q-162 red-team). Ledger Q162-R4."
+    "notes_2026_11_29": "Confirmed: market.trailingPE null in 6 of 6 production fetches (Q-162 red-team). Ledger Q162-R4.",
+    "notes_2026_12_23": "Probe answered and fixed in draft PR #283: Yahoo sends trailingPE on the quote row, not in defaultKeyStatistics. The tile showed for 0 of 34 tickers before and 31 of 34 after; the other three are loss-makers and say so."
   },
   {
     "id": "Q-178",
@@ -4364,5 +4367,69 @@
       "#266 (it moved tradingDayOrdinals and added the /api/backtest caller)"
     ],
     "notes_2026_12_23": "Found by the Q-172 review and reproduced: 52 weekdays in the fixtures have a bar from BTC only. Removing them moves n_eff 126 to 121 and the deflated Sharpe 0.3174 to 0.3045. The error flatters; the verdict does not change. The effect on the /api/backtest win-rate interval is not measured."
+  },
+  {
+    "id": "Q-191",
+    "title": "The default DCF base case is below the price for most large companies, and nobody has explained why",
+    "domain": "Quant/Valuation",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/quant/dcf.ts",
+      "lib/quant/buildFundamentalsPayload.ts"
+    ],
+    "acceptance_criteria": [
+      "Decompose the gap for a sample of companies: free cash flow definition, growth, horizon, discount rate, share count",
+      "State whether the default inputs are defensible, with sources; the market price is not assumed to be right",
+      "Any change to a default ships with a migration note and before and after counts"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/quant",
+      "npm run typecheck"
+    ],
+    "notes_2026_12_23": "Found while measuring #283: in 21 of 25 companies the base value was 2% to 81% of the price. Doubling every DCF leaves 13 of the 21 below the price, so the default rate and growth alone do not explain it."
+  },
+  {
+    "id": "Q-192",
+    "title": "A fund's forward P/E is still scored as if the fund were a single company",
+    "domain": "Quant/Valuation",
+    "priority": "P3",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/quant/researchScore.ts",
+      "lib/quant/buildFundamentalsPayload.ts"
+    ],
+    "acceptance_criteria": [
+      "The value pillar is not scored for any quoteType other than EQUITY, forward or trailing",
+      "A test with an ETF that carries a forward P/E"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/quant",
+      "npm run typecheck"
+    ],
+    "notes_2026_12_23": "Found by the review of #283; pre-existing. #283 gates the trailing P/E only."
+  },
+  {
+    "id": "Q-193",
+    "title": "Valuation tab gives no reason when there is no band object at all; sector briefs still read trailingPE from defaultKeyStatistics",
+    "domain": "Quant/Valuation",
+    "priority": "P3",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "components/stock/quantlab/tabs/ValuationTab.tsx",
+      "lib/briefs/sectorBrief.ts"
+    ],
+    "acceptance_criteria": [
+      "With no price or no volatility the Valuation tab says why there is no composite, as the Summary tab does",
+      "sectorBrief.ts drops the keyStats.trailingPE fallback, which Yahoo never fills"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/components/quantlab __tests__/briefs",
+      "npm run typecheck"
+    ],
+    "notes_2026_12_23": "Found by the review of #283; both pre-existing."
   }
 ]

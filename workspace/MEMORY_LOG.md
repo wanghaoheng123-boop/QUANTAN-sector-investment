@@ -2657,3 +2657,14 @@ INCONCLUSIVE, so the 1,240 lines that tried were kept on a branch and not merged
 The reviewer's second implementation, written blind, found a wrong day count that a rerun of the same code could not:
 rerunning proves repeatability, not correctness. It led to Q-190 (holidays counted as trading days; n_eff 126, not 121).
 Also: a wording scan crashed and `|| echo none` printed a clean result. A check must fail loudly when it cannot run.
+
+### 2026-12-23 — The fair value that was the price (#283)
+
+Q-176 and Q-177. Forward EPS x forward P/E is the current price, so the median of three estimates was the price itself in
+21 of 25 companies. The first fix averaged the other two and passed every test; running it on live tickers showed it would
+label 15 of 32 companies "Above sell-zone". The final rule refuses a composite when the two estimates disagree.
+The red-team then found what I had missed: the analyst target was above the price in 32 of 32, so the label can now only
+be neutral or buy-side. That is stated in the PR for the owner instead of tuned away. I had also written that the DCF's
+inputs "are too pessimistic"; the 21 companies were selected for a low DCF, so the ratio was no evidence. Corrected.
+Lessons: constructed fixtures did not show either problem, the live distribution did; and a rule that looks symmetric
+must be checked against the data for the side it can actually reach. Filed Q-191 to Q-193.
