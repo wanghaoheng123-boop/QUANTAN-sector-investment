@@ -204,13 +204,6 @@ describe('age formatting', () => {
   })
 })
 
-it('a price from Christmas Eve is "at close" until the next open, not stale (Q-202)', () => {
-  const lastTrade = ms('2026-12-24T18:00:00Z') // 13:00 in New York, an early close
-  for (const now of ['2026-12-24T19:00:00Z', '2026-12-25T16:00:00Z', '2026-12-27T16:00:00Z', '2026-12-28T14:29:00Z']) {
-    expect(classifyFreshness({ quoteTime: lastTrade, now: ms(now), calendar: 'us-equity' }).kind, now).toBe('atClose')
-  }
-})
-
 describe('what this classifier CANNOT do — each one is a real gap, not a caveat', () => {
   it('does not know a closure that is decided at short notice, so that day alarms as if in session', () => {
     // 2025-01-09, a national day of mourning. The regular holidays are known (Q-202).

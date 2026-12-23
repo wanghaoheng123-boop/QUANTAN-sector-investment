@@ -5,7 +5,8 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
-import { isMarketOpen, isFromLatestSession } from '@/lib/api/marketHours'
+import { isMarketOpen } from '@/lib/api/marketHours'
+import { classifyFreshness } from '@/lib/data/freshness'
 import MarketStatus from '@/components/MarketStatus'
 import aapl from '@/scripts/backtestData/AAPL.json'
 
@@ -47,10 +48,11 @@ it('agrees with every trading day in the committed price history; only a day of 
   expect(days(first, last).filter((day) => openInTheMorning(day) !== traded.has(day))).toEqual(['2025-01-09'])
 })
 
-it('the last session before a holiday is still the latest one until the next open', () => {
-  const lastTrade = new Date('2026-12-24T18:00:00Z')
-  for (const now of ['2026-12-24T18:30Z', '2026-12-25T16:00Z', '2026-12-26T16:00Z', '2026-12-28T14:29Z']) expect(isFromLatestSession(lastTrade, new Date(now)), now).toBe(true)
-  expect(isFromLatestSession(lastTrade, new Date('2026-12-28T14:30Z'))).toBe(false)
+it('a price from Christmas Eve is "at close" until the next open, not stale', () => {
+  const quoteTime = Date.parse('2026-12-24T18:00:00Z') // 13:00 in New York, the early close
+  const kind = (now: string) => classifyFreshness({ quoteTime, now: Date.parse(now), calendar: 'us-equity' }).kind
+  for (const now of ['2026-12-24T18:30Z', '2026-12-25T16:00Z', '2026-12-26T16:00Z', '2026-12-28T14:29Z']) expect(kind(now), now).toBe('atClose')
+  expect(kind('2026-12-28T14:30Z')).toBe('stale')
 })
 
 describe('the pill in the header', () => {
