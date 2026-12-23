@@ -119,6 +119,12 @@ describe('bootQuoteFrom — an unpriced ticker is MISSING, not loading (red-team
     expect(bootQuoteFrom({ quotes: [], unpriced: ['XLK'] }, 'XLK')).toEqual({ kind: 'missing', reason: UNPRICED_REASON })
   })
 
+  it('BRK.B is answered as BRK-B, priced or not (Q-186)', () => {
+    const q = { ticker: 'BRK-B', price: 100, change: 1, changePct: 1.01 }
+    expect(bootQuoteFrom({ quotes: [q], unpriced: [] }, 'BRK.B')).toEqual({ kind: 'priced', quote: q })
+    expect(bootQuoteFrom({ quotes: [], unpriced: ['BRK-B'] }, 'BRK.B')).toEqual({ kind: 'missing', reason: UNPRICED_REASON })
+  })
+
   it('a ticker the response left out, or a malformed response', () => {
     expect(bootQuoteFrom({ quotes: [{ ticker: 'SPY', price: 1 }] }, 'XLK')).toEqual({ kind: 'missing', reason: ABSENT_REASON })
     expect(bootQuoteFrom(null, 'XLK')).toEqual({ kind: 'missing', reason: ABSENT_REASON })

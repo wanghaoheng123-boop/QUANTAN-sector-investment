@@ -14,8 +14,32 @@ describe('normalizeTicker', () => {
 
   it('preserves dash and dot separators', () => {
     expect(normalizeTicker('BRK-B')).toBe('BRK-B')
-    expect(normalizeTicker('BF.B')).toBe('BF.B')
+    expect(normalizeTicker('9988.HK')).toBe('9988.HK')
   })
+
+  // Q-186, measured on Yahoo 2026-12-23: every dotted form on the left had no
+  // price and every hyphenated form on the right had one.
+  it.each([
+    ['BRK.A', 'BRK-A'], ['BRK.B', 'BRK-B'], ['BF.B', 'BF-B'],
+    ['HEI.A', 'HEI-A'], ['MOG.A', 'MOG-A'], ['LEN.B', 'LEN-B'],
+    ['brk.b', 'BRK-B'], [' Brk.B ', 'BRK-B'], ['BRK%2EB', 'BRK-B'], ['BRK-B', 'BRK-B'],
+  ])('a US share class is spelled as Yahoo spells it: %s -> %s', (raw, yahoo) => {
+    expect(normalizeTicker(raw)).toBe(yahoo)
+  })
+
+  // One letter after the dot is an exchange for L, F, T and V. Measured the same
+  // day: VOD.L, BMW.F and 7203.T are priced, and their hyphen forms do not exist.
+  // XYZ.T and ABC.V are invented: a letters-only root, so only the exchange
+  // letter can keep the dot.
+  it.each(['VOD.L', 'BMW.F', '7203.T', 'XYZ.T', 'ABC.V'])('a foreign listing keeps its dot: %s', (symbol) => {
+    expect(normalizeTicker(symbol)).toBe(symbol)
+    expect(normalizeTicker(symbol.toLowerCase())).toBe(symbol)
+  })
+
+  it.each(['1234.A', 'A1.B', 'GC=F', 'BTC-USD', '9988.HK', 'SHOP.TO', '^VIX', 'BAC-PL', 'MKC-V', 'VOD-L', 'BRK.', 'BRK.B.C', 'BRK.B-C'])(
+    'anything else is unchanged: %s', (symbol) => {
+      expect(normalizeTicker(symbol)).toBe(symbol)
+    })
 
   it('preserves futures equals sign', () => {
     expect(normalizeTicker('GC=F')).toBe('GC=F')

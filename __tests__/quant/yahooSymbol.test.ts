@@ -38,7 +38,7 @@ describe('yahooSymbolFromParam', () => {
 
   it('preserves dash and dot separators in tickers', () => {
     expect(yahooSymbolFromParam('BRK-B')).toBe('BRK-B')
-    expect(yahooSymbolFromParam('BF.B')).toBe('BF.B')
+    expect(yahooSymbolFromParam('BF.B')).toBe('BF-B')
   })
 
   it('preserves futures equals-sign suffix', () => {

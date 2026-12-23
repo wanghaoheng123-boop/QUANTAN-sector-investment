@@ -35,6 +35,13 @@ describe('toBloombergSecurity — mapping branches', () => {
     expect(toBloombergSecurity('  msft  ')).toBe('MSFT US Equity')
   })
 
+  it('Yahoo\'s hyphen spelling is the same security (Q-186)', () => {
+    expect(toBloombergSecurity('BRK-B')).toBe('BRK/B US Equity')
+    expect(toBloombergSecurity('BRK-B', JSON.stringify({ 'BRK.B': 'BRK/B UN Equity' }))).toBe('BRK/B UN Equity')
+    expect(toBloombergSecurity('BRK-B', JSON.stringify({ 'BRK-B': 'BRK/B UN Equity' }))).toBe('BRK/B UN Equity')
+    expect(toBloombergSecurity('BAC-PL')).toBe('BAC-PL US Equity')
+  })
+
   it('index symbols: ^VIX special-case, other ^ → " Index"', () => {
     expect(toBloombergSecurity('^VIX')).toBe('VIX Index')
     expect(toBloombergSecurity('^GSPC')).toBe('GSPC Index')
