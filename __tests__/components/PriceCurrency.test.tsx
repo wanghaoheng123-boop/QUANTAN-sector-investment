@@ -43,7 +43,7 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200
 const CANDLES = [{ time: '2026-10-16', open: 1, high: 2, low: 1, close: 2, volume: 10 }]
 
 /** `prices: null` leaves the REST boot unanswered, so only the stream can price the page. */
-function stubNetwork(prices: unknown) {
+function stubNetwork(prices: unknown, chartCurrency?: string | null) {
   const m = new Map<string, string>()
   const storage = {
     get length() { return m.size },
@@ -58,7 +58,7 @@ function stubNetwork(prices: unknown) {
   vi.stubGlobal('EventSource', ControlledEventSource)
   vi.stubGlobal('fetch', vi.fn((url: string) => {
     if (String(url).startsWith('/api/prices')) return prices === null ? new Promise<Response>(() => {}) : Promise.resolve(json(prices))
-    return Promise.resolve(json(String(url).startsWith('/api/chart') ? { candles: CANDLES } : {}))
+    return Promise.resolve(json(String(url).startsWith('/api/chart') ? { candles: CANDLES, currency: chartCurrency } : {}))
   }))
 }
 
@@ -75,16 +75,29 @@ const boot = (ticker: string, currency: string | null) => ({
   quotes: [{ ticker, price: 512.25, change: 1, changePct: 0.8, marketCap: '44B GBP', currency }], unpriced: [],
 })
 
-describe('/stock/[ticker] — the header price and the chart share the quote\'s unit', () => {
+describe('/stock/[ticker] — the header and the chart each print the unit of their own answer', () => {
   it.each([
     ['VOD.L', 'GBp', '512.25 GBp', '"GBp"'],
     ['^VIX', null, '512.25', 'null'],
     ['AAPL', 'USD', '$512.25', '"USD"'],
   ])('%s (%s)', async (ticker, currency, header, chart) => {
-    stubNetwork(boot(ticker, currency))
+    stubNetwork(boot(ticker, currency), currency)
     await mountStock(ticker)
     await waitFor(() => expect(screen.getByText(header)).toBeInTheDocument())
     await waitFor(() => expect(screen.getByTestId('chart-currency').textContent).toBe(chart))
+  })
+
+  it('the chart keeps its unit when no quote ever arrives', async () => {
+    stubNetwork(null, 'USD')
+    await mountStock('AAPL')
+    await waitFor(() => expect(screen.getByTestId('chart-currency').textContent).toBe('"USD"'))
+  })
+
+  it('a chart answer that names no unit gets none, not the quote\'s', async () => {
+    stubNetwork(boot('AAPL', 'USD'))
+    await mountStock('AAPL')
+    await waitFor(() => expect(screen.getByText('$512.25')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('chart-currency').textContent).toBe('null'))
   })
 
   it('a tick that beats the REST boot prints its unit, never a bare or dollar number', async () => {

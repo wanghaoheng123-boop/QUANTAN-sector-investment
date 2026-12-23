@@ -284,6 +284,16 @@ describe('GET /api/stream (multiplexed) — the multiplexing itself', () => {
     expect(typeof quote!.data.timestamp).toBe('string')
   })
 
+  it('each quote carries its own unit (Q-195)', async () => {
+    quoteMock.mockImplementationOnce(async () => [
+      { symbol: 'VOD.L', regularMarketPrice: 512.25, currency: 'GBp' },
+      { symbol: 'AAPL', regularMarketPrice: 100, currency: 'USD' },
+    ])
+    const { events } = await drainInitialBurst('?tickers=VOD.L,AAPL', '10.9.1.9')
+    const quotes = events.filter((e) => e.event === 'quote')
+    expect(quotes.map((e) => [e.data.ticker, e.data.currency])).toEqual([['VOD.L', 'GBp'], ['AAPL', 'USD']])
+  })
+
   it('a partial upstream response degrades per-ticker, not per-stream', async () => {
     // Yahoo does not guarantee one row per requested symbol. Rows are matched
     // back BY SYMBOL, so a short (and reordered) response must still label
