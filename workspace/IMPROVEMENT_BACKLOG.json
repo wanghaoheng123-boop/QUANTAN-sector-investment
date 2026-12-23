@@ -3730,7 +3730,8 @@
     "owner_role": "Implementer",
     "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites.",
     "notes_2026_12_05": "Also owns Q165-R5, R6, R7, R9 and the missing-open-interest-as-0 sums in gex.ts and sentiment.ts (flow.ts fixed in #265).",
-    "notes_2026_12_23_slice_1": "Started as its own slice on branch fix/q166-option-expiry-instant, stacked on Q-202 for the half-day closes. Measured on production 2026-12-23 10:00 UTC, an expiry day: SPY, QQQ, NVDA, AAPL, TSLA front expiry, 892 contracts, every delta exactly 0 or +-1, every gamma 0, total gamma exposure 0. Cause: Yahoo stamps the expiry at 00:00 UTC of the date and the chain treats that as the moment of expiry. options() answers with ONE expiry block, so the picker that should skip an expired block has nothing to skip to. The criterion 'T about 21.5 h, under EDT and EST' is wrong for summer: Thursday 23:30Z to Friday 16:00 New York is 21.5 h in EST and 20.5 h in EDT; Thursday 15:00Z is 30 h and 29 h. 2026-12-23 10:26 UTC, all 1,007 contracts of seven front expiries: none has a bid or an ask, and 999 of the volatilities are 0.00001 or a power of two from 1 to 1/64, so a volatility without a two-sided quote is now treated as missing. 2,850 tests, 19 of 19 faults caught. It conflicts with #265 in lib/options/flow.ts and, once merged, seven type errors name what to change; #265 skips a missing gamma already and reads the expiry from the contract, so its zero-gamma level follows. Open: the check against live quotes in a US session, a review, the PR."
+    "notes_2026_12_23_slice_1": "Started as its own slice on branch fix/q166-option-expiry-instant, stacked on Q-202 for the half-day closes. Measured on production 2026-12-23 10:00 UTC, an expiry day: SPY, QQQ, NVDA, AAPL, TSLA front expiry, 892 contracts, every delta exactly 0 or +-1, every gamma 0, total gamma exposure 0. Cause: Yahoo stamps the expiry at 00:00 UTC of the date and the chain treats that as the moment of expiry. options() answers with ONE expiry block, so the picker that should skip an expired block has nothing to skip to. The criterion 'T about 21.5 h, under EDT and EST' is wrong for summer: Thursday 23:30Z to Friday 16:00 New York is 21.5 h in EST and 20.5 h in EDT; Thursday 15:00Z is 30 h and 29 h. 2026-12-23 10:26 UTC, all 1,007 contracts of seven front expiries: none has a bid or an ask, and 999 of the volatilities are 0.00001 or a power of two from 1 to 1/64, so a volatility without a two-sided quote is now treated as missing. 2,850 tests, 19 of 19 faults caught. It conflicts with #265 in lib/options/flow.ts and, once merged, seven type errors name what to change; #265 skips a missing gamma already and reads the expiry from the contract, so its zero-gamma level follows. Open: the check against live quotes in a US session, a review, the PR.",
+    "progress_2026_12_23": "First slice, branch fix/q166-option-expiry-instant, reviewed (quant-validator, accept with fixes); all 7 findings fixed in cfb159a and 15b3c20. Now also after #265, whose panel it extends. The gamma exposure says from what share of the open interest it is made, and below 50% it is withheld. Why 50%: 33 tickers before the open on 2026-12-23; above it the contracts left out change the summed absolute exposure by at most 14%, below it by up to 97%. 2,989 tests. Open: the same measurement in market hours, and which time to expiry Yahoo uses."
   },
   {
     "id": "Q-167",
@@ -4275,7 +4276,7 @@
     "title": "One failed first Yahoo handshake leaves the library failing until the process restarts",
     "domain": "Data/Integrity",
     "priority": "P2",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "lib/data/yahooQuotes.ts"
@@ -4288,7 +4289,8 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Reproduced offline only; not seen in production logs. getCrumbClear from yahoo-finance2/lib/getCrumb recovers it. Do not add an abort signal before this is fixed."
+    "notes_2026_12_23": "Reproduced offline only; not seen in production logs. getCrumbClear from yahoo-finance2/lib/getCrumb recovers it. Do not add an abort signal before this is fixed.",
+    "progress_2026_12_23": "The same fault as Q-215: solved by draft PR #293. Close both together."
   },
   {
     "id": "Q-188",
@@ -4316,14 +4318,15 @@
     "blocked_by": [
       "Q-185"
     ],
-    "notes_2026_12_23": "Same shape as the I2 cache flag nobody read. From the #281 review."
+    "notes_2026_12_23": "Same shape as the I2 cache flag nobody read. From the #281 review.",
+    "notes_2026_12_23_b": "Part of this now has a reader: the landing page shows the stream's degraded reason (Q-209). Still open, reproduced by the Q-209 review: when 12 of the 13 funds stop and one goes on, nothing is reported and the page reads LIVE."
   },
   {
     "id": "Q-189",
     "title": "When Yahoo sends no percent change, it is computed on today's price instead of the prior close",
     "domain": "Data/Integrity",
     "priority": "P2",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "app/api/prices/route.ts",
@@ -4341,7 +4344,8 @@
     "blocked_by": [
       "Q-185"
     ],
-    "notes_2026_12_23": "Behaviour kept as is in #281 on purpose. This is a number change, so it needs a migration note."
+    "notes_2026_12_23": "Behaviour kept as is in #281 on purpose. This is a number change, so it needs a migration note.",
+    "progress_2026_12_23": "Draft PR #295, independent. Migration note: when Yahoo sends no percent, it is 100 * change / (price - change), measured from the previous close; before, it was measured from today's price. Also ends a fall of 98% or more being shown 100 times too large. 177 live rows: old and new equal. 2,802 tests, 9 of 9 faults caught."
   },
   {
     "id": "Q-190",
@@ -4484,7 +4488,7 @@
     "title": "Ticker leftovers: /stock/GC%3DF shows the encoded heading, and TECK-B.TO style symbols are rejected",
     "domain": "Data/Identity",
     "priority": "P3",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "lib/api/sanitize.ts",
@@ -4498,7 +4502,8 @@
       "npx vitest run __tests__/api",
       "npm run typecheck"
     ],
-    "notes_2026_12_23": "Found by the Q-186 implementer; both pre-existing, not reproduced by the coordinator."
+    "notes_2026_12_23": "Found by the Q-186 implementer; both pre-existing, not reproduced by the coordinator.",
+    "progress_2026_12_23": "Draft PR #296, after #281 and #284. Futures and index pages show their name; TECK-B.TO and DX-Y.NYB open with price and chart in the built app. 3,008 tests, 10 of 10 faults caught."
   },
   {
     "id": "Q-197",
@@ -4677,7 +4682,8 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Found by the Q-201 review. Design invariant I2. Belongs to audit item 3 (vendor time as its own type)."
+    "notes_2026_12_23": "Found by the Q-201 review. Design invariant I2. Belongs to audit item 3 (vendor time as its own type).",
+    "notes_2026_12_23_b": "Reproduced by the Q-209 review: LIVE on the landing page is worked out only when an event arrives. A connection that dies without an error keeps LIVE; the stream's heartbeat every 30 s has no reader. Belongs in the shared refresh hook."
   },
   {
     "id": "Q-205",
@@ -4792,7 +4798,8 @@
       "npm run test"
     ],
     "notes_2026_12_23": "Rendered by a reviewer 2026-12-23 with a mocked outage: LIVE stays for the whole outage. The stream sends its degraded event only for the first batch, and useLiveQuotes has no listener for it. Older than this program.",
-    "progress_2026_12_23": "Branch fix/q209-landing-live (stacked on #288), not published yet: the stream reports two failed updates in a row once and asks again after a failed first request in a closed market; the hook keeps the reason until the next price; the pill uses the stock page's sessionState() and shows the time of the newest trade instead of the browser clock. 3,181 tests and the build pass, 20 of 20 deliberate faults caught. Seen in the built app in a closed market: DEGRADED, then MARKET CLOSED 14 s after Yahoo came back (needs Q-215 when the server started during the outage). Open: a check in market hours, and a review."
+    "progress_2026_12_23": "Branch fix/q209-landing-live (stacked on #288), not published yet: the stream reports two failed updates in a row once and asks again after a failed first request in a closed market; the hook keeps the reason until the next price; the pill uses the stock page's sessionState() and shows the time of the newest trade instead of the browser clock. 3,181 tests and the build pass, 20 of 20 deliberate faults caught. Seen in the built app in a closed market: DEGRADED, then MARKET CLOSED 14 s after Yahoo came back (needs Q-215 when the server started during the outage). Open: a check in market hours, and a review.",
+    "progress_2026_12_23_b": "Reviewed (red-team, accept with fixes), 11 findings: 8 fixed in 9af59cc, 2 older ones moved to Q-188 and Q-204, 1 was a wrong sentence in the claims, not in the code. An answer without a price now counts as a miss; in a closed market the wait grows by one tick per miss (5 requests per connection, it was 18); the reason is text on the page. 3,188 tests, 21 of 21 faults caught. Open: the check in market hours."
   },
   {
     "id": "Q-210",
@@ -4815,7 +4822,8 @@
       "npm run test"
     ],
     "notes_2026_12_23": "yahoo-finance2 runs four requests at a time per process. withTimeout only stops waiting, so four hanging requests block every Yahoo price in that process for up to about five minutes. Reproduced by a reviewer.",
-    "progress_2026_12_23": "Draft PR #294, after #281 and #293. Every client ends a request after 10 s (shared yahooOptions; ESLint refuses a client without them). Built app, local server that never answers: without the limit prices still failed 45 s after Yahoo was back; with it the first request succeeds in 1 s. Not independently reviewed yet. scripts/ are not covered."
+    "progress_2026_12_23": "Draft PR #294, after #281 and #293. Every client ends a request after 10 s (shared yahooOptions; ESLint refuses a client without them). Built app, local server that never answers: without the limit prices still failed 45 s after Yahoo was back; with it the first request succeeds in 1 s. Not independently reviewed yet. scripts/ are not covered.",
+    "progress_2026_12_23_b": "Draft PR #294: all 10 checks pass."
   },
   {
     "id": "Q-211",
@@ -4945,5 +4953,25 @@
       "npm run build"
     ],
     "notes_2026_12_23": "Version 3 is no longer supported by its author. Version 4 needs Node 22 or newer. Audit item 2 (one entry point for Yahoo data) would leave one client, and with it one queue: do that first."
+  },
+  {
+    "id": "Q-217",
+    "title": "One line ending for all text files",
+    "domain": "Tooling",
+    "priority": "P3",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      ".gitattributes"
+    ],
+    "acceptance_criteria": [
+      "Every text file in the repository has LF, fixed by .gitattributes, in one commit that changes nothing else"
+    ],
+    "verify_commands": [
+      "git ls-files --eol",
+      "npm run test",
+      "npm run build"
+    ],
+    "notes_2026_12_23": "32 files have CRLF and 2 have both. Three times an edit rewrote a whole file by accident. Do it after the open drafts are merged: before that it conflicts with all of them."
   }
 ]

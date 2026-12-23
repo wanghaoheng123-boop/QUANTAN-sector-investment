@@ -2738,3 +2738,13 @@ Q-209 needed a server that loses Yahoo, so the built app was started with Yahoo 
 planned, and stayed so after the switch was turned back: yahoo-finance2 3.13.2 shares one login between all calls and also keeps a
 failed one. No test had shown it, because every test replaces the library. Run the real thing against a broken network once: a mock
 answers only the questions its author thought of.
+
+### 2026-12-23 — 33 drafts in one branch, and what only showed there
+
+Merged one by one, the open drafts conflict in about a dozen places. All 33 finished ones are now in integration/2026-12-23. 14 of
+4,352 tests failed only there: tests that named wording or fields another draft had changed, and two answers to the same question
+(#251 tried two spellings of a share class, #284 spells it once for the whole site; the second try is deleted). Lesson: many open
+drafts are a debt; combine them early.
+
+Two reviews (Q-166, Q-209) found what my own planted faults had not: a total made from part of the open interest that looked like
+the whole, and an empty answer that counted as success. My faults changed the code I had thought about; the reviewers changed the input.

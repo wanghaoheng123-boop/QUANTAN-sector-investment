@@ -1325,6 +1325,7 @@
       "Q-184 per-bar slices",
       "Blocked: Q-166 (#253), Q-174 (#249), Q-182 (#251)"
     ],
-    "yahoo_login_2026_12_23": "Draft PR #293 (Q-215, independent): yahoo-finance2 3.13.2 to 3.15.4, a failed login is tried again. Q-209 on fix/q209-landing-live, unpublished: needs a check in market hours and a review; merges after #288. Q-216 filed: version 4 and Node 24 in CI. Draft PR #294 (Q-210, after #281 and #293): Yahoo requests end after 10 s, so silent ones no longer block the queue."
+    "yahoo_login_2026_12_23": "Draft PR #293 (Q-215, independent): yahoo-finance2 3.13.2 to 3.15.4, a failed login is tried again. Q-209 on fix/q209-landing-live, unpublished: needs a check in market hours and a review; merges after #288. Q-216 filed: version 4 and Node 24 in CI. Draft PR #294 (Q-210, after #281 and #293): Yahoo requests end after 10 s, so silent ones no longer block the queue.",
+    "combined_branch_2026_12_23": "integration/2026-12-23 holds origin/main and 33 finished branches, merged in order, so that the owner can merge once. 4,366 tests and the build pass; the benchmark prints the same as main. Left out: #276 and #283 (Q-083 decision), #280 (needs a repository setting), #278 and #282 (a mutation run first), #254 (desk redesign), #258 (these records). Use 'Create a merge commit', so that GitHub closes the drafts in it as merged."
   }
 }
