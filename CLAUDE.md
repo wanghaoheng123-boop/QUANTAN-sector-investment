@@ -188,8 +188,9 @@ identical reason `cached` does. **Measure the null before setting a threshold**
 is now recorded three times in this repo; this is the first instance where the
 threshold was fine and the *question being asked of it* was wrong.
 
-*Why still PARTIAL:* named, executable gaps. `isMarketOpen` has no holiday
-calendar, so ~9 weekday closures a year still alarm. A halted instrument reads
+*Why still PARTIAL:* named, executable gaps. `isMarketOpen` knows the regular
+US holidays and half days since `Q-202`, but not a closure decided at short
+notice, so such a day still alarms. A halted instrument reads
 `atClose` like any other. `lib/format.ts:69` (`formatFreshness`) is a **second,
 divergent** freshness vocabulary rendered on 8 surfaces (`live` at 30s where the
 component says 10s, and no notion of caching, delay or session) — its

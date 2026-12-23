@@ -36,6 +36,10 @@ describe('the calendar the NYSE publishes for 2026 to 2028 (nyse.com/trade/hours
   })
 })
 
+it('only the day after Thanksgiving is short, also when that is the 23rd and the 30th is a Friday (2029)', () => {
+  expect(['2029-11-16', '2029-11-23', '2029-11-30'].map(openAtTwo)).toEqual([true, false, true])
+})
+
 it('agrees with every trading day in the committed price history; only a day of mourning cannot be known ahead', () => {
   const traded = new Set(aapl.candles.map(({ time }) => new Date(time * 1000).toISOString().slice(0, 10)))
   const [first, last] = [[...traded][0], [...traded].at(-1)!]
