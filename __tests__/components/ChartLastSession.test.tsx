@@ -9,7 +9,8 @@ import { Suspense } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import KLineChart from '@/components/KLineChart'
 
-const { toast } = vi.hoisted(() => ({ toast: { toasts: [], showToast: () => {}, dismissToast: () => {} } }))
+// East of UTC, where a bar's day would print as the next one if the reader's clock decided.
+const { toast } = vi.hoisted(() => ({ zone: (process.env.TZ = 'Pacific/Auckland'), toast: { toasts: [], showToast: () => {}, dismissToast: () => {} } }))
 vi.mock('@/hooks/useErrorToast', () => ({ useErrorToast: () => toast }))
 vi.mock('next-auth/react', () => ({
   useSession: () => ({ data: null, status: 'unauthenticated' }), signIn: () => {}, signOut: () => {},
@@ -54,6 +55,18 @@ describe('KLineChart legend', () => {
     chart(CANDLES, '2026-12-23')
     expect(screen.getByText('Dec 23 is not in Yahoo\'s daily history yet')).toBeInTheDocument()
     expect(label()).toContain('Dec 23 is not in Yahoo\'s daily history yet')
+  })
+
+  it('is not behind when its last bar is later than the last trade', () => {
+    chart(CANDLES, '2026-12-18')
+    expect(text()).toContain('Dec 22 vs Dec 21')
+    expect(text()).not.toMatch(/not in Yahoo/)
+  })
+
+  it('names no day to be measured from when the % is measured from the bar\'s own open', () => {
+    chart([bar('2026-12-21', 0), bar('2026-12-22', 505)], '2026-12-22')
+    expect(text()).toContain('+1.00%Dec 22')
+    expect(text()).not.toContain(' vs ')
   })
 
   it('one bar has nothing to be measured from', () => {

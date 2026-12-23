@@ -42,6 +42,12 @@ describe('the last session after the close', () => {
     expect(days([row('2026-12-22T14:30Z', null, { low })], { ...meta, regularMarketPrice: 490.1 })).toEqual(['2026-12-22'])
   })
 
+  it('and so does a close at the high', () => {
+    const high = Math.fround(510.3)
+    expect(high).toBeLessThan(510.3)
+    expect(days([row('2026-12-22T14:30Z', null, { high })], { ...meta, regularMarketPrice: 510.3 })).toEqual(['2026-12-22'])
+  })
+
   it.each(['open', 'high', 'low'] as const)('a bar without its %s is not completed', (field) => {
     expect(days([row('2026-12-22T14:30Z', null, { [field]: null })], meta)).toEqual([])
   })
@@ -64,8 +70,8 @@ describe('the day of a bar is the day at its exchange', () => {
     ['Sydney in summer', 'Australia/Sydney', '2026-12-21T23:00Z', '2026-12-22'],
     ['Auckland', 'Pacific/Auckland', '2026-12-21T21:00Z', '2026-12-22'],
     ['London in summer', 'Europe/London', '2026-07-01T23:00Z', '2026-07-02'],
-    ['New York before the clocks change', 'America/New_York', '2026-10-30T13:30Z', '2026-10-30'],
-    ['New York after', 'America/New_York', '2026-11-02T14:30Z', '2026-11-02'],
+    ['New York late in the evening, summer time', 'America/New_York', '2026-10-31T03:30Z', '2026-10-30'],
+    ['New York late in the evening, winter time', 'America/New_York', '2026-11-03T04:30Z', '2026-11-02'],
   ])('%s', (_name, exchangeTimezoneName, date, day) => {
     expect(days([row(date)], { exchangeTimezoneName })).toEqual([day])
   })
@@ -80,7 +86,37 @@ describe('the day of a bar is the day at its exchange', () => {
     expect(days([row('2026-12-21T23:59Z'), row('2026-12-23T00:01Z')], { exchangeTimezoneName })).toEqual(['2026-12-21', '2026-12-23'])
   })
 
+  it('a row without a usable date is left out, and the others stay', () => {
+    const rows = [row('2026-12-21T14:30Z'), row('never', null), row('never', null, { open: null, high: null, low: null })]
+    expect(days(rows, { ...NY, regularMarketPrice: 507, regularMarketTime: new Date('2026-12-22T21:00Z') })).toEqual(['2026-12-21'])
+  })
+
   it('an answer without meta is still read', () => {
     expect(dailyCandles([row('2026-12-21T14:30Z')], undefined)).toMatchObject({ candles: [{ time: '2026-12-21' }], lastTradeDay: null })
+  })
+})
+
+describe('futures and currencies trade through the night', () => {
+  // 18:30 in New York on Tuesday 22 and Sunday 20 December: Wednesday's and Monday's session has begun.
+  it.each([
+    ['FUTURE', 'America/New_York', '2026-12-22T23:30Z'],
+    ['CURRENCY', 'Europe/London', '2026-12-22T22:05Z'],
+  ])('%s: the price of the next session never completes a bar', (instrumentType, exchangeTimezoneName, at) => {
+    const rows = [row('2026-12-21T05:00Z', 501), row('2026-12-22T05:00Z', null)]
+    expect(dailyCandles(rows, { instrumentType, exchangeTimezoneName, regularMarketPrice: 507, regularMarketTime: new Date(at) }))
+      .toMatchObject({ candles: [{ time: '2026-12-21', close: 501 }], lastTradeDay: '2026-12-21' })
+  })
+
+  it.each([
+    ['FUTURE', 'America/New_York', '2026-12-20T23:30Z'],
+    ['CURRENCY', 'Europe/London', '2026-12-20T22:05Z'],
+  ])('%s: a trade on Sunday evening is not a missing Sunday', (instrumentType, exchangeTimezoneName, at) => {
+    const rows = [row('2026-12-17T05:00Z'), row('2026-12-18T05:00Z')]
+    expect(dailyCandles(rows, { instrumentType, exchangeTimezoneName, regularMarketPrice: 507, regularMarketTime: new Date(at) }).lastTradeDay)
+      .toBe('2026-12-18')
+  })
+
+  it('without any bar there is no day either', () => {
+    expect(dailyCandles([], { instrumentType: 'FUTURE', regularMarketTime: new Date('2026-12-20T23:30Z') })).toEqual({ candles: [], lastTradeDay: null })
   })
 })
