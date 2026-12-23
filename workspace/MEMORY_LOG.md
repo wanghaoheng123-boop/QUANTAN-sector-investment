@@ -2687,3 +2687,15 @@ in fixtures from the start, and compare them with the vendor's before publishing
 Slip: two sabotage runs in parallel shared one temporary file, and six of them never ran. The runner printed TARGET
 MISSING, not SURVIVED, which is why it was noticed.
 Found on the way: Q-197 (the daily chart drops the newest session after the close) and Q-198 (New York hours everywhere).
+
+### 2026-12-23 — The daily chart was one day behind after the close (#287)
+
+Q-197: after most US and European closes Yahoo's newest daily row lacks only its close, and we dropped the row. The same
+answer has the price, so the chart completes the bar under four conditions and names its days. I had first assumed the
+whole row was empty and nearly built a second vendor call: look at which fields are missing before designing.
+The review reproduced eight low findings. The useful one was a class: futures and currencies trade through the night, so
+"the price on that day" can belong to the next session. They are now never completed.
+Slip: my draft PR text said seven pages were checked; two had been opened, the rest were API arithmetic, and the checks
+were older than the last fixes. The advisor caught it; all seven were then opened on the final build. A sentence in a PR
+about what was looked at is a claim like any other.
+Open: the completed US closes are not yet confirmed against Yahoo's own. Q-200 now also covers the wrong week dates.

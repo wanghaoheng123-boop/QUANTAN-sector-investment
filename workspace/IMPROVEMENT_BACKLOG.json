@@ -4520,7 +4520,7 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Reproduced in the running app 2026-12-23 02:40 UTC on AAPL, BRK-B, XLK and VOD.L: Yahoo sends the 22 December row with a null close and the route filters it out. /stock/AAPL showed the header down 0.14% and the chart up 1.26%. ^VIX and 7203.T were complete. How long Yahoo leaves the row empty is not measured; the backtest path (Q-144) already stores settled bars only. CORRECTION: only the close is empty; open, high, low and volume are there, and the same answer's meta carries the session's last price. Built on fix/q197-chart-last-session (stacked on #286): the last bar is completed from that answer under four conditions, bars are named by the exchange's day (AU, NZ and FX were a day early), and the legend dates its price and its basis. Old against new on 34 live tickers: no old bar lost or changed, 17 gained the last session. NOT VERIFIED: that Yahoo later publishes the same US closes; compare with the saved snapshot before merge. In review, no PR yet."
+    "notes_2026_12_23": "Reproduced in the running app 2026-12-23 02:40 UTC on AAPL, BRK-B, XLK and VOD.L: Yahoo sends the 22 December row with a null close and the route filters it out. /stock/AAPL showed the header down 0.14% and the chart up 1.26%. ^VIX and 7203.T were complete. How long Yahoo leaves the row empty is not measured; the backtest path (Q-144) already stores settled bars only. CORRECTION: only the close is empty; open, high, low and volume are there, and the same answer's meta carries the session's last price. Built on fix/q197-chart-last-session (stacked on #286): the last bar is completed from that answer under four conditions, bars are named by the exchange's day (AU, NZ and FX were a day early), and the legend dates its price and its basis. Old against new on 34 live tickers: no old bar lost or changed, 17 gained the last session. NOT VERIFIED: that Yahoo later publishes the same US closes; compare with the saved snapshot before merge. In review, no PR yet. PUBLISHED as draft PR #287 (base: #286). Review by two agents: eight low findings, all reproduced; seven fixed (undated row crashed the route; futures and currencies could be completed with the next session's price; a Sunday-evening trade read as a missing Sunday; the canvas kept a stale bar after a refresh; 'vs <day>' named a basis the % did not use; three test gaps; three wrong comments), the eighth moved to Q-200. 3,127 tests pass. OPEN BEFORE MERGE: compare the completed US closes of 2026-12-22 with what Yahoo publishes; a snapshot is saved locally."
   },
   {
     "id": "Q-198",
@@ -4565,7 +4565,7 @@
   },
   {
     "id": "Q-200",
-    "title": "The 2Y, 5Y and ALL charts show the current week or month as two bars, so their % is not a weekly or monthly change",
+    "title": "The 2Y, 5Y and ALL charts show the current week or month as two bars, and date weeks and months wrongly east of London",
     "domain": "Data/Freshness",
     "priority": "P2",
     "status": "pending",
@@ -4576,14 +4576,15 @@
     ],
     "acceptance_criteria": [
       "One bar per week or month",
-      "The % beside the price compares two whole periods, and the legend says which"
+      "The % beside the price compares two whole periods, and the legend says which",
+      "A weekly or monthly bar carries its exchange's date, the same rule as the daily bars in lib/data/yahooBars.ts"
     ],
     "verify_commands": [
       "npm run typecheck",
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Measured 2026-12-23 on AAPL, XLK, VOD.L and BTC-USD: after the row of the current week or month, Yahoo adds a row at the last trade time, and its high and low are not always inside the period's row. Found while building Q-197."
+    "notes_2026_12_23": "Measured 2026-12-23 on AAPL, XLK, VOD.L and BTC-USD: after the row of the current week or month, Yahoo adds a row at the last trade time, and its high and low are not always inside the period's row. Found while building Q-197. Also measured 2026-12-23: Yahoo stamps these bars at local midnight, and the route labels them in UTC. Weekly bars of BHP.AX, AIR.NZ and 7203.T are labelled Sunday instead of Monday, monthly bars with the last day of the month before. Since Q-197 the 1Y chart uses the exchange's date, so 1Y and 2Y disagree there. (Finding A4 of the Q-197 review.)"
   },
   {
     "id": "Q-201",
