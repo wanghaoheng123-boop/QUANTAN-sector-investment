@@ -34,3 +34,10 @@ vendor time as its own type. 4. One copy of each formula. 5. Delete dead code, a
 - In progress: Q-186 on fix/q186-share-class-symbol (stacked on #281), built and checked live (3d5786b, pushed, no PR). Rule measured live 2026-12-23: a US
   share class is priced only with a hyphen (BRK-B, BF-B, HEI-A, MOG-A, LEN-B, UHAL-B, GEF-B); .L .F .T .V are exchanges and
   are priced only with the dot. Next: independent review after the usage reset, then a draft PR. Q-195 (all prices shown as dollars) and Q-196 filed.
+- 2026-12-23: Q-186 reviewed (8 low findings, all fixed) and opened as a draft PR, stacked on #281. #251 also handles dotted
+  tickers in the dark-pool route: 6 expectations in degradedRoutes.test.ts change for whichever lands second.
+- Q-195 (price unit) built on fix/q195-price-currency, stacked on Q-186: header, chart, both streams; checked live (GBp, JPY,
+  index, USD). Not yet reviewed, no PR. Left out on purpose: Quant Lab tabs (wait for the #283 decision), dark pool (#251), desk (^VIX).
+- Q-199 (Quant Lab shows "[object Object]" on an outage) built on fix/q199-quantlab-error-text from main. Not yet reviewed, no PR.
+- To file: Q-197 the daily chart silently drops the newest session after the close (Yahoo sends it with empty prices; seen on
+  AAPL, header down 0.14%, chart up 1.26%); Q-198 every stock page uses New York hours (Toyota reads CLOSED while Tokyo trades).
