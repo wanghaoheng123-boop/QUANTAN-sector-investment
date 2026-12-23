@@ -70,7 +70,7 @@ interface QuoteEvent extends QuoteMarket {
   quoteTime: string | null
 }
 
-/** `answered` tells "Yahoo has no price for it" from "we could not ask". */
+/** `answered` tells "Yahoo has no price for it" from "we got no answer we can read". */
 async function fetchQuote(symbol: string): Promise<{ quote: QuoteEvent | null; answered: boolean }> {
   try {
     const quotes = await withRetry(
@@ -198,12 +198,13 @@ export async function GET(
       // from the bell on.
       let { quote: last, answered } = initial
       let misses = last ? 0 : 1
+      let empty = answered ? misses : 0
       let ticks = 0
       quoteTimer = setInterval(async () => {
         ticks += 1
-        // A symbol Yahoo has no price for is asked ever more slowly. A failed request says
-        // nothing about the symbol: after a reconnect in an outage it may be trading.
-        const wait = last ? (priceExpected(last) ? 1 : QUIET_TICKS) : answered ? Math.min(misses, QUIET_TICKS) : 1
+        // A failed request says nothing about the symbol, so it is asked again at the next
+        // tick. A symbol Yahoo has no price for is asked ever more slowly.
+        const wait = !answered ? 1 : !last ? Math.min(empty, QUIET_TICKS) : priceExpected(last) ? 1 : QUIET_TICKS
         if (closed || ticks < wait) return
         ticks = 0
         const next = await fetchQuote(symbol)
@@ -212,6 +213,7 @@ export async function GET(
         last = q ?? last
         answered = next.answered
         misses = q ? 0 : misses + 1
+        if (answered && !q) empty += 1
         // One miss is a blip. After two, the price on screen no longer follows the market.
         if (!q && misses !== 2) return
         try {

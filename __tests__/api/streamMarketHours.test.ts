@@ -128,7 +128,58 @@ describe('GET /api/stream/[ticker] — market hours', () => {
     expect(quotes).toHaveLength(1)
   })
 
-  it.each([['', 0], [', also when the first request failed', 2]])('a symbol Yahoo has no price for is asked again at once, then ever more slowly%s', async (_when, failures) => {
+  it('a closed market whose bell falls into a failed request shows its first price at the next one', async () => {
+    quoteMock.mockResolvedValue(__SYNTHETIC__answer(TOKYO, 'PREPRE'))
+    const quotes = await connect('7203.T', '2026-12-22T23:59:05Z') // 55 s before the open
+    quoteMock.mockRejectedValue(new Error('down'))
+    await vi.advanceTimersByTimeAsync(65_000)
+    quoteMock.mockResolvedValue(__SYNTHETIC__answer(TOKYO, 'REGULAR'))
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(quotes.map((q) => q.marketOpen)).toEqual([false, true])
+  })
+
+  it('failed requests do not slow the questions about a symbol without a price', async () => {
+    quoteMock.mockRejectedValue(new Error('down'))
+    await connect('ZZZZ', '2026-12-23T04:30:00Z')
+    await vi.advanceTimersByTimeAsync(61_000)
+    quoteMock.mockReset().mockResolvedValue([])
+    await vi.advanceTimersByTimeAsync(30_000) // the first empty answer, and the next question one round later
+    expect(quoteMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('one empty answer does not bring the slow pace into a later outage', async () => {
+    quoteMock.mockResolvedValueOnce([]).mockRejectedValue(new Error('down'))
+    const quotes = await connect('AAPL', '2026-12-23T04:30:00Z')
+    await vi.advanceTimersByTimeAsync(61_000)
+    quoteMock.mockResolvedValue(__SYNTHETIC__answer(APPLE, 'PRE'))
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(quotes).toHaveLength(1)
+  })
+
+  it('says at once that there is no price, and within 45 s that Yahoo hangs', async () => {
+    quoteMock.mockResolvedValue([])
+    await connect('ZZZZ', '2026-12-23T04:30:00Z')
+    expect(events).toEqual(['degraded'])
+    stop()
+    quoteMock.mockResolvedValue(__SYNTHETIC__answer(TOKYO, 'REGULAR'))
+    await connect('7203.T', '2026-12-23T04:30:00Z')
+    quoteMock.mockImplementation(() => new Promise(() => {}))
+    await vi.advanceTimersByTimeAsync(45_000)
+    expect(events).toContain('degraded')
+  })
+
+  it('stops asking Yahoo when the reader leaves', async () => {
+    quoteMock.mockResolvedValue(__SYNTHETIC__answer(TOKYO, 'REGULAR'))
+    await connect('7203.T', '2026-12-23T04:30:00Z')
+    stop()
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(quoteMock).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['', 0, [15, 45, 90, 150, 210]],
+    [', counted from the first answer', 2, [15, 30, 60, 105, 165, 225]],
+  ])('a symbol Yahoo has no price for is asked again at once, then ever more slowly%s', async (_when, failures, times) => {
     quoteMock.mockResolvedValue([])
     for (let i = 0; i < failures; i += 1) quoteMock.mockRejectedValueOnce(new Error('down')) // one request is two attempts
     await connect('ZZZZ', '2026-12-23T04:30:00Z')
@@ -139,7 +190,7 @@ describe('GET /api/stream/[ticker] — market hours', () => {
       await vi.advanceTimersByTimeAsync(15_000)
       if (quoteMock.mock.calls.length > before) askedAt.push(s)
     }
-    expect(askedAt).toEqual([15, 45, 90, 150, 210])
+    expect(askedAt).toEqual(times)
   })
 
   it('one failed answer in the session changes nothing; the second in a row is said, and the next good one still comes', async () => {
