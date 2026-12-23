@@ -3729,7 +3729,8 @@
     "status": "pending",
     "owner_role": "Implementer",
     "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites.",
-    "notes_2026_12_05": "Also owns Q165-R5, R6, R7, R9 and the missing-open-interest-as-0 sums in gex.ts and sentiment.ts (flow.ts fixed in #265)."
+    "notes_2026_12_05": "Also owns Q165-R5, R6, R7, R9 and the missing-open-interest-as-0 sums in gex.ts and sentiment.ts (flow.ts fixed in #265).",
+    "notes_2026_12_23_slice_1": "Started as its own slice on branch fix/q166-option-expiry-instant, stacked on Q-202 for the half-day closes. Measured on production 2026-12-23 10:00 UTC, an expiry day: SPY, QQQ, NVDA, AAPL, TSLA front expiry, 892 contracts, every delta exactly 0 or +-1, every gamma 0, total gamma exposure 0. Cause: Yahoo stamps the expiry at 00:00 UTC of the date and the chain treats that as the moment of expiry. options() answers with ONE expiry block, so the picker that should skip an expired block has nothing to skip to. The criterion 'T about 21.5 h, under EDT and EST' is wrong for summer: Thursday 23:30Z to Friday 16:00 New York is 21.5 h in EST and 20.5 h in EDT; Thursday 15:00Z is 30 h and 29 h."
   },
   {
     "id": "Q-167",
@@ -4742,7 +4743,8 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Measured 2026-12-23, trailingAnnualDividendYield divided by dividendYield: SPY 0.75, QQQ 0.56, XLU 1.64, XLK 1.26, XLE 1.46, XLF 0.73; single shares 0.91 to 0.99, NVDA 0.50. Which one is right was not checked."
+    "notes_2026_12_23": "Measured 2026-12-23, trailingAnnualDividendYield divided by dividendYield: SPY 0.75, QQQ 0.56, XLU 1.64, XLK 1.26, XLE 1.46, XLF 0.73; single shares 0.91 to 0.99, NVDA 0.50. Which one is right was not checked.",
+    "notes_2026_12_23_evidence": "Measured on 21 live symbols against the dividends really paid in the last 365 days (chart events=div) over price. dividendYield/100: 0.90 to 1.02 of the paid yield for eleven funds, 1.00 to 1.10 for ordinary quarterly payers; NVDA 1.30 (a raised dividend, the field looks forward), COST 0.17 (the paid sum holds a special dividend). trailingAnnualDividendYield, the field the options route uses now: 0.50 to 1.58 for the same funds, absent for XLRE, right for single stocks. GLD and TSLA: both fields 0 and nothing paid. options().quote carries the same two fields, so the separate quote call in the route could go. Effect on the front expiry is small (largest change of a delta 0.007, XLRE, 23 days); it grows with the time to expiry. Do after the expiry instant of Q-166."
   },
   {
     "id": "Q-208",
