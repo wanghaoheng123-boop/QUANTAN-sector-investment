@@ -232,8 +232,10 @@ export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }
                       </td>
                       {/* Q-167 (QV-2): a zero-trade row rendered "0%" here — a
                           measured-looking loss rate for an instrument that never
-                          traded. winRate is now null, shown like the Sharpe cells. */}
-                      <td className={`px-3 py-2 font-mono ${r.winRate != null && r.winRate >= 0.5 ? 'text-emerald-400' : 'text-slate-400'}`}>
+                          traded. winRate is now null, shown like the Sharpe cells. 
+                      Q-168 (QV-2): one neutral colour — it was emerald at >= 50%,
+                      against a ~58.5% same-hold base rate, on a median of 4 trades. */}
+                      <td className={`px-3 py-2 font-mono ${r.winRate != null ? 'text-slate-300' : 'text-slate-400'}`}>
                         {r.winRate != null
                           ? `${(r.winRate * 100).toFixed(0)}%`
                           : <span className="text-slate-500" title="No position was ever closed, so there is no win rate">no trades</span>}

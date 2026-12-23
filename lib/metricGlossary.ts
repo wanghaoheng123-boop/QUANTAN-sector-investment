@@ -370,6 +370,13 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     range: 'A short list of tickers, in no stated order.',
     howToUse: 'Typed by hand and undated, so it can differ from what the fund holds today.',
   },
+  returnOnCapital: {
+    label: 'Return on Capital',
+    // KeyMetricsStrip: portfolio totalReturn on the combined equity curve.
+    definition: 'The change in the backtest\'s combined equity over the window, as a share of its starting capital. Capital not held in a position is idle and is credited 0% (no interest), so the figure reflects how much of the capital was invested as well as how the positions did.',
+    range: 'Percentage of starting capital; negative when the capital shrank.',
+    howToUse: 'Read it with the average invested share: capital that is mostly idle moves little whatever its positions did, so a fully invested buy-and-hold of the same names over the same window is not a like-for-like comparison.',
+  },
 
   // -------- Indicators --------
   bollingerBands: {
