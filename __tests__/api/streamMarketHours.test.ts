@@ -118,7 +118,17 @@ describe('GET /api/stream/[ticker] — market hours', () => {
     expect(quotes).toMatchObject([{ marketOpen: false, calendar: 'us-equity' }, { marketOpen: true, calendar: 'us-equity' }])
   })
 
-  it('a failed first answer is asked again at once, then ever more slowly', async () => {
+  it('an outage at connect does not slow the stream: the price is back within one round', async () => {
+    quoteMock.mockRejectedValue(new Error('down'))
+    const quotes = await connect('AAPL', '2026-12-23T16:00:00Z')
+    await vi.advanceTimersByTimeAsync(61_000)
+    expect(quotes).toEqual([])
+    quoteMock.mockResolvedValue(__SYNTHETIC__answer(APPLE, 'REGULAR'))
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(quotes).toHaveLength(1)
+  })
+
+  it('a symbol Yahoo has no price for is asked again at once, then ever more slowly', async () => {
     quoteMock.mockResolvedValue([])
     await connect('ZZZZ', '2026-12-23T04:30:00Z')
     const askedAt: number[] = []

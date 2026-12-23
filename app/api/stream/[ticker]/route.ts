@@ -70,15 +70,16 @@ interface QuoteEvent extends QuoteMarket {
   quoteTime: string | null
 }
 
-async function fetchQuote(symbol: string): Promise<QuoteEvent | null> {
+/** `answered` tells "Yahoo has no price for it" from "we could not ask". */
+async function fetchQuote(symbol: string): Promise<{ quote: QuoteEvent | null; answered: boolean }> {
   try {
     const quotes = await withRetry(
       () => fetchYahooQuotes([symbol]),
       { attempts: 2, timeoutMs: 6000, retryLabel: 'stream quote' }
     )
     const q = quotes.get(symbol)
-    if (!q) return null
-    return {
+    if (!q) return { quote: null, answered: true }
+    const quote = {
       ticker: q.ticker,
       price: q.price,
       currency: q.currency,
@@ -91,11 +92,12 @@ async function fetchQuote(symbol: string): Promise<QuoteEvent | null> {
       timestamp: new Date().toISOString(),
       quoteTime: q.quoteTime,
     }
+    return { quote, answered: true }
   } catch (err) {
     // Phase 13 S2 fix: previously a silent catch — operators had no diagnostic
     // when stream quotes started failing.
     console.warn('[stream] quote fetch failed for', symbol, err)
-    return null
+    return { quote: null, answered: false }
   }
 }
 
@@ -172,9 +174,9 @@ export async function GET(
       // Emit initial quote immediately
       const initial = await fetchQuote(symbol)
       if (closed) return
-      if (initial) {
+      if (initial.quote) {
         try {
-          controller.enqueue(encode(sseMessage('quote', initial)))
+          controller.enqueue(encode(sseMessage('quote', initial.quote)))
         } catch {
           close()
           return
@@ -194,18 +196,21 @@ export async function GET(
 
       // Always armed: a client that connects before the bell must get prices
       // from the bell on.
-      let last = initial
-      let misses = initial ? 0 : 1
+      let { quote: last, answered } = initial
+      let misses = last ? 0 : 1
       let ticks = 0
       quoteTimer = setInterval(async () => {
         ticks += 1
-        // A symbol that never had a price is asked ever more slowly.
-        const wait = last ? (priceExpected(last) ? 1 : QUIET_TICKS) : Math.min(misses, QUIET_TICKS)
+        // A symbol Yahoo has no price for is asked ever more slowly. A failed request says
+        // nothing about the symbol: after a reconnect in an outage it may be trading.
+        const wait = last ? (priceExpected(last) ? 1 : QUIET_TICKS) : answered ? Math.min(misses, QUIET_TICKS) : 1
         if (closed || ticks < wait) return
         ticks = 0
-        const q = await fetchQuote(symbol)
+        const next = await fetchQuote(symbol)
         if (closed) return
+        const q = next.quote
         last = q ?? last
+        answered = next.answered
         misses = q ? 0 : misses + 1
         // One miss is a blip. After two, the price on screen no longer follows the market.
         if (!q && misses !== 2) return
