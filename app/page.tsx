@@ -121,12 +121,13 @@ export default function HomePage() {
   // instead of recomputing the same `.some()` five times in the badge below.
   const streamConnected = Object.values(live.connections).some(Boolean)
 
-  // The funds trade in one market, so the newest trade among them dates the page.
+  // The funds trade in one market, so the newest trade among them dates the page. One fund
+  // that stops alone does not show here (Q-188).
   const newest = Object.values(live.quotes).reduce((a, b) => (b && (b.quoteTime ?? '') >= (a?.quoteTime ?? '') ? b : a), null)
   // LIVE by the rule of the stock page: an open market and a trade of the last two minutes.
   const pill = PILL[
-    !streamConnected ? 'connecting'
-      : live.error ? 'degraded'
+    live.error ? 'degraded'
+      : !streamConnected ? 'connecting'
         : newest ? sessionState({ ...newest, marketOpen: live.marketOpen }) : 'connecting'
   ]
 
@@ -250,16 +251,15 @@ export default function HomePage() {
 
         {/* Hero */}
         <div className="text-center space-y-4 py-6">
-          <div
-            className={`inline-flex items-center gap-2.5 rounded-full px-4 py-1.5 text-xs mb-2 shadow-lg border ${pill.box}`}
-            role="status"
-            aria-live="polite"
-            title={live.error ?? undefined}
-          >
-            <span className={`w-1.5 h-1.5 rounded-full ${pill.dot}`} aria-hidden="true" />
-            {pill.label}
-            <span className="text-slate-400">·</span>
-            {newest?.quoteTime ? `last trade ${formatEtDateTime(newest.quoteTime)}` : 'Awaiting first tick…'}
+          <div role="status" aria-live="polite" className="text-xs mb-2 space-y-1.5">
+            <div className={`inline-flex items-center gap-2.5 rounded-full px-4 py-1.5 shadow-lg border ${pill.box}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${pill.dot}`} aria-hidden="true" />
+              {pill.label}
+              <span className="text-slate-400">·</span>
+              {!newest ? 'Awaiting first tick…'
+                : newest.quoteTime ? `last trade ${formatEtDateTime(newest.quoteTime)}` : 'trade time not reported'}
+            </div>
+            {live.error && <p className="text-amber-400">{live.error}</p>}
           </div>
           <h1 className="text-4xl sm:text-5xl font-bold tracking-tight">
             <span className="gradient-text">Sector Intelligence</span>

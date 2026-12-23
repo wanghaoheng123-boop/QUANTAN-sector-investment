@@ -156,9 +156,9 @@ describe('useLiveQuotes — marketOpen is derived, not latched (DQ-1)', () => {
     return { ...view, es }
   }
 
-  it('starts closed and stays closed before any data (no pre-data flash)', () => {
+  it('knows nothing before any data (no pre-data flash)', () => {
     const { result, unmount } = mount(['XLK', 'XLE'])
-    expect(result.current.marketOpen).toBe(false)
+    expect(result.current.marketOpen).toBeNull()
     expect(result.current.supported).toBe(true)
     unmount()
   })
@@ -173,6 +173,13 @@ describe('useLiveQuotes — marketOpen is derived, not latched (DQ-1)', () => {
     es.emit('quote', quoteEvent('XLK', true))
     expect(result.current.error).toBeNull()
     es.emit('degraded', {})
+    expect(result.current.error).toBe('Stream degraded')
+    es.emit('quote', quoteEvent('XLK', true))
+    es.emitRaw('degraded', '{ not json')
+    expect(result.current.error).toBe('Stream degraded')
+    // Neither a quote without a price nor a new connection is a price.
+    es.emit('quote', { ...quoteEvent('XLK', true), price: null })
+    es.open()
     expect(result.current.error).toBe('Stream degraded')
     unmount()
   })
@@ -263,19 +270,18 @@ describe('useLiveQuotes — marketOpen is derived, not latched (DQ-1)', () => {
     es.emit('quote', { ...quoteEvent('XLK', true), marketOpen: undefined })
     es.emit('market_state', { open: true, timestamp: '2026-08-15T14:30:00.000Z' })
     expect(result.current.quotes.XLK?.price).toBe(100)
-    expect(result.current.marketOpen).toBe(false)
+    expect(result.current.marketOpen).toBeNull()
     unmount()
   })
 
-  it('a degraded stream (market_state open, zero quotes) reads CLOSED — fail-safe', () => {
+  it('a degraded stream (market_state open, zero quotes) does not know whether the market is open', () => {
     // Intended, not incidental: when the initial batch fails the route emits
     // `degraded` + market_state{open:true} and no quotes. Nothing has reported,
-    // so the map is empty and the pill says MARKET CLOSED rather than claiming
-    // LIVE over data that never arrived.
+    // so the map is empty and the pill cannot claim LIVE over data that never arrived.
     const { result, es, unmount } = mount(['XLK', 'XLE'])
     es.emit('degraded', { code: 'initial_quote_unavailable' })
     es.emit('market_state', { open: true, timestamp: '2026-08-15T14:30:00.000Z' })
-    expect(result.current.marketOpen).toBe(false)
+    expect(result.current.marketOpen).toBeNull()
     unmount()
   })
 
@@ -315,7 +321,7 @@ describe('useLiveQuotes — marketOpen is derived, not latched (DQ-1)', () => {
   it('ignores quotes for symbols this hook never subscribed to', () => {
     const { result, es, unmount } = mount(['XLK'])
     es.emit('quote', quoteEvent('TSLA', true))
-    expect(result.current.marketOpen).toBe(false)
+    expect(result.current.marketOpen).toBeNull()
     expect(result.current.quotes.TSLA).toBeUndefined()
     unmount()
   })
