@@ -7,6 +7,7 @@ import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@t
 import { Suspense } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Breadcrumbs from '@/components/Breadcrumbs'
+import GlobalSearch from '@/components/GlobalSearch'
 import WatchlistButton from '@/components/WatchlistButton'
 import { useWatchlist } from '@/hooks/useWatchlist'
 import { SECTORS } from '@/lib/sectors'
@@ -88,7 +89,7 @@ describe('/stock/[ticker]', () => {
   // The dot is only safe to show when it still asks for the same security.
   // MKC.V would be read as Toronto Venture, so MKC-V keeps the spelling that works.
   it.each([['mkc-v', 'MKC-V'], ['vod.l', 'VOD.L'], ['btc-usd', 'BTC-USD'], ['bac-pl', 'BAC-PL'], ['vix', 'VIX'], ['nvda', 'NVDA']])(
-    '/stock/%s is headed %s and asks for %s', async (ticker, expected) => {
+    '/stock/%s is headed, and asks for, %s', async (ticker, expected) => {
       await openStock(ticker)
       expect(heading()).toBe(expected)
       expect(fetched).toContain(`/api/prices?tickers=${expected}`)
@@ -121,10 +122,39 @@ describe('the watchlist holds one entry per security', () => {
 })
 
 describe('the breadcrumb names the security as the heading does', () => {
-  it.each([['/stock/brk.b', 'BRK.B'], ['/stock/BRK-B', 'BRK.B'], ['/stock/GC%3DF', 'GC=F']])('%s -> %s', (pathname, crumb) => {
+  it.each([['/stock/brk.b', 'BRK.B'], ['/stock/BRK-B', 'BRK.B']])('%s -> %s', (pathname, crumb) => {
     path.current = pathname
     render(<Breadcrumbs />)
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).textContent).toBe(`Home/Markets/${crumb}`)
+  })
+})
+
+it('the breadcrumb decodes the address', () => {
+  path.current = '/stock/GC%3DF'
+  render(<Breadcrumbs />)
+  expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).textContent).toBe('Home/Markets/GC=F')
+})
+
+describe('the search box names the security as its page does', () => {
+  const RECENT = 'quantan_recent_searches'
+  const row = (symbol: string) => ({ symbol, shortname: 'Example', exchange: 'NYQ', typeDisp: 'Equity' })
+  const listed = () => screen.getAllByText(/^(BRK|MKC|VOD)/).map((e) => e.textContent)
+
+  it('recent searches saved under both spellings show once', () => {
+    store.set(RECENT, JSON.stringify([row('BRK-B'), row('BRK.B'), row('MKC-V'), row('VOD.L')]))
+    render(<GlobalSearch />)
+    fireEvent.focus(screen.getByLabelText('Search stocks and ETFs'))
+    expect(listed()).toEqual(['BRK.B', 'MKC-V', 'VOD.L'])
+    fireEvent.click(screen.getByLabelText('Remove BRK.B from recent searches'))
+    expect(listed()).toEqual(['MKC-V', 'VOD.L'])
+  })
+
+  it('a result Yahoo calls BRK-B is listed and saved as BRK.B', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ quotes: [row('BRK-B')] }))))
+    render(<GlobalSearch />)
+    fireEvent.change(screen.getByLabelText('Search stocks and ETFs'), { target: { value: 'berkshire' } })
+    fireEvent.click(await screen.findByText('BRK.B', {}, { timeout: 3000 }))
+    expect(JSON.parse(store.get(RECENT)!).map((r: { symbol: string }) => r.symbol)).toEqual(['BRK.B'])
   })
 })
 

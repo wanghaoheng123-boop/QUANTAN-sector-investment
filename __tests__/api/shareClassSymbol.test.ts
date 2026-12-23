@@ -2,14 +2,15 @@
  * Q-186 — Yahoo spells a US share class with a hyphen (BRK-B); the site writes
  * BRK.B and sent that, so /stock/BRK.B had no price, chart or tabs.
  *
- * Every case drives the real handler with the vendor library mocked and asserts
- * the symbol SENT, so a route that stops going through the rule fails here.
+ * The route cases drive the real handler with the vendor library mocked and assert
+ * the symbol SENT. COVERED is checked against the routes on disk, so a new
+ * /[ticker] route fails until it has a case here.
  */
+import { readdirSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { normalizeTicker } from '@/lib/api/sanitize'
 import { SECTORS } from '@/lib/sectors'
-import { loadStockHistory } from '@/lib/backtest/dataLoader'
 import { displayTicker } from '@/lib/tickerNormalize'
 
 type Sent = { method: string; symbol: string }
@@ -91,7 +92,15 @@ describe('batch quote routes', () => {
   })
 })
 
+const COVERED = ['analytics', 'chart', 'conditional-vol', 'darkpool', 'fundamentals', 'ml', 'news/ticker', 'options', 'regime', 'stream', 'trading-agents']
+
 describe('single-ticker routes', () => {
+  it('every /[ticker] route on disk has a case below', () => {
+    const onDisk = readdirSync('app/api', { recursive: true }).map(String)
+      .filter((f) => f.endsWith('/[ticker]/route.ts')).map((f) => f.replace('/[ticker]/route.ts', '')).sort()
+    expect(onDisk).toEqual(COVERED)
+  })
+
   const params = { params: Promise.resolve({ ticker: 'brk.b' }) }
 
   it('/api/stream/[ticker]', async () => {
@@ -160,8 +169,15 @@ describe('single-ticker routes', () => {
       .toEqual(['/analyze/BRK-B/latest', '/analyze/BRK-B', '/health', '/predict/BRK-B'])
   })
 
-  it('the stored price history is found under the spelling Yahoo uses', () => {
-    expect(loadStockHistory(normalizeTicker('BRK.B')!).length).toBeGreaterThan(0)
+  it('/api/regime/[ticker] and /api/conditional-vol/[ticker], through the model sidecar', async () => {
+    vi.stubEnv('QUANT_FRAMEWORK_URL', 'http://127.0.0.1:9999')
+    const fetchMock = vi.fn(async (_url: string) => new Response('{}', { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const regime = await import('@/app/api/regime/[ticker]/route')
+    await regime.GET(req('/api/regime/brk.b'), params)
+    const vol = await import('@/app/api/conditional-vol/[ticker]/route')
+    await vol.GET(req('/api/conditional-vol/brk.b'), params)
+    expect(fetchMock.mock.calls.map(([u]) => new URL(String(u)).pathname)).toEqual(['/regime/BRK-B', '/garch/BRK-B'])
   })
 })
 

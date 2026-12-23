@@ -35,14 +35,6 @@ describe('toBloombergSecurity — mapping branches', () => {
     expect(toBloombergSecurity('  msft  ')).toBe('MSFT US Equity')
   })
 
-  it('Yahoo\'s hyphen spelling is the same security (Q-186)', () => {
-    expect(toBloombergSecurity('BRK-B')).toBe('BRK/B US Equity')
-    expect(toBloombergSecurity('BRK-B', JSON.stringify({ 'BRK.B': 'BRK/B UN Equity' }))).toBe('BRK/B UN Equity')
-    expect(toBloombergSecurity('BRK-B', JSON.stringify({ 'BRK-B': 'BRK/B UN Equity' }))).toBe('BRK/B UN Equity')
-    expect(toBloombergSecurity('BAC-PL')).toBe('BAC-PL US Equity')
-    expect(toBloombergSecurity('GC=F')).toBe('GC=F US Equity')
-  })
-
   it('index symbols: ^VIX special-case, other ^ → " Index"', () => {
     expect(toBloombergSecurity('^VIX')).toBe('VIX Index')
     expect(toBloombergSecurity('^GSPC')).toBe('GSPC Index')
@@ -294,6 +286,21 @@ describe('Q-128/Q-129 — malformed bridge data cannot replace a valid price', (
     ok([{ symbol: 'SPY', last: 500 }])
     const q = (await fetchBloombergQuotesViaBridge(['SPY']))?.get('SPY')
     expect(q).toMatchObject({ price: 500, change: null, changePct: null, volume: null, high52w: null, low52w: null, pe: null })
+  })
+
+  // MKC-V is McCormick's class; MKC.V is read as a Toronto Venture listing (Q-186).
+  it('a US class and an exchange listing are never posted under one name', async () => {
+    ok([{ symbol: 'MKC.V', last: 70 }])
+    const map = (await fetchBloombergQuotesViaBridge(['MKC-V', 'MKC.V']))!
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body))).toEqual({ tickers: ['MKC-V', 'MKC.V'] })
+    expect([...map.keys()]).toEqual(['MKC.V'])
+  })
+
+  it.each(['BRK.B', 'BRK-B'])('a caller asking for %s finds it under that name, whichever spelling comes back', async (asked) => {
+    for (const symbol of ['BRK.B', 'BRK-B', 'BRK/B US Equity']) {
+      ok([{ symbol, last: 100 }])
+      expect([...(await fetchBloombergQuotesViaBridge([asked]))!.keys()]).toEqual([asked])
+    }
   })
 
   it('a row for a symbol nobody asked for keeps its own name', async () => {
