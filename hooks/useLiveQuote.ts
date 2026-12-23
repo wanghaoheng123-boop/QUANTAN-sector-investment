@@ -13,15 +13,14 @@
  *   the actual market.
  *
  *   This hook closes the gap: it opens an EventSource, handles all five
- *   server-emitted events (`quote`, `heartbeat`, `market_state`,
- *   `closing_soon`, `close`), auto-reconnects on the server-initiated
+ *   server-emitted events (`quote`, `heartbeat`, `closing_soon`, `close`,
+ *   `degraded`), auto-reconnects on the server-initiated
  *   soft close + on browser-side errors, and exposes a tidy state
  *   surface for components.
  *
  * Server contract (app/api/stream/[ticker]/route.ts):
- *   event: quote         — { ticker, price, currency, change, changePct, volume, marketOpen, timestamp }
+ *   event: quote         — { ticker, price, currency, change, changePct, volume, quoteTime, marketOpen, calendar, timeZone, timestamp }
  *   event: heartbeat     — { ts }
- *   event: market_state  — { open, timestamp }
  *   event: closing_soon  — { message, reconnectInMs, timestamp }
  *   event: close         — { reason, timestamp }
  *   event: degraded      — { code, message, timestamp }
@@ -40,8 +39,9 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
+import type { QuoteMarket } from '@/lib/data/freshness'
 
-export interface LiveQuote {
+export interface LiveQuote extends QuoteMarket {
   ticker: string
   price: number
   /** Unit of `price`. null: not money, or not stated. */
@@ -50,7 +50,6 @@ export interface LiveQuote {
   change: number | null
   changePct: number | null
   volume?: number
-  marketOpen: boolean
   /** When THIS SERVER emitted the event. Never the age of the price. */
   timestamp: string
   /**
@@ -90,8 +89,11 @@ export function parseLiveQuote(raw: unknown): LiveQuote | null {
   // `timestamp`: an unknown age must read as unknown, never as "live".
   const quoteTime = typeof r.quoteTime === 'string' && r.quoteTime.length > 0 ? r.quoteTime : null
   const currency = typeof r.currency === 'string' && r.currency.length > 0 ? r.currency : null
-  const marketOpen = r.marketOpen === true
-  return { ticker, price, currency, change, changePct, volume, marketOpen, timestamp, quoteTime }
+  // Missing is "not known", never "closed".
+  const marketOpen = typeof r.marketOpen === 'boolean' ? r.marketOpen : null
+  const calendar = r.calendar === 'us-equity' ? 'us-equity' : 'unknown'
+  const timeZone = typeof r.timeZone === 'string' && r.timeZone.length > 0 ? r.timeZone : null
+  return { ticker, price, currency, change, changePct, volume, marketOpen, calendar, timeZone, timestamp, quoteTime }
 }
 
 export interface UseLiveQuoteResult {
@@ -99,8 +101,6 @@ export interface UseLiveQuoteResult {
   quote: LiveQuote | null
   /** True when the EventSource is in OPEN state and recently received a heartbeat. */
   connected: boolean
-  /** Whether the market is currently open per the server's last `market_state` event. */
-  marketOpen: boolean
   /** ISO timestamp of the most recent message (quote OR heartbeat). null until first message. */
   lastMessageAt: string | null
   /** True if EventSource is available in this environment. */
@@ -115,7 +115,6 @@ const RECONNECT_CAP = 8_000
 export function useLiveQuote(ticker: string | null): UseLiveQuoteResult {
   const [quote, setQuote] = useState<LiveQuote | null>(null)
   const [connected, setConnected] = useState(false)
-  const [marketOpen, setMarketOpen] = useState(false)
   const [lastMessageAt, setLastMessageAt] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -146,7 +145,6 @@ export function useLiveQuote(ticker: string | null): UseLiveQuoteResult {
     // case and says so in a comment, which is what makes this a gap rather than
     // a deliberate choice.
     setQuote(null)
-    setMarketOpen(false)
     setLastMessageAt(null)
     setError(null)
     setConnected(false)
@@ -181,7 +179,6 @@ export function useLiveQuote(ticker: string | null): UseLiveQuoteResult {
           const data = parseLiveQuote(raw)
           if (data) {
             setQuote(data)
-            setMarketOpen(data.marketOpen)
             setLastMessageAt(data.timestamp)
             // Red-team Q145-R2-9: a fresh quote supersedes an earlier
             // `degraded` notice, which the pages now show.
@@ -200,16 +197,6 @@ export function useLiveQuote(ticker: string | null): UseLiveQuoteResult {
           setLastMessageAt(data.ts ?? new Date().toISOString())
         } catch {
           setLastMessageAt(new Date().toISOString())
-        }
-      })
-
-      es.addEventListener('market_state', (evt) => {
-        if (closedManuallyRef.current) return
-        try {
-          const data = JSON.parse((evt as MessageEvent).data) as { open: boolean }
-          setMarketOpen(data.open === true)
-        } catch {
-          /* ignore — best-effort */
         }
       })
 
@@ -291,7 +278,6 @@ export function useLiveQuote(ticker: string | null): UseLiveQuoteResult {
   return {
     quote,
     connected,
-    marketOpen,
     lastMessageAt,
     supported,
     error,

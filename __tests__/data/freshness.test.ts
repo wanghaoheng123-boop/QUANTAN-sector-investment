@@ -10,6 +10,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   classifyFreshness,
+  sessionState,
   parseDelayedMinutes,
   formatAge,
   LIVE_MAX_SEC,
@@ -232,5 +233,26 @@ describe('what this classifier CANNOT do — each one is a real gap, not a cavea
     const ourFetchTime = MON_MIDDAY - 1_000
     expect(classifyFreshness({ quoteTime: ourFetchTime, now: MON_MIDDAY, calendar: 'us-equity' }).kind)
       .toBe('live')
+  })
+})
+
+describe('sessionState — what the pill may claim (Q-198)', () => {
+  const at = (secondsAgo: number) => new Date(MON_MIDDAY - secondsAgo * 1000).toISOString()
+  const TOKYO = { calendar: 'unknown' } as const
+  const US = { calendar: 'us-equity' } as const
+
+  it.each([
+    ['open and just traded', { ...TOKYO, marketOpen: true, quoteTime: at(RECENT_MAX_SEC - 1) }, 'live'],
+    ['open, but the price is delayed', { ...TOKYO, marketOpen: true, quoteTime: at(RECENT_MAX_SEC) }, 'open'],
+    ['open, trade time unknown', { ...TOKYO, marketOpen: true, quoteTime: null }, 'open'],
+    ['closed, even with a trade seconds ago', { ...US, marketOpen: false, quoteTime: at(1) }, 'closed'],
+    ['nobody says', { ...TOKYO, marketOpen: null, quoteTime: at(1) }, 'unknown'],
+    ['Yahoo does not say, New York\'s clock does', { ...US, marketOpen: null, quoteTime: at(1) }, 'live'],
+  ])('%s', (_name, quote, state) => {
+    expect(sessionState(quote, MON_MIDDAY)).toBe(state)
+  })
+
+  it('without Yahoo\'s word a US security is closed on a Sunday', () => {
+    expect(sessionState({ ...US, marketOpen: null, quoteTime: at(1) }, SUNDAY)).toBe('closed')
   })
 })

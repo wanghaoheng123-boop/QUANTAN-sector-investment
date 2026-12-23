@@ -5,6 +5,8 @@
  * nullable field cannot be widened in one place and not the other.)
  */
 
+import type { QuoteMarket } from '@/lib/data/freshness'
+
 export interface DarkPoolMetric {
   offExchangePct: number | null
   onExchangePct: number | null
@@ -23,7 +25,7 @@ export interface DarkPoolMetric {
  * explicit 0 (never NaN)" when Yahoo failed — a measured-looking zero on the
  * wire. Unknown is null.
  */
-export interface PricePoint {
+export interface PricePoint extends QuoteMarket {
   price: number | null
   change: number | null
   changePct: number | null

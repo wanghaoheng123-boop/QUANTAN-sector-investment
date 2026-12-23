@@ -53,7 +53,17 @@ import { isMarketOpen, isFromLatestSession } from '@/lib/api/marketHours'
  */
 export type TradingCalendar = 'us-equity' | 'always-open'
 
-export type FreshnessKind = 'cached' | 'delayed' | 'live' | 'recent' | 'stale' | 'atClose' | 'unknown'
+/** What the vendor says about the market a quote trades on (Q-198). */
+export interface QuoteMarket {
+  /** Regular session open now. null: the vendor did not say. */
+  marketOpen: boolean | null
+  /** 'unknown': not a US security, so we cannot tell which session was its latest. */
+  calendar: 'us-equity' | 'unknown'
+  /** IANA name of the exchange's time zone. */
+  timeZone: string | null
+}
+
+export type FreshnessKind = 'cached' | 'delayed' | 'live' | 'recent' | 'stale' | 'atClose' | 'lastTrade' | 'unknown'
 
 export interface FreshnessInput {
   /** Unix ms of the datum. null/undefined = no timestamp available. */
@@ -64,7 +74,9 @@ export interface FreshnessInput {
   cached?: boolean
   /** Vendor contractually delays this feed by N minutes (I1 provenance). */
   delayedMinutes?: number | null
-  calendar?: TradingCalendar
+  calendar?: TradingCalendar | 'unknown'
+  /** The vendor's word on the session. Without it, New York's hours decide for 'us-equity'. */
+  marketOpen?: boolean | null
 }
 
 export interface Freshness {
@@ -84,7 +96,7 @@ export const RECENT_MAX_SEC = 120
  * Classify a datum's state. Pure: same inputs → same output, no clock read.
  */
 export function classifyFreshness(input: FreshnessInput): Freshness {
-  const { quoteTime, now, cached = false, delayedMinutes = null, calendar = 'always-open' } = input
+  const { quoteTime, now, cached = false, delayedMinutes = null, calendar = 'always-open', marketOpen = null } = input
 
   const hasTime = quoteTime != null && Number.isFinite(quoteTime)
   const ageSec = hasTime ? Math.max(0, Math.floor((now - (quoteTime as number)) / 1000)) : null
@@ -104,18 +116,33 @@ export function classifyFreshness(input: FreshnessInput): Freshness {
   // 3. Outside the session, "old" is the expected state, not a fault — unless
   //    the stamp predates the latest session's open, which means a whole
   //    session went by with no tick and IS a fault.
-  if (calendar === 'us-equity') {
-    const nowDate = new Date(now)
-    if (!isMarketOpen(nowDate)) {
-      return isFromLatestSession(new Date(quoteTime as number), nowDate)
-        ? { kind: 'atClose', ageSec: age, delayedMinutes: null }
-        : { kind: 'stale', ageSec: age, delayedMinutes: null }
-    }
+  if (calendar === 'us-equity' && !(marketOpen ?? isMarketOpen(new Date(now)))) {
+    return isFromLatestSession(new Date(quoteTime as number), new Date(now))
+      ? { kind: 'atClose', ageSec: age, delayedMinutes: null }
+      : { kind: 'stale', ageSec: age, delayedMinutes: null }
   }
+  // Without the exchange's calendar, neither "at close" nor "stale" is known.
+  if (calendar === 'unknown' && marketOpen !== true) return { kind: 'lastTrade', ageSec: age, delayedMinutes: null }
 
   if (age < LIVE_MAX_SEC) return { kind: 'live', ageSec: age, delayedMinutes: null }
   if (age < RECENT_MAX_SEC) return { kind: 'recent', ageSec: age, delayedMinutes: null }
   return { kind: 'stale', ageSec: age, delayedMinutes: null }
+}
+
+/**
+ * What the pill beside a price may claim. `live` needs a trade within
+ * RECENT_MAX_SEC: Yahoo delays many exchanges by 15 to 20 minutes, so an open
+ * market alone does not make its price live.
+ */
+export function sessionState(
+  { quoteTime, marketOpen, calendar }: Omit<QuoteMarket, 'timeZone'> & { quoteTime?: string | null },
+  now: number = Date.now(),
+): 'live' | 'open' | 'closed' | 'unknown' {
+  const open = marketOpen ?? (calendar === 'us-equity' ? isMarketOpen(new Date(now)) : null)
+  if (open === null) return 'unknown'
+  if (!open) return 'closed'
+  const { kind } = classifyFreshness({ quoteTime: quoteTime ? Date.parse(quoteTime) : null, now })
+  return kind === 'live' || kind === 'recent' ? 'live' : 'open'
 }
 
 /** Human age, e.g. "42s", "3m 05s", "2h 11m". Used in labels and aria text. */

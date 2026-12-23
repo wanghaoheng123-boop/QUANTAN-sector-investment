@@ -50,7 +50,7 @@ function analysis(hasRealData: boolean): DarkPoolAnalysis {
   return {
     ticker: 'AAPL',
     fetchedAt: '2026-08-15T00:39:59.000Z',
-    quote: { price: 305.4, change: 1.2, changePct: 0.39, quoteTime: '2026-08-14T20:00:00.000Z' },
+    quote: { price: 305.4, change: 1.2, changePct: 0.39, quoteTime: '2026-08-14T20:00:00.000Z', marketOpen: false, calendar: 'us-equity', timeZone: 'America/New_York' },
     metrics: METRICS,
     hasRealData,
     statusNote: hasRealData ? null : 'Off-exchange volume unavailable for this ticker.',
@@ -132,4 +132,10 @@ describe('DarkPoolPanel — the Yahoo attribution is scoped to the metrics', () 
     expect(html).toContain('Short Interest')
     expect(html).toContain('Short Interest Signal')
   })
+})
+
+it('the quote line judges its age by the security\'s own market (Q-198)', () => {
+  const data = analysis(true)
+  data.quote = { ...data.quote, calendar: 'unknown', timeZone: 'Asia/Tokyo' }
+  expect(render(data)).toMatch(/last trade Aug 15(, 2026)?, 05:00 GMT\+9/)
 })

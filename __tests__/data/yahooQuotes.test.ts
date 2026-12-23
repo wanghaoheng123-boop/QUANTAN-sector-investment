@@ -21,6 +21,7 @@ const __SYNTHETIC__row = (symbol: string, patch: Record<string, unknown> = {}): 
 const EXPECTED = {
   ticker: 'AAPL', currency: 'USD', price: 100, change: 1.6, changePct: 1.6, volume: 1000,
   high52w: 120, low52w: 80, pe: 30, marketCap: 3.5e12, quoteTime: LAST_TRADE,
+  marketOpen: false, calendar: 'us-equity', timeZone: 'America/New_York',
 }
 
 let answer: (symbols: string[]) => unknown
@@ -56,12 +57,12 @@ describe('fetchYahooQuotes, over the real library', () => {
   // The library's own validation rejects a WHOLE batch for one of these. In
   // production on 2026-12-22 `AAPL,BRK.B` answered 500 for both tickers.
   it.each([
-    ['a field we do not read', { sharesOutstanding: null }],
-    ['a market state the library does not know', { marketState: 'HALTED' }],
-    ['a required flag missing', { esgPopulated: undefined }],
-  ])('%s costs nothing', async (_name, patch) => {
+    ['a field we do not read', { sharesOutstanding: null }, {}],
+    ['a market state the library does not know', { marketState: 'HALTED' }, { marketOpen: null }],
+    ['a required flag missing', { esgPopulated: undefined }, {}],
+  ])('%s costs nothing else', async (_name, patch, change) => {
     answer = (s) => s.map((x) => __SYNTHETIC__row(x, patch))
-    expect((await fetchYahooQuotes(['AAPL'])).get('AAPL')).toEqual(EXPECTED)
+    expect((await fetchYahooQuotes(['AAPL'])).get('AAPL')).toEqual({ ...EXPECTED, ...change })
   })
 
   it("BRK.B's stub row (no price, and invalid to the library) costs BRK.B only", async () => {
@@ -177,5 +178,29 @@ describe('parseYahooQuotes — the unit of the price', () => {
 
   it.each([undefined, null, 5, {}])('quoteType %j does not make the row unreadable or drop the currency', (quoteType) => {
     expect(read({ quoteType })).toEqual(EXPECTED)
+  })
+})
+
+describe('whether the security\'s own market is open (Q-198)', () => {
+  const read = (patch: Record<string, unknown>) => parseYahooQuotes([__SYNTHETIC__row('AAPL', patch)], ['AAPL'], NOW).quotes.get('AAPL')
+
+  it.each([['REGULAR', true], ['PRE', false], ['PREPRE', false], ['POST', false], ['POSTPOST', false], ['CLOSED', false]])('%s', (marketState, marketOpen) => {
+    expect(read({ marketState })).toMatchObject({ marketOpen })
+  })
+
+  it.each([undefined, null, '', 'HALTED', 'regular', 1])('%j is not known to be either', (marketState) => {
+    expect(read({ marketState })).toMatchObject({ marketOpen: null, price: 100 })
+  })
+
+  // As measured on 37 live symbols, 2026-12-23. The time zone alone cannot tell: ^VIX is Chicago, gold is New York.
+  it.each([
+    ['us_market', 'us-equity'], ['cboe_market', 'us-equity'], ['usir_market', 'us-equity'],
+    ['us24_market', 'unknown'], ['ca_market', 'unknown'], ['jp_market', 'unknown'], ['ccc_market', 'unknown'], [undefined, 'unknown'], [7, 'unknown'],
+  ])('%s has the %s calendar', (market, calendar) => {
+    expect(read({ market })).toMatchObject({ calendar })
+  })
+
+  it.each([undefined, null, '', 9])('a time zone of %j is null', (exchangeTimezoneName) => {
+    expect(read({ exchangeTimezoneName })).toMatchObject({ timeZone: null, price: 100 })
   })
 })

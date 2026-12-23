@@ -67,6 +67,8 @@ interface Props {
    * the badge will alarm for every hour the market is shut.
    */
   calendar?: TradingCalendar
+  /** The vendor's word on the session, where the quote carries it. */
+  marketOpen?: boolean | null
 }
 
 export function DataFreshnessIndicator({
@@ -76,6 +78,7 @@ export function DataFreshnessIndicator({
   cached = false,
   delayedMinutes = null,
   calendar = 'always-open',
+  marketOpen,
 }: Props) {
   // Tick once per second to keep age fresh.
   const [now, setNow] = useState(() => Date.now())
@@ -84,7 +87,7 @@ export function DataFreshnessIndicator({
     return () => clearInterval(id)
   }, [])
 
-  const state = classifyFreshness({ quoteTime, now, cached, delayedMinutes, calendar })
+  const state = classifyFreshness({ quoteTime, now, cached, delayedMinutes, calendar, marketOpen })
   const { kind, ageSec } = state
   const withLabel = (text: string) => (label ? `${label}: ${text}` : text)
 

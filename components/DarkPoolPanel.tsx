@@ -4,7 +4,7 @@ import { LocalTime } from '@/components/LocalTime'
 import { DarkPoolPrint } from '@/lib/sectors'
 import type { DarkPoolAnalysis } from '@/lib/darkpool'
 import { unwrapSynthetic, type Synthetic } from '@/lib/synthetic'
-import { formatFreshness } from '@/lib/format'
+import { formatQuoteAge } from '@/lib/format'
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
@@ -213,7 +213,7 @@ export default function DarkPoolPanel({
               )}
               {apiData.quote.quoteTime && (
                 <span className="text-slate-400">
-                  {formatFreshness(apiData.quote.quoteTime, { stamp: 'vendor', calendar: 'us-equity' })}
+                  {formatQuoteAge(apiData.quote)}
                 </span>
               )}
             </div>

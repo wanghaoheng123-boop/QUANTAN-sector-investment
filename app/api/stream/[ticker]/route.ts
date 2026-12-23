@@ -4,18 +4,17 @@
  * GET /api/stream/:ticker
  *
  * Emits Server-Sent Events:
- *   - "quote"  every 15 s during market hours (or immediately when first connected)
- *   - "signal" when the last computed signal changes
+ *   - "quote"  on connecting, then every 15 s until Yahoo says the security's
+ *     own market is closed (Q-198). It carries that market's state.
+ *   - "degraded" when the first quote could not be fetched
  *   - "heartbeat" every 30 s (keep-alive)
- *
- * Market hours: Mon–Fri 09:30–16:00 ET (UTC-4/UTC-5 depending on DST).
- * Outside market hours, emits one snapshot then switches to heartbeat-only.
  *
  * Vercel compatible: uses ReadableStream (Web Streams API), no Node.js streams.
  */
 
 import { normalizeTicker } from '@/lib/api/sanitize'
 import { isMarketOpen } from '@/lib/api/marketHours'
+import type { QuoteMarket } from '@/lib/data/freshness'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 import { fetchYahooQuotes } from '@/lib/data/yahooQuotes'
 import { withRetry } from '@/lib/api/reliability'
@@ -42,7 +41,7 @@ export const maxDuration = 300
 const QUOTE_INTERVAL_MS = 15_000     // 15 s
 const HEARTBEAT_INTERVAL_MS = 30_000 // 30 s
 
-interface QuoteEvent {
+interface QuoteEvent extends QuoteMarket {
   ticker: string
   price: number
   currency: string | null
@@ -50,7 +49,6 @@ interface QuoteEvent {
   change: number | null
   changePct: number | null
   volume?: number
-  marketOpen: boolean
   timestamp: string
   /**
    * The VENDOR's last-trade time, not ours (Q-101, 2026-09-13).
@@ -84,7 +82,9 @@ async function fetchQuote(symbol: string): Promise<QuoteEvent | null> {
       change: q.change,
       changePct: q.changePct,
       volume: q.volume ?? undefined,
-      marketOpen: isMarketOpen(),
+      marketOpen: q.marketOpen,
+      calendar: q.calendar,
+      timeZone: q.timeZone,
       timestamp: new Date().toISOString(),
       quoteTime: q.quoteTime,
     }
@@ -177,39 +177,19 @@ export async function GET(
         }
       }
 
-      // Phase 13 S2 fix: market-hours quote polling MUST always be armed
-      // (not gated by `isMarketOpen()` at start). Previously a client
-      // connecting pre-market (e.g. 9:25am ET) never received quote events
-      // even after the market opened at 9:30 — the gate at connection time
-      // permanently disabled the quote timer. Now the timer fires every
-      // QUOTE_INTERVAL_MS unconditionally, and the inner check decides
-      // whether to actually fetch + emit a quote OR skip silently.
-      let lastMarketOpen = isMarketOpen()
+      // Always armed: a client that connects before the bell must get prices
+      // from the bell on. Ask until Yahoo says closed, so the last quote sent is
+      // one from after the close. New York's hours are asked through as well, so
+      // the US open shows at once. Another market's opening shows when the
+      // client reconnects, at most STREAM_AUTO_CLOSE_MS later.
+      let marketOpen = initial?.marketOpen ?? null
       quoteTimer = setInterval(async () => {
-        if (closed) return
-        const open = isMarketOpen()
-        // Notify client when market state transitions (open → close → open)
-        // so the UI can re-render the "DELAYED" / "LIVE" badge instead of
-        // assuming the initial-connection state forever.
-        if (open !== lastMarketOpen) {
-          lastMarketOpen = open
-          try {
-            controller.enqueue(encode(sseMessage('market_state', {
-              open,
-              timestamp: new Date().toISOString(),
-            })))
-          } catch {
-            close()
-            return
-          }
-        }
-        if (!open) return  // skip the fetch outside market hours
+        if (closed || (marketOpen === false && !isMarketOpen())) return
         const q = await fetchQuote(symbol)
-        if (closed) return
-        if (q) {
-          try { controller.enqueue(encode(sseMessage('quote', q))) }
-          catch { close() }
-        }
+        if (closed || !q) return
+        marketOpen = q.marketOpen
+        try { controller.enqueue(encode(sseMessage('quote', q))) }
+        catch { close() }
       }, QUOTE_INTERVAL_MS)
 
       // Heartbeat to keep connection alive

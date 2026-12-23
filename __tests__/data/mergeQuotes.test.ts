@@ -14,6 +14,9 @@ const yahoo = (overrides: Partial<YahooQuoteLike> = {}): YahooQuoteLike => ({
   marketCap: '3.5T',
   currency: 'USD',
   quoteTime: '2026-05-07T15:30:00.000Z',
+  marketOpen: true,
+  calendar: 'us-equity',
+  timeZone: 'America/New_York',
   ...overrides,
 })
 
@@ -290,5 +293,16 @@ describe('mergeYahooAndBloomberg — currency belongs to the vendor of the price
     const [row] = mergeYahooAndBloomberg([], new Map([['AAPL', bb()]]))
     warn.mockRestore()
     expect(row).toHaveProperty('currency', null)
+  })
+})
+
+describe('the market a row trades on (Q-198)', () => {
+  const tokyo = yahoo({ marketOpen: true, calendar: 'unknown', timeZone: 'Asia/Tokyo' })
+  it.each([['Yahoo\'s price', null], ['Bloomberg\'s price', new Map([['AAPL', bb()]])]])('stays with %s', (_name, bloomberg) => {
+    expect(mergeYahooAndBloomberg([tokyo], bloomberg)[0]).toMatchObject({ marketOpen: true, calendar: 'unknown', timeZone: 'Asia/Tokyo' })
+  })
+
+  it('is not known for a row only Bloomberg priced', () => {
+    expect(mergeYahooAndBloomberg([], new Map([['AAPL', bb()]]))[0]).toMatchObject({ marketOpen: null, calendar: 'unknown', timeZone: null })
   })
 })

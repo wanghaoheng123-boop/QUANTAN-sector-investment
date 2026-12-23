@@ -214,8 +214,9 @@ export function useLiveQuotes(tickers: ReadonlyArray<string>): UseLiveQuotesResu
           // No keys: not a symbol this hook subscribed to.
           for (const key of keysByServerSymbol.get(data.ticker) ?? []) {
             setQuotes((q) => ({ ...q, [key]: data }))
-            // Authoritative for THIS symbol, in both directions.
-            setOpenBySymbol((m) => (m[key] === data.marketOpen ? m : { ...m, [key]: data.marketOpen }))
+            // Authoritative for THIS symbol, in both directions. null says nothing.
+            const open = data.marketOpen
+            if (open !== null) setOpenBySymbol((m) => (m[key] === open ? m : { ...m, [key]: open }))
           }
         } catch (err) {
           console.warn('[useLiveQuotes] malformed quote payload', err)
@@ -231,9 +232,8 @@ export function useLiveQuotes(tickers: ReadonlyArray<string>): UseLiveQuotesResu
           // The server computes ONE isMarketOpen() per tick and stamps that
           // same scalar onto every quote in the batch AND onto this event — so
           // it carries no per-symbol information, and it is NOT written over
-          // the aggregate (that is the singular hook's pattern: correct for one
-          // symbol, wrong for a multi-asset subscription). It is folded into
-          // the map instead, for the symbols already in it.
+          // the aggregate (wrong for a multi-asset subscription). It is folded
+          // into the map instead, for the symbols already in it.
           //
           // Applying it to those symbols is what actually breaks the latch:
           // once the session closes the server STOPS polling quotes

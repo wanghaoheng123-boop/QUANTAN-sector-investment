@@ -112,3 +112,20 @@ describe('useLivePrices does not fall back to our fetch-completion time', () => 
     expect(/data\?\.timestamp[\s\S]{0,120}max\s*=/.test(reintroduced)).toBe(true)
   })
 })
+
+describe('parseLiveQuote — the market of the quote (Q-198)', () => {
+  const base = { ticker: '7203.T', price: 500, timestamp: '2026-12-23T04:30:00.000Z' }
+
+  it('keeps what the server sent', () => {
+    const market = { marketOpen: true, calendar: 'us-equity', timeZone: 'America/New_York' }
+    expect(parseLiveQuote({ ...base, ...market })).toMatchObject(market)
+  })
+
+  it.each([undefined, null, 'yes', 1])('marketOpen %j is unknown, not closed', (marketOpen) => {
+    expect(parseLiveQuote({ ...base, marketOpen })).toMatchObject({ marketOpen: null, calendar: 'unknown', timeZone: null })
+  })
+
+  it.each([['always-open'], ['nyse'], [3]])('a calendar of %j is unknown', (calendar) => {
+    expect(parseLiveQuote({ ...base, calendar, timeZone: 5 })).toMatchObject({ calendar: 'unknown', timeZone: null })
+  })
+})

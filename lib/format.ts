@@ -1,4 +1,4 @@
-import { classifyFreshness, formatAge, type TradingCalendar } from '@/lib/data/freshness'
+import { classifyFreshness, formatAge, type FreshnessInput, type QuoteMarket } from '@/lib/data/freshness'
 /**
  * Safe numeric formatter — returns a placeholder for null / undefined /
  * NaN / ±Infinity instead of letting `.toFixed()` emit "NaN"/"Infinity"
@@ -100,17 +100,20 @@ export function formatFreshness(
     stamp?: 'vendor' | 'ours'
     cached?: boolean
     delayedMinutes?: number | null
-    calendar?: TradingCalendar
+    calendar?: FreshnessInput['calendar']
+    marketOpen?: boolean | null
+    /** The exchange's, for a last trade shown as a date. */
+    timeZone?: string | null
     /** Injected in tests; real callers use the wall clock. */
     now?: number
   } = {},
 ): string {
-  const { stamp = 'ours', cached = false, delayedMinutes = null, calendar = 'always-open', now = Date.now() } = opts
+  const { stamp = 'ours', cached = false, delayedMinutes = null, calendar = 'always-open', marketOpen, timeZone, now = Date.now() } = opts
   if (!iso) return '—'
   const ts = new Date(iso).getTime()
   if (!Number.isFinite(ts)) return '—'
 
-  const f = classifyFreshness({ quoteTime: ts, now, cached, delayedMinutes, calendar })
+  const f = classifyFreshness({ quoteTime: ts, now, cached, delayedMinutes, calendar, marketOpen })
   switch (f.kind) {
     case 'unknown':
       return '—'
@@ -120,12 +123,33 @@ export function formatFreshness(
       return `delayed ${f.delayedMinutes}m`
     case 'atClose':
       return 'at close'
+    case 'lastTrade':
+      return `last trade ${formatInZone(ts, timeZone, now)}`
     case 'live':
       // The one place the two stamp kinds diverge, and the reason `stamp` exists.
       return stamp === 'vendor' ? 'live' : 'just now'
     default:
       return `${formatAge(f.ageSec as number)} ago`
   }
+}
+
+/** "Dec 22, 16:48 GMT", with the year when it is not this one. A zone the runtime does not know reads in UTC. */
+function formatInZone(ts: number, timeZone: string | null | undefined, now: number): string {
+  const year = new Date(ts).getUTCFullYear() === new Date(now).getUTCFullYear() ? undefined : 'numeric'
+  const inZone = (zone: string) => new Intl.DateTimeFormat('en-US', {
+    timeZone: zone, year, month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short',
+  }).format(ts)
+  try {
+    return inZone(timeZone || 'UTC')
+  } catch {
+    return inZone('UTC')
+  }
+}
+
+/** The text beside a price: its age, judged by the market it trades on (Q-198). */
+export function formatQuoteAge(quote: Partial<QuoteMarket> & { quoteTime?: string | null }, now?: number): string {
+  const { quoteTime, marketOpen, calendar, timeZone } = quote
+  return formatFreshness(quoteTime, { stamp: 'vendor', marketOpen, calendar, timeZone, now })
 }
 
 /**

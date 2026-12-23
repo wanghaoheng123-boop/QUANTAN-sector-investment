@@ -87,7 +87,7 @@ function streamFor(ticker: string): ControlledEventSource {
 }
 
 const tickNoChange = (ticker: string, marketOpen: boolean) => ({
-  ticker, price: 252, change: null, changePct: null, marketOpen,
+  ticker, price: 252, change: null, changePct: null, marketOpen, calendar: 'us-equity', timeZone: 'America/New_York',
   timestamp: '2026-10-19T15:00:00.000Z', quoteTime: '2026-10-19T14:59:58.000Z', currency: 'USD',
 })
 
@@ -117,6 +117,28 @@ describe.each([
     expect(screen.getByText('DEGRADED').getAttribute('title')).toBe('Stream degraded: quote fetch failed')
     act(() => { streamFor(ticker).emit('quote', { ...tickNoChange(ticker, true), change: 1, changePct: 0.4 }) })
     await waitFor(() => expect(screen.queryByText('DEGRADED')).not.toBeInTheDocument())
+  })
+
+  it('open or closed is the word of the quote on screen, before and after a tick (Q-198)', async () => {
+    const quote = { ticker, price: 250, change: 2.5, changePct: 1.01, marketCap: '1.0T', currency: 'JPY', calendar: 'unknown', timeZone: 'Asia/Tokyo' }
+    const delayed = new Date(Date.now() - 20 * 60_000).toISOString()
+    stubNetwork({ quotes: [{ ...quote, marketOpen: true, quoteTime: delayed }], unpriced: [] })
+    await mount()
+    await waitFor(() => expect(() => streamFor(ticker)).not.toThrow())
+    act(() => { (streamFor(ticker).onopen as unknown as () => void)() })
+    // The market is open, but a price from 20 minutes ago is not live. No CLOSED flash before the first tick.
+    await waitFor(() => expect(screen.getByText('OPEN')).toBeInTheDocument())
+    expect(document.body.textContent).toMatch(/20m \d\ds ago/)
+
+    const tick = (over: object) => act(() => { streamFor(ticker).emit('quote', { ...quote, timestamp: delayed, ...over }) })
+    tick({ marketOpen: true, quoteTime: new Date().toISOString() })
+    await waitFor(() => expect(screen.getByText('LIVE')).toBeInTheDocument())
+    tick({ marketOpen: false, quoteTime: '2026-12-22T06:30:00Z' })
+    await waitFor(() => expect(screen.getByText('CLOSED')).toBeInTheDocument())
+    expect(document.body.textContent).toContain('last trade Dec 22, 15:30 GMT+9')
+    tick({ marketOpen: null, quoteTime: '2026-12-22T06:30:00Z' })
+    await waitFor(() => expect(screen.getByText('HOURS UNKNOWN')).toBeInTheDocument())
+    expect(screen.queryByText('CLOSED')).not.toBeInTheDocument()
   })
 
   it('an unpriced boot renders "—" with the reason, not a skeleton (red-team R2)', async () => {

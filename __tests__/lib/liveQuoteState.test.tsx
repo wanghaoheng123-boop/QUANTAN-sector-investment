@@ -33,7 +33,9 @@ import { QuoteChangeLine, QuoteUnavailable } from '@/components/QuoteHeadline'
 import { SECTORS } from '@/lib/sectors'
 
 const T = '2026-10-19T14:00:00.000Z'
-const noChangeTick: LiveTick = { price: 105, change: null, changePct: null, quoteTime: T, currency: 'USD' }
+const US = { marketOpen: true, calendar: 'us-equity', timeZone: 'America/New_York' } as const
+const TOKYO = { marketOpen: false, calendar: 'unknown', timeZone: 'Asia/Tokyo' } as const
+const noChangeTick: LiveTick = { price: 105, change: null, changePct: null, quoteTime: T, currency: 'USD', ...US }
 
 describe('producers say null', () => {
   it('normalizedChangePercent: neither a percent nor a change → null', () => {
@@ -83,14 +85,14 @@ describe('tickChange', () => {
 })
 
 describe('the page transitions never reuse a previous change (red-team Q145-R1)', () => {
-  const stockPrev: StockQuoteState = { price: 102, change: 2, changePct: 2, marketCap: '3.1T', quoteTime: T, currency: 'USD' }
-  const sectorPrev: SectorQuoteState = { price: 102, change: 2, changePct: 2, volume: 9, high52w: 120, low52w: 80, pe: 25, quoteTime: T }
+  const stockPrev: StockQuoteState = { price: 102, change: 2, changePct: 2, marketCap: '3.1T', quoteTime: T, currency: 'USD', ...TOKYO }
+  const sectorPrev: SectorQuoteState = { price: 102, change: 2, changePct: 2, volume: 9, high52w: 120, low52w: 80, pe: 25, quoteTime: T, ...TOKYO }
 
   it('stock: a tick with no change renders "—", keeps market cap, takes the tick stamp', () => {
     const next = mergeStockTick(stockPrev, { ...noChangeTick, quoteTime: '2026-10-19T15:00:00.000Z' })
-    expect(next).toEqual({ price: 105, change: null, changePct: null, marketCap: '3.1T', quoteTime: '2026-10-19T15:00:00.000Z', currency: 'USD' })
+    expect(next).toEqual({ price: 105, change: null, changePct: null, marketCap: '3.1T', quoteTime: '2026-10-19T15:00:00.000Z', currency: 'USD', ...US })
     expect(mergeStockTick(null, noChangeTick).marketCap).toBe('—')
-    expect(mergeStockTick(stockPrev, { price: 103, change: 3, changePct: 3, quoteTime: null, currency: 'USD' })).toMatchObject({ change: 3, changePct: 3, quoteTime: null })
+    expect(mergeStockTick(stockPrev, { ...noChangeTick, price: 103, change: 3, changePct: 3, quoteTime: null })).toMatchObject({ change: 3, changePct: 3, quoteTime: null })
   })
 
   it('stock: the tick\'s currency describes the tick\'s price, never the previous one (Q-195)', () => {
@@ -101,10 +103,10 @@ describe('the page transitions never reuse a previous change (red-team Q145-R1)'
 
   it('sector: a tick with no change renders "—"; REST-only fields are kept or null, never 0', () => {
     expect(mergeSectorTick(sectorPrev, noChangeTick)).toEqual({
-      price: 105, change: null, changePct: null, volume: 9, high52w: 120, low52w: 80, pe: 25, quoteTime: T,
+      price: 105, change: null, changePct: null, volume: 9, high52w: 120, low52w: 80, pe: 25, quoteTime: T, ...US,
     })
     expect(mergeSectorTick(null, noChangeTick)).toEqual({
-      price: 105, change: null, changePct: null, volume: null, high52w: null, low52w: null, pe: null, quoteTime: T,
+      price: 105, change: null, changePct: null, volume: null, high52w: null, low52w: null, pe: null, quoteTime: T, ...US,
     })
     expect(mergeSectorTick(sectorPrev, { ...noChangeTick, volume: 12 }).volume).toBe(12)
   })
