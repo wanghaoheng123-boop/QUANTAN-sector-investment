@@ -77,10 +77,10 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
               <div className="rounded-xl border border-amber-500/20 bg-amber-950/10 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                 <div>
                   <div className="text-slate-400 uppercase tracking-wider text-[10px]">Next earnings</div>
-                  <div className="font-mono text-amber-100 mt-1">{data.earnings.nextEarningsDate ?? '—'}</div>
+                  <div className="font-mono text-amber-100 mt-1">{data.earnings.nextEarningsDate ?? '—'}{data.earnings.nextEarningsIsEstimate && ' (estimate)'}</div>
                 </div>
                 <div>
-                  <div className="text-slate-400 uppercase tracking-wider text-[10px]">Last quarter</div>
+                  <div className="text-slate-400 uppercase tracking-wider text-[10px]">Last quarter (ended)</div>
                   <div className="font-mono text-slate-200 mt-1">{data.earnings.lastQuarterEnd ?? '—'}</div>
                 </div>
                 <div>

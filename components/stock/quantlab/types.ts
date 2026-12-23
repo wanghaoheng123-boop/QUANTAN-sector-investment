@@ -103,6 +103,7 @@ export type QuantLabPayload = {
   }
   earnings?: {
     nextEarningsDate: string | null
+    nextEarningsIsEstimate?: boolean
     lastQuarterEnd: string | null
     lastEPSActual: number | null
     lastEPSEstimate: number | null
