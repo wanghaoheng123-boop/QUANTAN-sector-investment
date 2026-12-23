@@ -269,8 +269,8 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
     expect(agreeing.bands!.sellZoneLow).toBeCloseTo(175.1064792306624, 6)
     expect(payload.bands).toEqual({
       fairValueMid: null, buyZoneHigh: null, sellZoneLow: null,
-      disagreement: 'the estimates disagree (above the price: analyst mean target; below the price: DCF base)',
-      methodology: 'No composite fair value: the estimates disagree (above the price: analyst mean target; below the price: DCF base), so they are not averaged.',
+      oppositeSides: 'the estimates fall on different sides of the price (above: analyst mean target, normally 12 months ahead; below: DCF base, as of today)',
+      methodology: 'No composite fair value: the estimates fall on different sides of the price (above: analyst mean target, normally 12 months ahead; below: DCF base, as of today), so they are not averaged.',
     })
     expect(payload.anchors).toEqual({
       dcfBase: base.valuePerShare, analystTarget: 180, forwardEarningsHeuristic: null,
@@ -296,7 +296,7 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
     expect(agreeing.researchScore.pillars[4].score).toBeCloseTo(83.37855702, 6)
     expect(payload.researchScore.pillars[4]).toEqual({
       name: 'Valuation band fit', score: null, weight: 0.15, state: 'not_meaningful',
-      detail: 'Not scored: the estimates disagree (above the price: analyst mean target; below the price: DCF base).',
+      detail: 'Not scored: the estimates fall on different sides of the price (above: analyst mean target, normally 12 months ahead; below: DCF base, as of today).',
     })
 
     expect(payload.range52w.high).toBeCloseTo(162.7683461, 6)
@@ -381,7 +381,7 @@ describe('buildFundamentalsPayload — BRANCH fixture (fallback chains)', () => 
     const viaTrailing = buildFundamentalsPayload('X', base, closes, dates, ohlc, [], [], 100, Q, null,
       { quoteType: 'EQUITY', trailingPE: 22, epsTrailingTwelveMonths: 100 / 22 })
     expect(viaTrailing.anchors.forwardEarningsHeuristic).toBeNull() // was 5 × 22 = 110
-    expect(viaTrailing.forwardEarningsAnchorRefusal).toMatch(/current price scaled by expected EPS growth/)
+    expect(viaTrailing.forwardEarningsAnchorRefusal).toMatch(/current price × forward EPS ÷ trailing EPS/)
 
     const noPe = buildFundamentalsPayload('X', base, closes, dates, ohlc, [], [], 100, Q)
     expect(noPe.anchors.forwardEarningsHeuristic).toBeNull() // was 5 × 18 = 90
@@ -514,7 +514,7 @@ describe('Q-086 accountant B1 + B5: a refused name gets no bands, signal or band
     expect(p.dcf.unavailable).toMatch(/no shares outstanding/)
     expect(p.dcf.notApplicable).toBeNull()
     expect(p.bands?.fairValueMid).toBeNull()
-    expect(p.bands?.methodology).toBe('No band: a composite fair value needs at least 2 anchors, and 1 is available (analyst mean target).')
+    expect(p.bands?.methodology).toBe('No band: a composite fair value needs at least 2 anchors, and 1 is available (analyst mean target, normally 12 months ahead).')
     expect(p.signal).toBeNull()
   })
 })

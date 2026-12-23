@@ -3,7 +3,7 @@
  *
  * Q-176: the third valuation anchor was forward EPS × a P/E. With the forward
  * P/E that product is the current price; with the trailing P/E it is the price
- * scaled by expected EPS growth; with neither it used an invented P/E of 18.
+ * current price × forward EPS ÷ trailing EPS; with neither it used an invented P/E of 18.
  * None is evidence of value that does not come from the price, so all three are refused.
  * The two estimates that are left (DCF base, analyst target) are averaged only when
  * they fall on the same side of the price.
@@ -67,13 +67,13 @@ describe('Q-176: forward EPS × P/E is never an anchor', () => {
     const p = build(summary(100), 100, equity(100))
     const dcf = p.dcf.scenarios.base!.valuePerShare
     expect(p.bands!.fairValueMid).toBeCloseTo((dcf + 90) / 2, 10)
-    expect(p.bands!.methodology).toMatch(/median of 2 anchor\(s\) \(DCF base, analyst mean target\)/)
+    expect(p.bands!.methodology).toMatch(/median of 2 anchor\(s\) \(DCF base, as of today; analyst mean target, normally 12 months ahead\)/)
     expect(p.anchors).toEqual({ dcfBase: dcf, analystTarget: 90, forwardEarningsHeuristic: null })
   })
 
   it.each([
     { path: 'forward P/E', stats: {}, quote: equity(100), reason: /forward EPS × forward P\/E is the current price again/ },
-    { path: 'trailing P/E only', stats: { forwardPE: undefined }, quote: equity(100), reason: /current price scaled by expected EPS growth/ },
+    { path: 'trailing P/E only', stats: { forwardPE: undefined }, quote: equity(100), reason: /current price × forward EPS ÷ trailing EPS/ },
     { path: 'no positive P/E', stats: { forwardPE: undefined }, quote: equity(100, -2), reason: /no positive P\/E is available, and none is assumed/ },
     { path: 'forward EPS missing', stats: { forwardEps: undefined, forwardPE: undefined }, quote: equity(100), reason: /reported no forward EPS/ },
     { path: 'forward EPS negative', stats: { forwardEps: -1, forwardPE: -100 }, quote: equity(100), reason: /forward EPS estimate is not positive/ },
@@ -84,12 +84,12 @@ describe('Q-176: forward EPS × P/E is never an anchor', () => {
     // The refusal must reach the NUMBER: mutations that put forward EPS × trailing
     // P/E, or × 18, back into the composite survived when only the text was checked.
     expect(p.bands!.fairValueMid).toBeCloseTo((p.dcf.scenarios.base!.valuePerShare + 90) / 2, 10)
-    expect(p.bands!.methodology).toMatch(/median of 2 anchor\(s\) \(DCF base, analyst mean target\)/)
+    expect(p.bands!.methodology).toMatch(/median of 2 anchor\(s\) \(DCF base, as of today; analyst mean target, normally 12 months ahead\)/)
   })
 
   it('the refusal is a pure function of the three inputs, and 0 is neither a P/E nor an EPS', () => {
     expect(forwardEarningsAnchorRefusal(5, 0, 0)).toMatch(/no positive P\/E is available/)
-    expect(forwardEarningsAnchorRefusal(5, -3, 25)).toMatch(/scaled by expected EPS growth/)
+    expect(forwardEarningsAnchorRefusal(5, -3, 25)).toMatch(/current price × forward EPS ÷ trailing EPS/)
     expect(forwardEarningsAnchorRefusal(0, 20, 25)).toMatch(/not positive/)
     expect(forwardEarningsAnchorRefusal(null, 20, 25)).toMatch(/reported no forward EPS/)
   })
@@ -98,9 +98,9 @@ describe('Q-176: forward EPS × P/E is never an anchor', () => {
 describe('Q-146 / Q-176: when there is no composite, the payload says why', () => {
   it('the DCF below the price and the target above it: no band, no signal, no band score, and both estimates stay visible', () => {
     const p = build(summary(100, { fin: { targetMeanPrice: 115 } }), 100, equity(100))
-    const why = 'the estimates disagree (above the price: analyst mean target; below the price: DCF base)'
+    const why = 'the estimates fall on different sides of the price (above: analyst mean target, normally 12 months ahead; below: DCF base, as of today)'
     expect(p.bands).toEqual({
-      fairValueMid: null, buyZoneHigh: null, sellZoneLow: null, disagreement: why,
+      fairValueMid: null, buyZoneHigh: null, sellZoneLow: null, oppositeSides: why,
       methodology: `No composite fair value: ${why}, so they are not averaged.`,
     })
     expect(p.signal).toBeNull()
@@ -113,18 +113,18 @@ describe('Q-146 / Q-176: when there is no composite, the payload says why', () =
   it('the other way round names them the other way round', () => {
     const p = build(summary(100, { fin: { freeCashflow: 8e9 } }), 100, equity(100))
     expect(p.anchors.dcfBase).toBeGreaterThan(100)
-    expect(p.bands!.disagreement).toBe('the estimates disagree (above the price: DCF base; below the price: analyst mean target)')
+    expect(p.bands!.oppositeSides).toBe('the estimates fall on different sides of the price (above: DCF base, as of today; below: analyst mean target, normally 12 months ahead)')
   })
 
   it.each([
-    { missing: 'no positive cash flow', fin: { freeCashflow: -1e9 }, left: 'analyst mean target' },
-    { missing: 'no analyst target', fin: { targetMeanPrice: undefined }, left: 'DCF base' },
+    { missing: 'no positive cash flow', fin: { freeCashflow: -1e9 }, left: 'analyst mean target, normally 12 months ahead' },
+    { missing: 'no analyst target', fin: { targetMeanPrice: undefined }, left: 'DCF base, as of today' },
   ])('$missing: one anchor is not a composite, so no band and no signal', ({ fin, left }) => {
     const p = build(summary(100, { fin }), 100, equity(100))
     expect(p.dcf.notApplicable).toBeNull() // not the DCF's own refusal
     expect(p.volatility.annualized).not.toBeNull() // nor volatility's
     expect(p.bands).toEqual({
-      fairValueMid: null, buyZoneHigh: null, sellZoneLow: null, disagreement: null,
+      fairValueMid: null, buyZoneHigh: null, sellZoneLow: null, oppositeSides: null,
       methodology: `No band: a composite fair value needs at least 2 anchors, and 1 is available (${left}).`,
     })
     expect(p.signal).toBeNull()

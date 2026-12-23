@@ -83,13 +83,17 @@ describe('Valuation tab: the forward-earnings anchor is refused in words', () =>
 
 describe('Q-176: estimates on opposite sides of the price', () => {
   // Price 150, DCF 146.54, target 180.
-  const REASON = 'No composite fair value: the estimates disagree (above the price: analyst mean target; below the price: DCF base), so they are not averaged.'
+  const REASON = 'No composite fair value: the estimates fall on different sides of the price (above: analyst mean target, normally 12 months ahead; below: DCF base, as of today), so they are not averaged.'
   const data = payload(EQUITY)
 
   it('Summary: the reason replaces the fair value, the zones and the label', () => {
     const html = summary(data)
     expect(html).toContain(`data-testid="bands-refused-anchors">${REASON}`)
     expect(html).not.toMatch(/buy-zone ceiling|Inside neutral band|Below buy-zone|Above sell-zone|Margin of safety/)
+  })
+
+  it('Summary: the P/E tiles say the earnings basis is not known, so the two P/Es are not a growth forecast', () => {
+    expect(summary(data)).toMatch(/data-testid="pe-basis"[^>]*>[^<]*earnings basis[^<]*not a growth forecast\./)
   })
 
   it('Valuation: the same reason, with each estimate still on its own tile', () => {
@@ -114,7 +118,7 @@ describe('Q-176: estimates on opposite sides of the price', () => {
 describe('Summary tab: too few anchors', () => {
   it('says how many are needed and which one is left', () => {
     const html = summary(payload(EQUITY, { fin: { freeCashflow: -1e9 } }))
-    expect(html).toMatch(/data-testid="bands-refused-anchors"[^>]*>No band: a composite fair value needs at least 2 anchors, and 1 is available \(analyst mean target\)\./)
+    expect(html).toMatch(/data-testid="bands-refused-anchors"[^>]*>No band: a composite fair value needs at least 2 anchors, and 1 is available \(analyst mean target, normally 12 months ahead\)\./)
     expect(html).not.toMatch(/buy-zone ceiling/)
   })
 

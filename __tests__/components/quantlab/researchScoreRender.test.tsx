@@ -119,10 +119,10 @@ describe('Q-162 — the Summary tab renders a missing total as "—" with its re
   })
 
   // MIGRATION NOTE (Q-176): the test above ran at 150, between the two estimates, on a composite that is now refused.
-  it('Q-176: the same company priced between its estimates says they disagree, on the pillar card and in the coverage caption', () => {
+  it('Q-176: the same company priced between its estimates says they fall on different sides, on the pillar card and in the coverage caption', () => {
     const card = scoreCard(render(build(RICH, series(320).closes, true, RICH_QUOTE, 150)))
     expect(card).toMatch(/data-testid="research-score-coverage"[^>]*>Based on 4 of 5 pillars \(85% of the declared weight\), rescaled/)
-    expect(card).toContain('Not scored: the estimates disagree (above the price: analyst mean target; below the price: DCF base).')
+    expect(card).toContain('Not scored: the estimates fall on different sides of the price (above: analyst mean target, normally 12 months ahead; below: DCF base, as of today).')
     expect(card).not.toMatch(/No valuation band was drawn/)
   })
 })

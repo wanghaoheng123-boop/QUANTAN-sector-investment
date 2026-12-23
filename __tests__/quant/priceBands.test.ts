@@ -13,7 +13,7 @@ describe('Adaptive Price Bands', () => {
       annualizedVol: 0.25,
     })
     expect(result).toEqual({
-      fairValueMid: null, buyZoneHigh: null, sellZoneLow: null, disagreement: null,
+      fairValueMid: null, buyZoneHigh: null, sellZoneLow: null, oppositeSides: null,
       methodology: 'No band: a composite fair value needs at least 2 anchors, and 1 is available (estimate 1).',
     })
   })
@@ -168,21 +168,21 @@ describe('Q-176: no composite when one estimate is above the price and another i
   it('names which estimate is above and which is below, whichever order they come in', () => {
     const a = run(60, 115)
     expect(a).toMatchObject(REFUSED)
-    expect(a.disagreement).toBe('the estimates disagree (above the price: estimate 2; below the price: estimate 1)')
-    expect(a.methodology).toBe('No composite fair value: the estimates disagree (above the price: estimate 2; below the price: estimate 1), so they are not averaged.')
-    expect(run(115, 60).disagreement).toBe('the estimates disagree (above the price: estimate 1; below the price: estimate 2)')
-    expect(run(60, 115, 130).disagreement).toMatch(/above the price: estimate 2, estimate 3; below the price: estimate 1/)
+    expect(a.oppositeSides).toBe('the estimates fall on different sides of the price (above: estimate 2; below: estimate 1)')
+    expect(a.methodology).toBe('No composite fair value: the estimates fall on different sides of the price (above: estimate 2; below: estimate 1), so they are not averaged.')
+    expect(run(115, 60).oppositeSides).toBe('the estimates fall on different sides of the price (above: estimate 1; below: estimate 2)')
+    expect(run(60, 115, 130).oppositeSides).toMatch(/above the price: estimate 2, estimate 3; below the price: estimate 1/)
   })
 
   it('both above, or both below, is a composite with no disagreement', () => {
-    expect(run(110, 130)).toMatchObject({ fairValueMid: 120, disagreement: null })
-    expect(run(60, 90)).toMatchObject({ fairValueMid: 75, disagreement: null })
+    expect(run(110, 130)).toMatchObject({ fairValueMid: 120, oppositeSides: null })
+    expect(run(60, 90)).toMatchObject({ fairValueMid: 75, oppositeSides: null })
   })
 
   it('an estimate equal to the price is on neither side', () => {
-    expect(run(100, 120)).toMatchObject({ fairValueMid: 110, disagreement: null })
-    expect(run(80, 100)).toMatchObject({ fairValueMid: 90, disagreement: null })
-    expect(run(100, 100)).toMatchObject({ fairValueMid: 100, disagreement: null })
+    expect(run(100, 120)).toMatchObject({ fairValueMid: 110, oppositeSides: null })
+    expect(run(80, 100)).toMatchObject({ fairValueMid: 90, oppositeSides: null })
+    expect(run(100, 100)).toMatchObject({ fairValueMid: 100, oppositeSides: null })
     expect(run(80, 100, 120)).toMatchObject(REFUSED) // the other two still disagree
   })
 
@@ -192,7 +192,7 @@ describe('Q-176: no composite when one estimate is above the price and another i
   })
 
   it('an unusable estimate takes no side: what is left is one anchor, not a disagreement', () => {
-    expect(run(-5, 115)).toMatchObject({ ...REFUSED, disagreement: null })
-    expect(run(null, 60)).toMatchObject({ ...REFUSED, disagreement: null })
+    expect(run(-5, 115)).toMatchObject({ ...REFUSED, oppositeSides: null })
+    expect(run(null, 60)).toMatchObject({ ...REFUSED, oppositeSides: null })
   })
 })

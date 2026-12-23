@@ -77,7 +77,7 @@ describe('fundamentals route — DCF refusal reaches the response', () => {
     const body = await get('ACME')
     expect(body.anchors.dcfBase).toBeLessThan(150)
     expect(body.bands.fairValueMid).toBeNull()
-    expect(body.bands.disagreement).toBe('the estimates disagree (above the price: analyst mean target; below the price: DCF base)')
+    expect(body.bands.oppositeSides).toBe('the estimates fall on different sides of the price (above: analyst mean target, normally 12 months ahead; below: DCF base, as of today)')
     expect(body.signal).toBeNull()
   })
 
