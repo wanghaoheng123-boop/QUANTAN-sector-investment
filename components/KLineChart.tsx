@@ -45,8 +45,10 @@ interface KLineChartProps {
   ticker: string
   /** Unit of the candle prices. null prints no sign. */
   currency: string | null
-  /** Day the newest daily bar should have. null: the bars are not days, so none is named. */
+  /** Day the newest daily bar should have. null: the bars are not days. */
   lastTradeDay: string | null
+  /** The interval of these bars as /api/chart names it. null: not known. */
+  interval: string | null
   range?: string
   showRSI?: boolean
   indicators?: KLineIndicatorFlags
@@ -59,6 +61,13 @@ interface KLineChartProps {
 /** "Dec 22" for a bar's own calendar day, wherever the reader is. */
 const BAR_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 const barDay = (time: string | number) => BAR_DAY.format(chartTimeKey(time) * 1000)
+const BAR_MONTH = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+/** What a bar covers, for the intervals the legend names. */
+const BAR_NAME: Record<string, (time: string | number) => string> = {
+  '1d': barDay,
+  '1wk': (time) => `week of ${barDay(time)}`,
+  '1mo': (time) => BAR_MONTH.format(chartTimeKey(time) * 1000),
+}
 
 const DEFAULT_INDICATORS: Required<KLineIndicatorFlags> = {
   ema4: false, ema5: false, ema6: false, ema7: false, ema8: false,
@@ -185,6 +194,7 @@ export default function KLineChart({
   ticker,
   currency,
   lastTradeDay,
+  interval,
   showRSI = true,
   indicators: indicatorsIn,
   onTimeframeChange,
@@ -315,8 +325,9 @@ export default function KLineChart({
 
   const previousCandle = sortedCandlesPreview[sortedCandlesPreview.length - 2]
   // Same condition as legendChangePct: otherwise the % is measured from the bar's own open.
-  const basisDay = previousCandle?.close > 0 ? barDay(previousCandle.time) : null
-  const latestDay = lastTradeDay && latestCandle ? barDay(latestCandle.time) : null
+  const barName = BAR_NAME[interval ?? '']
+  const basisName = previousCandle?.close > 0 ? barName?.(previousCandle.time) : null
+  const latestName = latestCandle && barName?.(latestCandle.time)
   const missingSession = lastTradeDay && latestCandle && chartTimeKey(lastTradeDay) > chartTimeKey(latestCandle.time)
     ? `${barDay(lastTradeDay)} is not in Yahoo's daily history yet`
     : null
@@ -416,9 +427,9 @@ export default function KLineChart({
             <span className={`text-xs font-mono ${isUp ? 'text-green-400/80' : 'text-red-400/80'}`}>
               {isUp ? '+' : ''}{chgPct}%
             </span>
-            {latestDay && (
+            {latestName && (
               <span className="text-[10px] font-mono text-slate-400">
-                {latestDay}{basisDay && ` vs ${basisDay}`}
+                {latestName}{basisName && ` vs ${basisName}`}
               </span>
             )}
             {missingSession && <span className="text-[10px] text-amber-300">{missingSession}</span>}
@@ -456,7 +467,7 @@ export default function KLineChart({
             ? `Price chart for ${ticker} failed to load. Try refreshing the page.`
             : sortedCandlesPreview.length > 0 && latestCandle
             ? `Price chart for ${ticker}: ${sortedCandlesPreview.length} candles. ` +
-              `Latest close ${latestCandle.close?.toFixed(2) ?? 'N/A'}${latestDay ? ` on ${latestDay}` : ''}, ` +
+              `Latest close ${latestCandle.close?.toFixed(2) ?? 'N/A'}${latestName ? ` (${latestName})` : ''}, ` +
               `range ${Math.min(...sortedCandlesPreview.map(c => c.low ?? Infinity)).toFixed(2)}–` +
               `${Math.max(...sortedCandlesPreview.map(c => c.high ?? 0)).toFixed(2)}.` +
               (missingSession ? ` ${missingSession}.` : '')

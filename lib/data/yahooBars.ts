@@ -1,5 +1,5 @@
 /**
- * Yahoo's daily chart rows as one candle per exchange day.
+ * Yahoo's chart rows as one candle per exchange day, week or month.
  *
  * Measured on 49 live symbols, 2026-12-23: after most US and European closes the
  * newest row has its open, high, low and volume but no close, for hours, while the
@@ -72,6 +72,45 @@ function dayNamer(meta: ChartMeta | undefined): (date: YahooChartRow['date']) =>
   return (date) => format.format(new Date(date))
 }
 
+/** Without a date a row has no place on the chart. */
+const withDays = (rows: ReadonlyArray<YahooChartRow>, dayOf: (date: YahooChartRow['date']) => string) =>
+  rows.filter((r) => Number.isFinite(new Date(r.date).getTime())).map((row) => ({ row, day: dayOf(row.date) }))
+
+/** The first day of the week (Monday) or month a day belongs to. */
+const PERIOD_START = {
+  '1wk': (day: string) => new Date(Date.parse(day) - ((new Date(day).getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10),
+  '1mo': (day: string) => `${day.slice(0, 8)}01`,
+}
+
+/**
+ * Yahoo's weekly or monthly rows as one candle per period, named by its first day.
+ *
+ * Measured on 29 symbols, 2026-12-23: the newest day comes as a row of its own, stamped
+ * with the last trade, and the row of its week or month stops the day before. Once Yahoo
+ * has settled that day (1 of the 29) it is in both rows and its volume counts twice;
+ * nothing in the answer tells the two cases apart.
+ */
+export function periodCandles(
+  rows: ReadonlyArray<YahooChartRow>,
+  meta: ChartMeta | undefined,
+  interval: keyof typeof PERIOD_START,
+): DailyCandle[] {
+  const periods = new Map<string, DailyCandle>()
+  for (const { row, day } of withDays(rows, dayNamer(meta))) {
+    const time = PERIOD_START[interval](day)
+    const bar = withClose(row, row.close, time)
+    const sofar = periods.get(time)
+    if (bar) periods.set(time, sofar ? {
+      ...bar,
+      open: sofar.open,
+      high: Math.max(sofar.high, bar.high),
+      low: Math.min(sofar.low, bar.low),
+      volume: sofar.volume + bar.volume,
+    } : bar)
+  }
+  return sortChartCandles([...periods.values()])
+}
+
 /**
  * `lastTradeDay` is the day the newest candle should have: the day of Yahoo's last trade,
  * or null when it names none. The candles are behind when it is later than the last of them.
@@ -81,8 +120,7 @@ export function dailyCandles(
   meta: ChartMeta | undefined,
 ): { candles: DailyCandle[]; lastTradeDay: string | null } {
   const dayOf = dayNamer(meta)
-  // Without a date a row has no place on the chart.
-  const days = rows.filter((r) => Number.isFinite(new Date(r.date).getTime())).map((row) => ({ row, day: dayOf(row.date) }))
+  const days = withDays(rows, dayOf)
   const candles = sortChartCandles(days.flatMap(({ row, day }) => withClose(row, row.close, day) ?? []))
   if (ROUND_THE_CLOCK.has(meta?.instrumentType)) return { candles, lastTradeDay: candles.at(-1)?.time ?? null }
 
