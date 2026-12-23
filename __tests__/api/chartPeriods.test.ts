@@ -63,6 +63,11 @@ it.each([
   expect(candles[1]).toEqual({ time, open: 108, high: 115, low: 99, close: 103, volume: 7 })
 })
 
+it('the high and the low of the period stay when the newest day is inside them', async () => {
+  const { candles } = await get('2Y', 'America/New_York', [row('2026-12-21T05:00Z', 105, 120, 95, 108, 20), row(TRADE, 108, 115, 99, 103, 7)])
+  expect(candles).toEqual([{ time: '2026-12-21', open: 105, high: 120, low: 95, close: 103, volume: 27 }])
+})
+
 it('a row without prices or without a date changes nothing', async () => {
   const { candles } = await get('2Y', 'America/New_York', [...__SYNTHETIC__rows('2026-12-14T05:00Z', '2026-12-21T05:00Z'), row(TRADE, 1, 999, 1, null, 9), row('not a date', 1, 999, 1, 1, 9)])
   expect(candles[1]).toEqual({ time: '2026-12-21', ...NEWEST })
