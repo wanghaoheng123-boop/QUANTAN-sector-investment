@@ -48,7 +48,7 @@ export interface UnusualFlowItem {
    * applied; the row is listed on its volume alone and must say so.
    */
   oiMissing: boolean
-  impliedVolatility: number
+  impliedVolatility: number | null
   lastPrice: number
   bid: number | null
   ask: number | null

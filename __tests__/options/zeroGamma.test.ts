@@ -91,7 +91,7 @@ describe('zero-gamma level — the re-evaluation uses the chain\'s own gammas', 
       const one = side === 1
         ? dealerGammaAt([c], [], SPOT, PRICING)
         : dealerGammaAt([], [c], SPOT, PRICING)
-      const stored = side * (c.openInterest ?? 0) * c.gamma * 100 * SPOT * SPOT * 0.01
+      const stored = side * (c.openInterest ?? 0) * c.gamma! * 100 * SPOT * SPOT * 0.01
       expect(Math.abs(one - stored)).toBeLessThanOrEqual(1e-12 + 1e-9 * Math.abs(stored))
     }
   })
@@ -114,7 +114,7 @@ describe('zero-gamma level — the re-evaluation uses the chain\'s own gammas', 
     // Scaling every stored gamma by (1 + ε) makes Σ OI·|Γ_re − Γ_stored| /
     // Σ OI·|Γ_stored| exactly ε, so these two cases bracket the tolerance.
     const { calls, puts } = chain(OI_C)
-    const scaled = (eps: number) => (c: (typeof calls)[number]) => ({ ...c, gamma: c.gamma * (1 + eps) })
+    const scaled = (eps: number) => (c: (typeof calls)[number]) => ({ ...c, gamma: c.gamma! * (1 + eps) })
     const off = computeGex(calls.map(scaled(2e-3)), puts.map(scaled(2e-3)), SPOT, PRICING)
     expect(off.zeroGammaReason).toBe('inputs_inconsistent')
     const near = computeGex(calls.map(scaled(5e-4)), puts.map(scaled(5e-4)), SPOT, PRICING)

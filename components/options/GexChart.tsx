@@ -52,14 +52,8 @@ export default function GexChart({ gex, spot }: Props) {
     return <p className="text-xs text-gray-500">No GEX data available.</p>
   }
 
-  // Phase 14 wave 40: graceful fallback when every strike has zero GEX.
-  // Pre-wave-40 the chain.ts picker selected the front-month even when it
-  // was expiring today; every contract's gamma was zero (correct at T=0)
-  // and totalGex collapsed to 0. Even after the picker fix in chain.ts,
-  // illiquid symbols (mid-cap stocks with thin options) can still produce
-  // all-zero GEX if the picked expiration has zero open interest. Surface
-  // that explicitly rather than rendering an empty chart of zero-width
-  // bars that look indistinguishable from "data is loading".
+  // Every strike is zero when no contract has a gamma or an open interest. Say
+  // that, instead of an empty chart that looks like one still loading.
   const nonZeroStrikes = strikeGex.filter((s) => s.gex !== 0).length
   if (nonZeroStrikes === 0 || totalGex === 0) {
     return (
@@ -69,7 +63,8 @@ export default function GexChart({ gex, spot }: Props) {
           {strikeGex.length > 0 ? 'no open interest with measurable gamma' : 'no contracts'}.
         </p>
         <p className="text-[10px] text-gray-500">
-          This is common at expiration day for the front-month, or on illiquid mid-cap symbols.
+          Gamma needs an implied volatility, and outside US trading hours Yahoo has no bid and ask to
+          take one from.
         </p>
       </div>
     )

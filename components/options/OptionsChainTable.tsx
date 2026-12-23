@@ -215,6 +215,11 @@ function OptionsChainTableImpl({ chain }: Props) {
       <p className="text-xs text-gray-400">
         Spot: ${fmtNum(spot)} · {calls.length} calls · {puts.length} puts · ITM highlighted
       </p>
+      {calls.length + puts.length > 0 && [...calls, ...puts].every((c) => c.impliedVolatility === null) && (
+        <p className="text-xs text-gray-400">
+          IV and Δ are blank: Yahoo has no bid and ask for these contracts. That is normal outside US trading hours.
+        </p>
+      )}
     </div>
   )
 }

@@ -172,6 +172,20 @@ function nyDateTime(d: Date): NyDateTime {
 }
 
 /**
+ * The instant at which the regular session of a day ends: 16:00 in New York, 13:00 on a half
+ * day. The day is a label, its date in UTC, which is how Yahoo stamps the expiry of an option
+ * (00:00 UTC). A day without a session counts as a full one; an invalid date stays invalid.
+ */
+export function sessionEndInstant(day: Date): Date {
+  if (Number.isNaN(day.getTime())) return day
+  const label = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate())
+  const end = sessionEndMinutes(new Date(label)) ?? 16 * 60
+  // New York is five hours behind UTC, or four: its own clock says which.
+  const inWinter = new Date(label + (end + 5 * 60) * 60_000)
+  return new Date(inWinter.getTime() - (nyDateTime(inWinter).minutes - end) * 60_000)
+}
+
+/**
  * NY calendar date (YYYYMMDD) of the most recent regular session that has
  * already begun — today if there is one and it is past 09:30 ET, else the one before.
  *

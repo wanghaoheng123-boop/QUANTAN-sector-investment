@@ -223,7 +223,8 @@ function legsOf(calls: EnrichedContract[], puts: EnrichedContract[], pricing: Ge
   const add = (c: EnrichedContract, side: 'call' | 'put') => {
     const oi = c.openInterest ?? 0
     if (!Number.isFinite(c.strike) || !Number.isFinite(oi) || oi <= 0) return
-    if (!Number.isFinite(c.gamma) || !Number.isFinite(c.impliedVolatility)) return
+    if (c.gamma === null || !Number.isFinite(c.gamma)) return
+    if (c.impliedVolatility === null || !Number.isFinite(c.impliedVolatility)) return
     const exp = expirationMs(c.expiration)
     if (!Number.isFinite(exp)) return
     const tYears = Math.max(0, (exp - pricing.asOfMs) / YEAR_MS)
@@ -320,7 +321,7 @@ export function computeGex(
   }
   const strikeMap = new Map<number, StrikeAccum>()
 
-  function upsert(strike: number, oi: number, gamma: number, side: 'call' | 'put') {
+  function upsert(strike: number, oi: number, gamma: number | null, side: 'call' | 'put') {
     // Phase 14 wave 7: NaN gamma comes from deep-ITM/OTM Greeks near the B-S
     // singularity or 0-DTE contracts. A single NaN poisoned every downstream
     // sum. We treat non-finite gamma like zero-OI: count it in side OI for
@@ -341,13 +342,13 @@ export function computeGex(
       // F3.3: only accumulate gamma if OI > 0 — zero-OI contracts shouldn't
       // pollute the side average (and they contribute nothing to GEX anyway).
       // Phase 14 wave 7: also require gamma finite.
-      if (oi > 0 && Number.isFinite(gamma)) {
+      if (oi > 0 && gamma !== null && Number.isFinite(gamma)) {
         entry.callGammaSum += gamma
         entry.callGammaCount++
       }
     } else {
       entry.putOI += oi
-      if (oi > 0 && Number.isFinite(gamma)) {
+      if (oi > 0 && gamma !== null && Number.isFinite(gamma)) {
         entry.putGammaSum += gamma
         entry.putGammaCount++
       }

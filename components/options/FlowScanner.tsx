@@ -3,7 +3,7 @@
 import type { UnusualFlowItem } from '@/lib/options/flow'
 import { UNUSUAL_VOLUME_MULTIPLIER, MIN_UNUSUAL_VOLUME } from '@/lib/options/flow'
 import { MetricTooltip } from '@/components/MetricTooltip'
-import { toIsoDate } from '@/lib/format'
+import { formatPercent, toIsoDate } from '@/lib/format'
 
 const HEADER_TOOLTIPS: Record<string, string> = {
   Volume: 'volume',
@@ -141,10 +141,7 @@ export default function FlowScanner({ items, delayedMinutes }: Props) {
                   {fmtVolumeToOI(item)}
                 </td>
                 <td className="py-1 px-2 text-right font-mono text-gray-400">
-                  {/* Defensive guard for malformed Yahoo IV (null/NaN). */}
-                  {Number.isFinite(item.impliedVolatility)
-                    ? `${(item.impliedVolatility * 100).toFixed(1)}%`
-                    : '—'}
+                  {formatPercent(item.impliedVolatility, 1)}
                 </td>
                 <td className="py-1 px-2 text-right font-mono text-gray-300">
                   ${fmtFixed(item.lastPrice, 2)}
