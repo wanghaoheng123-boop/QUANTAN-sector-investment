@@ -4,6 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
 import OptionsChainTable from '@/components/options/OptionsChainTable'
 import GexChart from '@/components/options/GexChart'
+import FlowScanner from '@/components/options/FlowScanner'
 import type { EnrichedContract } from '@/lib/options/chain'
 
 const expiry = new Date('2026-12-24T18:00:00Z')
@@ -43,4 +44,16 @@ it('the gamma panel gives the reason instead of a total of zero', () => {
   render(<GexChart gex={gex} spot={200} />)
   expect(screen.getByText(WHY)).toBeTruthy()
   expect(screen.queryByText(/Total GEX/)).toBeNull()
+})
+
+it('the flow panel shows a dash for a contract without a volatility', () => {
+  const item: Parameters<typeof FlowScanner>[0]['items'][0] = {
+    contractSymbol: 'X', side: 'CALL', strike: 200, expiration: expiry, volume: 900, openInterest: 100, volumeToOI: 9,
+    impliedVolatility: null, lastPrice: 2, bid: null, ask: null, nearAsk: false, sentiment: 'NEUTRAL',
+  }
+  const { container } = render(<FlowScanner items={[item, { ...item, contractSymbol: 'Y', impliedVolatility: 0.25 }]} sentiment="NEUTRAL" />)
+  const [without, given] = [...container.querySelectorAll('tbody tr')].map((row) => row.textContent)
+  expect(without).toContain('—')
+  expect(without).not.toMatch(/%/)
+  expect(given).toContain('25.0%')
 })

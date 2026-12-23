@@ -75,8 +75,8 @@ function toDate(d: unknown): Date {
  * Yahoo's implied volatility (0.25 is 25%), or null when it measures nothing.
  *
  * Without a bid and an ask Yahoo sends a placeholder. On 2026-12-23, before the open, all
- * 1,007 contracts of seven front expiries had neither, and their volatilities were 0.00001,
- * 0.0156, 0.0313, 0.0625, 0.125, 0.25 and 0.5: the steps of a search that had no price.
+ * 1,007 contracts of seven front expiries had neither. 999 of their volatilities were 0.00001
+ * or 1, 1/2, 1/4 and so on down to 1/64: the steps of a search that had no price.
  */
 function impliedVolatilityOf(raw: Record<string, unknown>): number | null {
   const iv = Number(raw.impliedVolatility)

@@ -80,6 +80,15 @@ describe('fetchOptionsChain on and around the expiry day', () => {
     expect(optionsMock.mock.calls.map(([, query]) => query)).toEqual([{}, { date: day('2026-12-21') }])
   })
 
+  it.each([
+    ['2026-12-18T19:59:59Z', '2026-12-18'],
+    ['2026-12-18T20:00:00Z', '2026-12-21'],
+  ])('an hour before the close it moves on: at %s it shows %s', async (now, ymd) => {
+    vi.setSystemTime(new Date(now))
+    __SYNTHETIC__yahoo(['2026-12-18', '2026-12-21'])
+    expect((await fetchOptionsChain('X')).currentExpiry).toEqual(day(ymd))
+  })
+
   it('a caller who names an expiry gets that one, also when it is over', async () => {
     vi.setSystemTime(new Date('2026-12-18T21:05:00Z'))
     __SYNTHETIC__yahoo(['2026-12-18', '2026-12-21'])
@@ -101,6 +110,8 @@ describe('a contract without a usable implied volatility', () => {
   it.each([
     ['no bid and no ask, and Yahoo\'s placeholder', { bid: 0, ask: 0, impliedVolatility: 0.250007 }],
     ['no quote at all', { bid: undefined, ask: undefined }],
+    ['an ask and no bid', { bid: 0 }],
+    ['a bid and no ask', { ask: 0 }],
     ['no volatility', { impliedVolatility: undefined }],
     ['a volatility of zero', { impliedVolatility: 0 }],
     ['a volatility in percent', { impliedVolatility: 30 }],
