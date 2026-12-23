@@ -1,0 +1,86 @@
+/**
+ * Q-197 — Yahoo's daily rows, one candle per exchange day. Shapes as measured on
+ * 49 live symbols on 2026-12-23; every price is invented.
+ */
+import { describe, expect, it } from 'vitest'
+import { dailyCandles, type YahooChartRow } from '@/lib/data/yahooBars'
+
+const NY = { exchangeTimezoneName: 'America/New_York', instrumentType: 'EQUITY' }
+const row = (date: string, close: number | null = 505, rest: Partial<YahooChartRow> = {}): YahooChartRow =>
+  ({ date: new Date(date), open: 500, high: 510, low: 490, close, volume: 7, ...rest })
+const days = (rows: YahooChartRow[], meta?: Record<string, unknown>) => dailyCandles(rows, meta).candles.map((c) => c.time)
+
+describe('the last session after the close', () => {
+  const rows = [row('2026-12-21T14:30Z', 501), row('2026-12-22T14:30Z', null)]
+  const meta = { ...NY, regularMarketPrice: 507, regularMarketTime: new Date('2026-12-22T21:00Z') }
+
+  it('Yahoo leaves its close out; the price in the same answer completes it', () => {
+    expect(dailyCandles(rows, meta)).toEqual({
+      candles: [
+        { time: '2026-12-21', open: 500, high: 510, low: 490, close: 501, volume: 7 },
+        { time: '2026-12-22', open: 500, high: 510, low: 490, close: 507, volume: 7 },
+      ],
+      lastTradeDay: '2026-12-22',
+    })
+  })
+
+  it.each([
+    ['is from the next day', { regularMarketTime: new Date('2026-12-23T15:00Z') }, '2026-12-23'],
+    ['is above the high', { regularMarketPrice: 510.01 }, '2026-12-22'],
+    ['is below the low', { regularMarketPrice: 489.99 }, '2026-12-22'],
+    ['is absent', { regularMarketPrice: undefined }, '2026-12-22'],
+    ['has no time', { regularMarketTime: undefined }, null],
+  ])('the bar stays out when that price %s', (_name, over, lastTradeDay) => {
+    const answer = dailyCandles(rows, { ...meta, ...over })
+    expect(answer.candles.map((c) => c.time)).toEqual(['2026-12-21'])
+    expect(answer.lastTradeDay).toBe(lastTradeDay)
+  })
+
+  it('a close at the low counts as inside, although Yahoo stores bars with less precision than the price', () => {
+    const low = Math.fround(490.15)
+    expect(low).toBeGreaterThan(490.15)
+    expect(days([row('2026-12-22T14:30Z', null, { low })], { ...meta, regularMarketPrice: 490.15 })).toEqual(['2026-12-22'])
+  })
+
+  it.each(['open', 'high', 'low'] as const)('a bar without its %s is not completed', (field) => {
+    expect(days([row('2026-12-22T14:30Z', null, { [field]: null })], meta)).toEqual([])
+  })
+
+  it('a priced row for the same day wins over the unfinished one, in either order', () => {
+    const sydney = { exchangeTimezoneName: 'Australia/Sydney', regularMarketPrice: 507, regularMarketTime: new Date('2026-12-23T03:06Z') }
+    const pair = [row('2026-12-22T23:00Z', null), row('2026-12-23T03:06Z', 503, { volume: 9 })]
+    for (const rows of [pair, [...pair].reverse()]) {
+      expect(dailyCandles(rows, sydney).candles).toEqual([{ time: '2026-12-23', open: 500, high: 510, low: 490, close: 503, volume: 9 }])
+    }
+  })
+
+  it('an older gap is left out, never filled', () => {
+    expect(days([row('2026-12-21T14:30Z', null), row('2026-12-22T14:30Z', 505)], meta)).toEqual(['2026-12-22'])
+  })
+})
+
+describe('the day of a bar is the day at its exchange', () => {
+  it.each([
+    ['Sydney in summer', 'Australia/Sydney', '2026-12-21T23:00Z', '2026-12-22'],
+    ['Auckland', 'Pacific/Auckland', '2026-12-21T21:00Z', '2026-12-22'],
+    ['London in summer', 'Europe/London', '2026-07-01T23:00Z', '2026-07-02'],
+    ['New York before the clocks change', 'America/New_York', '2026-10-30T13:30Z', '2026-10-30'],
+    ['New York after', 'America/New_York', '2026-11-02T14:30Z', '2026-11-02'],
+  ])('%s', (_name, exchangeTimezoneName, date, day) => {
+    expect(days([row(date)], { exchangeTimezoneName })).toEqual([day])
+  })
+
+  it('a future keeps the UTC day: at its exchange two of its bars share one', () => {
+    const rows = [row('2026-12-22T05:00Z'), row('2026-12-23T03:16Z')]
+    expect(days(rows, { ...NY, instrumentType: 'FUTURE' })).toEqual(['2026-12-22', '2026-12-23'])
+  })
+
+  // `timeZone: undefined` means the zone of the machine, and an unknown name throws.
+  it.each([undefined, null, '', 'Mars/Olympus', 5])('with time zone %j it is the UTC day', (exchangeTimezoneName) => {
+    expect(days([row('2026-12-21T23:59Z'), row('2026-12-23T00:01Z')], { exchangeTimezoneName })).toEqual(['2026-12-21', '2026-12-23'])
+  })
+
+  it('an answer without meta is still read', () => {
+    expect(dailyCandles([row('2026-12-21T14:30Z')], undefined)).toMatchObject({ candles: [{ time: '2026-12-21' }], lastTradeDay: null })
+  })
+})
