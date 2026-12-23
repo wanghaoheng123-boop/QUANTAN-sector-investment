@@ -45,3 +45,6 @@ vendor time as its own type. 4. One copy of each formula. 5. Delete dead code, a
   Before merge: compare the completed US closes with what Yahoo publishes later. Q-200 and Q-201 filed. Then Q-198.
 - Combined copy of 22 of the 26 open PRs plus #286, 2026-12-23: type check passes; 6 of 4,272 tests fail, all in #251's
   degradedRoutes.test.ts and already described in #284.
+- 2026-12-23: Q-198 (own market hours) is draft PR #288, Q-201 (last session on the board and the ranking) is draft PR #289. Three
+  reviewers in all; the last fix on each has only my own checks. Q-203 is built (fix/q203-quant-lab-sessions), in review, stacked on
+  Q-201. Q-204 (badges judge compute time) and Q-205 (lag-adjusted beta) filed.

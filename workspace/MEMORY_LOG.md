@@ -2699,3 +2699,13 @@ Slip: my draft PR text said seven pages were checked; two had been opened, the r
 were older than the last fixes. The advisor caught it; all seven were then opened on the final build. A sentence in a PR
 about what was looked at is a claim like any other.
 Open: the completed US closes are not yet confirmed against Yahoo's own. Q-200 now also covers the wrong week dates.
+
+### 2026-12-23 — The security's own market, and boards on the last session (#288, #289)
+
+Q-198: every stock page asked New York's clock. Yahoo states the market with each quote; the pill, the text and the stream
+now read that one quote. Q-201: the moving-average board and the sector ranking dropped the session that had just ended.
+Slip: my fix for "one fund a day behind" took the oldest last day and called it the day all funds share. A fund can lack a
+close on exactly that day, so two days were still mixed, now under one date. A third reviewer who saw only the new code found
+it. A fix made after a review is new code: have it reviewed too, and test the sentence in the comment, not only the case.
+Slip: three of 16 faults in those last fixes got through at first. Each was a limit I had written and not tested.
+Yahoo published five of the 20 saved closes (Europe): all equal the price Q-197 used. The US ones are still open.
