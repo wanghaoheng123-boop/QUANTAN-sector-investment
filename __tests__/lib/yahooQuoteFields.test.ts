@@ -33,6 +33,7 @@ describe('normalizedChangePercent', () => {
 
   it('has no percent of its own when the prior close is zero or below', () => {
     expect(normalizedChangePercent(null, 10, 10)).toBeNull()
+    expect(normalizedChangePercent(100, 0.3, 0.1 + 0.2)).toBe(100) // from 5e-17, which is a zero
     expect(normalizedChangePercent(null, 48, 10)).toBeNull() // from -38, as oil in April 2020
     expect(normalizedChangePercent(12, 48, 10)).toBe(12) // Yahoo's own answer is all there is
   })
