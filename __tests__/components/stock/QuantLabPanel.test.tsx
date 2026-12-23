@@ -125,6 +125,17 @@ describe('QuantLabPanel (Q-058-NEW snapshot precondition)', () => {
     expect(document.body.textContent).not.toContain('[object Object]')
   })
 
+  it('a rate-limited user reads the sentence, not the code', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { GET } = await import('@/app/api/fundamentals/[ticker]/route')
+    const ask = () => GET(new NextRequest('http://localhost/api/fundamentals/MSFT', { headers: { 'x-real-ip': '203.0.113.7' } }), { params: Promise.resolve({ ticker: 'MSFT' }) })
+    const answers = await Promise.all(Array.from({ length: 40 }, ask))
+    const limited = answers.find((a) => a.status === 429)!
+    vi.stubGlobal('fetch', vi.fn(async () => limited.clone()))
+    render(<QuantLabPanel ticker="MSFT" />)
+    await waitFor(() => expect(screen.getByText(/^Too many requests\. Try again in/)).toBeInTheDocument())
+  })
+
   it.each([
     ['no message', { error: { code: 'x' } }],
     ['no error at all', {}],
@@ -136,8 +147,8 @@ describe('QuantLabPanel (Q-058-NEW snapshot precondition)', () => {
   })
 
   // A platform timeout page is not JSON, and HTTP/2 sends no status text.
-  it.each([504, 200])('an answer that is not JSON (HTTP %i) says the load failed', async (status) => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>', { status })))
+  it.each([[504, ''], [200, ''], [200, 'OK']])('an answer that is not JSON (HTTP %i %s) says the load failed', async (status, statusText) => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>', { status, statusText })))
     render(<QuantLabPanel ticker="MSFT" />)
     await waitFor(() => expect(screen.getByText('Load failed')).toBeInTheDocument())
   })
