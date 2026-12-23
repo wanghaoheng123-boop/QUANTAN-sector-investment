@@ -4698,7 +4698,7 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Q-203 shows a dash. Candidates: Scholes and Williams 1977, Dimson 1979, or weekly returns. Measured on two years: the methods agree for Europe (SAP.DE 0.81 and 0.91) and disagree for Tokyo (7203.T 0.61 and 0.18), so picking one by its result would be a choice of answer."
+    "notes_2026_12_23": "Q-203 shows a dash. Candidates: Scholes and Williams 1977, Dimson 1979, or weekly returns. Measured on two years: the methods agree for Europe (SAP.DE 0.81 and 0.91) and disagree for Tokyo (7203.T 0.61 and 0.18), so picking one by its result would be a choice of answer. Currencies: Yahoo's daily close is the price at the start of its row; moved back one day, AUDUSD=X agrees with the New York fund on the same currency."
   },
   {
     "id": "Q-206",
@@ -4743,5 +4743,27 @@
       "npm run test"
     ],
     "notes_2026_12_23": "Measured 2026-12-23, trailingAnnualDividendYield divided by dividendYield: SPY 0.75, QQQ 0.56, XLU 1.64, XLK 1.26, XLE 1.46, XLF 0.73; single shares 0.91 to 0.99, NVDA 0.50. Which one is right was not checked."
+  },
+  {
+    "id": "Q-208",
+    "title": "Excess returns against SPY subtract a dollar return from a local-currency return and do not say so",
+    "domain": "Quant/UI",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/quant/buildFundamentalsPayload.ts",
+      "components/stock/quantlab/tabs/TechnicalsTab.tsx"
+    ],
+    "acceptance_criteria": [
+      "For a share not quoted in dollars the page says that the exchange rate is not taken out, or the figures are converted",
+      "If converted: Yahoo's daily currency close is the price at the start of its row, so it is paired with the right day and tested"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_23": "Found by the Q-203 review. Five years of rolling windows, local figure against the same share in dollars: 60 days median gap 2.3 points for SAP.DE and 4.1 for 7203.T; the sign differs in 10 to 14 percent of the windows; a lira share looks 8 points better on average. The one-day shift alone is small (0.8 to 0.9 points). It feeds the Research Score slightly."
   }
 ]

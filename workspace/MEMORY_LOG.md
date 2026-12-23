@@ -2710,8 +2710,10 @@ it. A fix made after a review is new code: have it reviewed too, and test the se
 Slip: three of 16 faults in those last fixes got through at first. Each was a limit I had written and not tested.
 Yahoo published five of the 20 saved closes (Europe): all equal the price Q-197 used. The US ones are still open.
 
-### 2026-12-23 — A dividend yield of 228% (#290)
+### 2026-12-23 — A dividend yield 100 times too high (#290)
 
-Found by reading the whole Technicals box while checking something else in it: Coca-Cola's yield read 228%, live since 2 June.
+Found by reading the whole Technicals box while checking something else in it: a dividend yield read 100 times too high, live since 2 June.
 Yahoo sends this field in percent and other yield fields as fractions. 2,799 tests were green on it, because no test read the
 printed number. A reader would have seen it at once: when a page is opened for one figure, read the figures beside it.
+Slip: this entry first quoted the real yield, which is vendor data in a public repository. Corrected; the old text stays in the
+git history. The scan before a push looks for paths and email, not for numbers: read every number in a record before pushing.

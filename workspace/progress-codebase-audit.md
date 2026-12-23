@@ -49,3 +49,15 @@ vendor time as its own type. 4. One copy of each formula. 5. Delete dead code, a
   reviewers in all; the last fix on each has only my own checks. Q-203 is built (fix/q203-quant-lab-sessions), in review, stacked on
   Q-201. Q-204 (badges judge compute time) and Q-205 (lag-adjusted beta) filed.
 - 2026-12-23: Q-206 (dividend yield 100 times too high, live in production) is draft PR #290, independent of all others. Q-207 filed.
+
+## Q-203: fix list after two reviews (2026-12-23 09:40 UTC), branch fix/q203-quant-lab-sessions, head e161af0
+1. `running`: Yahoo's regular.end is up to 66 minutes early (Sao Paulo, Mexico, Buenos Aires; Seoul 30) and prices come up to 20
+   minutes late. A day counts as finished two hours after regular.end. A candle later than the period's day is running.
+2. Pivots carry and print the day they come from. Without `timing` there are none.
+3. CURRENCY is refused: Yahoo's daily currency close is the price at the start of its row. The reason states the rule (Americas
+   and crypto) and is given only when there are shared days. The time-zone rule stays.
+4. Tests for the surviving sabotages: hook and tab with a refused beta, route with a clock and a trading period.
+5. Not here: excess returns mix currencies (Q-208).
+Then: one reviewer for this delta and for 23d7679..28645b2 (#288) and 56ea89f..2b5ddcd (#289); rebuild; pages; draft PR.
+#287 and #289 say Yahoo empties the previous row "for a few minutes" after the open. At 08:32 UTC 19 of 20 closes were empty, at
+09:01 15. Check usopen.log at 14:31 to 15:15 UTC and correct both texts.
