@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import YahooFinance from 'yahoo-finance2'
 import { aggregateMinuteQuotesToN } from '@/lib/chartYahoo'
+import { priceUnit } from '@/lib/data/yahooQuotes'
 import { sortChartCandles } from '@/lib/sortChartCandles'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
@@ -30,7 +31,7 @@ interface ServedCandle {
 
 const _chartCache = new Map<
   string,
-  { candles: ServedCandle[]; expiresAt: number; range: string; interval: string }
+  { candles: ServedCandle[]; currency: string | null; expiresAt: number; range: string; interval: string }
 >()
 const CHART_CACHE_TTL_MS = 30_000
 const CHART_CACHE_MAX_SIZE = 500
@@ -75,6 +76,7 @@ export async function GET(
       {
         ticker,
         candles: cached.candles,
+        currency: cached.currency,
         range: cached.range,
         interval: cached.interval,
         _cached: true,
@@ -126,15 +128,17 @@ export async function GET(
             volume: c.volume,
           })),
         )
+        const currency = priceUnit(result3.meta?.currency, result3.meta?.instrumentType)
         evictCacheIfNeeded()
         _chartCache.set(cacheKey, {
           candles,
+          currency,
           expiresAt: now + CHART_CACHE_TTL_MS,
           range,
           interval: '3m (from 1m)',
         })
         return NextResponse.json(
-          { ticker, candles, range, interval: '3m (from 1m)', _cached: false },
+          { ticker, candles, currency, range, interval: '3m (from 1m)', _cached: false },
           {
             headers: {
               'Cache-Control': 'public, max-age=30, stale-while-revalidate=60',
@@ -245,16 +249,18 @@ export async function GET(
         }),
     )
 
+    const currency = priceUnit(result.meta?.currency, result.meta?.instrumentType)
     evictCacheIfNeeded()
     _chartCache.set(cacheKey, {
       candles,
+      currency,
       expiresAt: now + CHART_CACHE_TTL_MS,
       range,
       interval,
     })
 
     return NextResponse.json(
-      { ticker, candles, range, interval, _cached: false },
+      { ticker, candles, currency, range, interval, _cached: false },
       {
         headers: {
           'Cache-Control': 'public, max-age=30, stale-while-revalidate=60',

@@ -37,7 +37,17 @@ export interface YahooQuote {
 
 const optional = z.number().finite().nullable().catch(null)
 const optionalSize = z.number().finite().nonnegative().nullable().catch(null)
-const optionalText = z.string().min(1).nullable().catch(null)
+
+/**
+ * The unit of a Yahoo price, from the currency and instrument type of the same
+ * answer (a quote row, or a chart's `meta`). Measured on 30 live symbols,
+ * 2026-12-23: GBp, ZAc and ILA are hundredths and USX is US cents, while
+ * marketCap on GBp, ZAc and ILA rows was in the full unit. An INDEX (^VIX, ^TNX,
+ * ^GSPC) says USD but is points or a percent, so it has no unit here.
+ */
+export function priceUnit(currency: unknown, instrumentType: unknown): string | null {
+  return instrumentType !== 'INDEX' && typeof currency === 'string' && currency !== '' ? currency : null
+}
 
 /**
  * Only the symbol and the price can make a row unreadable. An ABSENT price is
@@ -46,12 +56,8 @@ const optionalText = z.string().min(1).nullable().catch(null)
 const VendorRow = z.object({
   symbol: z.string().min(1),
   regularMarketPrice: z.number().finite().optional(),
-  // Measured on 30 live symbols, 2026-12-23. `currency` is the price's unit, e.g.
-  // GBp, ZAc, ILA (hundredths) or USX (US cents). For GBp, ZAc and ILA rows
-  // marketCap was in the full unit. An INDEX row (^VIX, ^TNX, ^GSPC) says USD
-  // but is points or a percent.
-  currency: optionalText,
-  quoteType: optionalText,
+  currency: z.unknown(),
+  quoteType: z.unknown(),
   regularMarketChange: optional,
   regularMarketChangePercent: optional,
   regularMarketVolume: optionalSize,
@@ -110,7 +116,7 @@ export function parseYahooQuotes(raw: unknown, tickers: readonly string[], now: 
     quotes.set(row.symbol, {
       ticker: row.symbol,
       price,
-      currency: row.quoteType === 'INDEX' ? null : row.currency,
+      currency: priceUnit(row.currency, row.quoteType),
       change: row.regularMarketChange,
       changePct: normalizedChangePercent(row.regularMarketChangePercent, row.regularMarketChange, price),
       volume: row.regularMarketVolume,
