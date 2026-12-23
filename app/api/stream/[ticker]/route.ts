@@ -96,6 +96,16 @@ async function fetchQuote(symbol: string): Promise<QuoteEvent | null> {
   }
 }
 
+/**
+ * No newer price is coming until the next session. "Closed" alone does not say
+ * so: on 2026-12-23 Yahoo called Sydney closed at 05:12 UTC, and its prices,
+ * 20 minutes late there, moved until 05:35, the closing auction among them.
+ */
+const FINAL_AFTER_MS = 60 * 60_000
+function isFinal({ marketOpen, quoteTime }: QuoteEvent): boolean {
+  return marketOpen === false && (quoteTime === null || Date.now() - Date.parse(quoteTime) >= FINAL_AFTER_MS)
+}
+
 function sseMessage(event: string, data: unknown): string {
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
 }
@@ -178,16 +188,15 @@ export async function GET(
       }
 
       // Always armed: a client that connects before the bell must get prices
-      // from the bell on. Ask until Yahoo says closed, so the last quote sent is
-      // one from after the close. New York's hours are asked through as well, so
-      // the US open shows at once. Another market's opening shows when the
-      // client reconnects, at most STREAM_AUTO_CLOSE_MS later.
-      let marketOpen = initial?.marketOpen ?? null
+      // from the bell on. New York's hours are asked through, so the US open
+      // shows at once. Another market's opening shows when the client
+      // reconnects, at most STREAM_AUTO_CLOSE_MS later.
+      let last = initial
       quoteTimer = setInterval(async () => {
-        if (closed || (marketOpen === false && !isMarketOpen())) return
+        if (closed || (last && isFinal(last) && !isMarketOpen())) return
         const q = await fetchQuote(symbol)
         if (closed || !q) return
-        marketOpen = q.marketOpen
+        last = q
         try { controller.enqueue(encode(sseMessage('quote', q))) }
         catch { close() }
       }, QUOTE_INTERVAL_MS)

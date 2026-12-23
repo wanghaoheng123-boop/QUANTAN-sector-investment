@@ -55,13 +55,37 @@ describe('GET /api/stream/[ticker] — market hours', () => {
     expect(await connect('7203.T', '2026-12-22T15:00:00Z')).toMatchObject([{ marketOpen: false }])
   })
 
-  it('asks until Yahoo says closed, so the closing price arrives, then stops', async () => {
+  it('asks until Yahoo says closed and the last trade is an hour old, then stops', async () => {
     quoteMock.mockResolvedValueOnce(__SYNTHETIC__answer(TOKYO, 'REGULAR')).mockResolvedValueOnce(__SYNTHETIC__answer(TOKYO, 'REGULAR'))
       .mockResolvedValue(__SYNTHETIC__answer(TOKYO, 'POST'))
     const quotes = await connect('7203.T', '2026-12-23T06:29:40Z')
     await vi.advanceTimersByTimeAsync(200_000)
     expect(quotes.map((q) => q.marketOpen)).toEqual([true, true, false])
     expect(quoteMock).toHaveBeenCalledTimes(3)
+  })
+
+  // Measured on Sydney, 2026-12-23: closed from 05:12, yet the 20-minute-late prices of
+  // the last minutes and of the closing auction (05:10) went on arriving until 05:34.
+  it.each([
+    ['its last prices are still arriving', '2026-12-23T05:12:00Z', 4],
+    ['the closing price is an hour old', '2026-12-23T06:10:00Z', 1],
+  ])('a delayed exchange that Yahoo calls closed, when %s', async (_name, at, sent) => {
+    const auction = Date.parse('2026-12-23T05:10:00Z')
+    quoteMock.mockImplementation(async () => [{
+      symbol: 'BHP.AX', market: 'au_market', exchangeTimezoneName: 'Australia/Sydney', marketState: 'POSTPOST',
+      regularMarketPrice: 500, regularMarketTime: new Date(Math.min(auction, Date.now() - 20 * 60_000)),
+    }])
+    const quotes = await connect('BHP.AX', at)
+    await vi.advanceTimersByTimeAsync(45_000)
+    expect(quotes).toHaveLength(sent)
+    expect(quotes[0].marketOpen).toBe(false)
+  })
+
+  it('a closed security without a trade time is asked once', async () => {
+    quoteMock.mockResolvedValue([{ ...TOKYO, marketState: 'POSTPOST', regularMarketPrice: 500 }])
+    const quotes = await connect('7203.T', '2026-12-23T04:30:00Z')
+    await vi.advanceTimersByTimeAsync(45_000)
+    expect(quotes).toHaveLength(1)
   })
 
   it('a US stock connected before the bell gets prices from the bell on', async () => {
