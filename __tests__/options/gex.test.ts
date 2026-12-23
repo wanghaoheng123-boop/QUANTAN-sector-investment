@@ -30,6 +30,13 @@ function makeEnriched(
 }
 
 describe('computeGex', () => {
+  it('a contract without a gamma adds nothing, whatever its open interest', () => {
+    const at = (strike: number, oi: number, gamma: number | null) => ({ ...makeEnriched(strike, oi, 0.01, 'call'), gamma })
+    const known = computeGex([at(200, 100, 0.02)], [], 200)
+    expect(computeGex([at(200, 100, 0.02)], [at(200, 5000, null), at(210, 5000, null)], 200).totalGex).toBe(known.totalGex)
+    expect(known.totalGex).toBeGreaterThan(0)
+  })
+
   const SPOT = 100
 
   it('returns zero GEX when calls and puts have equal OI', () => {
