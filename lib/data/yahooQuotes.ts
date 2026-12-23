@@ -40,7 +40,7 @@ const optionalSize = z.number().finite().nonnegative().nullable().catch(null)
 
 /**
  * The unit of a Yahoo price, from the currency and instrument type of the same
- * answer (a quote row, or a chart's `meta`). Measured on 55 live symbols,
+ * answer (a quote row, or a chart's `meta`). Measured on 49 live symbols,
  * 2026-12-23: GBp, ZAc and ILA are hundredths, KWF thousandths and USX US cents,
  * while marketCap on GBp, ZAc, ILA and KWF rows was in the full unit. An INDEX
  * (^VIX, ^TNX, ^GSPC) says USD but is points or a percent, so it has no unit here.
