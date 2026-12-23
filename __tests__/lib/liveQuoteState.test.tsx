@@ -33,7 +33,7 @@ import { QuoteChangeLine, QuoteUnavailable } from '@/components/QuoteHeadline'
 import { SECTORS } from '@/lib/sectors'
 
 const T = '2026-10-19T14:00:00.000Z'
-const noChangeTick: LiveTick = { price: 105, change: null, changePct: null, quoteTime: T }
+const noChangeTick: LiveTick = { price: 105, change: null, changePct: null, quoteTime: T, currency: 'USD' }
 
 describe('producers say null', () => {
   it('normalizedChangePercent: neither a percent nor a change → null', () => {
@@ -83,14 +83,20 @@ describe('tickChange', () => {
 })
 
 describe('the page transitions never reuse a previous change (red-team Q145-R1)', () => {
-  const stockPrev: StockQuoteState = { price: 102, change: 2, changePct: 2, marketCap: '3.1T', quoteTime: T }
+  const stockPrev: StockQuoteState = { price: 102, change: 2, changePct: 2, marketCap: '3.1T', quoteTime: T, currency: 'USD' }
   const sectorPrev: SectorQuoteState = { price: 102, change: 2, changePct: 2, volume: 9, high52w: 120, low52w: 80, pe: 25, quoteTime: T }
 
   it('stock: a tick with no change renders "—", keeps market cap, takes the tick stamp', () => {
     const next = mergeStockTick(stockPrev, { ...noChangeTick, quoteTime: '2026-10-19T15:00:00.000Z' })
-    expect(next).toEqual({ price: 105, change: null, changePct: null, marketCap: '3.1T', quoteTime: '2026-10-19T15:00:00.000Z' })
+    expect(next).toEqual({ price: 105, change: null, changePct: null, marketCap: '3.1T', quoteTime: '2026-10-19T15:00:00.000Z', currency: 'USD' })
     expect(mergeStockTick(null, noChangeTick).marketCap).toBe('—')
-    expect(mergeStockTick(stockPrev, { price: 103, change: 3, changePct: 3, quoteTime: null })).toMatchObject({ change: 3, changePct: 3, quoteTime: null })
+    expect(mergeStockTick(stockPrev, { price: 103, change: 3, changePct: 3, quoteTime: null, currency: 'USD' })).toMatchObject({ change: 3, changePct: 3, quoteTime: null })
+  })
+
+  it('stock: the tick\'s currency describes the tick\'s price, never the previous one (Q-195)', () => {
+    expect(mergeStockTick(stockPrev, { ...noChangeTick, currency: 'GBp' }).currency).toBe('GBp')
+    expect(mergeStockTick(stockPrev, { ...noChangeTick, currency: null }).currency).toBeNull()
+    expect(mergeStockTick(null, { ...noChangeTick, currency: 'JPY' }).currency).toBe('JPY')
   })
 
   it('sector: a tick with no change renders "—"; REST-only fields are kept or null, never 0', () => {

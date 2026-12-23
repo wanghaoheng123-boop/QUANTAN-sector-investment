@@ -15,11 +15,11 @@ const __SYNTHETIC__row = (symbol: string, patch: Record<string, unknown> = {}): 
   language: 'en-US', region: 'US', quoteType: 'EQUITY', triggerable: true, marketState: 'CLOSED', tradeable: false,
   exchange: 'NMS', exchangeTimezoneName: 'America/New_York', exchangeTimezoneShortName: 'EDT', gmtOffSetMilliseconds: -14400000,
   market: 'us_market', esgPopulated: false, sourceInterval: 15, exchangeDataDelayedBy: 0, fullExchangeName: 'NasdaqGS',
-  symbol, regularMarketPrice: 100, regularMarketChange: 1.6, regularMarketChangePercent: 1.6, regularMarketVolume: 1000,
+  symbol, currency: 'USD', regularMarketPrice: 100, regularMarketChange: 1.6, regularMarketChangePercent: 1.6, regularMarketVolume: 1000,
   regularMarketTime: STAMP, fiftyTwoWeekHigh: 120, fiftyTwoWeekLow: 80, trailingPE: 30, marketCap: 3.5e12, ...patch,
 })
 const EXPECTED = {
-  ticker: 'AAPL', price: 100, change: 1.6, changePct: 1.6, volume: 1000,
+  ticker: 'AAPL', currency: 'USD', price: 100, change: 1.6, changePct: 1.6, volume: 1000,
   high52w: 120, low52w: 80, pe: 30, marketCap: 3.5e12, quoteTime: LAST_TRADE,
 }
 
@@ -155,5 +155,27 @@ describe('parseYahooQuotes', () => {
 
   it.each([null, undefined, {}, 'x'])('throws when the answer is %j, not a list', (raw) => {
     expect(() => parseYahooQuotes(raw, ['AAPL'], NOW)).toThrow(/not a list/)
+  })
+})
+
+// Q-195: a price is meaningless without the unit it is in.
+describe('parseYahooQuotes — the unit of the price', () => {
+  const read = (patch: Record<string, unknown>) =>
+    parseYahooQuotes([__SYNTHETIC__row('AAPL', patch)], ['AAPL'], NOW).quotes.get('AAPL')
+
+  it.each(['USD', 'GBp', 'ZAc', 'ILA', 'USX', 'JPY', 'EUR'])('passes %s through exactly', (currency) => {
+    expect(read({ currency })?.currency).toBe(currency)
+  })
+
+  it('an index is points, not money, whatever currency Yahoo names', () => {
+    expect(read({ quoteType: 'INDEX', currency: 'USD' })).toMatchObject({ currency: null, price: 100 })
+  })
+
+  it.each([undefined, null, '', 5, {}, ['USD']])('currency %j is null and the row is still read', (currency) => {
+    expect(read({ currency })).toEqual({ ...EXPECTED, currency: null })
+  })
+
+  it.each([undefined, null, 5, {}])('quoteType %j does not make the row unreadable or drop the currency', (quoteType) => {
+    expect(read({ quoteType })).toEqual(EXPECTED)
   })
 })

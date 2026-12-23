@@ -13,6 +13,7 @@ import {
 } from '@/lib/quant/indicators'
 import { useKLineChart } from '@/hooks/useKLineChart'
 import { assertNotSynthetic } from '@/lib/synthetic'
+import { formatPrice } from '@/lib/format'
 
 const TIMEFRAMES = ['1D', '1W', '1M', '3M', '6M', '1Y', 'ALL'] as const
 type Timeframe = typeof TIMEFRAMES[number]
@@ -42,6 +43,8 @@ interface KLineChartProps {
   candles: Candle[]
   color: string
   ticker: string
+  /** Unit of the candle prices. null prints no sign. */
+  currency: string | null
   range?: string
   showRSI?: boolean
   indicators?: KLineIndicatorFlags
@@ -174,6 +177,7 @@ export default function KLineChart({
   candles,
   color,
   ticker,
+  currency,
   showRSI = true,
   indicators: indicatorsIn,
   onTimeframeChange,
@@ -295,13 +299,11 @@ export default function KLineChart({
   // so it must read from the same basis as the number it colours.
   const chgPctNum = legendChangePct(sortedCandlesPreview)
   const isUp = chgPctNum == null ? true : chgPctNum >= 0
-  const priceStr = latestCandle
-    ? `$${latestCandle.close.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-    : ''
+  const priceStr = latestCandle ? formatPrice(latestCandle.close, currency) : ''
   const chgPct = chgPctNum == null ? '0.00' : chgPctNum.toFixed(2)
   const volStr = latestCandle ? formatLegendVolume(latestCandle.volume) : ''
   const rangeStr = latestCandle
-    ? `H $${latestCandle.high.toLocaleString('en-US', { maximumFractionDigits: 0 })} L $${latestCandle.low.toLocaleString('en-US', { maximumFractionDigits: 0 })}`
+    ? `H ${formatPrice(latestCandle.high, currency, 0)} L ${formatPrice(latestCandle.low, currency, 0)}`
     : ''
 
   const activeIndicators = INDICATOR_DEFS.filter((d) => vis[d.key])
@@ -470,7 +472,7 @@ export default function KLineChart({
           </div>
           <div className="relative border-t border-slate-800">
             <div className="absolute left-3 top-1 z-10 text-[10px] text-slate-400 font-mono">
-              ATR(14) {latestAtr14 != null ? `$${latestAtr14.toFixed(2)}` : '—'}
+              ATR(14) {formatPrice(latestAtr14, currency)}
             </div>
             <div ref={atrRef} className="w-full rounded-b-lg overflow-hidden" />
           </div>

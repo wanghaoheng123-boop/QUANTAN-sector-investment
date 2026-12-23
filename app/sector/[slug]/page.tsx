@@ -436,6 +436,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
                       candles={candles}
                       color={sector.color}
                       ticker={sector.etf}
+                      currency="USD"
                       range={activeRange}
                       hideTimeframeSelector
                       showRSI

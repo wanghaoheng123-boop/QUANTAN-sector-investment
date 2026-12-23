@@ -32,6 +32,8 @@ interface MockQuoteRow {
   regularMarketChange?: number
   regularMarketChangePercent?: number
   regularMarketVolume?: number
+  currency?: string
+  quoteType?: string
 }
 
 const { quoteMock } = vi.hoisted(() => ({
@@ -282,6 +284,16 @@ describe('GET /api/stream (multiplexed) — the multiplexing itself', () => {
     expect(typeof quote!.data.timestamp).toBe('string')
   })
 
+  it('each quote carries its own unit (Q-195)', async () => {
+    quoteMock.mockImplementationOnce(async () => [
+      { symbol: 'VOD.L', regularMarketPrice: 512.25, currency: 'GBp' },
+      { symbol: 'AAPL', regularMarketPrice: 100, currency: 'USD' },
+    ])
+    const { events } = await drainInitialBurst('?tickers=VOD.L,AAPL', '10.9.1.9')
+    const quotes = events.filter((e) => e.event === 'quote')
+    expect(quotes.map((e) => [e.data.ticker, e.data.currency])).toEqual([['VOD.L', 'GBp'], ['AAPL', 'USD']])
+  })
+
   it('a partial upstream response degrades per-ticker, not per-stream', async () => {
     // Yahoo does not guarantee one row per requested symbol. Rows are matched
     // back BY SYMBOL, so a short (and reordered) response must still label
@@ -316,5 +328,38 @@ describe('GET /api/stream (multiplexed) — the multiplexing itself', () => {
       warn.mockRestore()
       quoteMock.mockReset()
     }
+  })
+})
+
+describe('GET /api/stream/[ticker] — the unit of the price (Q-195)', () => {
+  beforeEach(() => {
+    delete process.env.KV_REST_API_URL
+    delete process.env.KV_REST_API_TOKEN
+    vi.clearAllMocks()
+  })
+
+  async function firstQuote(symbol: string, row: Omit<MockQuoteRow, 'symbol'>, ip: string) {
+    const { GET: singleGET } = await import('@/app/api/stream/[ticker]/route')
+    quoteMock.mockResolvedValueOnce([{ symbol, regularMarketPrice: 512.25, ...row }])
+    const controller = new AbortController()
+    const res = await singleGET(
+      new Request(`http://localhost/api/stream/${encodeURIComponent(symbol)}`, { headers: { 'x-real-ip': ip }, signal: controller.signal }),
+      { params: Promise.resolve({ ticker: symbol }) },
+    )
+    const reader = res.body!.getReader()
+    const { value } = await reader.read()
+    controller.abort()
+    await reader.cancel().catch(() => { /* already closed */ })
+    const text = new TextDecoder().decode(value)
+    expect(text).toMatch(/^event: quote\n/)
+    return JSON.parse(text.slice(text.indexOf('data: ') + 6)) as Record<string, unknown>
+  }
+
+  it('the quote event carries the currency', async () => {
+    expect(await firstQuote('VOD.L', { currency: 'GBp' }, '10.9.2.1')).toMatchObject({ price: 512.25, currency: 'GBp' })
+  })
+
+  it('an index event has no currency', async () => {
+    expect(await firstQuote('^VIX', { currency: 'USD', quoteType: 'INDEX' }, '10.9.2.2')).toHaveProperty('currency', null)
   })
 })

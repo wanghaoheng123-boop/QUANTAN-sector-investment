@@ -108,6 +108,45 @@ describe('GET /api/prices', () => {
     })
   })
 
+  // Q-195: a London price in pence was printed with a dollar sign. Prices here are invented.
+  describe('the unit of the price', () => {
+    async function quoteFor(ticker: string, row: Record<string, unknown>) {
+      quoteMock.mockResolvedValue([{ symbol: ticker, regularMarketPrice: 512.25, ...row }])
+      const res = await GET(request(`/api/prices?tickers=${encodeURIComponent(ticker)}`))
+      expect(res.status).toBe(200)
+      return (await res.json()).quotes[0]
+    }
+
+    it.each([
+      ['VOD.L', 'GBp', '44B GBP'],
+      ['NPN.JO', 'ZAc', '44B ZAR'],
+      ['TEVA.TA', 'ILA', '44B ILS'],
+      ['7203.T', 'JPY', '44B JPY'],
+    ])('%s: price in %s, market cap %s', async (ticker, currency, marketCap) => {
+      expect(await quoteFor(ticker, { currency, marketCap: 44e9 })).toMatchObject({ price: 512.25, currency, marketCap })
+    })
+
+    it('USD market cap prints as it did before', async () => {
+      expect(await quoteFor('AAPL', { currency: 'USD', marketCap: 44e9 })).toMatchObject({ currency: 'USD', marketCap: '44B' })
+    })
+
+    it('an index has no currency', async () => {
+      expect(await quoteFor('^VIX', { currency: 'USD', quoteType: 'INDEX' })).toMatchObject({ currency: null, marketCap: 'N/A' })
+    })
+
+    it('a currency Yahoo did not name is null, and the market cap has no unit', async () => {
+      expect(await quoteFor('AAPL', { marketCap: 44e9 })).toMatchObject({ currency: null, marketCap: '44B' })
+    })
+
+    it('a Bloomberg-priced row does not borrow Yahoo\'s currency', async () => {
+      vi.mocked(isBloombergBridgeConfigured).mockReturnValueOnce(true)
+      vi.mocked(fetchBloombergQuotesViaBridge).mockResolvedValueOnce(new Map([
+        ['VOD.L', { ticker: 'VOD.L', quoteTime: null, price: 513, change: null, changePct: null, volume: null, high52w: null, low52w: null, pe: null, marketCap: 'N/A', dataSource: 'bloomberg' as const }],
+      ]))
+      expect(await quoteFor('VOD.L', { currency: 'GBp' })).toMatchObject({ price: 513, currency: null })
+    })
+  })
+
   it('returns standardized error schema when Yahoo fails', async () => {
     quoteMock.mockRejectedValue(new Error('upstream 503'))
     const res = await GET(request('http://localhost:3000/api/prices?tickers=MSFT'))

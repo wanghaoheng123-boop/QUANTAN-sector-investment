@@ -99,6 +99,24 @@ export function formatCompactNumber(value: number | null | undefined, digits = 1
   }).format(value)
 }
 
+/** A price with the unit it is in. `currency` null: points, or unit unknown. */
+export function formatPrice(value: number | null | undefined, currency: string | null, digits = 2): string {
+  if (value == null || !Number.isFinite(value)) return '—'
+  if (currency === 'USD') return formatCurrency(value, digits)
+  const n = value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  // Falsy, not just null: an unvalidated payload may lack the field.
+  return currency ? `${n} ${currency}` : n
+}
+
+/** Price unit to market-cap unit, where Yahoo prices in hundredths (KWF: thousandths). */
+const FULL_UNIT = new Map([['GBp', 'GBP'], ['ZAc', 'ZAR'], ['ILA', 'ILS'], ['KWF', 'KWD'], ['USX', 'USD']])
+
+export function formatMarketCap(value: number, currency: string | null): string {
+  const unit = currency && (FULL_UNIT.get(currency) ?? currency)
+  const n = formatCompactNumber(value)
+  return unit && unit !== 'USD' ? `${n} ${unit}` : n
+}
+
 /**
  * Short freshness phrase for inline display — ONE vocabulary, shared with
  * `DataFreshnessIndicator`.

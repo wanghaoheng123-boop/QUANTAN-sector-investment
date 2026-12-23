@@ -5,7 +5,7 @@ import { mergeYahooAndBloomberg } from '@/lib/data/mergeQuotes'
 import { fetchYahooQuotes } from '@/lib/data/yahooQuotes'
 import { errorResponse, withRetry } from '@/lib/api/reliability'
 import { applyRateLimit } from '@/lib/api/rateLimit'
-import { formatCompactNumber } from '@/lib/format'
+import { formatMarketCap } from '@/lib/format'
 
 // Phase 13 S2 fix (F4.10): expanded index-symbol normalization. Previously only
 // `VIX` was mapped to `^VIX`; other US-index plain forms silently failed upstream
@@ -123,7 +123,7 @@ export async function GET(request: NextRequest) {
     // 'N/A' is the missing market cap mergeYahooAndBloomberg looks for.
     const yahooQuotes = [...yahoo.values()].map((q) => ({
       ...q,
-      marketCap: q.marketCap ? formatCompactNumber(q.marketCap) : 'N/A',
+      marketCap: q.marketCap ? formatMarketCap(q.marketCap, q.currency) : 'N/A',
     }))
 
     const quotes = mergeYahooAndBloomberg(yahooQuotes, bbMap)

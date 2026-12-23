@@ -67,6 +67,7 @@ const HEARTBEAT_INTERVAL_MS = 30_000 // 30 s
 interface QuoteEvent {
   ticker: string
   price: number
+  currency: string | null
   /** Q-145: null when Yahoo supplied none — never a measured 0. */
   change: number | null
   changePct: number | null
@@ -108,6 +109,7 @@ async function fetchQuotes(symbols: readonly string[]): Promise<QuoteEvent[]> {
     return [...quotes.values()].map((q) => ({
       ticker: q.ticker,
       price: q.price,
+      currency: q.currency,
       change: q.change,
       changePct: q.changePct,
       volume: q.volume ?? undefined,

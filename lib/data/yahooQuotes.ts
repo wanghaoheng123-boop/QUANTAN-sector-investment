@@ -22,6 +22,8 @@ export interface YahooQuote {
   ticker: string
   /** Finite and above 0. A row without one is not a quote. */
   price: number
+  /** The unit the price is in. null: an index (points, not money), or Yahoo named none. */
+  currency: string | null
   change: number | null
   /** Percent form: 1.6 means 1.6%. */
   changePct: number | null
@@ -38,12 +40,27 @@ const optional = z.number().finite().nullable().catch(null)
 const optionalSize = z.number().finite().nonnegative().nullable().catch(null)
 
 /**
+ * The unit of a Yahoo price, from the currency and instrument type of the same
+ * answer (a quote row, or a chart's `meta`). Measured on 49 live symbols,
+ * 2026-12-23: GBp, ZAc and ILA are hundredths, KWF thousandths and USX US cents,
+ * while marketCap on GBp, ZAc, ILA and KWF rows was in the full unit. An INDEX
+ * (^VIX, ^TNX, ^GSPC) says USD but is points or a percent, so it has no unit here.
+ * Index and bond futures (ES=F, ZN=F) say USD and FUTURE exactly as gold does, so
+ * their points still read as dollars.
+ */
+export function priceUnit(currency: unknown, instrumentType: unknown): string | null {
+  return instrumentType !== 'INDEX' && typeof currency === 'string' && currency !== '' ? currency : null
+}
+
+/**
  * Only the symbol and the price can make a row unreadable. An ABSENT price is
  * Yahoo saying it has none; a price that is present but not a number is not.
  */
 const VendorRow = z.object({
   symbol: z.string().min(1),
   regularMarketPrice: z.number().finite().optional(),
+  currency: z.unknown(),
+  quoteType: z.unknown(),
   regularMarketChange: optional,
   regularMarketChangePercent: optional,
   regularMarketVolume: optionalSize,
@@ -102,6 +119,7 @@ export function parseYahooQuotes(raw: unknown, tickers: readonly string[], now: 
     quotes.set(row.symbol, {
       ticker: row.symbol,
       price,
+      currency: priceUnit(row.currency, row.quoteType),
       change: row.regularMarketChange,
       changePct: normalizedChangePercent(row.regularMarketChangePercent, row.regularMarketChange, price),
       volume: row.regularMarketVolume,

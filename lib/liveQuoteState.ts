@@ -63,6 +63,7 @@ export function tickChange(tick: TickLike): SessionChange {
 
 /** A live tick as the single-ticker stream delivers it (hooks/useLiveQuote). */
 export interface LiveTick extends TickLike {
+  currency: string | null
   volume?: number
   /** The VENDOR's stamp (Q-101), never the stream's emit time. */
   quoteTime: string | null
@@ -70,6 +71,7 @@ export interface LiveTick extends TickLike {
 
 export interface StockQuoteState extends SessionChange {
   price: number
+  currency: string | null
   marketCap: string
   quoteTime?: string | null
 }
@@ -78,6 +80,7 @@ export interface StockQuoteState extends SessionChange {
 export function mergeStockTick(prev: StockQuoteState | null, tick: LiveTick): StockQuoteState {
   return {
     price: tick.price,
+    currency: tick.currency,
     ...tickChange(tick),
     marketCap: prev?.marketCap || '—',
     quoteTime: tick.quoteTime,

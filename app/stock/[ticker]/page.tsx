@@ -54,7 +54,7 @@ import { PanelSpinner } from '@/components/PanelSpinner'
 import type { EnrichedChain } from '@/lib/options/chain'
 import type { GexResult } from '@/lib/options/gex'
 import type { UnusualFlowItem } from '@/lib/options/flow'
-import { formatCompactNumber, formatCurrency, formatFreshness } from '@/lib/format'
+import { formatCompactNumber, formatFreshness, formatPrice } from '@/lib/format'
 import { displayTicker } from '@/lib/tickerNormalize'
 
 type VisKey = ChartEmaKey | 'vwap' | 'bollingerBands' | 'fibonacci' | 'volSma'
@@ -89,6 +89,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
   const ticker = displayTicker(tickerRaw)
 
   const [candles, setCandles]           = useState<Candle[]>([])
+  const [candleCurrency, setCandleCurrency] = useState<string | null>(null)
   // Q-145: change fields are nullable and render "—", never a measured 0.
   const [quote, setQuote]               = useState<StockQuoteState | null>(null)
   const [quoteError, setQuoteError] = useState<string | null>(null)
@@ -154,6 +155,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
         }
         if (data.candles?.length) {
           setCandles(data.candles)
+          setCandleCurrency(data.currency ?? null)
         } else {
           setCandles([])
           setChartError('No historical data returned for this range')
@@ -374,7 +376,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
               <WatchlistButton ticker={ticker} className="shrink-0 self-start" />
               {quote ? (
                 <div className="text-right">
-                  <div className="text-2xl font-bold text-white font-mono">{formatCurrency(quote.price)}</div>
+                  <div className="text-2xl font-bold text-white font-mono">{formatPrice(quote.price, quote.currency)}</div>
                   <QuoteChangeLine change={quote.change} changePct={quote.changePct} />
                   <div className="text-xs text-slate-400 mt-1 font-mono">Market Cap: {quote.marketCap}</div>
                   {/* Phase 14 wave 36: real-time stream status pill. */}
@@ -497,6 +499,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                         candles={candles}
                         color={color}
                         ticker={ticker}
+                        currency={candleCurrency}
                         range={activeRange}
                         hideTimeframeSelector
                         showRSI
