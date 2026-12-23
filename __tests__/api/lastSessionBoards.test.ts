@@ -81,6 +81,44 @@ describe('Yahoo has one fund\'s last session a day later than the others\' (Q-20
   })
 })
 
+describe('the ranking, when the funds\' days differ (second Q-201 review)', () => {
+  type Answer = ReturnType<typeof __SYNTHETIC__answer>
+  /** Every fund has the last session's price, except for what `edits` does to its answer. */
+  async function ranking(edits: Record<string, (answer: Answer) => Answer>) {
+    vi.resetModules()
+    chartMock.mockImplementation(async (ticker: string) => (edits[ticker] ?? edits.others ?? ((a: Answer) => a))(__SYNTHETIC__answer('meta')))
+    const res = await ROUTES['sector-rotation']()
+    return { ...(await res.json()), cache: res.headers.get('cache-control') }
+  }
+  const without = (n: number) => (a: Answer) => ({ ...a, quotes: a.quotes.slice(0, SESSIONS - n) })
+
+  it('stops at a day every fund has a close for, not at the oldest last day', async () => {
+    // Just after an open: the others have today's row and no close for the 22nd, where XLK ends.
+    const { quotes, meta } = __SYNTHETIC__answer('nowhere')
+    const today = { ...quotes[0], date: new Date(LAST + DAY) }
+    const body = await ranking({ XLK: (a) => a, others: () => ({ quotes: [...quotes, today], meta }) })
+    expect(body.session).toBe('2026-12-21')
+    expect(body.scores).toEqual((await answerOf('sector-rotation', 'nowhere')).scores)
+  })
+
+  it('names a fund that the shared day leaves with too little history', async () => {
+    const body = await ranking({ XLRE: (a) => ({ ...a, quotes: a.quotes.slice(-253) }), XLK: without(1) })
+    expect(body.scores).toHaveLength(10)
+    expect(body.excludedSectors).toEqual([{ etf: 'XLRE', reason: 'insufficient_data', closes: 252 }])
+  })
+
+  it('leaves out a fund that stopped more than a week ago, and says the ranking is incomplete', async () => {
+    const body = await ranking({ XLK: without(8) })
+    expect(body).toMatchObject({ session: '2026-12-22', degraded: true, excludedSectors: [{ etf: 'XLK', reason: 'stale' }] })
+    expect(body.scores).toHaveLength(10)
+    expect(body.cache).not.toContain('3600')
+  })
+
+  it('waits for a fund that is a week behind', async () => {
+    expect(await ranking({ XLK: without(7) })).toMatchObject({ session: '2026-12-15', excludedSectors: [] })
+  })
+})
+
 it.each(Object.keys(ROUTES))('/api/%s: a close of zero is no price', async (route) => {
   const good = await answerOf(route, 'nowhere')
   chartMock.mockReset()

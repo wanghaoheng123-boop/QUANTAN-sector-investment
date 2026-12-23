@@ -21,6 +21,9 @@ type FetchResult =
 /** Minimum daily bars for 12mo momentum (252) + baseline bar — see sectorScores(). */
 const MIN_CLOSES_FOR_SCORING = 253
 
+/** Longer than any gap between two US sessions, so a fund further behind has stopped. */
+const MAX_BEHIND_MS = 7 * 86_400_000
+
 async function fetchCandles(etf: string): Promise<FetchResult> {
   try {
     const period1 = new Date()
@@ -82,19 +85,30 @@ export async function GET(request: Request) {
       }
     }
 
-    // Yahoo can have one fund's newest session later than another's. A rank compares
-    // funds, so all of them stop at the newest session every one has.
-    const session = Object.values(candlesOf).map((c) => c[c.length - 1].time).sort()[0] ?? null
-    const etfData = Object.fromEntries(Object.entries(candlesOf).map(
-      ([etf, candles]) => [etf, candles.filter((c) => session !== null && c.time <= session).map((c) => c.close)],
-    ))
+    // A rank compares funds, so all of them end on the newest day every one has a close
+    // for. A fund that stopped long ago is left out instead of holding the others back.
+    const lastDay = (candles: DailyCandle[]) => Date.parse(candles[candles.length - 1].time)
+    const newest = Math.max(...Object.values(candlesOf).map(lastDay))
+    for (const [etf, candles] of Object.entries(candlesOf)) {
+      if (newest - lastDay(candles) <= MAX_BEHIND_MS) continue
+      delete candlesOf[etf]
+      excludedSectors.push({ etf, reason: 'stale', closes: candles.length })
+    }
+    const funds = Object.values(candlesOf)
+    const session = funds[0]?.findLast(({ time }) => funds.every((f) => f.some((c) => c.time === time)))?.time ?? null
+    const etfData: Record<string, number[]> = {}
+    for (const [etf, candles] of Object.entries(candlesOf)) {
+      const closes = candles.filter((c) => session !== null && c.time <= session).map((c) => c.close)
+      if (closes.length >= MIN_CLOSES_FOR_SCORING) etfData[etf] = closes
+      else excludedSectors.push({ etf, reason: 'insufficient_data', closes: closes.length })
+    }
     const scores = sectorScores(etfData)
 
     // Q-140 (I2): a ranking with sectors missing because their FETCH failed
     // ranks the survivors among themselves and presents that as the sector
     // ranking — and this answer was CDN-cached for an hour. Thin history
     // ('insufficient_data') is a legitimate exclusion; a failed fetch is not.
-    const fetchFailures = excludedSectors.filter((e) => e.reason === 'fetch_failed' || e.reason === 'promise_rejected')
+    const fetchFailures = excludedSectors.filter((e) => e.reason !== 'insufficient_data')
     const degraded = fetchFailures.length > 0 || scores.length === 0
 
     return NextResponse.json(
