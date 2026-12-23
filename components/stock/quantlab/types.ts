@@ -86,6 +86,8 @@ export type QuantLabPayload = {
   }
   relative?: {
     correlationVsSpy: number | null
+    /** Why there is no correlation, when the reason is the market's hours. */
+    correlationUnavailable: string | null
     excessReturn20dVsSpy: number | null
     excessReturn60dVsSpy: number | null
     alignedSessions: number
@@ -123,7 +125,8 @@ export type QuantLabPayload = {
     lastEPSEstimate: number | null
     lastSurprisePct: number | null
   }
-  pivots?: { pivot: number; r1: number; s1: number; r2: number; s2: number; r3: number; s3: number } | null
+  pivots?: { pivot: number; r1: number; s1: number; r2: number; s2: number; r3: number; s3: number; session: string } | null
+  pivotsUnavailable?: string | null
   ma200Regime?: {
     zone: string
     deviationPct: number | null

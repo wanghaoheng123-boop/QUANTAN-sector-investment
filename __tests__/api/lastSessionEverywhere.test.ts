@@ -1,14 +1,16 @@
 /**
  * Q-201 — for hours after a close Yahoo's newest daily row has no close, while the
- * same answer's `meta` has the price. The moving-average board and the sector
- * ranking dropped that row and worked on the day before.
+ * same answer's `meta` has the price. The moving-average board, the sector ranking
+ * and the Quant Lab routes dropped that row and worked on the day before.
  * Every price here is invented.
  */
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { chartMock } = vi.hoisted(() => ({ chartMock: vi.fn() }))
-vi.mock('yahoo-finance2', () => ({ default: class { chart = chartMock } }))
+vi.mock('yahoo-finance2', () => ({
+  default: class { chart = chartMock; quote = async () => null; quoteSummary = async () => ({}) },
+}))
 
 const DAY = 86_400_000
 const LAST = Date.parse('2026-12-22T14:30:00Z')
@@ -29,10 +31,13 @@ function __SYNTHETIC__answer(closeIn: 'row' | 'meta' | 'nowhere') {
 
 let ip = 0
 const request = (path: string) => new NextRequest(`http://localhost${path}`, { headers: { 'x-real-ip': `10.20.1.${++ip}` } })
+const params = { params: Promise.resolve({ ticker: 'AAPL' }) }
 
 const ROUTES: Record<string, () => Promise<Response>> = {
   'ma-deviation': async () => (await import('@/app/api/ma-deviation/route')).GET(request('/api/ma-deviation')),
   'sector-rotation': async () => (await import('@/app/api/sector-rotation/route')).GET(request('/api/sector-rotation')),
+  analytics: async () => (await import('@/app/api/analytics/[ticker]/route')).GET(request('/api/analytics/AAPL'), params),
+  fundamentals: async () => (await import('@/app/api/fundamentals/[ticker]/route')).GET(request('/api/fundamentals/AAPL'), params),
 }
 
 /** The route's answer without the times it was made at. The module is loaded anew: one of them keeps a copy. */
@@ -170,5 +175,135 @@ it.each(Object.keys(ROUTES))('/api/%s: a close of zero is no price', async (rout
   Object.assign(answer.quotes[SESSIONS - 1], { close: 0, low: 0 })
   chartMock.mockResolvedValue(answer)
   const body = await (await ROUTES[route]()).json()
-  expect(body).toMatchObject(route === 'ma-deviation' ? { rows: good.rows } : { scores: good.scores })
+  const same = { 'ma-deviation': { rows: good.rows }, 'sector-rotation': { scores: good.scores }, analytics: { historyDays: SESSIONS - 1, betaVsSpyLogReturns: good.betaVsSpyLogReturns }, fundamentals: { technicals: good.technicals, relative: good.relative } }
+  expect(body).toMatchObject(same[route as keyof typeof same])
+})
+
+it('a close of zero in the middle of the history does not move the date of the pivots', async () => {
+  const good = await answerOf('fundamentals', 'row')
+  chartMock.mockReset()
+  vi.resetModules()
+  const answer = __SYNTHETIC__answer('row')
+  Object.assign(answer.quotes[100], { close: 0, low: 0 })
+  chartMock.mockResolvedValue(answer)
+  const { pivots } = await (await ROUTES.fundamentals()).json()
+  expect(pivots.session).toBe('2026-12-22')
+  expect(pivots).toEqual(good.pivots)
+})
+
+describe('beta and correlation to SPY (Q-203)', () => {
+  /** Tokyo's days carry New York's dates and end 14.5 hours earlier. */
+  async function bodyFor(route: 'analytics' | 'fundamentals', exchangeTimezoneName: string) {
+    vi.resetModules()
+    chartMock.mockImplementation(async (symbol: string) => {
+      const answer = __SYNTHETIC__answer('row')
+      return symbol === 'SPY' ? answer : { ...answer, meta: { ...answer.meta, exchangeTimezoneName } }
+    })
+    return (await ROUTES[route]()).json()
+  }
+
+  it('are shown for a market whose day ends with New York\'s', async () => {
+    expect(await bodyFor('analytics', 'America/Toronto')).toMatchObject({ betaVsSpyLogReturns: expect.closeTo(1, 10), correlationVsSpy1y: expect.closeTo(1, 10), note: expect.stringMatching(/OLS slope/) })
+    expect((await bodyFor('fundamentals', 'America/Toronto')).relative).toMatchObject({ correlationVsSpy: expect.closeTo(1, 10), correlationUnavailable: null })
+  })
+
+  /** /api/analytics for an invented stock whose daily log return is `own(SPY's, day)`. */
+  async function betaOf(own: (spy: number, day: number) => number) {
+    vi.resetModules()
+    chartMock.mockImplementation(async (symbol: string) => {
+      let [spy, stock] = [100, 100]
+      const quotes = __SYNTHETIC__answer('row').quotes.map((q, day) => {
+        const move = 0.01 * Math.sin(day * 1.7)
+        spy *= Math.exp(move)
+        stock *= Math.exp(own(move, day))
+        const close = symbol === 'SPY' ? spy : stock
+        return { ...q, open: close, high: close, low: close, close }
+      })
+      return { quotes, meta: __SYNTHETIC__answer('row').meta }
+    })
+    return (await ROUTES.analytics()).json()
+  }
+
+  it('beta is the slope against SPY over the last 252 shared returns', async () => {
+    // Three times SPY's moves for 126 days, once for the 126 before, not at all earlier; plus moves of its own.
+    const times = (day: number) => (day >= SESSIONS - 126 ? 3 : day >= SESSIONS - 252 ? 1 : 0)
+    const { betaVsSpyLogReturns, correlationVsSpy1y } = await betaOf((spy, day) => times(day) * spy + 0.02 * Math.cos(day * 1.7))
+    expect(betaVsSpyLogReturns).toBeCloseTo(2, 1)
+    expect(correlationVsSpy1y).toBeGreaterThan(0.6)
+    expect(correlationVsSpy1y).toBeLessThan(0.8)
+  })
+
+  it('a price that never changes has a beta of zero, and the note says why it has no correlation', async () => {
+    expect(await betaOf(() => 0)).toMatchObject({ betaVsSpyLogReturns: 0, correlationVsSpy1y: null, note: 'No correlation to SPY: the price did not change.' })
+  })
+
+  it('says that a price history did not load, instead of counting to zero', async () => {
+    const without = async (missing: string) => {
+      vi.resetModules()
+      chartMock.mockImplementation(async (symbol: string) => ({ ...__SYNTHETIC__answer('row'), ...(symbol === missing ? { quotes: [] } : {}) }))
+      return (await (await ROUTES.analytics()).json()).note
+    }
+    expect(await without('SPY')).toBe('No beta or correlation to SPY: the price history of SPY did not load.')
+  })
+
+  it.each(['Asia/Tokyo', 'Europe/London'])('are refused with the reason for %s', async (zone) => {
+    expect(await bodyFor('analytics', zone)).toMatchObject({ betaVsSpyLogReturns: null, correlationVsSpy1y: null, note: expect.stringMatching(/only for exchanges in the Americas/) })
+    const { relative } = await bodyFor('fundamentals', zone)
+    expect(relative).toMatchObject({ correlationVsSpy: null, correlationUnavailable: expect.stringMatching(/only for exchanges in the Americas/) })
+    expect(relative.excessReturn60dVsSpy).not.toBeNull()
+  })
+
+  it.each([
+    [30, false, false, /at least 30 shared daily returns, and there are 29/],
+    [31, false, true, /No beta to SPY: it needs at least 120 shared daily returns, and there are 30/],
+    [120, false, true, /at least 120 shared daily returns, and there are 119/],
+    [121, true, true, /OLS slope/],
+  ])('with %i shared days: beta %s, correlation %s, and the note says why', async (shared, beta, correlation, note) => {
+    vi.resetModules()
+    chartMock.mockImplementation(async (symbol: string) => {
+      const answer = __SYNTHETIC__answer('row')
+      return symbol === 'SPY' ? { ...answer, quotes: answer.quotes.slice(-shared) } : answer
+    })
+    const body = await (await ROUTES.analytics()).json()
+    expect([body.betaVsSpyLogReturns !== null, body.correlationVsSpy1y !== null]).toEqual([beta, correlation])
+    expect(body.note).toMatch(note)
+  })
+
+  it('days are paired by the exchange\'s date: Sydney\'s Monday opens on the UTC Sunday', async () => {
+    vi.resetModules()
+    chartMock.mockImplementation(async (symbol: string) => {
+      const answer = __SYNTHETIC__answer('row')
+      if (symbol === 'SPY') return answer
+      // Sydney's bar for the same trading day is stamped 15.5 hours earlier.
+      const quotes = answer.quotes.map((q) => ({ ...q, date: new Date(q.date.getTime() - 15.5 * 3_600_000) }))
+      return { quotes, meta: { ...answer.meta, exchangeTimezoneName: 'Australia/Sydney' } }
+    })
+    const { relative } = await (await ROUTES.fundamentals()).json()
+    expect(relative).toMatchObject({ alignedSessions: SESSIONS, excessReturn20dVsSpy: 0 })
+  })
+})
+
+describe('the pivots of /api/fundamentals name the last finished session (Q-203)', () => {
+  afterEach(() => { vi.useRealTimers() })
+  const day = (start: string, end: string) => ({ regular: { start: new Date(start), end: new Date(end) } })
+  const US_22 = day('2026-12-22T14:30Z', '2026-12-22T21:00Z')
+  const US_23 = day('2026-12-23T14:30Z', '2026-12-23T21:00Z')
+
+  it.each([
+    ['the session runs', 'America/New_York', US_22, 0, '2026-12-22T20:00Z', '2026-12-21'],
+    ['Sao Paulo trades an hour past the close Yahoo states (measured)', 'America/Sao_Paulo', day('2026-12-22T13:00Z', '2026-12-22T20:00Z'), 0, '2026-12-22T21:20Z', '2026-12-21'],
+    ['two hours after the stated close', 'America/New_York', US_22, 0, '2026-12-22T23:00Z', '2026-12-22'],
+    ['the next morning', 'America/New_York', US_23, 0, '2026-12-23T08:46Z', '2026-12-22'],
+    ['Tokyo runs, a day ahead of SPY', 'Asia/Tokyo', day('2026-12-23T00:00Z', '2026-12-23T06:30Z'), DAY, '2026-12-23T03:00Z', '2026-12-22'],
+  ])('%s', async (_when, exchangeTimezoneName, currentTradingPeriod, ahead, now, session) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) })
+    vi.resetModules()
+    const spy = __SYNTHETIC__answer('row')
+    const quotes = spy.quotes.map((q) => ({ ...q, date: new Date(q.date.getTime() + ahead) }))
+    chartMock.mockImplementation(async (symbol: string) =>
+      (symbol === 'SPY' ? spy : { quotes, meta: { ...spy.meta, exchangeTimezoneName, currentTradingPeriod } }))
+    const { pivots } = await (await ROUTES.fundamentals()).json()
+    const bar = quotes.find((q) => q.date.toISOString().startsWith(session))!
+    expect(pivots).toMatchObject({ session, pivot: expect.closeTo((bar.high + bar.low + bar.close!) / 3, 8) })
+  })
 })

@@ -34,6 +34,7 @@ interface ChartMeta {
   instrumentType?: unknown
   regularMarketPrice?: unknown
   regularMarketTime?: unknown
+  currentTradingPeriod?: { regular?: { start?: unknown; end?: unknown } }
 }
 
 /** Yahoo stores bars as 32-bit floats and `meta` prices as 64-bit: a low of 490.1 arrives as 490.1000061. */
@@ -92,4 +93,42 @@ export function dailyCandles(
   // Outside the bar's own range it is not this session's close.
   const isItsClose = bar && bar.close >= bar.low * (1 - FLOAT32_TOLERANCE) && bar.close <= bar.high * (1 + FLOAT32_TOLERANCE)
   return { candles: isItsClose ? sortChartCandles([...candles, bar]) : candles, lastTradeDay }
+}
+
+export interface DayTiming {
+  /** The newest day may still be trading, so its high, low and close can change. */
+  running: boolean
+  /** The day ends within about an hour of New York's, or holds all of New York's session. */
+  endsWithNewYork: boolean
+}
+
+/**
+ * How long after `regular.end` a session's prices can still change. Measured in the
+ * Americas and Asia on 2026-12-23: Sao Paulo, Mexico and Buenos Aires traded for up to
+ * 66 minutes after the end Yahoo states, Seoul for 30, and prices reach us up to 20
+ * minutes late.
+ */
+const SETTLE_MS = 2 * 60 * 60_000
+
+/**
+ * When the newest candle's day ends. What we cannot tell reads as still running and as
+ * not ending with New York.
+ *
+ * `endsWithNewYork` goes by the exchange's time zone. Measured over two years on 28
+ * symbols, 2026-12-23: for exchanges in the Americas and for Bitcoin the SPY return of
+ * the day before adds next to nothing to beta (gold, which settles at 13:30 in New York,
+ * loses a little). For most European shares it raises beta by half or more, and for
+ * Japan the same-day beta has the wrong sign. Currencies are out too: Yahoo's daily
+ * close of a currency is its price at the start of that day.
+ */
+export function dayTiming(newestDay: string | undefined, meta: ChartMeta | undefined, now = Date.now()): DayTiming {
+  const dayOf = dayNamer(meta)
+  const start = parseQuoteTime(meta?.currentTradingPeriod?.regular?.start)
+  const end = parseQuoteTime(meta?.currentTradingPeriod?.regular?.end)
+  const current = dayOf(start && end ? start : now)
+  const over = start !== null && end !== null && now >= Date.parse(end) + SETTLE_MS
+  return {
+    running: newestDay !== undefined && (newestDay > current || (newestDay === current && !over)),
+    endsWithNewYork: meta?.instrumentType === 'CRYPTOCURRENCY' || String(meta?.exchangeTimezoneName).startsWith('America/'),
+  }
 }

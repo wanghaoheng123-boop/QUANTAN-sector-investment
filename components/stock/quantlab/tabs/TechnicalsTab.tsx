@@ -137,9 +137,10 @@ export function TechnicalsTab({
               </div>
             )}
 
+            {data.pivotsUnavailable && <p className="text-xs text-slate-400">{data.pivotsUnavailable}</p>}
             {data.pivots && (
               <div className="rounded-xl border border-slate-800 p-4 overflow-x-auto">
-                <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2">Classic pivots (prior session)</h3>
+                <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2">{`Classic pivots (session of ${data.pivots.session})`}</h3>
                 <table className="w-full text-xs font-mono text-slate-300">
                   <tbody>
                     <tr className="border-b border-slate-800/60">
@@ -174,6 +175,7 @@ export function TechnicalsTab({
                   <div>Excess 60d: {data.relative.excessReturn60dVsSpy != null ? fmtPct(data.relative.excessReturn60dVsSpy) : '—'}</div>
                   <div>Aligned days: {data.relative.alignedSessions}</div>
                 </div>
+                {data.relative.correlationUnavailable && <p className="mt-2 text-[10px] text-slate-400">{data.relative.correlationUnavailable}</p>}
               </div>
             )}
 

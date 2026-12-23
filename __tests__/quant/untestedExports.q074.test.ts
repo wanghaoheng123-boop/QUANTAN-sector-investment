@@ -4,8 +4,8 @@
  *
  * Of the 24 flagged exports, 9 gained direct references via
  * __tests__/backtest/mutationHardening.golden.test.ts (Q-075 wave) and
- * signalHelpers.test.ts / frameworks.test.ts. This file covers the remaining
- * 14: calcStochRSI, calcADX, vwapArray, vwapArrayWindow, hasPositiveClose,
+ * signalHelpers.test.ts / frameworks.test.ts. This file covers these:
+ * calcStochRSI, calcADX, vwapArray, vwapArrayWindow,
  * alignCloses, logReturns, trailingReturn, listPortfolioIds,
  * appendClosedTrade, loadClosedTrades, marginalVaR, formatStressResults,
  * PERP_FUNDING_MODERATE_ABS.
@@ -13,7 +13,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { calcStochRSI, calcADX, type BtcCandle } from '@/lib/quant/btc-indicators'
 import { stochRsiArray, adxArray, vwapArray, vwapArrayWindow } from '@/lib/quant/indicators'
-import { hasPositiveClose } from '@/lib/quant/chartQuoteFilter'
 import { alignCloses, logReturns, trailingReturn } from '@/lib/quant/relativeStrength'
 import {
   listPortfolioIds,
@@ -121,18 +120,6 @@ describe('vwapArray / vwapArrayWindow — exact hand-computed pins', () => {
     )
     expect(vwapArrayWindow(highs, lows, closes, volumes, 0).every(Number.isNaN)).toBe(true)
     expect(vwapArrayWindow([], [], [], [], 5)).toEqual([])
-  })
-})
-
-// ─── Chart quote filter ──────────────────────────────────────────────────────
-
-describe('hasPositiveClose — type-guard boundary', () => {
-  const d = new Date('2026-01-01')
-  it('accepts only finite positive closes', () => {
-    expect(hasPositiveClose({ close: 101.5, date: d })).toBe(true)
-    expect(hasPositiveClose({ close: 0, date: d })).toBe(false)
-    expect(hasPositiveClose({ close: -1, date: d })).toBe(false)
-    expect(hasPositiveClose({ close: null, date: d })).toBe(false)
   })
 })
 

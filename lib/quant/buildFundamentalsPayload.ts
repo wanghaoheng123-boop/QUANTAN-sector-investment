@@ -16,9 +16,10 @@ import {
   type OhlcBar,
   type MA200Regime,
 } from './technicals'
-import { alignCloses, logReturns, correlation, excessReturn } from './relativeStrength'
+import type { DayTiming } from '@/lib/data/yahooBars'
+import { alignCloses, logReturns, correlation, excessReturn, whyNoSpyFigures, FLAT_PRICE } from './relativeStrength'
 import { bandPosition, computeResearchScore } from './researchScore'
-import { classicPivots, priorSessionBar } from './pivots'
+import { classicPivots } from './pivots'
 import { parseEarningsSnapshot } from './earningsParse'
 import { displayTicker } from '@/lib/tickerNormalize'
 
@@ -226,6 +227,8 @@ export function buildFundamentalsPayload(
    * currency refusal below could never fire in production.
    */
   quoteCurrencyIn?: string | null,
+  /** When the newest day of `closes` ends. Without it there are no pivots and no correlation. */
+  timing?: DayTiming,
 ) {
   // Narrative text only. Classification (sector, industry) is read field by
   // field below, because the DCF refusal depends on it.
@@ -451,8 +454,9 @@ export function buildFundamentalsPayload(
   const lrA = logReturns(aligned.a)
   const lrB = logReturns(aligned.b)
   const nRet = Math.min(lrA.length, lrB.length)
-  const corrSpy =
-    nRet >= 30 ? correlation(lrA.slice(-126), lrB.slice(-126)) : null
+  const refusal = timing ? whyNoSpyFigures({ own: closes.length, spy: spyCloses.length }, nRet, timing.endsWithNewYork) : null
+  const corrSpy = timing && !refusal ? correlation(lrA.slice(-126), lrB.slice(-126)) : null
+  const correlationUnavailable = timing && corrSpy === null ? refusal ?? FLAT_PRICE : null
   const excess20 =
     aligned.a.length > 25 ? excessReturn(aligned.a, aligned.b, 20) : null
   const excess60 =
@@ -476,16 +480,18 @@ export function buildFundamentalsPayload(
     bandPosition: bPos,
   })
 
-  // Floor-trader pivots: derive from the most-recent COMPLETED session's HLC.
-  // priorSessionBar inspects dates to distinguish "last bar is today's intraday"
-  // (use length-2) from "last bar IS yesterday/the prior complete session"
-  // (use length-1). Previous code always took length-2 and silently returned
-  // 2-day-old data on weekends, holidays, and pre-market hits.
-  let pivots: ReturnType<typeof classicPivots> | null = null
-  const prior = priorSessionBar(ohlc, dates)
-  if (prior) {
-    pivots = classicPivots(prior.high, prior.low, prior.close)
-  }
+  // Floor-trader pivots come from the last finished session (Murphy 1999, p. 290).
+  // They carry its date: Yahoo can lack a session, and then this is an older one. It can also
+  // have one price for a whole session (Hong Kong's half days, mutual funds).
+  const finished = timing ? closes.length - (timing.running ? 2 : 1) : -1
+  const prior = finished >= 0 ? ohlc[finished] : null
+  const flat = prior !== null && prior.high === prior.low
+  const pivots = prior && !flat ? { ...classicPivots(prior.high, prior.low, prior.close), session: dates[finished] } : null
+  const pivotsUnavailable = flat
+    ? `No pivots: they need a session's high and low, and our data has a single price for ${dates[finished]}.`
+    : timing && !prior
+      ? 'No pivots: our price history has no finished session.'
+      : null
 
   const earnings = parseEarningsSnapshot(quoteSummary as Record<string, unknown>)
 
@@ -584,6 +590,7 @@ export function buildFundamentalsPayload(
     },
     relative: {
       correlationVsSpy: corrSpy,
+      correlationUnavailable,
       excessReturn20dVsSpy: excess20,
       excessReturn60dVsSpy: excess60,
       alignedSessions: aligned.a.length,
@@ -591,6 +598,7 @@ export function buildFundamentalsPayload(
     researchScore,
     earnings,
     pivots,
+    pivotsUnavailable,
     ma200Regime: ma200RegimeVal,
     range52w: {
       high: high52w,
