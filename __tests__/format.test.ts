@@ -6,6 +6,7 @@ import {
   formatSignedNumber,
   formatCompactNumber,
   formatSignedPercent,
+  formatSignedCurrency,
 } from '@/lib/format'
 
 /**
@@ -173,5 +174,22 @@ describe('formatSignedPercent', () => {
     for (const x of [null, undefined, NaN, Infinity, -Infinity]) {
       expect(formatSignedPercent(x)).toBe('\u2014')
     }
+  })
+})
+
+describe('Q-173 signed formatters', () => {
+  it('rounds first, then picks the sign: 0 and −0.4 render $0', () => {
+    expect(formatSignedCurrency(0)).toBe('$0')
+    expect(formatSignedCurrency(-0.4)).toBe('$0')
+    expect(formatSignedCurrency(0.4)).toBe('$0')
+  })
+  it('uses U+2212 and thousands separators', () => {
+    expect(formatSignedCurrency(-1234.5)).toBe('−$1,235')
+    expect(formatSignedCurrency(1234)).toBe('+$1,234')
+  })
+  it('percent uses the same minus, rounds first, and is not signed at zero', () => {
+    expect(formatSignedPercent(-0.0417)).toBe('−4.17%')
+    expect(formatSignedPercent(0.0053)).toBe('+0.53%')
+    expect(formatSignedPercent(-0.00001)).toBe('0.00%')
   })
 })
