@@ -1264,7 +1264,7 @@
       "PR #280 Q-097": "The weekly data bot lands through CI. Owner: merge #279 then #280, then a classic protection rule on main (settings in #280).",
       "PR #281 Q-185": "Checked Yahoo quotes for prices and both streams; AAPL,BRK.B no longer fails as a pair. Squash with the PR body as the message.",
       "PR #282 Q-172": "The benchmark says its PBO ranks a research grid and that the production rule has none usable (T-0012, inconclusive). Includes #266, #269 and #278; merge those first.",
-      "PR #283 Q-176 Q-177": "No composite fair value when the DCF and the analyst target disagree; trailing P/E read from the quote row. Includes #255 and #276; merge those first. Owner decision: Q-083, and whether to keep zone labels at all."
+      "PR #283 Q-176 Q-177": "No composite fair value when the DCF and the analyst target straddle the price; trailing P/E read from the quote row. Includes #255 and #276; merge those first. Owner decision before merge (Q-083): remove the composite, zone labels and band pillar (recommended by the accountant gate), or keep and rename the composite."
     },
     "ci": "All three drafts: 9 checks SUCCESS, 0 failing, at 2026-11-29. Auto-fix enabled on the session. Nothing merged; merging deploys to production and is not authorised.",
     "in_flight": "Q-164 glossary (fix/q164-glossary-definitions-not-trades, caece9f, local only) under red-team review.",

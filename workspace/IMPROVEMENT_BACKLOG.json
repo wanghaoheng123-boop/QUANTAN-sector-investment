@@ -3302,7 +3302,7 @@
       "npm run test"
     ],
     "notes_2026_10_17": "Accountant gate on #240, backlog item L1 (reviews/q086-accountant-2026-10-17.md). Pre-existing; pulls every composite fair value toward the price.",
-    "notes_2026_12_23": "Implemented in draft PR #283: the forward-earnings anchor is dropped and a composite needs two estimates (MIN_ANCHORS), which replaces decision N3b of reviews/q086-dcf-fcfe-2026-10-17.md. Done when #283 merges and the accountant gate named in the first criterion is recorded."
+    "notes_2026_12_23": "Implemented in draft PR #283: the forward-earnings anchor is dropped and a composite needs two estimates (MIN_ANCHORS), which replaces decision N3b of reviews/q086-dcf-fcfe-2026-10-17.md. Accountant gate recorded in reviews/q176-q177-pe-inputs-2026-12-23.md: both approved. It also recommends removing the composite, the zone labels and the band pillar; owner decision. Done when #283 merges."
   },
   {
     "id": "Q-147",
@@ -4388,7 +4388,7 @@
       "npx vitest run __tests__/quant",
       "npm run typecheck"
     ],
-    "notes_2026_12_23": "Found while measuring #283: in 21 of 25 companies the base value was 2% to 81% of the price. Doubling every DCF leaves 13 of the 21 below the price, so the default rate and growth alone do not explain it."
+    "notes_2026_12_23": "Found while measuring #283: in 21 of 25 companies the base value was 2% to 81% of the price. Doubling every DCF leaves 13 of the 21 below the price, so the default rate and growth alone do not explain it. Accountant gate, recomputed: at the defaults (9% rate, 5% growth, 2.5% terminal, 5 years) the base value is 17.56 x Yahoo's free cash flow for every company, 74.5% of it terminal value, so it is below the price whenever basic market value exceeds that multiple. The open question is whether one default suits every company."
   },
   {
     "id": "Q-192",
@@ -4431,5 +4431,27 @@
       "npm run typecheck"
     ],
     "notes_2026_12_23": "Found by the review of #283; both pre-existing."
+  },
+  {
+    "id": "Q-194",
+    "title": "Valuation inputs that nothing checks: zero EPS, depositary-receipt ratio, missing reporting currency, target currency, analyst count",
+    "domain": "Quant/Valuation",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/quant/buildFundamentalsPayload.ts"
+    ],
+    "acceptance_criteria": [
+      "Zero trailing EPS shows the P/E as undefined, with a test; today EPS 0 with a P/E of 20 displays 20",
+      "The DCF is refused, with a reason, when the reporting currency is missing",
+      "A depositary receipt whose share count is not in receipt units does not get a DCF per share",
+      "The analyst target is refused when its currency is not the price's, and its analyst count is shown"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/quant __tests__/api",
+      "npm run typecheck"
+    ],
+    "notes_2026_12_23": "Found by the accountant gate on #283; pre-existing except the zero-EPS test, which #283 added. Halving the share count in a constructed case doubled the DCF and created a buy-zone label. Smaller if the owner removes the composite and labels."
   }
 ]

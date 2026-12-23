@@ -2668,3 +2668,8 @@ be neutral or buy-side. That is stated in the PR for the owner instead of tuned 
 inputs "are too pessimistic"; the 21 companies were selected for a low DCF, so the ratio was no evidence. Corrected.
 Lessons: constructed fixtures did not show either problem, the live distribution did; and a rule that looks symmetric
 must be checked against the data for the side it can actually reach. Filed Q-191 to Q-193.
+Accountant gate, run after the PR opened (it should have run before): approved dropping the circular anchor and the
+two-estimate minimum, and rejected my words "the estimates disagree". The target is a price about 12 months ahead and the
+DCF is a value today; in 8 of the 21 refusals that gap alone could explain the two sides. The text now names each date.
+Slip: I ran the type check and the build in parallel; the build rewrites .next/types, so the type check failed for a
+reason that had nothing to do with the code. Those two must run one after the other. Q-194 filed.

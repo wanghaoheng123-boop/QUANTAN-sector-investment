@@ -29,5 +29,5 @@ vendor time as its own type. 4. One copy of each formula. 5. Delete dead code, a
 
 ## Optimisation queue (runs beside the audit)
 - #282 Q-172 published. Q-190 filed. Next unblocked: Q-176, Q-177, Q-178, Q-183. Q-169 overlaps audit item 3.
-- Done as a draft: Q-176 + Q-177, #283 (stacked on #276). Needs the owner's Q-083 decision. The accountant gate for Q-146 is
-  not recorded yet. Q-191 to Q-193 filed.
+- Done as a draft: Q-176 + Q-177, #283 (stacked on #276). Needs the owner's Q-083 decision. Accountant gate
+  recorded: remove the composite, labels and pillar (recommended), or keep and rename. Q-191 to Q-194 filed.
