@@ -47,29 +47,34 @@ describe('the gamma panel', () => {
     calls.map(([openInterest, gamma], i) => ({ ...__SYNTHETIC__contract(gamma === null ? null : 0.25), strike: 200 + 5 * i, openInterest, gamma })), [], 200, PRICING,
   )} />).container
 
-  it('says from how much of the open interest the total is made, also to a screen reader', () => {
-    const container = panel([700, 0.02], [300, null])
-    expect(container.textContent).toMatch(/Total GEX:.*from 70% of the open interest/)
-    expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/total GEX \S+ from 70% of the open interest/)
-    expect(container.querySelectorAll('rect')).toHaveLength(1)
+  const share = (coverage: number) => {
+    const { container } = render(<GexChart spot={200} gex={{ ...computeGex([__SYNTHETIC__contract(0.25)], [], 200, PRICING), coverage }} />)
+    return container.textContent
+  }
+
+  it('says how much of the exposure the total and the flip cover, also to a screen reader', () => {
+    expect(share(0.97)).toMatch(/Total GEX:.*Zero-gamma flip:.*About 97% of the exposure is measured/)
+    expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/with about 97% of the exposure measured/)
   })
 
-  it('99.9% is not all of it, and all of it needs no note', () => {
-    expect(panel([999, 0.02], [1, null]).textContent).toContain('from 99% of the open interest')
-    expect(panel([700, 0.02], [300, 0.01]).textContent).not.toMatch(/from \d+%/)
+  it('is exact to the percent: 99.9% is not all of it, and all of it needs no note', () => {
+    expect(share(0.57)).toContain('About 57%') // 0.57 * 100 is 56.99… in floating point
+    expect(share(0.999)).toContain('About 99%')
+    expect(share(1)).not.toMatch(/of the exposure/)
   })
 
-  it('below half there is no total and no flip', () => {
-    expect(panel([500, 0.02], [500, null]).textContent).toContain('Total GEX')
-    const { textContent } = panel([499, 0.02], [501, null])
-    expect(textContent).toMatch(/^No gamma exposure to show: only 49% of the open interest has an implied volatility/)
+  it('when too much is missing there is no total and no flip', () => {
+    const { textContent } = panel([90, 0.02], [90, null])
+    expect(textContent).toMatch(/^No gamma exposure to show: only about \d\d% of it can be measured\./)
     expect(textContent).toMatch(/a bid and an ask/)
     expect(textContent).not.toMatch(/Total GEX|flip/i)
   })
 
-  it('no volatility at all, no open interest and an expiry that is over each get their own reason', () => {
-    expect(panel([100, null]).textContent).toContain('only 0% of the open interest')
+  it('nothing measured, no open interest, no price and an expiry that is over each get their own reason', () => {
+    expect(panel([100, null]).textContent).toContain('No gamma exposure to show: less than 1% of it can be measured.')
     expect(panel([0, 0.02]).textContent).toBe('No gamma exposure to show: this expiry has no open interest.')
+    expect(panel([0, null]).textContent).toBe('No gamma exposure to show: this expiry has no open interest.')
+    expect(render(<GexChart spot={0} gex={computeGex([__SYNTHETIC__contract(0.25)], [], 0, PRICING)} />).container.textContent).toBe('No gamma exposure to show: the price of the underlying is missing.')
     expect(panel([100, 0]).textContent).toBe('No gamma exposure to show: the gamma of every contract in this expiry is zero.')
   })
 
