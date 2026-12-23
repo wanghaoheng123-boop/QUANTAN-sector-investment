@@ -5,7 +5,7 @@ import type { ChartEmaPeriod } from '@/lib/chartEma'
 import {
   CHART_EMA_PERIODS,
 } from '@/lib/chartEma'
-import { sortChartCandles } from '@/lib/sortChartCandles'
+import { chartTimeKey, sortChartCandles } from '@/lib/sortChartCandles'
 import {
   rsiArray,
   atrArray,
@@ -45,6 +45,8 @@ interface KLineChartProps {
   ticker: string
   /** Unit of the candle prices. null prints no sign. */
   currency: string | null
+  /** Day of the ticker's last trade, for daily bars. null: the bars are not days, so none is named. */
+  lastTradeDay: string | null
   range?: string
   showRSI?: boolean
   indicators?: KLineIndicatorFlags
@@ -53,6 +55,10 @@ interface KLineChartProps {
   /** When set, parent page controls range via its own toolbar — hide duplicate timeframe row */
   hideTimeframeSelector?: boolean
 }
+
+/** "Dec 22" for a bar's own calendar day, wherever the reader is. */
+const BAR_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+const barDay = (time: string | number) => BAR_DAY.format(chartTimeKey(time) * 1000)
 
 const DEFAULT_INDICATORS: Required<KLineIndicatorFlags> = {
   ema4: false, ema5: false, ema6: false, ema7: false, ema8: false,
@@ -178,6 +184,7 @@ export default function KLineChart({
   color,
   ticker,
   currency,
+  lastTradeDay,
   showRSI = true,
   indicators: indicatorsIn,
   onTimeframeChange,
@@ -306,6 +313,12 @@ export default function KLineChart({
     ? `H ${formatPrice(latestCandle.high, currency, 0)} L ${formatPrice(latestCandle.low, currency, 0)}`
     : ''
 
+  const previousCandle = sortedCandlesPreview[sortedCandlesPreview.length - 2]
+  const latestDay = lastTradeDay && latestCandle ? barDay(latestCandle.time) : null
+  const missingSession = lastTradeDay && latestCandle && chartTimeKey(lastTradeDay) > chartTimeKey(latestCandle.time)
+    ? `${barDay(lastTradeDay)} is not in Yahoo's daily history yet`
+    : null
+
   const activeIndicators = INDICATOR_DEFS.filter((d) => vis[d.key])
 
   // Memoize last RSI and ATR to avoid recomputing on every render (e.g., crosshair move)
@@ -401,6 +414,12 @@ export default function KLineChart({
             <span className={`text-xs font-mono ${isUp ? 'text-green-400/80' : 'text-red-400/80'}`}>
               {isUp ? '+' : ''}{chgPct}%
             </span>
+            {latestDay && (
+              <span className="text-[10px] font-mono text-slate-400">
+                {latestDay}{previousCandle && ` vs ${barDay(previousCandle.time)}`}
+              </span>
+            )}
+            {missingSession && <span className="text-[10px] text-amber-300">{missingSession}</span>}
             {volStr && (
               <span className="text-xs font-mono text-slate-400 border-l border-slate-700 pl-2">
                 Vol {volStr}
@@ -443,9 +462,10 @@ export default function KLineChart({
             ? `Price chart for ${ticker} failed to load. Try refreshing the page.`
             : sortedCandlesPreview.length > 0 && latestCandle
             ? `Price chart for ${ticker}: ${sortedCandlesPreview.length} candles. ` +
-              `Latest close ${latestCandle.close?.toFixed(2) ?? 'N/A'}, ` +
+              `Latest close ${latestCandle.close?.toFixed(2) ?? 'N/A'}${latestDay ? ` on ${latestDay}` : ''}, ` +
               `range ${Math.min(...sortedCandlesPreview.map(c => c.low ?? Infinity)).toFixed(2)}–` +
-              `${Math.max(...sortedCandlesPreview.map(c => c.high ?? 0)).toFixed(2)}.`
+              `${Math.max(...sortedCandlesPreview.map(c => c.high ?? 0)).toFixed(2)}.` +
+              (missingSession ? ` ${missingSession}.` : '')
             : `Price chart for ${ticker} (loading)`
         }
         className="w-full rounded-t-lg overflow-hidden min-h-[200px]"

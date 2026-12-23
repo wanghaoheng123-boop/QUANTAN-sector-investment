@@ -37,9 +37,9 @@ describe('the last session after the close', () => {
   })
 
   it('a close at the low counts as inside, although Yahoo stores bars with less precision than the price', () => {
-    const low = Math.fround(490.15)
-    expect(low).toBeGreaterThan(490.15)
-    expect(days([row('2026-12-22T14:30Z', null, { low })], { ...meta, regularMarketPrice: 490.15 })).toEqual(['2026-12-22'])
+    const low = Math.fround(490.1)
+    expect(low).toBeGreaterThan(490.1)
+    expect(days([row('2026-12-22T14:30Z', null, { low })], { ...meta, regularMarketPrice: 490.1 })).toEqual(['2026-12-22'])
   })
 
   it.each(['open', 'high', 'low'] as const)('a bar without its %s is not completed', (field) => {

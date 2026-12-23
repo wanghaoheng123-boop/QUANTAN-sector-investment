@@ -175,6 +175,7 @@ async function mountChart(indicators: Flags, candles: typeof CANDLES = CANDLES, 
   const utils = render(
     <KLineChart
       currency={currency}
+      lastTradeDay={null}
       candles={candles}
       color="#3b82f6"
       ticker="TEST"
@@ -291,7 +292,7 @@ describe('KLineChart render smoke (KL-10)', () => {
     })
 
     const utils = render(
-      <KLineChart currency="USD" candles={CANDLES} color="#3b82f6" ticker="TEST" showRSI={false} indicators={flags()} />,
+      <KLineChart currency="USD" lastTradeDay={null} candles={CANDLES} color="#3b82f6" ticker="TEST" showRSI={false} indicators={flags()} />,
     )
 
     // The hook's init().catch sets initError → the component renders an alert
@@ -492,7 +493,7 @@ describe('KLineChart price unit (Q-195)', () => {
 
   async function legend(currency: string | null, close = 1250.5, spread = 3) {
     const utils = render(
-      <KLineChart currency={currency} candles={flat(close, spread)} color="#3b82f6" ticker="TEST" showRSI indicators={flags()} />,
+      <KLineChart currency={currency} lastTradeDay={null} candles={flat(close, spread)} color="#3b82f6" ticker="TEST" showRSI indicators={flags()} />,
     )
     await waitFor(() => expect(utils.container.textContent).toContain('ATR(14)'))
     return utils.container.textContent

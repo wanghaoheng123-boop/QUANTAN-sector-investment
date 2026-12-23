@@ -90,6 +90,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
 
   const [candles, setCandles]           = useState<Candle[]>([])
   const [candleCurrency, setCandleCurrency] = useState<string | null>(null)
+  const [lastTradeDay, setLastTradeDay] = useState<string | null>(null)
   // Q-145: change fields are nullable and render "—", never a measured 0.
   const [quote, setQuote]               = useState<StockQuoteState | null>(null)
   const [quoteError, setQuoteError] = useState<string | null>(null)
@@ -156,6 +157,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
         if (data.candles?.length) {
           setCandles(data.candles)
           setCandleCurrency(data.currency ?? null)
+          setLastTradeDay(data.lastTradeDay ?? null)
         } else {
           setCandles([])
           setChartError('No historical data returned for this range')
@@ -500,6 +502,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                         color={color}
                         ticker={ticker}
                         currency={candleCurrency}
+                        lastTradeDay={lastTradeDay}
                         range={activeRange}
                         hideTimeframeSelector
                         showRSI

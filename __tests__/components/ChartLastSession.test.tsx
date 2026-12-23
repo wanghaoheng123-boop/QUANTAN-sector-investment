@@ -20,7 +20,13 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: () => {}, replace: () => {}, prefetch: () => {} }),
   usePathname: () => '/', useSearchParams: () => new URLSearchParams(),
 }))
-vi.mock('@/hooks/useKLineChart', () => ({ useKLineChart: () => ({ crosshairData: null, initError: false }) }))
+vi.mock('@/hooks/useKLineChart', () => {
+  const ref = { current: null }
+  return { useKLineChart: () => ({
+    chartReadyGen: 0, initError: false, crosshairData: null, emaLineRefs: { current: {} },
+    vwapRef: ref, bbUpperRef: ref, bbMidRef: ref, bbLowerRef: ref, volSmaRef: ref,
+  }) }
+})
 
 const bar = (time: string, close: number) => ({ time, open: 500, high: 510, low: 490, close, volume: 7 })
 const CANDLES = [bar('2026-12-21', 500), bar('2026-12-22', 505)]
