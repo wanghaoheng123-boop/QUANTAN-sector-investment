@@ -10,6 +10,7 @@ import { NextRequest } from 'next/server'
 import { normalizeTicker } from '@/lib/api/sanitize'
 import { SECTORS } from '@/lib/sectors'
 import { loadStockHistory } from '@/lib/backtest/dataLoader'
+import { displayTicker } from '@/lib/tickerNormalize'
 
 type Sent = { method: string; symbol: string }
 const { sent } = vi.hoisted(() => ({ sent: [] as Sent[] }))
@@ -115,9 +116,10 @@ describe('single-ticker routes', () => {
     expect(symbolsSent('options')).toEqual(['BRK-B'])
   })
 
-  it('/api/fundamentals/[ticker]', async () => {
+  it('/api/fundamentals/[ticker], and the Quant Lab title keeps our spelling', async () => {
     const { GET } = await import('@/app/api/fundamentals/[ticker]/route')
-    await GET(req('/api/fundamentals/brk.b'), params)
+    const body = await (await GET(req('/api/fundamentals/brk.b'), params)).json()
+    expect(body.narrative.name).toBe('BRK.B')
     expect(symbolsSent('quoteSummary')).toEqual(['BRK-B'])
     expect(symbolsSent('chart').sort()).toEqual(['BRK-B', 'SPY'])
     expect(symbolsSent('quote')).toEqual(['BRK-B'])
@@ -171,6 +173,8 @@ describe('the site\'s own symbol lists', () => {
   // and a dot in what we send is a request for a foreign exchange.
   it.each(SECTORS.flatMap((s) => s.topHoldings))('%s (lib/sectors) is sent without a dot', (holding) => {
     expect(normalizeTicker(holding)).toMatch(/^[A-Z]+(-[A-Z])?$/)
+    // The stock page finds its sector by this spelling.
+    expect(displayTicker(holding)).toBe(holding)
   })
 
   it('a sector brief asks for every holding in Yahoo\'s spelling and keeps ours', async () => {

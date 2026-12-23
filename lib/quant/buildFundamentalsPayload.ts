@@ -20,6 +20,7 @@ import { alignCloses, logReturns, correlation, excessReturn } from './relativeSt
 import { bandPosition, computeResearchScore } from './researchScore'
 import { classicPivots, priorSessionBar } from './pivots'
 import { parseEarningsSnapshot } from './earningsParse'
+import { displayTicker } from '@/lib/tickerNormalize'
 
 type AnyRec = Record<string, unknown>
 
@@ -378,7 +379,7 @@ export function buildFundamentalsPayload(
   }
 
   const narrative = {
-    name: (profile?.longName || profile?.shortName || symbol) as string,
+    name: (profile?.longName || profile?.shortName || displayTicker(symbol)) as string,
     sector: classification.sector ?? undefined,
     industry: classification.industry ?? undefined,
     summary: (profile?.longBusinessSummary || '') as string,

@@ -35,6 +35,7 @@
 
 import YahooFinance from 'yahoo-finance2'
 import { SECTORS } from '@/lib/sectors'
+import { normalizeTicker } from '@/lib/api/sanitize'
 import { parseQuoteTime } from '@/lib/format'
 import { isSafeHttpUrl } from '@/lib/security/urlValidation'
 import { newsPublishTime } from '@/lib/news/publishTime'
@@ -270,7 +271,7 @@ export async function buildSectorBrief(
   // ── Holdings ───────────────────────────────────────────────────────────────
   const holdingsData = sectorMeta.topHoldings.slice(0, 5)
   const holdingsQuotes = await Promise.allSettled(
-    holdingsData.map(t => fetchers.quote(t))
+    holdingsData.map(t => fetchers.quote(normalizeTicker(t) ?? t))
   )
 
   const holdings = holdingsData.map((ticker, i) => {
