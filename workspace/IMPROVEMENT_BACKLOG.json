@@ -4543,7 +4543,7 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Seen in the running app 2026-12-23 on /stock/7203.T: quote time 02:24 UTC, labelled CLOSED, at close. The stream also polls on New York hours, so a foreign stock gets no live updates during its own session (read in the code, not run). Branch fix/q198-market-hours (on #286): Yahoo's marketState, market and time zone travel with each quote; the stream follows the security's own market; the pill says LIVE only for a trade under two minutes old, else OPEN. Checked on nine live symbols and seven pages. Independent review running, no PR yet. Review finished 05:35 UTC: two independent reviewers, no high finding, every confirmed finding fixed test-first except the one below. Futures that trade only by day no longer read OPEN at night; a closed market is asked once a minute, and every 15 s for an hour after the last trade, because Yahoo called Sydney closed at 05:12 UTC and its prices went on until 05:35; two failed updates in a row show DEGRADED; a slow first answer no longer replaces a newer tick; two tests that would have failed from 2027-01-01 are fixed. 3,167 tests pass, 33 of 33 new sabotages caught in the end. STILL OPEN before the PR: production build, live check and real pages on the final commit. Left as is: a US security priced only by Bloomberg reads HOURS UNKNOWN."
+    "notes_2026_12_23": "Seen in the running app 2026-12-23 on /stock/7203.T: quote time 02:24 UTC, labelled CLOSED, at close. The stream also polls on New York hours, so a foreign stock gets no live updates during its own session (read in the code, not run). Branch fix/q198-market-hours (on #286): Yahoo's marketState, market and time zone travel with each quote; the stream follows the security's own market; the pill says LIVE only for a trade under two minutes old, else OPEN. Checked on nine live symbols and seven pages. Independent review running, no PR yet. Review finished 05:35 UTC: two independent reviewers, no high finding, every confirmed finding fixed test-first except the one below. Futures that trade only by day no longer read OPEN at night; a closed market is asked once a minute, and every 15 s for an hour after the last trade, because Yahoo called Sydney closed at 05:12 UTC and its prices went on until 05:35; two failed updates in a row show DEGRADED; a slow first answer no longer replaces a newer tick; two tests that would have failed from 2027-01-01 are fixed. 3,167 tests pass, 33 of 33 new sabotages caught in the end. STILL OPEN before the PR: production build, live check and real pages on the final commit. Left as is: a US security priced only by Bloomberg reads HOURS UNKNOWN. Final build checked live at 08:30 UTC on 15 symbols and on the AAPL, 7203.T, VOD.L, LE=F, BTC-USD, ^GSPC and technology pages: all as intended. DEGRADED reaches the page (hook, pill, page test). ^W5000 can read OPEN at night because Yahoo files it under London. Open: a review of the code written after the first review (running), then the draft PR."
   },
   {
     "id": "Q-199",
@@ -4607,7 +4607,7 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Measured live 2026-12-23 04:52-04:57 UTC, old build against new: 0 of 13 board prices equalled the header's, now 13 of 13; the distance from the 200-day average moved by up to 2.3 points (XLK); no label and no sector signal changed, the ranking order did. On 22 symbols every older bar is unchanged. Branch fix/q201-last-session-everywhere (on #287), 4 of 4 sabotages caught, not yet reviewed. The Quant Lab routes were split off as Q-203."
+    "notes_2026_12_23": "Measured live 2026-12-23 04:52-04:57 UTC, old build against new: 0 of 13 board prices equalled the header's, now 13 of 13; the distance from the 200-day average moved by up to 2.3 points (XLK); no label and no sector signal changed, the ranking order did. On 22 symbols every older bar is unchanged. Branch fix/q201-last-session-everywhere (on #287), 4 of 4 sabotages caught, not yet reviewed. The Quant Lab routes were split off as Q-203. Reviewed 08:39 UTC by two independent reviewers: numbers confirmed; both found that one fund could be a day behind the others without a word. Fixed test-first: the ranking ends all funds on the newest session they share and names it, the board names its session and dates a row that is behind. Known and older: just after an open Yahoo can empty the previous day's row for minutes (seen on two European shares at 08:33 UTC)."
   },
   {
     "id": "Q-202",
@@ -4645,7 +4645,7 @@
     ],
     "acceptance_criteria": [
       "Both routes read Yahoo's daily rows through lib/data/yahooBars.ts",
-      "Beta and correlation are not shown as a plain number where the two sessions do not overlap, and the page says why",
+      "Beta and correlation are not shown as a number where the market's day does not end near New York's close, and the page says why",
       "Pivot levels come from the last finished session of the stock's own exchange, not New York's day"
     ],
     "verify_commands": [
@@ -4653,6 +4653,28 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Measured 2026-12-23, about 250 days, correlation of daily returns with SPY on the same day and with SPY the day before: 7203.T -0.16 and +0.25 (beta -0.36 and +0.56), BHP.AX 0.13 and 0.34, CBA.AX -0.01 and 0.21, 0700.HK 0.04 and 0.16. The standard error is about 0.06. Both routes name Sydney's and Auckland's summer days one day early, which happens to pair them with the previous New York day; naming the days right lowers BHP.AX's shown beta from 0.79 to 0.28. So the names and the beta have to change together. References for non-synchronous trading: Scholes and Williams 1977, Dimson 1979. Start: branch fix/q203-quant-lab-sessions (the last-session half is done and tested there; do not publish it without the beta half)."
+    "notes_2026_12_23": "Measured 2026-12-23, about 250 days, correlation of daily returns with SPY on the same day and with SPY the day before: 7203.T -0.16 and +0.25 (beta -0.36 and +0.56), BHP.AX 0.13 and 0.34, CBA.AX -0.01 and 0.21, 0700.HK 0.04 and 0.16. The standard error is about 0.06. Both routes name Sydney's and Auckland's summer days one day early, which happens to pair them with the previous New York day; naming the days right lowers BHP.AX's shown beta from 0.79 to 0.28. So the names and the beta have to change together. References for non-synchronous trading: Scholes and Williams 1977, Dimson 1979. Start: branch fix/q203-quant-lab-sessions (the last-session half is done and tested there; do not publish it without the beta half). Second measurement, two years, 28 symbols: European shares are affected too (SAP.DE same-day beta 0.30, with the day before 0.81), exchanges in the Americas and Bitcoin are not. Built on the branch, head 3c9ed50: beta and both correlations are refused with a reason unless the exchange's zone is in the Americas or the instrument is a currency or crypto; pivots use Yahoo's trading period to decide whether the newest session has finished. Old against new on 32 live symbols: US betas unchanged. Open: production build, page check, quant-validator review, draft PR after Q-201's."
+  },
+  {
+    "id": "Q-204",
+    "title": "Badges on computed boards judge the time of the calculation, not of the prices: the moving-average board says 'Data: Live' over closes from the day before",
+    "domain": "UI/Freshness",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "app/ma-deviation/page.tsx",
+      "app/api/ma-deviation/route.ts"
+    ],
+    "acceptance_criteria": [
+      "The badge's time is the time of the last price the board used",
+      "Other pages that pass a compute or fetch time to DataFreshnessIndicator are listed and fixed the same way"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_23": "Found by the Q-201 review. Design invariant I2. Belongs to audit item 3 (vendor time as its own type)."
   }
 ]
