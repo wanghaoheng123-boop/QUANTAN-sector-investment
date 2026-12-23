@@ -92,6 +92,7 @@ function BtcChartPanel({
                 color={BTC_CHART_COLOR}
                 ticker="BTC"
                 currency="USD"
+                lastTradeDay={null}
                 range={activeRange}
                 hideTimeframeSelector
                 showRSI

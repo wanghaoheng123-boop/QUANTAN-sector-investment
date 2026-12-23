@@ -53,6 +53,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
   if (!sector) notFound()
 
   const [candles, setCandles] = useState<Candle[]>([])
+  const [lastTradeDay, setLastTradeDay] = useState<string | null>(null)
   // Q-145: every field Yahoo may omit is nullable and renders "—", never 0.
   const [quote, setQuote] = useState<SectorQuoteState | null>(null)
   // Q-145 (red-team R2): why there is no price, when the boot fetch says so.
@@ -111,6 +112,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
             return
           }
           setCandles(next)
+          setLastTradeDay(data.lastTradeDay ?? null)
         })
         .catch((err) => {
           if (signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) return
@@ -437,6 +439,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
                       color={sector.color}
                       ticker={sector.etf}
                       currency="USD"
+                      lastTradeDay={lastTradeDay}
                       range={activeRange}
                       hideTimeframeSelector
                       showRSI

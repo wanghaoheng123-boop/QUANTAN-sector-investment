@@ -739,17 +739,12 @@ export function useKLineChart({
     }) as HistogramData<Time>[]
 
     if (touchLast) {
-      const c = sortedCandles[len - 1]
       try {
-        candleRef.current.update({
-          time: c.time as Time,
-          open: c.open,
-          high: c.high,
-          low: c.low,
-          close: c.close,
-        } as CandlestickData<Time>)
-        const lastVol = volArr[volArr.length - 1]
-        volumeRef.current?.update(lastVol)
+        // With a new bar, the one before it may have been corrected too.
+        for (let i = prevLen - 1; i < len; i++) {
+          candleRef.current.update(candleArr[i])
+          volumeRef.current?.update(volArr[i])
+        }
       } catch {
         candleRef.current.setData(candleArr)
         volumeRef.current?.setData(volArr)
