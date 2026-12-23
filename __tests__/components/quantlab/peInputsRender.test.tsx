@@ -92,8 +92,13 @@ describe('Q-176: estimates on opposite sides of the price', () => {
     expect(html).not.toMatch(/buy-zone ceiling|Inside neutral band|Below buy-zone|Above sell-zone|Margin of safety/)
   })
 
-  it('Summary: the P/E tiles say the earnings basis is not known, so the two P/Es are not a growth forecast', () => {
-    expect(summary(data)).toMatch(/data-testid="pe-basis"[^>]*>[^<]*earnings basis[^<]*not a growth forecast\./)
+  it('Summary: says the earnings basis is not known, and compares the two P/Es only when both are shown', () => {
+    const basis = (d: QuantLabPayload) => /data-testid="pe-basis"[^>]*>([^<]*)</.exec(summary(d))?.[1]
+    const one = 'This page cannot tell which earnings basis Yahoo uses for its P/E figures.'
+    expect(basis(data)).toBe(`${one} Trailing and forward may use different ones, so the gap between them is not a growth forecast.`)
+    expect(basis(payload(LOSS))).toBe(one)
+    expect(basis(payload(EQUITY, { stats: { forwardEps: -2, forwardPE: -75 } }))).toBe(one)
+    expect(basis(payload(LOSS, { stats: { forwardEps: -2, forwardPE: -75 } }))).toBeUndefined()
   })
 
   it('Valuation: the same reason, with each estimate still on its own tile', () => {

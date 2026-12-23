@@ -228,6 +228,7 @@ describe('Q-177: what the Research Score does with a real trailing P/E', () => {
     for (const trailingPEGap of ['not a single company', 'quote unavailable'] as const) {
       expect(v({ forwardPE: 0, trailingPEGap }).detail).toContain('The forward P/E of 0 is not a valid multiple and is ignored.')
     }
+    // Known gap, not endorsed (Q-194): with zero EPS a P/E is undefined, yet Yahoo's figure is shown.
     expect(readTrailingPe({ trailingPE: 20, epsTrailingTwelveMonths: 0 })).toEqual({ value: 20, gap: null })
     expect(v({ trailingPEGap: 'not reported' }).detail).toBe('No P/E reported (forward or trailing) — value pillar not scored.')
   })

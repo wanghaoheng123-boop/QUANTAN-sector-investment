@@ -7,6 +7,7 @@ import type { QuantLabPayload } from '@/components/stock/quantlab/types'
 import { formatCurrency } from '@/lib/format'
 
 export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantLabPayload; summaryOpen: boolean; setSummaryOpen: (v: boolean | ((p: boolean) => boolean)) => void }) {
+  const shownPes = [data.market.trailingPE, data.market.forwardPE].filter((pe) => pe != null && pe > 0).length
   return (
     <div className="space-y-6">
             <p className="text-[11px] text-slate-400 leading-relaxed border border-slate-800/80 rounded-lg p-3 bg-slate-950/50">
@@ -72,9 +73,11 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
                 </div>
               ))}
             </div>
-            <p className="text-[10px] text-slate-400 -mt-3" data-testid="pe-basis">
-              This page cannot tell which earnings basis Yahoo uses for either P/E. Trailing and forward may use different ones, so the gap between them is not a growth forecast.
-            </p>
+            {shownPes > 0 && (
+              <p className="text-[10px] text-slate-400 -mt-3" data-testid="pe-basis">
+                {`This page cannot tell which earnings basis Yahoo uses for its P/E figures.${shownPes === 2 ? ' Trailing and forward may use different ones, so the gap between them is not a growth forecast.' : ''}`}
+              </p>
+            )}
             {data.volatility.annualized == null && (
               // Q-162: the tile's "—" carries its reason here, because the band
               // panel shows the DCF refusal instead when both apply.
