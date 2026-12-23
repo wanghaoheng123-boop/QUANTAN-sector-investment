@@ -206,7 +206,7 @@ export async function GET(req: Request): Promise<Response> {
       } else {
         if (!emit('degraded', {
           code: 'initial_quote_unavailable',
-          message: 'Initial quote fetch failed, continuing heartbeat stream.',
+          message: 'The first price update failed.',
           timestamp: new Date().toISOString(),
         })) return
       }
