@@ -128,9 +128,11 @@ describe('GET /api/stream/[ticker] — market hours', () => {
     expect(quotes).toHaveLength(1)
   })
 
-  it('a symbol Yahoo has no price for is asked again at once, then ever more slowly', async () => {
+  it.each([['', 0], [', also when the first request failed', 2]])('a symbol Yahoo has no price for is asked again at once, then ever more slowly%s', async (_when, failures) => {
     quoteMock.mockResolvedValue([])
+    for (let i = 0; i < failures; i += 1) quoteMock.mockRejectedValueOnce(new Error('down')) // one request is two attempts
     await connect('ZZZZ', '2026-12-23T04:30:00Z')
+    await vi.advanceTimersByTimeAsync(1_000)
     const askedAt: number[] = []
     for (let s = 15; s <= 240; s += 15) {
       const before = quoteMock.mock.calls.length
