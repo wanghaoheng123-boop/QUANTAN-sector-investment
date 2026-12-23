@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import YahooFinance from 'yahoo-finance2'
 import { SECTORS } from '@/lib/sectors'
 import { sectorScores } from '@/lib/quant/sectorRotation'
-import { dailyCandles } from '@/lib/data/yahooBars'
+import { dailyCandles, type DailyCandle } from '@/lib/data/yahooBars'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 import { sanitizeError } from '@/lib/api/sanitize'
 import { withRetry, DEGRADED_CACHE_CONTROL } from '@/lib/api/reliability'
@@ -10,18 +10,18 @@ import { withRetry, DEGRADED_CACHE_CONTROL } from '@/lib/api/reliability'
 const yahooFinance = new YahooFinance()
 
 /**
- * Fetch 1yr of daily closes for an ETF.
- * Returns the closes on success, or a structured failure reason so callers
+ * Fetch 2 years of daily candles for an ETF.
+ * Returns the candles on success, or a structured failure reason so callers
  * can distinguish "thin data" from "fetch failed" (R4-M-5, Phase 14).
  */
 type FetchResult =
-  | { ok: true; closes: number[] }
+  | { ok: true; candles: DailyCandle[] }
   | { ok: false; reason: 'insufficient_data' | 'fetch_failed'; count?: number }
 
 /** Minimum daily bars for 12mo momentum (252) + baseline bar — see sectorScores(). */
 const MIN_CLOSES_FOR_SCORING = 253
 
-async function fetchCloses(etf: string): Promise<FetchResult> {
+async function fetchCandles(etf: string): Promise<FetchResult> {
   try {
     const period1 = new Date()
     // 1yr (~251 trading days) was too short — sectorScores() skips etfs with <253 bars.
@@ -30,20 +30,20 @@ async function fetchCloses(etf: string): Promise<FetchResult> {
       () => yahooFinance.chart(etf, { period1, interval: '1d' }),
       { attempts: 2, timeoutMs: 6000, retryLabel: `sector-rotation chart ${etf}` },
     )
-    const closes = dailyCandles(chart?.quotes ?? [], chart?.meta).candles.map((c) => c.close)
-    if (closes.length >= MIN_CLOSES_FOR_SCORING) return { ok: true, closes }
+    const candles = dailyCandles(chart?.quotes ?? [], chart?.meta).candles.filter((c) => c.close > 0)
+    if (candles.length >= MIN_CLOSES_FOR_SCORING) return { ok: true, candles }
     // R4-M-5 (Phase 14): make thin-data exclusions visible to operators.
     console.warn(JSON.stringify({
       event: 'sector-rotation.insufficient_data',
       etf,
-      closes: closes.length,
+      closes: candles.length,
       minimum: MIN_CLOSES_FOR_SCORING,
     }))
-    return { ok: false, reason: 'insufficient_data', count: closes.length }
+    return { ok: false, reason: 'insufficient_data', count: candles.length }
   } catch (err) {
     // Phase 13 S2 fix: previously silent; operators couldn't diagnose
     // partial-data sector rotation failures.
-    console.warn('[sector-rotation] fetchCloses failed for', etf, err)
+    console.warn('[sector-rotation] fetchCandles failed for', etf, err)
     return { ok: false, reason: 'fetch_failed' }
   }
 }
@@ -60,15 +60,15 @@ export async function GET(request: Request) {
   try {
     // Fetch all sector ETF closes in parallel
     const etfList = SECTORS.map((s) => s.etf)
-    const results = await Promise.allSettled(etfList.map(fetchCloses))
+    const results = await Promise.allSettled(etfList.map(fetchCandles))
 
-    const etfData: Record<string, number[]> = {}
+    const candlesOf: Record<string, DailyCandle[]> = {}
     const excludedSectors: Array<{ etf: string; reason: string; closes?: number }> = []
     for (let i = 0; i < etfList.length; i++) {
       const etf = etfList[i]
       const result = results[i]
       if (result.status === 'fulfilled' && result.value.ok) {
-        etfData[etf] = result.value.closes
+        candlesOf[etf] = result.value.candles
       } else if (result.status === 'fulfilled' && !result.value.ok) {
         // R4-M-5 (Phase 14): surface excluded sectors in the response so
         // operators and end-users know why a sector is missing.
@@ -82,6 +82,12 @@ export async function GET(request: Request) {
       }
     }
 
+    // Yahoo can have one fund's newest session later than another's. A rank compares
+    // funds, so all of them stop at the newest session every one has.
+    const session = Object.values(candlesOf).map((c) => c[c.length - 1].time).sort()[0] ?? null
+    const etfData = Object.fromEntries(Object.entries(candlesOf).map(
+      ([etf, candles]) => [etf, candles.filter((c) => session !== null && c.time <= session).map((c) => c.close)],
+    ))
     const scores = sectorScores(etfData)
 
     // Q-140 (I2): a ranking with sectors missing because their FETCH failed
@@ -95,6 +101,7 @@ export async function GET(request: Request) {
       {
         scores,
         excludedSectors,
+        session,
         fetchedAt: new Date().toISOString(),
         note: 'Sector rotation ranks based on 3/6/12-month momentum and RSI mean-reversion boost.',
         ...(degraded

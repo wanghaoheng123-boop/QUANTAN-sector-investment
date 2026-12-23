@@ -36,9 +36,9 @@ const ROUTES: Record<string, () => Promise<Response>> = {
 }
 
 /** The route's answer without the times it was made at. The module is loaded anew: one of them keeps a copy. */
-async function answerOf(route: string, closeIn: 'row' | 'meta' | 'nowhere') {
+async function answerOf(route: string, closeIn: 'row' | 'meta' | 'nowhere', except: Record<string, 'nowhere'> = {}) {
   vi.resetModules()
-  chartMock.mockResolvedValue(__SYNTHETIC__answer(closeIn))
+  chartMock.mockImplementation(async (ticker: string) => __SYNTHETIC__answer(except[ticker] ?? closeIn))
   const res = await ROUTES[route]()
   expect(res.status).toBe(200)
   return JSON.parse(await res.text(), (key, value) => (/(At|_cachedAt)$/.test(key) ? undefined : value))
@@ -56,6 +56,32 @@ describe.each(Object.keys(ROUTES))('/api/%s', (route) => {
   })
 })
 
-it('the board shows the last session\'s price', async () => {
-  expect((await answerOf('ma-deviation', 'meta')).rows[0]).toMatchObject({ price: 320, tradingDays: SESSIONS })
+it('the board shows the last session\'s price and names the session', async () => {
+  expect((await answerOf('ma-deviation', 'meta')).rows[0]).toMatchObject({ price: 320, tradingDays: SESSIONS, session: '2026-12-22' })
+})
+
+describe('Yahoo has one fund\'s last session a day later than the others\' (Q-201 review)', () => {
+  it('the board says which row is from which day', async () => {
+    const { rows } = await answerOf('ma-deviation', 'meta', { XLK: 'nowhere' })
+    const sessions = Object.fromEntries(rows.map((r: { ticker: string; session: string }) => [r.ticker, r.session]))
+    expect(sessions).toMatchObject({ XLK: '2026-12-21', XLE: '2026-12-22', SPY: '2026-12-22' })
+  })
+
+  it('the ranking compares all funds on the newest session they share, and names it', async () => {
+    const behind = await answerOf('sector-rotation', 'meta', { XLK: 'nowhere' })
+    expect(behind).toEqual(await answerOf('sector-rotation', 'nowhere'))
+    expect(behind.session).toBe('2026-12-21')
+    expect((await answerOf('sector-rotation', 'meta')).session).toBe('2026-12-22')
+  })
+})
+
+it.each(Object.keys(ROUTES))('/api/%s: a close of zero is no price', async (route) => {
+  const good = await answerOf(route, 'nowhere')
+  chartMock.mockReset()
+  vi.resetModules()
+  const answer = __SYNTHETIC__answer('nowhere')
+  Object.assign(answer.quotes[SESSIONS - 1], { close: 0, low: 0 })
+  chartMock.mockResolvedValue(answer)
+  const body = await (await ROUTES[route]()).json()
+  expect(body).toMatchObject(route === 'ma-deviation' ? { rows: good.rows } : { scores: good.scores })
 })

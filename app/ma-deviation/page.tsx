@@ -35,6 +35,8 @@ interface SectorRow {
   sma50: number | null
   rsi14: number | null
   tradingDays: number
+  /** YYYY-MM-DD, the day `price` is from. Absent on a row without a price. */
+  session?: string
   regime: MA200Regime | null
   error?: string
 }
@@ -217,6 +219,8 @@ export default function MADeviationPage() {
     return sortDir === 'asc' ? av - bv : bv - av
   }) ?? []
 
+  const newestSession = data?.rows.map((r) => r.session ?? '').sort().at(-1)
+
   // Summary counts
   const dipCount = data?.rows.filter(r => r.regime?.dipSignal === 'STRONG_DIP').length ?? 0
   const watchCount = data?.rows.filter(r => r.regime?.dipSignal === 'WATCH_DIP').length ?? 0
@@ -255,6 +259,7 @@ export default function MADeviationPage() {
                   />
                   <div className="text-xs text-slate-400 font-mono">
                     Computed: <LocalTime value={data.computedAt} />
+                    {newestSession && <div>Session: {newestSession}</div>}
                   </div>
                 </div>
               )}
@@ -392,6 +397,9 @@ export default function MADeviationPage() {
                   {/* Price */}
                   <div className="text-sm font-mono text-white">
                     {row.price != null ? `$${row.price.toFixed(2)}` : '—'}
+                    {row.session && row.session !== newestSession && (
+                      <div className="text-[10px] text-amber-300">of {row.session}</div>
+                    )}
                   </div>
 
                   {/* SMA200 */}

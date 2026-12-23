@@ -91,7 +91,8 @@ export async function GET(request: Request) {
         }
       }
 
-      const closes = dailyCandles(result.value?.quotes ?? [], result.value?.meta).candles.map((c) => c.close)
+      const candles = dailyCandles(result.value?.quotes ?? [], result.value?.meta).candles.filter((c) => c.close > 0)
+      const closes = candles.map((c) => c.close)
 
       if (closes.length < 10) {
         return {
@@ -123,6 +124,8 @@ export async function GET(request: Request) {
         sma50: sma(closes, 50),
         rsi14: rsi14val,
         tradingDays: closes.length,
+        /** The day of `price`. Yahoo can have one fund's newest session later than another's. */
+        session: candles[candles.length - 1].time,
         regime,
       }
     })

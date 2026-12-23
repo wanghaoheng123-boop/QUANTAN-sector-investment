@@ -41,10 +41,10 @@ const FLOAT32_TOLERANCE = 1e-6
 
 const isNumber = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
 
-/** The bar with this close, or null when any of its prices is missing or the close is not above 0. */
+/** The bar with this close, or null when any of its other prices is missing. */
 function withClose(row: YahooChartRow, close: unknown, time: string): DailyCandle | null {
   const { open, high, low, volume } = row
-  return isNumber(open) && isNumber(high) && isNumber(low) && isNumber(close) && close > 0
+  return isNumber(open) && isNumber(high) && isNumber(low) && isNumber(close)
     ? { time, open, high, low, close, volume: volume ?? 0 }
     : null
 }
