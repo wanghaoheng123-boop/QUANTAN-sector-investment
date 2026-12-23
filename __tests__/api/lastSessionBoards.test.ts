@@ -102,9 +102,11 @@ describe('the ranking, when the funds\' days differ (second Q-201 review)', () =
   })
 
   it('names a fund that the shared day leaves with too little history', async () => {
-    const body = await ranking({ XLRE: (a) => ({ ...a, quotes: a.quotes.slice(-253) }), XLK: without(1) })
+    const last = (n: number) => (a: Answer) => ({ ...a, quotes: a.quotes.slice(-n) })
+    const body = await ranking({ XLRE: last(253), XLE: last(254), XLK: without(1) })
     expect(body.scores).toHaveLength(10)
     expect(body.excludedSectors).toEqual([{ etf: 'XLRE', reason: 'insufficient_data', closes: 252 }])
+    expect(body.degraded).toBeUndefined() // a young fund is no outage
   })
 
   it('leaves out a fund that stopped more than a week ago, and says the ranking is incomplete', async () => {
