@@ -34,6 +34,7 @@ interface MockQuoteRow {
   regularMarketVolume?: number
   currency?: string
   quoteType?: string
+  marketState?: string
 }
 
 const { quoteMock } = vi.hoisted(() => ({
@@ -51,6 +52,7 @@ const { quoteMock } = vi.hoisted(() => ({
       regularMarketChange: 1.5,
       regularMarketChangePercent: 1.25,
       regularMarketVolume: 1_000 + i,
+      marketState: 'REGULAR',
     }))
   }),
 }))
