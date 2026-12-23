@@ -4527,7 +4527,7 @@
     "title": "Every stock page uses New York hours: a Tokyo or London stock reads CLOSED while its own market trades",
     "domain": "Data/Freshness",
     "priority": "P2",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "app/stock/[ticker]/page.tsx",
@@ -4543,7 +4543,7 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Seen in the running app 2026-12-23 on /stock/7203.T: quote time 02:24 UTC, labelled CLOSED, at close. The stream also polls on New York hours, so a foreign stock gets no live updates during its own session (read in the code, not run)."
+    "notes_2026_12_23": "Seen in the running app 2026-12-23 on /stock/7203.T: quote time 02:24 UTC, labelled CLOSED, at close. The stream also polls on New York hours, so a foreign stock gets no live updates during its own session (read in the code, not run). Branch fix/q198-market-hours (on #286): Yahoo's marketState, market and time zone travel with each quote; the stream follows the security's own market; the pill says LIVE only for a trade under two minutes old, else OPEN. Checked on nine live symbols and seven pages. Independent review running, no PR yet."
   },
   {
     "id": "Q-199",
@@ -4588,25 +4588,71 @@
   },
   {
     "id": "Q-201",
-    "title": "The moving-average board and the Quant Lab history drop the same last session as the chart did",
+    "title": "After the close the moving-average board and the sector ranking work on the day before",
     "domain": "Data/Freshness",
-    "priority": "P2",
-    "status": "pending",
+    "priority": "P1",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "app/api/ma-deviation/route.ts",
-      "lib/quant/chartQuoteFilter.ts",
+      "app/api/sector-rotation/route.ts",
       "lib/data/yahooBars.ts"
     ],
     "acceptance_criteria": [
-      "Every reader of Yahoo's daily rows goes through one function",
-      "The board's last price and its averages use the same day"
+      "The board's last price and its averages use the last finished session as soon as Yahoo knows its price",
+      "The board and the page header show the same price after the close"
     ],
     "verify_commands": [
       "npm run typecheck",
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Read in the code, not yet run: both filter on a missing close without saying so. Belongs with the rest of audit item 2 (one checked entry point for Yahoo data)."
+    "notes_2026_12_23": "Measured live 2026-12-23 04:52-04:57 UTC, old build against new: 0 of 13 board prices equalled the header's, now 13 of 13; the distance from the 200-day average moved by up to 2.3 points (XLK); no label and no sector signal changed, the ranking order did. On 22 symbols every older bar is unchanged. Branch fix/q201-last-session-everywhere (on #287), 4 of 4 sabotages caught, not yet reviewed. The Quant Lab routes were split off as Q-203."
+  },
+  {
+    "id": "Q-202",
+    "title": "The header's US market pill is wrong at night and on holidays",
+    "domain": "UI/Freshness",
+    "priority": "P3",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "components/MarketStatus.tsx"
+    ],
+    "acceptance_criteria": [
+      "PRE only from 04:00 and AH only until 20:00 New York time, as its own tooltip says",
+      "A US market holiday does not read as regular hours"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_23": "Rendered at five moments 2026-12-23: PRE at 02:00, AH at 23:40, RTH at 10:00 on Christmas Day. Found while building Q-198."
+  },
+  {
+    "id": "Q-203",
+    "title": "Quant Lab: the last session is missing after the close, and beta and correlation to SPY mislead for markets that close before New York opens",
+    "domain": "Quant/Data",
+    "priority": "P1",
+    "status": "in_progress",
+    "owner_role": "Implementer",
+    "files": [
+      "app/api/analytics/[ticker]/route.ts",
+      "app/api/fundamentals/[ticker]/route.ts",
+      "lib/quant/buildFundamentalsPayload.ts",
+      "lib/quant/chartQuoteFilter.ts"
+    ],
+    "acceptance_criteria": [
+      "Both routes read Yahoo's daily rows through lib/data/yahooBars.ts",
+      "Beta and correlation are not shown as a plain number where the two sessions do not overlap, and the page says why",
+      "Pivot levels come from the last finished session of the stock's own exchange, not New York's day"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_23": "Measured 2026-12-23, about 250 days, correlation of daily returns with SPY on the same day and with SPY the day before: 7203.T -0.16 and +0.25 (beta -0.36 and +0.56), BHP.AX 0.13 and 0.34, CBA.AX -0.01 and 0.21, 0700.HK 0.04 and 0.16. The standard error is about 0.06. Both routes name Sydney's and Auckland's summer days one day early, which happens to pair them with the previous New York day; naming the days right lowers BHP.AX's shown beta from 0.79 to 0.28. So the names and the beta have to change together. References for non-synchronous trading: Scholes and Williams 1977, Dimson 1979. Start: branch fix/q203-quant-lab-sessions (the last-session half is done and tested there; do not publish it without the beta half)."
   }
 ]
