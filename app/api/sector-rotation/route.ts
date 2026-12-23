@@ -21,8 +21,8 @@ type FetchResult =
 /** Minimum daily bars for 12mo momentum (252) + baseline bar — see sectorScores(). */
 const MIN_CLOSES_FOR_SCORING = 253
 
-/** Longer than any gap between two US sessions, so a fund further behind has stopped. */
-const MAX_BEHIND_MS = 7 * 86_400_000
+/** Longer than any gap between two US sessions since 2002, so older prices are not the last ones. */
+const MAX_AGE_MS = 7 * 86_400_000
 
 async function fetchCandles(etf: string): Promise<FetchResult> {
   try {
@@ -85,19 +85,22 @@ export async function GET(request: Request) {
       }
     }
 
-    // A rank compares funds, so all of them end on the newest day every one has a close
-    // for. A fund that stopped long ago is left out instead of holding the others back.
-    const lastDay = (candles: DailyCandle[]) => Date.parse(candles[candles.length - 1].time)
-    const newest = Math.max(...Object.values(candlesOf).map(lastDay))
-    for (const [etf, candles] of Object.entries(candlesOf)) {
-      if (newest - lastDay(candles) <= MAX_BEHIND_MS) continue
-      delete candlesOf[etf]
-      excludedSectors.push({ etf, reason: 'stale', closes: candles.length })
+    // A rank compares funds, so all of them end on one day: the day of the past week that
+    // the most funds have a close for, the newer one if two are equal.
+    const now = Date.now()
+    const fundsOn = new Map<string, number>()
+    for (const { time } of Object.values(candlesOf).flat()) {
+      const age = now - Date.parse(time)
+      if (age >= 0 && age <= MAX_AGE_MS) fundsOn.set(time, (fundsOn.get(time) ?? 0) + 1)
     }
-    const funds = Object.values(candlesOf)
-    const session = funds[0]?.findLast(({ time }) => funds.every((f) => f.some((c) => c.time === time)))?.time ?? null
+    const session = [...fundsOn].sort(([a, n], [b, m]) => m - n || (a < b ? 1 : -1))[0]?.[0] ?? null
+    const newerClose = [...fundsOn.keys()].some((day) => session !== null && day > session)
     const etfData: Record<string, number[]> = {}
     for (const [etf, candles] of Object.entries(candlesOf)) {
+      if (!candles.some((c) => c.time === session)) {
+        excludedSectors.push({ etf, reason: 'no_close_for_session', closes: candles.length })
+        continue
+      }
       const closes = candles.filter((c) => session !== null && c.time <= session).map((c) => c.close)
       if (closes.length >= MIN_CLOSES_FOR_SCORING) etfData[etf] = closes
       else excludedSectors.push({ etf, reason: 'insufficient_data', closes: closes.length })
@@ -108,8 +111,15 @@ export async function GET(request: Request) {
     // ranks the survivors among themselves and presents that as the sector
     // ranking — and this answer was CDN-cached for an hour. Thin history
     // ('insufficient_data') is a legitimate exclusion; a failed fetch is not.
-    const fetchFailures = excludedSectors.filter((e) => e.reason !== 'insufficient_data')
-    const degraded = fetchFailures.length > 0 || scores.length === 0
+    const noClose = excludedSectors.filter((e) => e.reason === 'no_close_for_session').length
+    const failed = excludedSectors.filter((e) => e.reason !== 'insufficient_data').length - noClose
+    const problems = [
+      failed > 0 && `Price data failed for ${failed} of ${etfList.length} sectors; ranks are among the remaining sectors only.`,
+      noClose > 0 && `${noClose} of ${etfList.length} sectors have no close ${session ? `for ${session}` : 'from the past week'} and are not ranked.`,
+      newerClose && `Some sectors have a newer close; ranks are as of ${session}.`,
+      scores.length === 0 && 'No sector could be ranked.',
+    ].filter(Boolean)
+    const degraded = problems.length > 0
 
     return NextResponse.json(
       {
@@ -123,9 +133,7 @@ export async function GET(request: Request) {
               degraded: true as const,
               error: {
                 code: 'sector_rotation_partial',
-                message: fetchFailures.length > 0
-                  ? `Price data failed for ${fetchFailures.length} of ${etfList.length} sectors; ranks are among the remaining sectors only.`
-                  : 'No sector had enough history to rank.',
+                message: problems.join(' '),
               },
             }
           : {}),

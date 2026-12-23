@@ -30,7 +30,7 @@ describe('GET /api/sector-rotation', () => {
     const closes = Array.from({ length: 260 }, (_, i) => 100 + i * 0.1)
     chartMock.mockResolvedValue({
       quotes: closes.map((close, i) => ({
-        date: new Date(Date.UTC(2024, 0, i + 1)),
+        date: new Date(Date.now() - (closes.length - 1 - i) * 86_400_000),
         open: close, high: close, low: close, close, volume: 1000,
       })),
     })
