@@ -44,8 +44,9 @@ const DOTTED_SHARE_CLASS = new RegExp(`^([A-Z]+)\\.(?![${YAHOO_EXCHANGE_LETTERS}
  * The first character class covers standard symbols (letters, digits, dot, equals);
  * the optional (-[A-Z0-9]{1,10}) suffix captures crypto BASE-QUOTE pairs such as
  * BTC-USDT and ETH-USD without opening the character whitelist to arbitrary input.
+ * An exchange may follow it: TECK-B.TO, VOLV-B.ST, DX-Y.NYB.
  */
-const TICKER_REGEX = /^\^?[A-Z0-9][A-Z0-9.=]{0,14}(-[A-Z0-9]{1,10})?$/
+const TICKER_REGEX = /^\^?[A-Z0-9][A-Z0-9.=]{0,14}(-[A-Z0-9]{1,10}(\.[A-Z]{1,3})?)?$/
 
 /**
  * Normalize a single ticker token from a user-supplied string to the spelling
