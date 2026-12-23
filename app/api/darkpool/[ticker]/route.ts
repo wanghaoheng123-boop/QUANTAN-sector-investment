@@ -102,7 +102,7 @@ export async function GET(
     // Each settles on its own: one failure does not take the other's figures with it.
     const [quoteResult, summaryResult]: [PromiseSettledResult<unknown>, PromiseSettledResult<unknown>] = await Promise.allSettled([
       yahooFinance.quote(ticker),
-      yahooFinance.quoteSummary(ticker, { modules: ['defaultKeyStatistics'] }),
+      yahooFinance.quoteSummary(ticker, { modules: ['defaultKeyStatistics'] }, { validateResult: false }),
     ])
 
     // ── Price ────────────────────────────────────────────
