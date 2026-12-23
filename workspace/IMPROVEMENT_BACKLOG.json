@@ -4250,7 +4250,7 @@
     "title": "The site asks Yahoo for BRK.B but Yahoo uses BRK-B, so /stock/BRK.B has no price, chart or tabs",
     "domain": "Data/Identity",
     "priority": "P1",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "lib/data/securityId.ts",
@@ -4267,7 +4267,7 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Reproduced on production 2026-12-23: Yahoo answers BRK.B with a stub row that has no price. Q-080 made identity consistent for fixtures and Q110-P1 for the backtest API; live vendor calls were not covered."
+    "notes_2026_12_23": "Reproduced on production 2026-12-23: Yahoo answers BRK.B with a stub row that has no price. Q-080 made identity consistent for fixtures and Q110-P1 for the backtest API; live vendor calls were not covered. Built on fix/q186-share-class-symbol (3d5786b, stacked on #281): normalizeTicker applies the share-class rule. Checked live in the running app: price, chart, options, news and Quant Lab for BRK.B under both spellings; VOD.L unchanged. Independent review still to do."
   },
   {
     "id": "Q-187",
@@ -4453,5 +4453,50 @@
       "npm run typecheck"
     ],
     "notes_2026_12_23": "Found by the accountant gate on #283; pre-existing except the zero-EPS test, which #283 added. Halving the share count in a constructed case doubled the DCF and created a buy-zone label. Smaller if the owner removes the composite and labels."
+  },
+  {
+    "id": "Q-195",
+    "title": "Every price is shown in dollars whatever its currency: a London stock quoted in pence reads as dollars",
+    "domain": "Data/Provenance",
+    "priority": "P1",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/format.ts",
+      "lib/data/yahooQuotes.ts",
+      "app/stock/[ticker]/page.tsx"
+    ],
+    "acceptance_criteria": [
+      "The quote carries Yahoo's currency and the page prints it; GBp is shown as pence, not pounds or dollars",
+      "An unknown currency shows the number with no sign and says so",
+      "Market cap and every other money figure on the page follow the same rule"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_23": "Seen in the running app on /stock/VOD.L while checking Q-186; pre-existing. formatCurrency hard-codes the dollar sign and YahooQuote has no currency field."
+  },
+  {
+    "id": "Q-196",
+    "title": "Ticker leftovers: /stock/GC%3DF shows the encoded heading, and TECK-B.TO style symbols are rejected",
+    "domain": "Data/Identity",
+    "priority": "P3",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/api/sanitize.ts",
+      "app/stock/[ticker]/page.tsx"
+    ],
+    "acceptance_criteria": [
+      "The heading shows GC=F",
+      "A class share on a non-US exchange (TECK-B.TO) is accepted and sent unchanged"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/api",
+      "npm run typecheck"
+    ],
+    "notes_2026_12_23": "Found by the Q-186 implementer; both pre-existing, not reproduced by the coordinator."
   }
 ]

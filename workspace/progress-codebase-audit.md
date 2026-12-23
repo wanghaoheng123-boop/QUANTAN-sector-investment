@@ -31,6 +31,6 @@ vendor time as its own type. 4. One copy of each formula. 5. Delete dead code, a
 - #282 Q-172 published. Q-190 filed. Next unblocked: Q-176, Q-177, Q-178, Q-183. Q-169 overlaps audit item 3.
 - Done as a draft: Q-176 + Q-177, #283 (stacked on #276). Needs the owner's Q-083 decision. Accountant gate
   recorded: remove the composite, labels and pillar (recommended), or keep and rename. Q-191 to Q-194 filed.
-- In progress: Q-186 on fix/q186-share-class-symbol (stacked on #281), one agent building. Rule measured live 2026-12-23: a US
+- In progress: Q-186 on fix/q186-share-class-symbol (stacked on #281), built and checked live (3d5786b, pushed, no PR). Rule measured live 2026-12-23: a US
   share class is priced only with a hyphen (BRK-B, BF-B, HEI-A, MOG-A, LEN-B, UHAL-B, GEF-B); .L .F .T .V are exchanges and
-  are priced only with the dot. Then: independent review after the usage reset, check in the running app, draft PR.
+  are priced only with the dot. Next: independent review after the usage reset, then a draft PR. Q-195 (all prices shown as dollars) and Q-196 filed.
