@@ -3,11 +3,12 @@
  * Q-186 — BRK.B and BRK-B are one security: one heading, one sector, one
  * watchlist entry, whichever spelling the address or the saved list uses.
  */
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { Suspense } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Breadcrumbs from '@/components/Breadcrumbs'
 import WatchlistButton from '@/components/WatchlistButton'
+import { useWatchlist } from '@/hooks/useWatchlist'
 import { SECTORS } from '@/lib/sectors'
 
 const { path } = vi.hoisted(() => ({ path: { current: '/' } }))
@@ -98,18 +99,24 @@ describe('/stock/[ticker]', () => {
 describe('the watchlist holds one entry per security', () => {
   it('a list saved with both spellings loads as one entry', async () => {
     store.set(KEY, JSON.stringify(['BRK-B', 'AAPL', 'BRK.B']))
+    const { result } = renderHook(() => useWatchlist())
+    await waitFor(() => expect(result.current.items).toEqual(['BRK.B', 'AAPL']))
+  })
+
+  it('and is saved as one entry at the next change', async () => {
+    store.set(KEY, JSON.stringify(['BRK-B', 'AAPL', 'BRK.B']))
     render(<><WatchlistButton ticker="BRK-B" /><WatchlistButton ticker="MSFT" /></>)
     await waitFor(() => expect(screen.getAllByRole('button')[0]).toHaveAttribute('aria-pressed', 'true'))
     fireEvent.click(screen.getByRole('button', { name: 'Add MSFT to watchlist' }))
     expect(saved()).toEqual(['BRK.B', 'AAPL', 'MSFT'])
   })
 
-  it('other entries are stored as before', async () => {
-    store.set(KEY, JSON.stringify(['vix', '^VIX', 'mkc-v', 'btc-usd', 'GC=F', 'VOD.L']))
+  it('other entries are stored as before, a malformed one included', async () => {
+    store.set(KEY, JSON.stringify(['vix', '^VIX', ' mkc-v ', 'btc-usd', 'GC=F', ' vod.l ', 'not a ticker']))
     render(<WatchlistButton ticker="AAPL" />)
     await waitFor(() => expect(star()).toBeEnabled())
     fireEvent.click(star())
-    expect(saved()).toEqual(['^VIX', 'MKC-V', 'BTC-USD', 'GC=F', 'VOD.L', 'AAPL'])
+    expect(saved()).toEqual(['^VIX', 'MKC-V', 'BTC-USD', 'GC=F', 'VOD.L', 'NOT A TICKER', 'AAPL'])
   })
 })
 

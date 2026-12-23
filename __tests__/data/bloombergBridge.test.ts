@@ -40,6 +40,7 @@ describe('toBloombergSecurity — mapping branches', () => {
     expect(toBloombergSecurity('BRK-B', JSON.stringify({ 'BRK.B': 'BRK/B UN Equity' }))).toBe('BRK/B UN Equity')
     expect(toBloombergSecurity('BRK-B', JSON.stringify({ 'BRK-B': 'BRK/B UN Equity' }))).toBe('BRK/B UN Equity')
     expect(toBloombergSecurity('BAC-PL')).toBe('BAC-PL US Equity')
+    expect(toBloombergSecurity('GC=F')).toBe('GC=F US Equity')
   })
 
   it('index symbols: ^VIX special-case, other ^ → " Index"', () => {
@@ -293,6 +294,11 @@ describe('Q-128/Q-129 — malformed bridge data cannot replace a valid price', (
     ok([{ symbol: 'SPY', last: 500 }])
     const q = (await fetchBloombergQuotesViaBridge(['SPY']))?.get('SPY')
     expect(q).toMatchObject({ price: 500, change: null, changePct: null, volume: null, high52w: null, low52w: null, pe: null })
+  })
+
+  it('a row for a symbol nobody asked for keeps its own name', async () => {
+    ok([{ symbol: 'SPY', last: 500 }])
+    expect([...(await fetchBloombergQuotesViaBridge(['AAPL']))!.keys()]).toEqual(['SPY'])
   })
 
   it('carries null when the bridge supplies no timestamp', async () => {

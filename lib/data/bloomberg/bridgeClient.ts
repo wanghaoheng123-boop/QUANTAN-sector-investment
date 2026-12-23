@@ -146,8 +146,7 @@ export async function fetchBloombergQuotesViaBridge(
   const timeout = Math.min(30_000, Math.max(500, parseInt(process.env.BLOOMBERG_BRIDGE_TIMEOUT_MS || '4000', 10)))
   const secret = process.env.BLOOMBERG_BRIDGE_SECRET?.trim()
 
-  const securityId = (symbol: string) => canonicalSecurityId(symbol) ?? symbol
-  const askedAs = new Map(tickers.map((ticker) => [securityId(ticker), ticker]))
+  const askedAs = new Map(tickers.map((ticker) => [canonicalSecurityId(ticker) ?? ticker, ticker]))
 
   const controller = new AbortController()
   const t = setTimeout(() => controller.abort(), timeout)
@@ -179,7 +178,7 @@ export async function fetchBloombergQuotesViaBridge(
       const row = raw as Record<string, unknown>
       const named = pickSymbol(row)
       if (!named) continue
-      const ticker = askedAs.get(securityId(named)) ?? named
+      const ticker = askedAs.get(named) ?? named
 
       // Q-128: a malformed price is a missing price. Dropping the row leaves the
       // Yahoo quote standing rather than overwriting it with a parsed prefix.

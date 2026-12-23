@@ -40,6 +40,7 @@ vi.mock('yahoo-finance2', () => {
     },
   }
 })
+vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => null) }))
 vi.mock('@/lib/api/rateLimit', () => ({ applyRateLimit: vi.fn(async () => null) }))
 
 const symbolsSent = (method: string) => sent.filter((s) => s.method === method).map((s) => s.symbol)
@@ -145,13 +146,18 @@ describe('single-ticker routes', () => {
     expect(symbolsSent('search')).toEqual(['BRK-B'])
   })
 
-  it('/api/trading-agents/[ticker]: the sidecar reads Yahoo too', async () => {
+  it('/api/trading-agents/[ticker] and /api/ml/[ticker]: the sidecars read Yahoo too', async () => {
     vi.stubEnv('TRADING_AGENTS_BASE', 'http://127.0.0.1:9999')
+    vi.stubEnv('QUANTAN_API_KEY', 'test-key')
     const fetchMock = vi.fn(async (_url: string) => new Response('{}', { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
-    const { GET } = await import('@/app/api/trading-agents/[ticker]/route')
-    await GET(req('/api/trading-agents/brk.b'), params)
-    expect(fetchMock.mock.calls.map(([u]) => String(u))).toEqual(['http://127.0.0.1:9999/analyze/BRK-B/latest'])
+    const agents = await import('@/app/api/trading-agents/[ticker]/route')
+    await agents.GET(req('/api/trading-agents/brk.b'), params)
+    await agents.POST(new NextRequest(url('/api/trading-agents/brk.b'), { method: 'POST', headers: { 'x-api-key': 'test-key' }, body: '{}' }), params)
+    const ml = await import('@/app/api/ml/[ticker]/route')
+    await ml.GET(req('/api/ml/brk.b'), params)
+    expect(fetchMock.mock.calls.map(([u]) => new URL(String(u)).pathname))
+      .toEqual(['/analyze/BRK-B/latest', '/analyze/BRK-B', '/health', '/predict/BRK-B'])
   })
 
   it('the stored price history is found under the spelling Yahoo uses', () => {

@@ -36,7 +36,7 @@ describe('normalizeTicker', () => {
     expect(normalizeTicker(symbol.toLowerCase())).toBe(symbol)
   })
 
-  it.each(['1234.A', 'A1.B', 'GC=F', 'BTC-USD', '9988.HK', 'SHOP.TO', '^VIX', 'BAC-PL', 'MKC-V', 'VOD-L', 'BRK.', 'BRK.B.C', 'BRK.B-C'])(
+  it.each(['1234.A', 'A1.B', 'GC=F', 'BTC-USD', '9988.HK', 'SHOP.TO', '^VIX', 'BAC-PL', 'MKC-V', 'VOD-L', 'ABC.1', 'BRK.', 'BRK.B.C', 'BRK.B-C'])(
     'anything else is unchanged: %s', (symbol) => {
       expect(normalizeTicker(symbol)).toBe(symbol)
     })
