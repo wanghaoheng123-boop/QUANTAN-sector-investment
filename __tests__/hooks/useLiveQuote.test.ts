@@ -70,6 +70,18 @@ describe('parseLiveQuote — the vendor stamp is not our emit time', () => {
   })
 })
 
+describe('parseLiveQuote — the unit of the price (Q-195)', () => {
+  const base = { ticker: 'VOD.L', price: 512.25, timestamp: '2026-10-19T15:00:00.000Z' }
+
+  it('carries the currency', () => {
+    expect(parseLiveQuote({ ...base, currency: 'GBp' })?.currency).toBe('GBp')
+  })
+
+  it.each([undefined, null, '', 0, {}, []])('%j is null', (currency) => {
+    expect(parseLiveQuote({ ...base, currency })).toHaveProperty('currency', null)
+  })
+})
+
 /**
  * Q-101 — the SWR price hook must not substitute our clock either.
  *

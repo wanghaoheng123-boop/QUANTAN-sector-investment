@@ -171,9 +171,10 @@ function flags(overrides: Flags = {}): Flags {
 }
 
 /** Renders the chart and resolves once the async init + first data effect ran. */
-async function mountChart(indicators: Flags, candles: typeof CANDLES = CANDLES) {
+async function mountChart(indicators: Flags, candles: typeof CANDLES = CANDLES, currency: string | null = 'USD') {
   const utils = render(
     <KLineChart
+      currency={currency}
       candles={candles}
       color="#3b82f6"
       ticker="TEST"
@@ -290,7 +291,7 @@ describe('KLineChart render smoke (KL-10)', () => {
     })
 
     const utils = render(
-      <KLineChart candles={CANDLES} color="#3b82f6" ticker="TEST" showRSI={false} indicators={flags()} />,
+      <KLineChart currency="USD" candles={CANDLES} color="#3b82f6" ticker="TEST" showRSI={false} indicators={flags()} />,
     )
 
     // The hook's init().catch sets initError → the component renders an alert
@@ -478,5 +479,38 @@ describe('KLineChart crosshair OHLCV readout (UX-37)', () => {
     act(() => { chart.crosshairHandlers[0]({ seriesData: new Map() }) })
     expect(summary()).toBeInTheDocument()
     expect(getByText('Vol 1.29M')).toBeInTheDocument() // last bar volume is back
+  })
+})
+
+// ─── Q-195: every price on the chart carries its own unit ────────────────────
+
+describe('KLineChart price unit (Q-195)', () => {
+  /** Every bar identical, so last price, H, L and ATR(14) = high − low are known. */
+  const flat = (close: number, spread: number) => CANDLES.map((c) => ({
+    ...c, open: close, close, high: close + spread / 2, low: close - spread / 2,
+  }))
+
+  async function legend(currency: string | null, close = 1250.5, spread = 3) {
+    const utils = render(
+      <KLineChart currency={currency} candles={flat(close, spread)} color="#3b82f6" ticker="TEST" showRSI indicators={flags()} />,
+    )
+    await waitFor(() => expect(utils.container.textContent).toContain('ATR(14)'))
+    return utils.container.textContent
+  }
+
+  it.each([
+    ['USD', '▲ $1,250.50', 'H $1,252 L $1,249', 'ATR(14) $3.00'],
+    ['GBp', '▲ 1,250.50 GBp', 'H 1,252 GBp L 1,249 GBp', 'ATR(14) 3.00 GBp'],
+    [null, '▲ 1,250.50', 'H 1,252 L 1,249', 'ATR(14) 3.00'],
+  ])('%s: last price, high, low and ATR', async (currency, last, range, atr) => {
+    const text = await legend(currency)
+    expect(text).toContain(last)
+    expect(text).toContain(range)
+    expect(text).toContain(atr)
+    if (currency !== 'USD') expect(text).not.toContain('$')
+  })
+
+  it('an ATR of 1,000 or more gets the thousands separator the other prices have', async () => {
+    expect(await legend('USD', 60_000, 1500)).toContain('ATR(14) $1,500.00')
   })
 })

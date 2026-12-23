@@ -88,7 +88,7 @@ function streamFor(ticker: string): ControlledEventSource {
 
 const tickNoChange = (ticker: string, marketOpen: boolean) => ({
   ticker, price: 252, change: null, changePct: null, marketOpen,
-  timestamp: '2026-10-19T15:00:00.000Z', quoteTime: '2026-10-19T14:59:58.000Z',
+  timestamp: '2026-10-19T15:00:00.000Z', quoteTime: '2026-10-19T14:59:58.000Z', currency: 'USD',
 })
 
 describe.each([
