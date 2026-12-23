@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { computeGex } from '@/lib/options/gex'
+import { computeGex, MIN_COVERAGE } from '@/lib/options/gex'
+import { greeks } from '@/lib/options/greeks'
 import type { EnrichedContract } from '@/lib/options/chain'
 
 // The per-strike bar arithmetic below uses hand-picked gammas (0.05 etc.)
@@ -38,23 +39,52 @@ function makeEnriched(
 describe('computeGex', () => {
   const at = (strike: number, oi: number, gamma: number | null) => ({ ...makeEnriched(strike, oi, 0.01, 'call'), gamma })
 
-  it('a contract without a gamma adds nothing but its share of what is missing (Q-166)', () => {
+  const T = 30 / 365 // PRICING's instant to the contracts' expiry
+  const gammaAt = (strike: number, iv = 0.25) => greeks(200, strike, T, 0.04, iv, 'call', 0).gamma
+  /** A contract with the gamma of its volatility, or, without one, with neither. */
+  const quoted = (strike: number, oi: number, iv: number | null = 0.25) => ({ ...at(strike, oi, iv && gammaAt(strike, iv)), impliedVolatility: iv })
+
+  it('a contract without a gamma adds nothing to the bars, and its strike is left out, not zero (Q-166)', () => {
     const known = computeGex([at(200, 100, 0.02)], [], 200, PRICING)
     expect(known).toMatchObject({ totalGex: 80_000, coverage: 1, strikeGex: [{ strike: 200, gex: 80_000 }] })
-    // Also at the same strike and side; and its own strike is left out, not zero.
     for (const gamma of [null, NaN]) {
       const some = computeGex([at(200, 40, gamma), at(200, 100, 0.02)], [at(200, 20, gamma), at(210, 40, gamma)], 200, PRICING)
-      expect(some).toMatchObject({ ...known, coverage: 0.5 })
+      expect(some.strikeGex).toEqual(known.strikeGex)
+      expect(some.coverage).toBeLessThan(1)
     }
+  })
+
+  it('what is missing is weighed by the exposure it would have, not by its open interest', () => {
+    // Four fifths of the open interest, far from the price: nearly nothing is missing.
+    const far = computeGex([quoted(200, 100)], [quoted(300, 400, null)], 200, PRICING)
+    expect(far.coverage).toBeCloseTo(gammaAt(200) / (gammaAt(200) + 4 * gammaAt(300)), 12)
+    expect(far.coverage).toBeGreaterThan(0.99)
+    expect(far.totalGex).toBeCloseTo(100 * gammaAt(200) * 40_000, 6)
+    // A tenth of it at the price: too much is missing.
+    expect(computeGex([quoted(200, 90)], [quoted(200, 10, null)], 200, PRICING)).toMatchObject({ coverage: expect.closeTo(0.9, 12), totalGex: null, zeroGammaLevel: null, zeroGammaReason: 'low_coverage' })
+  })
+
+  it('the estimate takes the volatility of the nearest strike that has one, whichever side it is on', () => {
+    const { coverage } = computeGex([quoted(200, 100)], [quoted(230, 100, 0.5), quoted(220, 10, null)], 200, PRICING)
+    const measured = gammaAt(200) + gammaAt(230, 0.5)
+    expect(coverage).toBeCloseTo(measured / (measured + 0.1 * gammaAt(220, 0.5)), 12)
+  })
+
+  it('MIN_COVERAGE itself is enough', () => {
+    const share = (missing: number) => computeGex([quoted(200, 1000 - missing), quoted(200, missing, null)], [], 200, PRICING).totalGex
+    const most = Math.round(1000 * (1 - MIN_COVERAGE))
+    expect(share(most)).not.toBeNull()
+    expect(share(most + 1)).toBeNull()
   })
 
   it('two contracts of one strike count with their own gammas', () => {
     expect(computeGex([at(200, 100, 0.02), at(200, 300, 0.01)], [], 200, PRICING).totalGex).toBe(200_000)
   })
 
-  it('below half of the open interest there is no total and no level, and without any no share', () => {
-    expect(computeGex([at(200, 100, 0.02)], [at(210, 101, null)], 200, PRICING)).toMatchObject({ totalGex: null, zeroGammaLevel: null, zeroGammaReason: 'low_coverage' })
-    expect(computeGex([at(200, 0, 0.02)], [], 200, PRICING).coverage).toBeNull()
+  it('without any gamma the share is 0, without any open interest there is none, and an expiry that is over is measured', () => {
+    expect(computeGex([quoted(200, 100, null), quoted(210, 0, null)], [], 200, PRICING)).toMatchObject({ coverage: 0, totalGex: null })
+    expect(computeGex([at(200, 0, 0.02), at(210, 0, null)], [], 200, PRICING).coverage).toBeNull()
+    expect(computeGex([at(200, 100, 0), at(210, 50, null)], [], 200, { ...PRICING, asOfMs: Date.UTC(2027, 0, 1) })).toMatchObject({ coverage: 1, totalGex: 0 })
   })
 
   const SPOT = 100

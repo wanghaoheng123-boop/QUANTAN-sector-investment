@@ -29,7 +29,7 @@ export interface CallOrPut {
   /** The close of the expiry day in New York. */
   expiration: Date
   lastTradeDate: Date
-  /** null when Yahoo has none that comes from a bid and an ask. */
+  /** null when Yahoo has none that comes from a bid and an ask, or one outside MIN_IV to MAX_IV. */
   impliedVolatility: number | null
   inTheMoney: boolean
 }
@@ -71,7 +71,7 @@ import { finiteNumber } from '@/lib/vendorNumber'
 
 function toDate(d: unknown): Date {
   if (d instanceof Date) return d
-  return new Date(d as string | number)
+  return new Date((d as string | number | null) || NaN) // null would be 1970, an expiry long past
 }
 
 /**
@@ -230,12 +230,13 @@ export async function fetchOptionsChain(
   const front = blockOf(first)
   if (!date && front && !hasTime(toDate(front.expirationDate))) {
     const next = expirationDates.find(hasTime)
-    // A failed or empty second answer is no reason to lose the first.
+    // A failed second answer, or one without contracts or expiry, is no reason to lose the first.
     const later = next && await ask(next).catch((err: unknown) => {
       console.warn('[options chain] next expiry failed for', symbol, err)
       return undefined
     })
-    if (later && (blockOf(later)?.calls?.length || blockOf(later)?.puts?.length)) raw = later
+    const held = later && blockOf(later)
+    if (later && held?.expirationDate != null && (held.calls?.length || held.puts?.length)) raw = later
   }
 
   const block = blockOf(raw)
