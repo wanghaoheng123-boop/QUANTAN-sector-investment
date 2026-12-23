@@ -126,10 +126,10 @@ it('on a holiday the stream follows Yahoo, not the clock', async () => {
   expect(market).toEqual(['quote false', 'stream false'])
 })
 
-it('on a half day it says closed when Yahoo does', async () => {
+it('when Yahoo ends a session that is still open by the clock, it says closed', async () => {
   quoteMock.mockImplementation(inState('REGULAR'))
-  await connect('2026-12-24T17:59:50Z')
-  quoteMock.mockImplementation(inState('POST'))
+  await connect(OPEN)
+  quoteMock.mockImplementation(inState('CLOSED'))
   await vi.advanceTimersByTimeAsync(15_000)
   expect(market).toEqual(['quote true', 'stream true', 'quote false', 'stream false'])
 })
