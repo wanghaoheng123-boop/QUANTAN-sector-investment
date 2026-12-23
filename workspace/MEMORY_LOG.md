@@ -2731,3 +2731,10 @@ Join steps with && or put them in a script file.
 Slip: #292 first said four review rounds; the transcript shows three. Corrected within minutes. Count from the record.
 The options chain took the date stamp of an expiry for its moment, so on every expiry day all gammas were zero, all session (Q-166,
 first slice, not published yet). Without a bid and an ask Yahoo's volatility is a placeholder: 999 of 1,007 were steps of a search.
+
+### 2026-12-23 — The library kept a failed login (#293)
+
+Q-209 needed a server that loses Yahoo, so the built app was started with Yahoo cut off by a switch. The page read DEGRADED, as
+planned, and stayed so after the switch was turned back: yahoo-finance2 3.13.2 shares one login between all calls and also keeps a
+failed one. No test had shown it, because every test replaces the library. Run the real thing against a broken network once: a mock
+answers only the questions its author thought of.

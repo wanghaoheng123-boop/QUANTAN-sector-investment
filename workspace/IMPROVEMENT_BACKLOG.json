@@ -4774,7 +4774,7 @@
     "title": "The landing page says LIVE beside old prices during a Yahoo outage",
     "domain": "UI/Freshness",
     "priority": "P1",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "app/api/stream/route.ts",
@@ -4791,7 +4791,8 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Rendered by a reviewer 2026-12-23 with a mocked outage: LIVE stays for the whole outage. The stream sends its degraded event only for the first batch, and useLiveQuotes has no listener for it. Older than this program."
+    "notes_2026_12_23": "Rendered by a reviewer 2026-12-23 with a mocked outage: LIVE stays for the whole outage. The stream sends its degraded event only for the first batch, and useLiveQuotes has no listener for it. Older than this program.",
+    "progress_2026_12_23": "Branch fix/q209-landing-live (stacked on #288), not published yet: the stream reports two failed updates in a row once and asks again after a failed first request in a closed market; the hook keeps the reason until the next price; the pill uses the stock page's sessionState() and shows the time of the newest trade instead of the browser clock. 3,181 tests and the build pass, 20 of 20 deliberate faults caught. Seen in the built app in a closed market: DEGRADED, then MARKET CLOSED 14 s after Yahoo came back (needs Q-215 when the server started during the outage). Open: a check in market hours, and a review."
   },
   {
     "id": "Q-210",
@@ -4895,5 +4896,53 @@
       "npm run test"
     ],
     "notes_2026_12_23": "Seen on production 2026-12-23: VMFXX answers 502, although its price history is there."
+  },
+  {
+    "id": "Q-215",
+    "title": "One failed Yahoo login breaks every quote of a server until it restarts",
+    "domain": "Data/Reliability",
+    "priority": "P1",
+    "status": "in_progress",
+    "owner_role": "Implementer",
+    "files": [
+      "package.json",
+      "package-lock.json",
+      "__tests__/lib/yahooLoginRetry.test.ts"
+    ],
+    "acceptance_criteria": [
+      "After a failed login the next request logs in again; tested with the real library on a fake network",
+      "Every field the app reads is the same with the old and the new version"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test",
+      "npm run build"
+    ],
+    "progress_2026_12_23": "Draft PR #293, independent. yahoo-finance2 3.13.2 kept a failed login; 3.15.4 does not. Found by starting the built app with Yahoo cut off: prices 500 and fundamentals 502 stayed after the network was back; with 3.15.4 both 200 within a second. No such case in seven days of production logs: rare, but total for that server."
+  },
+  {
+    "id": "Q-216",
+    "title": "Move to yahoo-finance2 version 4 and test on the Node version production runs",
+    "domain": "Data/Dependencies",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "package.json",
+      ".github/workflows"
+    ],
+    "acceptance_criteria": [
+      "CI runs the Node major that production runs (24.x on 2026-12-23; CI has 20)",
+      "One request queue for all clients: version 4 gives each client its own, and there are 19",
+      "Old and new answers compared for every module in use, as in #293"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test",
+      "npm run build"
+    ],
+    "notes_2026_12_23": "Version 3 is no longer supported by its author. Version 4 needs Node 22 or newer. Audit item 2 (one entry point for Yahoo data) would leave one client, and with it one queue: do that first."
   }
 ]
