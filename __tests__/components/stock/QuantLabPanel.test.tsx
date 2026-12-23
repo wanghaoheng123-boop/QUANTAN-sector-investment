@@ -51,7 +51,7 @@ describe('QuantLabPanel (Q-058-NEW snapshot precondition)', () => {
     expect(screen.getByText('Financials')).toBeInTheDocument()
     expect(screen.getByText('Valuation')).toBeInTheDocument()
     expect(screen.getByText('LLM Agents')).toBeInTheDocument()
-    expect(screen.getByText('Codex frameworks')).toBeInTheDocument()
+    expect(screen.getByText('Investing frameworks')).toBeInTheDocument()
 
     // Snapshot guards against accidental DOM-shape drift during a future
     // Q-053-NEW decomposition or Q-057-NEW Next.js upgrade.
