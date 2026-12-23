@@ -171,6 +171,7 @@ describe('the day that has no candle', () => {
     ['yesterday, once today trades', [row(monday), empty(tuesday), row(wednesday)], at('2026-12-23T15:00Z'), '2026-12-22'],
     ['yesterday, after today has closed without a close', [row(monday), empty(tuesday), row(wednesday, null)], at('2026-12-23T21:00Z'), '2026-12-22'],
     ['the last trade, when it has no row', [row(monday)], at('2026-12-22T21:00Z'), '2026-12-22'],
+    ['the newer of two', [row(monday), empty(tuesday), empty(wednesday)], at('2026-12-23T21:00Z'), '2026-12-23'],
     ['not a day that has not traded yet', [row(monday), row(tuesday), empty(wednesday)], at('2026-12-22T21:00Z'), null],
     ['not a last trade older than the newest candle', [row(monday), row(tuesday)], at('2026-12-18T21:00Z'), null],
     ['not a hole further back', [row('2026-12-17T14:30Z'), empty('2026-12-18T14:30Z'), row(monday), row(tuesday)], at('2026-12-22T21:00Z'), null],
@@ -189,6 +190,7 @@ describe('the day that has no candle', () => {
 
   it.each([
     ['a fund\'s price of the evening belongs to its day', FUND, '2026-12-23T01:05Z', '2026-12-22'],
+    ['also when Yahoo\'s session is already a later one', FUND, '2026-12-22T01:05Z', '2026-12-21'],
     ['so does one after today\'s close', FUND, '2026-12-23T23:05Z', '2026-12-23'],
     ['a share that trades in the morning trades today', { ...FUND, instrumentType: 'EQUITY' }, '2026-12-23T14:35Z', '2026-12-23'],
   ])('%s', (_name, over, stamp, day) => {
