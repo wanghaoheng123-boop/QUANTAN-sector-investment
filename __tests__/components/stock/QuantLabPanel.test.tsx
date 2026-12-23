@@ -15,7 +15,16 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
+import { NextRequest } from 'next/server'
 import QuantLabPanel from '@/components/stock/QuantLabPanel'
+
+vi.mock('yahoo-finance2', () => ({
+  default: class {
+    quoteSummary = async () => { throw new Error('vendor down') }
+    quote = this.quoteSummary
+    chart = this.quoteSummary
+  },
+}))
 
 describe('QuantLabPanel (Q-058-NEW snapshot precondition)', () => {
   beforeEach(() => {
@@ -101,5 +110,35 @@ describe('QuantLabPanel (Q-058-NEW snapshot precondition)', () => {
     // is the contract that any sub-tab decomposition must preserve.
     const tickerOccurrences = screen.getAllByText('NVDA')
     expect(tickerOccurrences.length).toBeGreaterThanOrEqual(2)
+  })
+
+  // Q-199: the route's outage answer is `{ error: { code, message } }`, and the panel
+  // printed "[object Object]". Drives the real route so the two cannot drift apart.
+  it('a failed load is explained in words', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { GET } = await import('@/app/api/fundamentals/[ticker]/route')
+    const answer = await GET(new NextRequest('http://localhost/api/fundamentals/MSFT'), { params: Promise.resolve({ ticker: 'MSFT' }) })
+    expect(answer.status).toBe(502)
+    vi.stubGlobal('fetch', vi.fn(async () => answer.clone()))
+    render(<QuantLabPanel ticker="MSFT" />)
+    await waitFor(() => expect(screen.getByText(/Failed to load fundamentals for MSFT/)).toBeInTheDocument())
+    expect(document.body.textContent).not.toContain('[object Object]')
+  })
+
+  it.each([
+    ['no message', { error: { code: 'x' } }],
+    ['no error at all', {}],
+    ['a body that is not an object', null],
+  ])('an answer with %s falls back to the HTTP status text', async (_name, body) => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status: 503, statusText: 'Service Unavailable' })))
+    render(<QuantLabPanel ticker="MSFT" />)
+    await waitFor(() => expect(screen.getByText('Service Unavailable')).toBeInTheDocument())
+  })
+
+  // A platform timeout page is not JSON, and HTTP/2 sends no status text.
+  it.each([504, 200])('an answer that is not JSON (HTTP %i) says the load failed', async (status) => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>', { status })))
+    render(<QuantLabPanel ticker="MSFT" />)
+    await waitFor(() => expect(screen.getByText('Load failed')).toBeInTheDocument())
   })
 })
