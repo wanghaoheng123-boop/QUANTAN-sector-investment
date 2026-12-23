@@ -51,7 +51,7 @@ it('the flow panel shows a dash for a contract without a volatility', () => {
     contractSymbol: 'X', side: 'CALL', strike: 200, expiration: expiry, volume: 900, openInterest: 100, volumeToOI: 9,
     impliedVolatility: null, lastPrice: 2, bid: null, ask: null, oiZero: false, oiMissing: false,
   }
-  const { container } = render(<FlowScanner items={[item, { ...item, contractSymbol: 'Y', impliedVolatility: 0.25 }]} />)
+  const { container } = render(<FlowScanner items={[item, { ...item, contractSymbol: 'Y', impliedVolatility: 0.25 }]} delayedMinutes={null} />)
   const [without, given] = [...container.querySelectorAll('tbody tr')].map((row) => row.textContent)
   expect(without).toContain('—')
   expect(without).not.toMatch(/%/)
