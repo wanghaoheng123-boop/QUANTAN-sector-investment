@@ -35,14 +35,15 @@ const NULL_REASON: Record<ZeroGammaNullReason, string> = {
   no_crossing_in_range: `no crossing within ±${RANGE_PCT}%`,
   inputs_inconsistent: 'not computed: pricing inputs do not reproduce the chain\u2019s gammas',
   no_gamma: 'no gamma in this expiry',
-  low_coverage: 'too little open interest measured',
+  low_coverage: 'too little of the exposure is measured',
   invalid_spot: 'spot unavailable',
 }
 
 export default function GexChart({ gex, spot }: Props) {
   const { strikeGex, totalGex, coverage } = gex
-  /** What the total is made from, when that is not everything. Rounded down: 100% means all. */
-  const share = coverage != null && coverage < 1 ? `${Math.floor(coverage * 100)}% of the open interest` : null
+  /** What the figures cover, when that is not everything. Rounded down: 100% means all. */
+  const percent = coverage == null ? 0 : Math.floor(coverage * 100 + 1e-9)
+  const share = coverage != null && coverage < 1 ? (percent ? `about ${percent}%` : 'less than 1%') : null
   // Defensive: a payload from an older deployment (or a malformed one) may
   // lack the field — that is "not computed", never a number.
   const flip = typeof gex.zeroGammaLevel === 'number' && Number.isFinite(gex.zeroGammaLevel)
@@ -51,19 +52,16 @@ export default function GexChart({ gex, spot }: Props) {
   const flipReason = flip == null
     ? (gex.zeroGammaReason != null ? NULL_REASON[gex.zeroGammaReason] : undefined) ?? 'not computed'
     : null
-  if (strikeGex.length === 0 && totalGex !== null) {
-    return <p className="text-xs text-gray-500">No GEX data available.</p>
-  }
-
   // Say why there is nothing to show, instead of an empty chart that looks like one still loading.
   if (totalGex === null || strikeGex.every((s) => s.gex === 0)) {
     return (
       <div className="space-y-1 py-2">
         <p className="text-xs text-gray-400">
           No gamma exposure to show: {
-            totalGex === null ? `only ${share} has an implied volatility to compute it from`
-              : coverage === null ? 'this expiry has no open interest'
-                : 'the gamma of every contract in this expiry is zero'
+            totalGex === null ? `${percent ? 'only ' : ''}${share} of it can be measured`
+              : gex.zeroGammaReason === 'invalid_spot' ? 'the price of the underlying is missing'
+                : coverage == null ? 'this expiry has no open interest'
+                  : 'the gamma of every contract in this expiry is zero'
           }.
         </p>
         {totalGex === null && (
@@ -106,7 +104,6 @@ export default function GexChart({ gex, spot }: Props) {
         <span className={totalGex >= 0 ? 'text-emerald-400' : 'text-red-400'}>
           {totalGex >= 0 ? '+' : ''}{fmtGex(totalGex)}
         </span>
-        {share && <span className="text-gray-400">from {share}</span>}
         {/* Q-165 (DV-3): the zero-gamma level — the spot at which modelled
             dealer gamma, RE-EVALUATED at that spot, changes sign — or "—" with
             the reason. It replaces the strike at which the running sum of
@@ -125,6 +122,11 @@ export default function GexChart({ gex, spot }: Props) {
           {Number.isFinite(spot) && spot > 0 ? `$${spot.toFixed(2)}` : '—'}
         </span>
       </div>
+      {share && (
+        <p className="text-[10px] text-gray-400">
+          {share.replace(/^./, (c) => c.toUpperCase())} of the exposure is measured. Contracts without a usable volatility are left out; their share is estimated.
+        </p>
+      )}
 
       {/* Bar chart — F6.2 (Phase 13 S2): chart text alternative for screen readers (WCAG 1.1.1). */}
       <div className="overflow-y-auto max-h-96">
@@ -135,8 +137,9 @@ export default function GexChart({ gex, spot }: Props) {
           role="img"
           aria-label={
             `Gamma exposure by strike — ${strikeGex.length} strikes from ${minStrike} to ${maxStrike}, ` +
-            `total GEX ${fmtGex(totalGex)}` + (share ? ` from ${share}` : '') +
+            `total GEX ${fmtGex(totalGex)}` +
             (flip != null ? `, zero-gamma flip at ${flip.toFixed(2)}` : `, zero-gamma flip: ${flipReason}`) +
+            (share ? `, with ${share} of the exposure measured` : '') +
             (Number.isFinite(spot) && spot > 0 ? `. Spot ${spot.toFixed(2)}.` : '.')
           }
         >

@@ -143,7 +143,7 @@ describe('/api/darkpool — a fetch failure is not explained as a coverage gap',
       avgDailyVolume: 9_000_000, sharesOutstanding: 450_000_000, sharesFloat: 400_000_000, floatWithheld: null,
     })
     expect(typeof body.metrics.shortInterestAgeDays).toBe('number')
-    expect(summaryMock).toHaveBeenCalledWith('ABCD', { modules: ['defaultKeyStatistics'] })
+    expect(summaryMock).toHaveBeenCalledWith('ABCD', { modules: ['defaultKeyStatistics'] }, { validateResult: false })
   })
 
   // Red-team Q145-R5: a decimal-form percent was rendered 100x too small.

@@ -207,13 +207,14 @@ describe('beta and correlation to SPY (Q-203)', () => {
     expect((await bodyFor('fundamentals', 'America/Toronto')).relative).toMatchObject({ correlationVsSpy: expect.closeTo(1, 10), correlationUnavailable: null })
   })
 
+  const spyMove = (day: number) => 0.01 * Math.sin(day * 1.7)
   /** /api/analytics for an invented stock whose daily log return is `own(SPY's, day)`. */
   async function betaOf(own: (spy: number, day: number) => number) {
     vi.resetModules()
     chartMock.mockImplementation(async (symbol: string) => {
       let [spy, stock] = [100, 100]
       const quotes = __SYNTHETIC__answer('row').quotes.map((q, day) => {
-        const move = 0.01 * Math.sin(day * 1.7)
+        const move = spyMove(day)
         spy *= Math.exp(move)
         stock *= Math.exp(own(move, day))
         const close = symbol === 'SPY' ? spy : stock
@@ -227,14 +228,28 @@ describe('beta and correlation to SPY (Q-203)', () => {
   it('beta is the slope against SPY over the last 252 shared returns', async () => {
     // Three times SPY's moves for 126 days, once for the 126 before, not at all earlier; plus moves of its own.
     const times = (day: number) => (day >= SESSIONS - 126 ? 3 : day >= SESSIONS - 252 ? 1 : 0)
-    const { betaVsSpyLogReturns, correlationVsSpy1y } = await betaOf((spy, day) => times(day) * spy + 0.02 * Math.cos(day * 1.7))
-    expect(betaVsSpyLogReturns).toBeCloseTo(2, 1)
+    const own = (spy: number, day: number) => times(day) * spy + 0.02 * Math.cos(day * 1.7)
+    const { betaVsSpyLogReturns, correlationVsSpy1y } = await betaOf(own)
+    const x = Array.from({ length: 252 }, (_, i) => spyMove(SESSIONS - 252 + i)), y = x.map((spy, i) => own(spy, SESSIONS - 252 + i))
+    const mean = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length
+    const slope = mean(x.map((v, i) => (v - mean(x)) * (y[i] - mean(y)))) / mean(x.map((v) => (v - mean(x)) ** 2))
+    expect(betaVsSpyLogReturns).toBeCloseTo(slope, 9)
     expect(correlationVsSpy1y).toBeGreaterThan(0.6)
     expect(correlationVsSpy1y).toBeLessThan(0.8)
   })
 
   it('a price that never changes has a beta of zero, and the note says why it has no correlation', async () => {
-    expect(await betaOf(() => 0)).toMatchObject({ betaVsSpyLogReturns: 0, correlationVsSpy1y: null, note: 'No correlation to SPY: the price did not change.' })
+    expect(await betaOf(() => 0)).toMatchObject({ betaVsSpyLogReturns: 0, correlationVsSpy1y: null, note: 'No correlation to SPY: the price did not change in the last 252 sessions.' })
+  })
+
+  it('a price that never changed in a short history gets both reasons', async () => {
+    vi.resetModules()
+    chartMock.mockImplementation(async (symbol: string) => {
+      const answer = __SYNTHETIC__answer('row')
+      return symbol === 'SPY' ? answer : { ...answer, quotes: answer.quotes.slice(-61).map((q) => ({ ...q, open: 9, high: 9, low: 9, close: 9 })) }
+    })
+    expect((await (await ROUTES.analytics()).json()).note).toBe(
+      'No beta to SPY: it needs at least 120 shared daily returns, and there are 60. No correlation to SPY: the price did not change in the last 60 sessions.')
   })
 
   it('says that a price history did not load, instead of counting to zero', async () => {

@@ -350,15 +350,25 @@ describe('buildFundamentalsPayload — when the stock\'s day ends (Q-203)', () =
     ['this symbol', [[], []], [spy.closes, spy.dates]],
     ['SPY', [closes, dates], [[], []]],
   ] as [string, [number[], string[]], [number[], string[]]][])('says that the price history of %s did not load, instead of counting to zero', (which, own, other) => {
-    const { relative, pivots, pivotsUnavailable } = buildFundamentalsPayload('X', {}, own[0], own[1], own[0].length ? ohlc : [], other[0], other[1], 150, Q, undefined, { running: false, endsWithNewYork: false })
+    const { relative, pivots, pivotsUnavailable } = buildFundamentalsPayload('X', {}, own[0], own[1], own[0].length ? ohlc : [], other[0], other[1], 150, Q, undefined, { running: false, endsWithNewYork: true })
     expect(relative.correlationUnavailable).toBe(`No beta or correlation to SPY: the price history of ${which} did not load.`)
     if (which === 'SPY') expect(pivots).not.toBeNull()
-    else expect(pivotsUnavailable).toBe('No pivots: our price history has no finished session.')
+    else expect(pivotsUnavailable).toBe('No pivots: the price history of this symbol did not load.')
   })
 
-  it('says that a price that never changes has no correlation', () => {
-    const { relative } = buildFundamentalsPayload('X', {}, closes.map(() => 1), dates, ohlc, spy.closes, spy.dates, 1, Q, undefined, { running: false, endsWithNewYork: true })
-    expect(relative).toMatchObject({ correlationVsSpy: null, correlationUnavailable: 'No correlation to SPY: the price did not change.' })
+  it('a first day that is still running gives no pivots, and says so', () => {
+    const { pivots, pivotsUnavailable } = buildFundamentalsPayload('X', {}, [1], ['2026-12-23'], ohlc.slice(0, 1), spy.closes, spy.dates, 1, Q, undefined, { running: true, endsWithNewYork: true })
+    expect([pivots, pivotsUnavailable]).toEqual([null, 'No pivots: our price history has no finished session.'])
+  })
+
+  it('names the reason that a reload cannot cure before one that it can', () => {
+    const { relative } = buildFundamentalsPayload('X', {}, closes, dates, ohlc, [], [], 150, Q, undefined, { running: false, endsWithNewYork: false })
+    expect(relative.correlationUnavailable).toMatch(/only for exchanges in the Americas/)
+  })
+
+  it('says that a price that did not change has no correlation, and over how many sessions', () => {
+    const { relative } = buildFundamentalsPayload('X', {}, closes.map((c, i) => (i < closes.length - 130 ? c : 1)), dates, ohlc, spy.closes, spy.dates, 1, Q, undefined, { running: false, endsWithNewYork: true })
+    expect(relative).toMatchObject({ correlationVsSpy: null, correlationUnavailable: 'No correlation to SPY: the price did not change in the last 126 sessions.' })
   })
 
   it('without the timing there are no pivots, no correlation and no reason', () => {

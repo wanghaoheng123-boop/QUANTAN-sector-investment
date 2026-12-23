@@ -29,8 +29,9 @@ const USE_YAHOO_ENTRY_POINT = 'Yahoo data is unchecked here. Call fetchYahooQuot
 
 // Q-210: a client without these options has no time limit, and four silent requests then block all others.
 const YAHOO_CLIENT_NEEDS_LIMIT = {
-  selector: "NewExpression[callee.name='YahooFinance']:not([arguments.0.name='yahooOptions'])",
-  message: 'Build Yahoo clients with yahooOptions from @/lib/data/yahooOptions: it ends requests that Yahoo never answers.',
+  // The import counts too: under another name the client would not be seen.
+  selector: "NewExpression[callee.name='YahooFinance']:not([arguments.0.name='yahooOptions']), ImportDeclaration[source.value='yahoo-finance2'] > :matches(ImportDefaultSpecifier[local.name!='YahooFinance'], ImportSpecifier, ImportNamespaceSpecifier)",
+  message: 'Build Yahoo clients as new YahooFinance(yahooOptions), with yahooOptions from @/lib/data/yahooOptions: it ends requests that Yahoo never answers.',
 }
 
 const config = [

@@ -72,7 +72,8 @@ interface QuoteEvent {
   change: number | null
   changePct: number | null
   volume?: number
-  marketOpen: boolean
+  /** Yahoo's word on this symbol's market; null when it says nothing. Our clock knows no holidays. */
+  marketOpen: boolean | null
   timestamp: string
   /**
    * The VENDOR's last-trade time, not ours (Q-101, 2026-09-13).
@@ -105,7 +106,6 @@ async function fetchQuotes(symbols: readonly string[]): Promise<QuoteEvent[]> {
       () => fetchYahooQuotes(symbols),
       { attempts: 2, timeoutMs: 7000, retryLabel: 'stream quote batch' },
     )
-    const marketOpen = isMarketOpen()
     const timestamp = new Date().toISOString()
     return [...quotes.values()].map((q) => ({
       ticker: q.ticker,
@@ -114,7 +114,7 @@ async function fetchQuotes(symbols: readonly string[]): Promise<QuoteEvent[]> {
       change: q.change,
       changePct: q.changePct,
       volume: q.volume ?? undefined,
-      marketOpen,
+      marketOpen: q.marketOpen,
       timestamp,
       quoteTime: q.quoteTime,
     }))
@@ -198,10 +198,15 @@ export async function GET(req: Request): Promise<Response> {
       const initial = await fetchQuotes(symbols)
       if (closed) return
       let misses = initial.length ? 0 : 2 // a first batch without a price is reported at once
-      let rest = misses
-      for (const q of initial) {
-        if (!emit('quote', q)) return
+      let rest = 1
+      let yahooOpen: boolean | null = null
+      /** The quotes, and what they say about the market. False when the client is gone. */
+      function emitQuotes(batch: readonly QuoteEvent[]): boolean {
+        const said = batch.flatMap((q) => q.marketOpen ?? [])
+        if (said.length) yahooOpen = said.some(Boolean)
+        return batch.every((q) => emit('quote', q))
       }
+      if (!emitQuotes(initial)) return
       if (misses && !emit('degraded', {
         code: 'initial_quote_unavailable',
         message: 'The latest price update failed.',
@@ -209,31 +214,40 @@ export async function GET(req: Request): Promise<Response> {
       })) return
 
       // ONE aggregated market_state for the whole subscription, emitted once up
-      // front and then only on transition.
-      let lastMarketOpen = isMarketOpen()
-      if (!emit('market_state', { open: lastMarketOpen, timestamp: new Date().toISOString() })) return
+      // front and then only on transition. Open needs both: the clock, because no batch comes
+      // after the close, and Yahoo, because the clock knows no holidays or half days.
+      let reported: boolean | null = null
+      function emitState(): boolean {
+        const open = isMarketOpen() && yahooOpen !== false
+        if (open === reported) return true
+        reported = open
+        return emit('market_state', { open, timestamp: new Date().toISOString() })
+      }
+      if (!emitState()) return
 
       // The quote timer is ALWAYS armed and the market-hours check lives
       // INSIDE it — a client connecting pre-market (09:25 ET) must start
       // receiving quotes when the bell rings, not stay dead for the whole
       // connection (Phase 13 S2 regression on the singular route).
+      let wasOpen = isMarketOpen()
       quoteTimer = setInterval(async () => {
         if (closed) return
         const open = isMarketOpen()
-        if (open !== lastMarketOpen) {
-          lastMarketOpen = open
-          if (!emit('market_state', { open, timestamp: new Date().toISOString() })) return
+        if (open !== wasOpen) {
+          // Misses from before the closing bell must not delay the last price of the day.
+          wasOpen = open
+          misses = Math.min(misses, 2)
+          rest = 1
         }
+        if (!emitState()) return
         // Outside market hours one price is enough, but it has to come. Each miss adds one
-        // tick to the wait: about 5 requests in the life of a connection, not 18.
+        // tick to the wait: about 5 batches in the life of a connection, not 18.
         if (!open && (misses === 0 || --rest > 0)) return
         const batch = await fetchQuotes(symbols)
         if (closed) return
         misses = batch.length ? 0 : misses + 1
         rest = misses
-        for (const q of batch) {
-          if (!emit('quote', q)) return
-        }
+        if (!emitQuotes(batch) || !emitState()) return
         // One miss is a blip. After two, the prices on screen no longer follow the market.
         if (misses === 2) emit('degraded', {
           code: 'quote_unavailable',

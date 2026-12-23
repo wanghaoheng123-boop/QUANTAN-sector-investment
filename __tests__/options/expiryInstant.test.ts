@@ -110,6 +110,7 @@ describe('when the answer for the next expiry is of no use', () => {
     ['fails', () => Promise.reject(new Error('Too Many Requests'))],
     ['is empty', () => Promise.resolve({ options: [] })],
     ['holds no contracts', () => Promise.resolve({ options: [{ expirationDate: day('2026-12-21'), calls: [], puts: [] }] })],
+    ['does not name its expiry', () => Promise.resolve({ options: [{ calls: [{ contractSymbol: 'Y', strike: 200 }], puts: [] }] })],
   ])('it %s: the first answer stays, under its own expiry', async (_name, second) => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.setSystemTime(new Date('2026-12-18T21:05:00Z'))
@@ -153,6 +154,7 @@ describe('a contract without a usable implied volatility', () => {
   })
   it.each([
     ['expiry', { expiration: undefined }],
+    ['expiry (null)', { expiration: null }],
     ['strike', { strike: 0 }],
   ])('without an %s it has a volatility and no Greeks', async (_name, over) => {
     vi.setSystemTime(new Date('2026-12-17T15:00:00Z'))

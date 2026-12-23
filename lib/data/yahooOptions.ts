@@ -4,9 +4,11 @@
  * The library runs four requests at a time per process and sets no time limit. withTimeout only
  * stops waiting: the request kept its place, so four silent ones blocked every Yahoo price of
  * that process, for up to five minutes. The signal ends the request itself, a login included.
+ * Requests still in the queue take their turn, 10 s each at most, also when nobody waits for
+ * them any more.
  */
 
-/** The longest any caller waits (the fundamentals summary). A shorter one still gives up earlier. */
+/** As long as the most patient caller waits for one request (the fundamentals summary). */
 export const YAHOO_REQUEST_LIMIT_MS = 10_000
 
 export const yahooOptions = {

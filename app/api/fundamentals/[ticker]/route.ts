@@ -66,7 +66,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
   try {
     const [summary, chart, spyChart, quoteRow] = await Promise.all([
       withRetry(
-        () => yahooFinance.quoteSummary(symbol, { modules: [...MODULES] }) as Promise<Record<string, unknown>>,
+        // validateResult:false: one new word from Yahoo in one row would cost the whole answer (Q-215).
+        () => yahooFinance.quoteSummary(symbol, { modules: [...MODULES] }, { validateResult: false }) as Promise<Record<string, unknown>>,
         { attempts: 2, timeoutMs: 10_000, retryLabel: 'fundamentals summary' }
       ),
       // Phase 14 wave 8: replace silent .catch(() => null) with diagnostic logging.
