@@ -105,7 +105,8 @@ describe('formatQuoteAge — judged by the security\'s own market (Q-198)', () =
     expect(formatQuoteAge(quote, now ? Date.parse(now) : NIGHT_IN_NEW_YORK)).toBe(text)
   })
 
-  it('LIMIT: on a US holiday the last session still reads as an age', () => {
-    expect(formatQuoteAge({ ...US, marketOpen: false, quoteTime: '2026-12-24T18:00:00Z' }, Date.parse('2026-12-25T15:00:00Z'))).toBe('21h 00m ago')
+  it('LIMIT: on a closure decided at short notice the last session still reads as an age', () => {
+    // 2025-01-09, a day of mourning. Regular holidays need the calendar of Q-202.
+    expect(formatQuoteAge({ ...US, marketOpen: false, quoteTime: '2025-01-08T21:00:00Z' }, Date.parse('2025-01-09T15:00:00Z'))).toBe('18h 00m ago')
   })
 })
