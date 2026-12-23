@@ -35,6 +35,8 @@ interface SectorRow {
   sma50: number | null
   rsi14: number | null
   tradingDays: number
+  /** YYYY-MM-DD, the day `price` is from. Absent on a row without a price. */
+  session?: string
   regime: MA200Regime | null
   error?: string
 }
@@ -196,6 +198,7 @@ export default function MADeviationPage() {
     else { setSortKey(key); setSortDir('asc') }
   }
 
+  const newestSession = data?.rows.map((r) => r.session ?? '').sort().at(-1)
   const sorted = data?.rows.slice().sort((a, b) => {
     let av: number, bv: number
     if (sortKey === 'deviation') {
@@ -255,6 +258,7 @@ export default function MADeviationPage() {
                   />
                   <div className="text-xs text-slate-400 font-mono">
                     Computed: <LocalTime value={data.computedAt} />
+                    {newestSession && <div>Session: {newestSession}</div>}
                   </div>
                 </div>
               )}
@@ -392,6 +396,9 @@ export default function MADeviationPage() {
                   {/* Price */}
                   <div className="text-sm font-mono text-white">
                     {row.price != null ? `$${row.price.toFixed(2)}` : '—'}
+                    {row.session && row.session !== newestSession && (
+                      <div className="text-[10px] text-amber-300">of {row.session}</div>
+                    )}
                   </div>
 
                   {/* SMA200 */}
