@@ -47,6 +47,8 @@ interface KLineChartProps {
   currency: string | null
   /** Day the newest daily bar should have. null: the bars are not days, so none is named. */
   lastTradeDay: string | null
+  /** A day at the end of the chart that Yahoo has no prices for. */
+  missingDay: string | null
   range?: string
   showRSI?: boolean
   indicators?: KLineIndicatorFlags
@@ -185,6 +187,7 @@ export default function KLineChart({
   ticker,
   currency,
   lastTradeDay,
+  missingDay,
   showRSI = true,
   indicators: indicatorsIn,
   onTimeframeChange,
@@ -317,9 +320,7 @@ export default function KLineChart({
   // Same condition as legendChangePct: otherwise the % is measured from the bar's own open.
   const basisDay = previousCandle?.close > 0 ? barDay(previousCandle.time) : null
   const latestDay = lastTradeDay && latestCandle ? barDay(latestCandle.time) : null
-  const missingSession = lastTradeDay && latestCandle && chartTimeKey(lastTradeDay) > chartTimeKey(latestCandle.time)
-    ? `${barDay(lastTradeDay)} is not in Yahoo's daily history yet`
-    : null
+  const missingSession = missingDay && latestCandle ? `${barDay(missingDay)} is not in Yahoo's daily history yet` : null
 
   const activeIndicators = INDICATOR_DEFS.filter((d) => vis[d.key])
 

@@ -53,6 +53,9 @@ function withClose(row: YahooChartRow, close: unknown, time: string): DailyCandl
 /** These trade through the night: a trade's day need not be its session's, and no price is the close. */
 const ROUND_THE_CLOCK: ReadonlySet<unknown> = new Set(['FUTURE', 'CURRENCY'])
 
+/** These have one price a day, set after the close. */
+const PRICED_ONCE: ReadonlySet<unknown> = new Set(['MUTUALFUND', 'MONEYMARKET'])
+
 /**
  * Names the day at the exchange: in summer Sydney opens on the UTC day before. A future
  * keeps the UTC day, because at its exchange two of Yahoo's bars share one date. So does
@@ -74,25 +77,41 @@ function dayNamer(meta: ChartMeta | undefined): (date: YahooChartRow['date']) =>
 
 /**
  * `lastTradeDay` is the day the newest candle should have: the day of Yahoo's last trade,
- * or null when it names none. The candles are behind when it is later than the last of them.
+ * or null when it names none.
+ *
+ * `missingDay` is a day since the candle before the newest that Yahoo has no prices for, or
+ * null. Measured 2026-12-23: once the US market opens, the row of the day before is empty for
+ * US and Canadian symbols. A request that ends before today returns TODAY's open, high, low
+ * and volume in it, so the day cannot be had that way.
  */
 export function dailyCandles(
   rows: ReadonlyArray<YahooChartRow>,
   meta: ChartMeta | undefined,
-): { candles: DailyCandle[]; lastTradeDay: string | null } {
+): { candles: DailyCandle[]; lastTradeDay: string | null; missingDay: string | null } {
   const dayOf = dayNamer(meta)
   // Without a date a row has no place on the chart.
   const days = rows.filter((r) => Number.isFinite(new Date(r.date).getTime())).map((row) => ({ row, day: dayOf(row.date) }))
   const candles = sortChartCandles(days.flatMap(({ row, day }) => withClose(row, row.close, day) ?? []))
-  if (ROUND_THE_CLOCK.has(meta?.instrumentType)) return { candles, lastTradeDay: candles.at(-1)?.time ?? null }
+  const answer = (shown: DailyCandle[], lastTradeDay: string | null) => {
+    const before = shown.at(-2)?.time ?? ''
+    const missing = [...days.map(({ day }) => day), lastTradeDay ?? '']
+      .filter((day) => day > before && day <= (lastTradeDay ?? '') && !shown.some((c) => c.time === day))
+    return { candles: shown, lastTradeDay, missingDay: missing.sort().at(-1) ?? null }
+  }
+  if (ROUND_THE_CLOCK.has(meta?.instrumentType)) return answer(candles, candles.at(-1)?.time ?? null)
 
   const tradedAt = parseQuoteTime(meta?.regularMarketTime)
-  const lastTradeDay = tradedAt && dayOf(tradedAt)
+  let lastTradeDay = tradedAt && dayOf(tradedAt)
+  const end = parseQuoteTime(meta?.currentTradingPeriod?.regular?.end)
+  if (PRICED_ONCE.has(meta?.instrumentType) && tradedAt && end && lastTradeDay === dayOf(end) && Date.parse(tradedAt) < Date.parse(end)) {
+    // Yahoo stamps the price of the evening before again in the morning.
+    lastTradeDay = days.filter(({ day }) => day < dayOf(end)).at(-1)?.day ?? lastTradeDay
+  }
   const unfinished = !candles.some((c) => c.time === lastTradeDay) && days.find(({ day }) => day === lastTradeDay)
   const bar = unfinished && withClose(unfinished.row, meta?.regularMarketPrice, unfinished.day)
   // Outside the bar's own range it is not this session's close.
   const isItsClose = bar && bar.close >= bar.low * (1 - FLOAT32_TOLERANCE) && bar.close <= bar.high * (1 + FLOAT32_TOLERANCE)
-  return { candles: isItsClose ? sortChartCandles([...candles, bar]) : candles, lastTradeDay }
+  return answer(isItsClose ? sortChartCandles([...candles, bar]) : candles, lastTradeDay)
 }
 
 export interface DayTiming {
