@@ -1,0 +1,159 @@
+/**
+ * Q-185 — the Yahoo quote entry point, over the REAL yahoo-finance2 with only
+ * `fetch` replaced. A mocked quote() hides two things: the library converts
+ * values in place, and it answers a list for a list and one row for one symbol.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fetchYahooQuotes, parseYahooQuotes } from '@/lib/data/yahooQuotes'
+
+const NOW = Date.parse('2026-10-17T12:00:00Z')
+const LAST_TRADE = '2026-10-16T20:00:00.000Z'
+const STAMP = Date.parse(LAST_TRADE) / 1000
+
+/** A row the library's own schema accepts, as Yahoo sends it. */
+const __SYNTHETIC__row = (symbol: string, patch: Record<string, unknown> = {}): Record<string, unknown> => ({
+  language: 'en-US', region: 'US', quoteType: 'EQUITY', triggerable: true, marketState: 'CLOSED', tradeable: false,
+  exchange: 'NMS', exchangeTimezoneName: 'America/New_York', exchangeTimezoneShortName: 'EDT', gmtOffSetMilliseconds: -14400000,
+  market: 'us_market', esgPopulated: false, sourceInterval: 15, exchangeDataDelayedBy: 0, fullExchangeName: 'NasdaqGS',
+  symbol, regularMarketPrice: 100, regularMarketChange: 1.6, regularMarketChangePercent: 1.6, regularMarketVolume: 1000,
+  regularMarketTime: STAMP, fiftyTwoWeekHigh: 120, fiftyTwoWeekLow: 80, trailingPE: 30, marketCap: 3.5e12, ...patch,
+})
+const EXPECTED = {
+  ticker: 'AAPL', price: 100, change: 1.6, changePct: 1.6, volume: 1000,
+  high52w: 120, low52w: 80, pe: 30, marketCap: 3.5e12, quoteTime: LAST_TRADE,
+}
+
+let answer: (symbols: string[]) => unknown
+let warn: ReturnType<typeof vi.spyOn>
+
+beforeEach(() => {
+  warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  vi.stubGlobal('fetch', vi.fn(async (input: unknown) => {
+    const url = new URL(String(input))
+    const headers = { 'set-cookie': 'A3=x; Domain=.yahoo.com; Path=/; Expires=Wed, 01 Jan 2099 00:00:00 GMT' }
+    if (url.pathname.endsWith('/getcrumb')) return new Response('crumb', { headers })
+    if (!url.pathname.endsWith('/v7/finance/quote')) return new Response('<html></html>', { headers })
+    const result = answer((url.searchParams.get('symbols') ?? '').split(','))
+    return new Response(JSON.stringify({ quoteResponse: { result, error: null } }), { headers })
+  }))
+})
+afterEach(() => { vi.unstubAllGlobals(); warn.mockRestore() })
+
+describe('fetchYahooQuotes, over the real library', () => {
+  it('reads every field of one ticker', async () => {
+    answer = (s) => s.map((x) => __SYNTHETIC__row(x))
+    expect((await fetchYahooQuotes(['AAPL'])).get('AAPL')).toEqual(EXPECTED)
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('one unreadable row costs that ticker only, and is logged by name', async () => {
+    answer = (s) => s.map((x) => __SYNTHETIC__row(x, x === 'AAPL' ? { regularMarketPrice: 'N/A' } : {}))
+    expect([...(await fetchYahooQuotes(['AAPL', 'QQQ', 'SPY'])).keys()]).toEqual(['QQQ', 'SPY'])
+    expect(warn).toHaveBeenCalledOnce()
+    expect(String(warn.mock.calls[0])).toContain('AAPL')
+  })
+
+  // The library's own validation rejects a WHOLE batch for one of these. In
+  // production on 2026-12-22 `AAPL,BRK.B` answered 500 for both tickers.
+  it.each([
+    ['a field we do not read', { sharesOutstanding: null }],
+    ['a market state the library does not know', { marketState: 'HALTED' }],
+    ['a required flag missing', { esgPopulated: undefined }],
+  ])('%s costs nothing', async (_name, patch) => {
+    answer = (s) => s.map((x) => __SYNTHETIC__row(x, patch))
+    expect((await fetchYahooQuotes(['AAPL'])).get('AAPL')).toEqual(EXPECTED)
+  })
+
+  it("BRK.B's stub row (no price, and invalid to the library) costs BRK.B only", async () => {
+    answer = (s) => s.map((x) => __SYNTHETIC__row(x, x === 'BRK.B' ? { regularMarketPrice: undefined, esgPopulated: undefined } : {}))
+    const quotes = await fetchYahooQuotes(['AAPL', 'BRK.B'])
+    expect(quotes.get('AAPL')).toEqual(EXPECTED)
+    expect(quotes.has('BRK.B')).toBe(false)
+  })
+
+  it('an unknown ticker is an empty answer, not a failure', async () => {
+    answer = () => []
+    expect((await fetchYahooQuotes(['ZZZZ'])).size).toBe(0)
+  })
+
+  it('a stamp in milliseconds is unknown, not the year 58761', async () => {
+    answer = (s) => s.map((x) => __SYNTHETIC__row(x, { regularMarketTime: STAMP * 1000 }))
+    expect((await fetchYahooQuotes(['AAPL'])).get('AAPL')?.quoteTime).toBeNull()
+  })
+})
+
+describe('parseYahooQuotes', () => {
+  const read = (patch: Record<string, unknown>) => parseYahooQuotes([__SYNTHETIC__row('AAPL', patch), __SYNTHETIC__row('SPY')], ['AAPL', 'SPY'], NOW)
+
+  it.each([undefined, 0, -5])('price %j: Yahoo has no price, so there is no quote and nothing to report', (regularMarketPrice) => {
+    const { quotes, unusable } = read({ regularMarketPrice })
+    expect([...quotes.keys()]).toEqual(['SPY'])
+    expect(unusable).toEqual([])
+  })
+
+  it.each([null, NaN, Infinity, '100', '', true, {}, []])('price %j: unreadable, so there is no quote and it is reported', (regularMarketPrice) => {
+    const { quotes, unusable } = read({ regularMarketPrice })
+    expect([...quotes.keys()]).toEqual(['SPY'])
+    expect(unusable).toEqual(['AAPL'])
+  })
+
+  it.each([
+    ['regularMarketChange', 'change'], ['regularMarketVolume', 'volume'], ['fiftyTwoWeekHigh', 'high52w'],
+    ['fiftyTwoWeekLow', 'low52w'], ['trailingPE', 'pe'], ['marketCap', 'marketCap'],
+  ])('%s missing or malformed is null, never 0, and changes nothing else', (vendor, ours) => {
+    for (const bad of [undefined, null, NaN, Infinity, 'N/A', '', '7', false, {}, []]) {
+      expect(read({ [vendor]: bad }).quotes.get('AAPL'), JSON.stringify(bad)).toEqual({ ...EXPECTED, [ours]: null })
+    }
+  })
+
+  it.each(['regularMarketVolume', 'marketCap'])('%s cannot be negative', (field) => {
+    expect(Object.values(read({ [field]: -7 }).quotes.get('AAPL')!)).not.toContain(-7)
+  })
+
+  it('a negative P/E and a negative 52-week low are real values', () => {
+    expect(read({ trailingPE: -3, fiftyTwoWeekLow: -40.32 }).quotes.get('AAPL')).toMatchObject({ pe: -3, low52w: -40.32 })
+  })
+
+  it.each(['', ' ', false, true, [], '1.6'])('percent %j is not a measured move', (regularMarketChangePercent) => {
+    expect(read({ regularMarketChangePercent, regularMarketChange: undefined }).quotes.get('AAPL')).toMatchObject({ change: null, changePct: null })
+  })
+
+  it.each([undefined, null, 'garbage', {}, new Date(NaN), 0, 1e20, new Date(NOW + 6 * 60_000)])('trade time %j is unknown', (regularMarketTime) => {
+    expect(read({ regularMarketTime }).quotes.get('AAPL')).toEqual({ ...EXPECTED, quoteTime: null })
+  })
+
+  it('reads a Date and raw epoch seconds alike, and allows small clock skew', () => {
+    for (const regularMarketTime of [new Date(LAST_TRADE), STAMP]) expect(read({ regularMarketTime }).quotes.get('AAPL')).toEqual(EXPECTED)
+    expect(read({ regularMarketTime: new Date(NOW + 60_000) }).quotes.get('AAPL')?.quoteTime).toBe('2026-10-17T12:01:00.000Z')
+  })
+
+  it("never publishes one security's price under another's name", () => {
+    const { quotes, unusable } = parseYahooQuotes([__SYNTHETIC__row('MSFT'), __SYNTHETIC__row('aapl')], ['AAPL'], NOW)
+    expect(quotes.size).toBe(0)
+    expect(unusable).toEqual(['MSFT', 'aapl'])
+  })
+
+  it('matches by symbol, not position, and keeps the order Yahoo sent', () => {
+    const symbols = ['^VIX', 'GC=F', 'BRK-B', 'BTC-USD']
+    const { quotes } = parseYahooQuotes(symbols.map((s, i) => __SYNTHETIC__row(s, { regularMarketPrice: i + 1 })), [...symbols].reverse(), NOW)
+    expect([...quotes].map(([k, q]) => [k, q.ticker, q.price])).toEqual(symbols.map((s, i) => [s, s, i + 1]))
+  })
+
+  it.each([null, undefined, 5, 'x', [], {}, { symbol: '' }, { symbol: 7 }])('row %j is skipped and the next one still read', (bad) => {
+    const { quotes, unusable } = parseYahooQuotes([bad, __SYNTHETIC__row('AAPL')], ['AAPL'], NOW)
+    expect(quotes.get('AAPL')).toEqual(EXPECTED)
+    expect(unusable).toHaveLength(1)
+  })
+
+  it.each([null, 'N/A'])('throws when every price is %j: the feed is broken, not empty', (regularMarketPrice) => {
+    expect(() => parseYahooQuotes([__SYNTHETIC__row('AAPL', { regularMarketPrice })], ['AAPL'], NOW)).toThrow(/no readable quote.*AAPL/)
+  })
+
+  it.each([undefined, ''])('throws when every row has symbol %j: Yahoo renamed or dropped the field', (symbol) => {
+    expect(() => parseYahooQuotes([__SYNTHETIC__row('AAPL', { symbol })], ['AAPL'], NOW)).toThrow(/no readable quote/)
+  })
+
+  it.each([null, undefined, {}, 'x'])('throws when the answer is %j, not a list', (raw) => {
+    expect(() => parseYahooQuotes(raw, ['AAPL'], NOW)).toThrow(/not a list/)
+  })
+})

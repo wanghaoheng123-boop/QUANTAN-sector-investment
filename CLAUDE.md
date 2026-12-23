@@ -160,8 +160,8 @@ renders `—`. Measured: 0 of 28 desk instruments lacked a stamp, so it had not
 fired — but "has not fired yet" is not a property. The larger violation was one
 path over, in **SSE**, and it was the
 worst-shaped one in the repo: `app/api/stream/[ticker]/route.ts` and
-`app/api/stream/route.ts` emitted `timestamp: new Date().toISOString()` (now at
-`:87` and `:134`, where it correctly remains the EMIT time) — as the *only* time
+`app/api/stream/route.ts` emitted `timestamp: new Date().toISOString()` (it
+remains the EMIT time in both routes) — as the *only* time
 field on a quote event, while the vendor's
 `regularMarketTime` sat unread on the same object. Three pages wrote it into
 their `quoteTime` and rendered it as the quote's age. **Observed 2026-09-13, a
@@ -170,8 +170,8 @@ Sunday, on the committed tree at localhost against live production data:
 CLOSED badge.** Not a missing flag — a flag
 asserting the opposite of the truth, which is the failure I2 exists to forbid.
 2124 tests were green on it. Closed by `Q-101`: the contract now carries a
-separate `quoteTime` from `parseQuoteTime(regularMarketTime)`
-(`app/api/stream/[ticker]/route.ts:88`, `app/api/stream/route.ts:164`), null
+separate `quoteTime` from Yahoo's own trade time
+(`lib/data/yahooQuotes.ts`), null
 when the vendor gives none, and consumers may never fall back to the emit time.
 Verified by re-render: the same page now reads `42h ago`.
 

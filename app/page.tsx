@@ -76,6 +76,8 @@ export default function HomePage() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const data = await res.json()
       if (signal?.aborted) return
+      // Q-185: no price for any ticker is a failed refresh; keep the last good ones.
+      if (!data.quotes?.length) throw new Error('no ticker was priced')
       if (data.quotes) {
         const map: Record<string, Quote> = {}
         data.quotes.forEach((q: Quote) => { map[q.ticker] = q })

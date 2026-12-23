@@ -17,13 +17,9 @@
 import { normalizeTicker } from '@/lib/api/sanitize'
 import { isMarketOpen } from '@/lib/api/marketHours'
 import { applyRateLimit } from '@/lib/api/rateLimit'
-import YahooFinance from 'yahoo-finance2'
+import { fetchYahooQuotes } from '@/lib/data/yahooQuotes'
 import { withRetry } from '@/lib/api/reliability'
-import { parseQuoteTime } from '@/lib/format'
-import { normalizedChangePercent } from '@/lib/yahooQuoteFields'
 import { STREAM_AUTO_CLOSE_MS, STREAM_CLOSE_WARN_LEAD_MS } from '@/lib/api/streamBudget'
-
-const yahooFinance = new YahooFinance()
 
 /**
  * Vercel function timeout for this route, in SECONDS (Next.js route segment
@@ -74,27 +70,21 @@ interface QuoteEvent {
 
 async function fetchQuote(symbol: string): Promise<QuoteEvent | null> {
   try {
-    const q = await withRetry(
-      () => yahooFinance.quote(symbol, undefined, { validateResult: false }),
+    const quotes = await withRetry(
+      () => fetchYahooQuotes([symbol]),
       { attempts: 2, timeoutMs: 6000, retryLabel: 'stream quote' }
     )
-    const price = typeof q?.regularMarketPrice === 'number' && Number.isFinite(q.regularMarketPrice) && q.regularMarketPrice > 0 ? q.regularMarketPrice : null
-    if (!q || price == null) return null
-    const change = typeof q.regularMarketChange === 'number' && Number.isFinite(q.regularMarketChange) ? q.regularMarketChange : null
+    const q = quotes.get(symbol)
+    if (!q) return null
     return {
-      ticker: symbol,
-      price,
-      // Q-145: null, not 0, when Yahoo gave none. And the SAME percent
-      // derivation as /api/prices and the multiplex stream: this route took
-      // regularMarketChangePercent raw, so a decimal-form value (0.016 meaning
-      // 1.6%) reached the stock page 100x too small — the DQ-5 defect the
-      // multiplex route fixed on 2026-08-14 and this one kept.
-      change,
-      changePct: normalizedChangePercent(q.regularMarketChangePercent ?? null, change, price),
-      volume: q.regularMarketVolume ?? undefined,
+      ticker: q.ticker,
+      price: q.price,
+      change: q.change,
+      changePct: q.changePct,
+      volume: q.volume ?? undefined,
       marketOpen: isMarketOpen(),
       timestamp: new Date().toISOString(),
-      quoteTime: parseQuoteTime(q.regularMarketTime),
+      quoteTime: q.quoteTime,
     }
   } catch (err) {
     // Phase 13 S2 fix: previously a silent catch — operators had no diagnostic

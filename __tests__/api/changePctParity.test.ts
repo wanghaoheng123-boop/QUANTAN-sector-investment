@@ -26,6 +26,7 @@ interface MockQuoteRow {
   regularMarketChange?: number
   regularMarketChangePercent?: number
   regularMarketVolume?: number
+  regularMarketTime?: Date
 }
 
 const { quoteMock } = vi.hoisted(() => ({
@@ -253,7 +254,7 @@ describe('Q-145: every quote producer — same percent, and null (not 0) when Ya
   })
 
   it('/api/stream/[ticker] normalises a DECIMAL-form row like the other two routes', async () => {
-    quoteMock.mockResolvedValue(DECIMAL_FORM_ROW as never)
+    quoteMock.mockResolvedValue([DECIMAL_FORM_ROW])
     const single = await singleStreamQuote('10.9.6.1')
     expect(single.changePct).toBeCloseTo(1.6, 10)
     quoteMock.mockResolvedValue([DECIMAL_FORM_ROW])
@@ -268,8 +269,21 @@ describe('Q-145: every quote producer — same percent, and null (not 0) when Ya
     expect(body.quotes[0]).toMatchObject({ ticker: 'SPY', change: null, changePct: null })
     quoteMock.mockResolvedValue([noChange])
     expect(await multiStreamQuote('10.9.6.2')).toMatchObject({ change: null, changePct: null })
-    quoteMock.mockResolvedValue(noChange as never)
+    quoteMock.mockResolvedValue([noChange])
     expect(await singleStreamQuote('10.9.6.3')).toMatchObject({ change: null, changePct: null })
+  })
+
+  // Q-101 / Q-185: this was a regex over the stream routes' source, which a
+  // comment satisfied while the code sent our own clock.
+  it("all three routes carry Yahoo's last-trade time, never the emit time", async () => {
+    const row = { ...PERCENT_FORM_ROW, regularMarketTime: new Date('2026-10-16T20:00:00Z') }
+    quoteMock.mockResolvedValue([row])
+    const res = await pricesGET(new NextRequest(new URL('http://localhost:3000/api/prices?tickers=SPY')))
+    const body = await res.json() as { quotes: unknown[] }
+    const expected = { ticker: 'SPY', price: 100, change: 1.6, changePct: 1.6, volume: 1_000, quoteTime: '2026-10-16T20:00:00.000Z' }
+    expect(body.quotes[0]).toMatchObject(expected)
+    expect(await multiStreamQuote('10.9.6.5')).toMatchObject(expected)
+    expect(await singleStreamQuote('10.9.6.6')).toMatchObject(expected)
   })
 
   // Red-team Q145-R8: the multiplex stream accepted a price of 0 (finite only),

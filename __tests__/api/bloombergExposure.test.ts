@@ -71,7 +71,8 @@ beforeEach(() => {
   vi.stubEnv('BLOOMBERG_BRIDGE_SECRET', '')
   vi.stubEnv('BLOOMBERG_BRIDGE_TIMEOUT_MS', '4000')
   vi.stubGlobal('fetch', fetchMock)
-  quoteMock.mockResolvedValue({ ...__SYNTHETIC__YAHOO_QUOTE })
+  // As the real quote() answers: a list for a list, one row for one symbol.
+  quoteMock.mockImplementation(async (q: unknown) => (Array.isArray(q) ? [{ ...__SYNTHETIC__YAHOO_QUOTE }] : { ...__SYNTHETIC__YAHOO_QUOTE }))
   quoteSummaryMock.mockResolvedValue({ __SYNTHETIC__: true })
   chartMock.mockResolvedValue({ __SYNTHETIC__: true, quotes: [] })
   buildPayloadMock.mockReturnValue({ __SYNTHETIC__: true, ticker: 'AAPL' })
@@ -95,7 +96,7 @@ describe('Bloomberg redistribution gate through public prices consumer', () => {
 
     expect(response.status).toBe(200)
     expect(fetchMock).not.toHaveBeenCalled()
-    expect(quoteMock).toHaveBeenCalledExactlyOnceWith(['AAPL'])
+    expect(quoteMock).toHaveBeenCalledExactlyOnceWith(['AAPL'], undefined, { validateResult: false })
     expect(body.quotes).toHaveLength(1)
     expect(body.quotes[0]).toMatchObject({
       ticker: 'AAPL',
