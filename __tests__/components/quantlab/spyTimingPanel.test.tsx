@@ -21,7 +21,7 @@ async function technicals(endsWithNewYork: boolean, analytics: Record<string, un
   vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(url.includes('/analytics/') ? analytics : fundamentals))))
   render(<QuantLabPanel ticker="X" />)
   fireEvent.click(screen.getByText('Technicals & RS'))
-  await screen.findByText(/^Win rate/)
+  await screen.findByText(/^Up days/)
 }
 
 it('three dashes, and the reason in both boxes', async () => {

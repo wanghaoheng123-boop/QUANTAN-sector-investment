@@ -174,7 +174,7 @@ it('/sector: the freshness dot takes Yahoo\'s word on the session, whatever the 
   // New York's clock agrees with only one of these two at any moment.
   for (const [marketOpen, dot] of [[true, /^Data is live/], [false, /^Market closed\. Data is as of/]] as const) {
     act(() => { streamFor('XLK').emit('quote', { ...tickNoChange('XLK', marketOpen), quoteTime: new Date().toISOString() }) })
-    await waitFor(() => expect(screen.getByLabelText(dot)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(dot)).toBeInTheDocument())
   }
 })
 

@@ -232,7 +232,7 @@ describe('/api/darkpool — a fetch failure is not explained as a coverage gap',
     expect(res.status).toBe(200)
     expect(body.statusNote).toBe(NO_QUOTE)
     expect(body.degraded).toBeUndefined()
-    expect(body.quote).toEqual({ price: null, change: null, changePct: null, quoteTime: null })
+    expect(body.quote).toEqual({ price: null, change: null, changePct: null, quoteTime: null, marketOpen: null, calendar: 'unknown', timeZone: null })
   })
 
   // Q149-R2-4d: an empty quote is also what a transient upstream gap looks like,
@@ -326,9 +326,9 @@ describe('/api/darkpool — a fetch failure is not explained as a coverage gap',
       expect(body.statusNote).toBeNull()
       expect(body.degraded).toBeUndefined()
       expect(body.ticker).toBe(yahoo)
-      // The typed spelling is tried first; the hyphen spelling once, for quote AND summary.
-      expect(symbolsQuoted()).toEqual([typed.toUpperCase(), yahoo])
-      expect(summaryMock.mock.calls.map((c) => c[0])).toEqual([typed.toUpperCase(), yahoo])
+      // normalizeTicker already spells it Yahoo's way, so there is one request, for quote AND summary.
+      expect(symbolsQuoted()).toEqual([yahoo])
+      expect(summaryMock.mock.calls.map((c) => c[0])).toEqual([yahoo])
     })
 
     it('the hyphen spelling is fetched once, with no retry', async () => {
@@ -345,25 +345,17 @@ describe('/api/darkpool — a fetch failure is not explained as a coverage gap',
       expect(summaryMock.mock.calls.map((c) => c[0])).toEqual(['ABCD.L'])
     })
 
-    it('a dot symbol nobody knows is still "no quote", answered for the symbol the user typed', async () => {
+    it('a dot symbol nobody knows is still "no quote"', async () => {
       const { res, body } = await darkpool('QQQQ.B')
       expect(res.status).toBe(200)
       expect(body.statusNote).toBe(NO_QUOTE)
       expect(body.degraded).toBeUndefined()
-      expect(body.ticker).toBe('QQQQ.B')
-      expect(symbolsQuoted()).toEqual(['QQQQ.B', 'QQQQ-B'])
+      expect(symbolsQuoted()).toEqual(['QQQQ-B'])
     })
 
     it('symbols with no dot are fetched once: indices, pairs, futures', async () => {
       for (const s of ['^GSPC', 'BTC-USD', 'EURUSD=X', 'ES=F', 'ABCD']) await darkpool(s)
       expect(symbolsQuoted()).toEqual(['^GSPC', 'BTC-USD', 'EURUSD=X', 'ES=F', 'ABCD'])
-    })
-
-    it('if the typed symbol failed and the hyphen spelling also has no quote, the typed symbol\'s own answer stands', async () => {
-      quoteMock.mockRejectedValue(new Error('yahoo down'))
-      summaryMock.mockRejectedValue(new Error('yahoo down'))
-      const { body } = await darkpool('BF.B')
-      expect(body).toMatchObject({ degraded: true, ticker: 'BF.B', statusNote: 'The market-data feed failed for this ticker; try again shortly.' })
     })
   })
 

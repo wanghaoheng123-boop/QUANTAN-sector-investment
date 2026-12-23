@@ -278,7 +278,7 @@ describe('Q-145: every quote producer — same percent, and null (not 0) when Ya
     quoteMock.mockResolvedValue([row])
     const res = await pricesGET(new NextRequest(new URL('http://localhost:3000/api/prices?tickers=SPY')))
     const body = await res.json() as { quotes: unknown[] }
-    const expected = { ticker: 'SPY', price: 100, change: 1.6, changePct: 1.6, volume: 1_000, quoteTime: '2026-10-16T20:00:00.000Z' }
+    const expected = { ticker: 'SPY', price: 101.6, change: 1.6, changePct: 1.6, volume: 1_000, quoteTime: '2026-10-16T20:00:00.000Z' }
     expect(body.quotes[0]).toMatchObject(expected)
     expect(await multiStreamQuote('10.9.6.5')).toMatchObject(expected)
     expect(await singleStreamQuote('10.9.6.6')).toMatchObject(expected)

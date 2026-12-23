@@ -34,7 +34,7 @@ exports[`BacktestPage (Q-058-NEW snapshot precondition) > renders centered loadi
               >
                 Single pass, no look-ahead · 
                 instruments loading
-                 · Long only · Regime zones from the 200-day average
+                 · Long only · Regimes from the 200-day average
               </p>
             </div>
           </div>
@@ -409,7 +409,7 @@ exports[`BacktestPage (Q-058-NEW snapshot precondition) > renders error fallback
               >
                 Single pass, no look-ahead · 
                 instruments loading
-                 · Long only · Regime zones from the 200-day average
+                 · Long only · Regimes from the 200-day average
               </p>
             </div>
           </div>
