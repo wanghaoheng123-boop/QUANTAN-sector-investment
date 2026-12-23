@@ -435,7 +435,7 @@ describe('Q-164 — calibration: glossary text matches the code it describes', (
   it('delta defines q and is not a probability', () => {
     const m = getMetric('delta')!
     expect(m.definition).not.toMatch(/probability/i)
-    expect(m.definition).toMatch(/q is the trailing annual dividend yield, or 0 when unavailable/)
+    expect(m.definition).toMatch(/q is the vendor's dividend yield, or 0 when it gives none or one above 100%/)
     expect(m.howToUse).toMatch(/N\(d2\)/)
   })
 

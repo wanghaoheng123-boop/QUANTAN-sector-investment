@@ -103,6 +103,19 @@ function impliedVolatilityOf(raw: Record<string, unknown>): number | null {
   return iv
 }
 
+/**
+ * Yahoo's dividend yield as a fraction (0.03 is 3%), 0 when it names none.
+ *
+ * `dividendYield` is in percent. Compared on 2026-12-23 with the dividends of the last 365 days,
+ * it was close for ordinary shares and funds and rough for option-income funds, which can yield
+ * more than 50%. `trailingAnnualDividendYield` was right for shares only: it was 0 for funds
+ * that had paid 8% to 76%.
+ */
+function dividendYieldOf(quote: Record<string, unknown> | undefined): number {
+  const y = Number(quote?.dividendYield) / 100
+  return y > 0 && y <= 1 ? y : 0
+}
+
 function normaliseContract(raw: Record<string, unknown>): CallOrPut {
   return {
     contractSymbol: String(raw.contractSymbol ?? ''),
@@ -139,19 +152,15 @@ function normaliseContract(raw: Record<string, unknown>): CallOrPut {
  *
  * Dividend yield (Merton 1973 — Phase 13 S2 gap close):
  * ──────────────────────────────────────────────────────
- *   The `greeks()` function was extended earlier in this phase to accept
- *   `q` (continuous dividend yield). Without `q`, BS-1973 prices puts
- *   too low and calls too high for any dividend-paying underlying. This
- *   function now forwards a caller-supplied `q` (default 0 for
- *   back-compat). The `fetchOptionsChain` API takes a `dividendYield`
- *   parameter that flows through here.
+ *   Without the yield `q`, BS-1973 prices puts too low and calls too high
+ *   for any dividend-paying underlying.
  */
 function enrichContract(
   contract: CallOrPut,
   spot: number,
   today: number,
   type: 'call' | 'put',
-  q = 0,
+  q: number,
 ): EnrichedContract {
   const T = Math.max(0, (contract.expiration.getTime() - today) / (365 * 24 * 60 * 60 * 1000))
   const sigma = contract.impliedVolatility
@@ -184,23 +193,11 @@ const LAST_HOUR_MS = 60 * 60_000
  * @param symbol  Yahoo-normalized ticker (e.g. 'AAPL', '^SPX').
  * @param date    Optional target expiration. If omitted, returns the first
  *                one with more than an hour left until its close.
- * @param dividendYield  Optional continuous dividend yield (e.g. 0.014 for
- *                       SPY's 1.4%). Forwarded to greeks() for Merton-
- *                       extended pricing. Defaults to 0 for back-compat —
- *                       callers should supply this whenever the underlying
- *                       is known to yield. The yahoo-finance2 quote
- *                       response includes `trailingAnnualDividendYield`
- *                       which can be passed by the API route.
- *
- * The route reads Yahoo's quote first to extract dividendYield, then
- * passes it here. This keeps fetchOptionsChain a pure function over
- * its inputs.
  */
 export async function fetchOptionsChain(
   symbol: string,
   date?: Date,
-  dividendYield = 0,
-): Promise<EnrichedChain> {
+): Promise<EnrichedChain & { /** The one its Greeks were computed with, as a fraction. */ dividendYield: number }> {
   // Use validateResult: false to tolerate Yahoo schema drift.
   // Wrapped in withRetry to apply a per-call timeout and one retry,
   // matching the pattern used by /api/prices and /api/fundamentals.
@@ -236,19 +233,16 @@ export async function fetchOptionsChain(
   }
 
   const block = blockOf(raw)
-  const priceIn = (answer: Record<string, unknown>) => Number((answer.quote as Record<string, unknown> | undefined)?.regularMarketPrice ?? 0)
-  const spot = priceIn(raw) || priceIn(first)
+  const quote = [raw, first].map((answer) => answer.quote as Record<string, unknown> | undefined)
+    .find((q) => Number(q?.regularMarketPrice) > 0)
+  const spot = Number(quote?.regularMarketPrice ?? 0)
+  const q = dividendYieldOf(quote)
   const today = Date.now()
-
-  // Defensive clamp: dividend yield outside [0, 0.20] is almost certainly
-  // a misreading (REIT yields top out around 12%; energy MLPs ~10%).
-  // Clamp to prevent absurd pricing from a corrupted upstream value.
-  const q = Number.isFinite(dividendYield) && dividendYield >= 0 && dividendYield <= 0.20
-    ? dividendYield : 0
 
   return {
     ticker: String(raw.underlyingSymbol ?? symbol),
     underlyingPrice: spot,
+    dividendYield: q,
     expirationDates,
     currentExpiry: block?.expirationDate != null ? toDate(block.expirationDate) : null,
     calls: (block?.calls ?? []).map((c) => enrichContract(normaliseContract(c), spot, today, 'call', q)),

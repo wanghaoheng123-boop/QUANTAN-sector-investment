@@ -466,9 +466,8 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     // probability of finishing ITM": the risk-neutral ITM probability is N(d2)
     // for a call (N(−d2) for a put), and it is a pricing-measure quantity, not
     // a real-world forecast.
-    // R2: q comes from the route (trailingAnnualDividendYield, 0 outside
-    // [0, 0.20]).
-    definition: 'Change in the option\'s model price for a $1 move in the underlying, holding volatility and time fixed. Computed here as Black-Scholes-Merton delta: e^(−qT)·N(d1) for calls, e^(−qT)·(N(d1) − 1) for puts, where q is the trailing annual dividend yield, or 0 when unavailable or above 20%.',
+    // q: dividendYieldOf in lib/options/chain.ts.
+    definition: 'Change in the option\'s model price for a $1 move in the underlying, holding volatility and time fixed. Computed here as Black-Scholes-Merton delta: e^(−qT)·N(d1) for calls, e^(−qT)·(N(d1) − 1) for puts, where q is the vendor\'s dividend yield, or 0 when it gives none or one above 100%.',
     range: 'Calls 0 to 1, puts −1 to 0. At the money, near ±0.5. Shown as "—" when the contract has no usable implied volatility.',
     howToUse: 'A sensitivity, not a probability. It is often quoted as the chance of finishing in the money, but under the same model that chance is N(d2) for a call and N(−d2) for a put, not delta — and both are risk-neutral quantities, not estimates of the real-world chance.',
     source: 'Black & Scholes (1973); Merton (1973)',

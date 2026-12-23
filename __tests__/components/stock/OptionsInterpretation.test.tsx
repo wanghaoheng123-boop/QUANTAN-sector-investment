@@ -21,12 +21,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { Suspense } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const { optionsMock, quoteMock, toast } = vi.hoisted(() => ({
+const { optionsMock, toast } = vi.hoisted(() => ({
   optionsMock: vi.fn(),
-  quoteMock: vi.fn(),
   toast: { toasts: [], showToast: () => {}, dismissToast: () => {} },
 }))
-vi.mock('yahoo-finance2', () => ({ default: class { options = optionsMock; quote = quoteMock } }))
+vi.mock('yahoo-finance2', () => ({ default: class { options = optionsMock } }))
 vi.mock('@/lib/api/rateLimit', () => ({ applyRateLimit: async () => null }))
 vi.mock('@/hooks/useErrorToast', () => ({ useErrorToast: () => toast }))
 vi.mock('next-auth/react', () => ({
@@ -56,7 +55,8 @@ function yahooChain() {
   const strikes = [85, 90, 95, 100, 105, 110, 115]
   return {
     underlyingSymbol: 'TEST',
-    quote: { regularMarketPrice: 100 },
+    // A dividend-paying underlying: the chain prices with q, so gex.ts must too.
+    quote: { regularMarketPrice: 100, dividendYield: 1.2 },
     expirationDates: [expiration],
     options: [{
       expirationDate: expiration,
@@ -69,8 +69,6 @@ function yahooChain() {
 
 async function routePayload(): Promise<Record<string, unknown>> {
   optionsMock.mockResolvedValue(yahooChain())
-  // A dividend-paying underlying: the chain prices with q, so gex.ts must too.
-  quoteMock.mockResolvedValue({ trailingAnnualDividendYield: 0.012 })
   const res = await GET(new Request('http://localhost/api/options/TEST'), { params: Promise.resolve({ ticker: 'TEST' }) })
   expect(res.status).toBe(200)
   return res.json()

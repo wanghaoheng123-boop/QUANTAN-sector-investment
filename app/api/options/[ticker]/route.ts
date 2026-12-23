@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import YahooFinance from 'yahoo-finance2'
 import { fetchOptionsChain } from '@/lib/options/chain'
 import { putCallRatio, maxPain } from '@/lib/options/sentiment'
 import { computeGex } from '@/lib/options/gex'
@@ -7,8 +6,6 @@ import { unusualFlow } from '@/lib/options/flow'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 import { getRiskFreeRateSync } from '@/lib/quant/riskFreeRate'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
-
-const yahooFinance = new YahooFinance()
 
 export async function GET(req: Request, { params }: { params: Promise<{ ticker: string }> }) {
   const { ticker: tickerParam } = await params
@@ -34,23 +31,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
   }
 
   try {
-    // Phase 13 S2: pull trailing annual dividend yield from the underlying's
-    // quote so the Merton-extended Black-Scholes pricing in chain.ts uses
-    // the correct `q`. Without this, SPY/JNJ/utility puts are mispriced.
-    // Fail-open to q=0 if the quote fetch fails — better to emit BS-1973
-    // greeks than no greeks at all.
-    let dividendYield = 0
-    try {
-      const q = await yahooFinance.quote(symbol) as Record<string, unknown> | null
-      const raw = q?.trailingAnnualDividendYield
-      if (typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 && raw <= 0.20) {
-        dividendYield = raw
-      }
-    } catch {
-      // Non-critical: fall through with q=0
-    }
-
-    const chain = await fetchOptionsChain(symbol, undefined, dividendYield)
+    const chain = await fetchOptionsChain(symbol)
 
     const pcRatio = putCallRatio(chain.calls, chain.puts)
     // Phase 14 wave 41 F2: pass spot so tied minima resolve to the strike
@@ -59,13 +40,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
     // Q-165 (DV-3): the zero-gamma level re-evaluates each contract's gamma
     // at hypothetical spots, so it needs the T, r and q the chain priced with.
     // The as-of instant is taken right after the chain resolves (the chain
-    // stamps its own just after the vendor responds); `q` is the same value
-    // passed to fetchOptionsChain, and the rate comes from the same function.
+    // stamps its own just after the vendor responds); the yield is the chain's
+    // own, and the rate comes from the same function.
     // gex.ts checks the re-evaluation reproduces the chain's gammas and
     // refuses the level ('inputs_inconsistent') when it does not.
     const gex = computeGex(chain.calls, chain.puts, chain.underlyingPrice, {
       asOfMs: Date.now(),
-      dividendYield,
+      dividendYield: chain.dividendYield,
       riskFreeRate: getRiskFreeRateSync,
     })
     // Q-165 (DV-1): no flow direction label. The aggregate `flowLabel`
