@@ -33,7 +33,7 @@ interface SeriesStub {
   update: ReturnType<typeof vi.fn>
   applyOptions: ReturnType<typeof vi.fn>
   setMarkers: ReturnType<typeof vi.fn>
-  data: ReturnType<typeof vi.fn>
+  data: () => Record<string, number>[]
   priceScale: ReturnType<typeof vi.fn>
   createPriceLine: ReturnType<typeof vi.fn>
   removePriceLine: ReturnType<typeof vi.fn>
@@ -535,7 +535,7 @@ describe('KLineChart refresh (Q-197)', () => {
     const volume = chart.series.find((s) => s.kind === 'histogram')!
     rerender(<KLineChart {...props} candles={[...CANDLES, ...tail]} />)
     await waitFor(() => expect(candle.data()).toHaveLength(30 + tail.length))
-    expect(candle.data().slice(30).map((b: { close: number }) => b.close)).toEqual(tail.map((b) => b.close))
-    expect(volume.data().slice(30).map((b: { value: number }) => b.value)).toEqual(tail.map((b) => b.volume))
+    expect(candle.data().slice(30).map((b) => b.close)).toEqual(tail.map((b) => b.close))
+    expect(volume.data().slice(30).map((b) => b.value)).toEqual(tail.map((b) => b.volume))
   })
 })
