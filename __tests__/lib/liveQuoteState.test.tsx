@@ -19,7 +19,9 @@ import {
   UNPRICED_REASON,
   bootQuoteFrom,
   mergeLandingTick,
+  mergeSectorBoot,
   mergeSectorTick,
+  mergeStockBoot,
   mergeStockTick,
   tickChange,
   type LiveTick,
@@ -99,6 +101,18 @@ describe('the page transitions never reuse a previous change (red-team Q145-R1)'
     expect(mergeStockTick(stockPrev, { ...noChangeTick, currency: 'GBp' }).currency).toBe('GBp')
     expect(mergeStockTick(stockPrev, { ...noChangeTick, currency: null }).currency).toBeNull()
     expect(mergeStockTick(null, { ...noChangeTick, currency: 'JPY' }).currency).toBe('JPY')
+  })
+
+  it('a REST answer behind a tick adds only what a tick never carries (Q-198)', () => {
+    const stock = mergeStockTick(null, { ...noChangeTick, marketOpen: false })
+    expect(mergeStockBoot(stock, { ...stockPrev, marketOpen: true, marketCap: '2.0T' })).toEqual({ ...stock, marketCap: '2.0T' })
+    expect(mergeStockBoot(null, stockPrev)).toBe(stockPrev)
+
+    const boot = { ...sectorPrev, marketOpen: true, volume: 7, high52w: 300, low52w: 100, pe: 25 }
+    const sector = mergeSectorTick(null, { ...noChangeTick, marketOpen: false, volume: 9 })
+    expect(mergeSectorBoot(sector, boot)).toEqual({ ...sector, high52w: 300, low52w: 100, pe: 25 })
+    expect(mergeSectorBoot({ ...sector, volume: null }, boot).volume).toBe(7)
+    expect(mergeSectorBoot(null, boot)).toBe(boot)
   })
 
   it('sector: a tick with no change renders "—"; REST-only fields are kept or null, never 0', () => {

@@ -137,9 +137,11 @@ describe('GET /api/stream/[ticker] — market hours', () => {
     expect(events).toEqual(['quote'])
     await vi.advanceTimersByTimeAsync(30_000)
     expect(events.filter((e) => e !== 'heartbeat')).toEqual(['quote', 'degraded'])
-    quoteMock.mockResolvedValue(__SYNTHETIC__answer(TOKYO, 'REGULAR'))
-    await vi.advanceTimersByTimeAsync(15_000)
+    expect(quoteMock).toHaveBeenCalledTimes(4) // still every 15 s: the market was open
+    quoteMock.mockResolvedValue([]).mockResolvedValueOnce(__SYNTHETIC__answer(TOKYO, 'REGULAR'))
+    await vi.advanceTimersByTimeAsync(45_000)
     expect(quotes).toHaveLength(2)
+    expect(events.filter((e) => e !== 'heartbeat')).toEqual(['quote', 'degraded', 'quote', 'degraded'])
   })
 })
 
