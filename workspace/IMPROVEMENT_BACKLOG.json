@@ -3732,7 +3732,8 @@
     "notes_2026_12_05": "Also owns Q165-R5, R6, R7, R9 and the missing-open-interest-as-0 sums in gex.ts and sentiment.ts (flow.ts fixed in #265).",
     "notes_2026_12_23_slice_1": "Started as its own slice on branch fix/q166-option-expiry-instant, stacked on Q-202 for the half-day closes. Measured on production 2026-12-23 10:00 UTC, an expiry day: SPY, QQQ, NVDA, AAPL, TSLA front expiry, 892 contracts, every delta exactly 0 or +-1, every gamma 0, total gamma exposure 0. Cause: Yahoo stamps the expiry at 00:00 UTC of the date and the chain treats that as the moment of expiry. options() answers with ONE expiry block, so the picker that should skip an expired block has nothing to skip to. The criterion 'T about 21.5 h, under EDT and EST' is wrong for summer: Thursday 23:30Z to Friday 16:00 New York is 21.5 h in EST and 20.5 h in EDT; Thursday 15:00Z is 30 h and 29 h. 2026-12-23 10:26 UTC, all 1,007 contracts of seven front expiries: none has a bid or an ask, and 999 of the volatilities are 0.00001 or a power of two from 1 to 1/64, so a volatility without a two-sided quote is now treated as missing. 2,850 tests, 19 of 19 faults caught. It conflicts with #265 in lib/options/flow.ts and, once merged, seven type errors name what to change; #265 skips a missing gamma already and reads the expiry from the contract, so its zero-gamma level follows. Open: the check against live quotes in a US session, a review, the PR.",
     "progress_2026_12_23": "First slice, branch fix/q166-option-expiry-instant, reviewed (quant-validator, accept with fixes); all 7 findings fixed in cfb159a and 15b3c20. Now also after #265, whose panel it extends. The gamma exposure says from what share of the open interest it is made, and below 50% it is withheld. Why 50%: 33 tickers before the open on 2026-12-23; above it the contracts left out change the summed absolute exposure by at most 14%, below it by up to 97%. 2,989 tests. Open: the same measurement in market hours, and which time to expiry Yahoo uses.",
-    "notes_2026_12_23_review": "Second review: open interest was the wrong weight for a partial total. Before the open 28% of GLD's open interest carried 76% of the estimated exposure and the shown total had the wrong sign, while MSFT had 74% and 97%. The rule now goes by the share of the exposure, the missing part estimated from the nearest strike (90b0d8b)."
+    "notes_2026_12_23_review": "Second review: open interest was the wrong weight for a partial total. Before the open 28% of GLD's open interest carried 76% of the estimated exposure and the shown total had the wrong sign, while MSFT had 74% and 97%. The rule now goes by the share of the exposure, the missing part estimated from the nearest strike (90b0d8b).",
+    "notes_2026_12_23_review3": "Third review (quant-validator, 82 live chains at 14:55 and 15:12 UTC), OPEN, fix before a draft. (1) HIGH: the covered share is measured at today's price, but the zero-gamma level lies at another price. XLE: 98% at the price, 0.2% at the level; 10 of 14 and 6 of 14 levels shown had less than 95% there. Require the same share at the level, else no level, with its own reason. (2) MEDIUM: the panel blames missing bids and asks; during trading 87 to 92% of QQQ's missing exposure has both, and the cause is the 15-minute lag of option quotes (Q-224). (3) MEDIUM: the estimate takes the volatility of the in-the-money contract at the same strike, which is inflated, so sound totals are withheld (DIA, KO): use the nearest out-of-the-money contract, capped by the contract's own ask. (4) LOW: contracts without open interest are skipped as neighbours; the glossary promises a dash where the panel shows nothing; a share of the gross says nothing about the sign of the net. #297 contains this version, with the false assurance."
   },
   {
     "id": "Q-167",
@@ -4759,7 +4760,8 @@
     ],
     "notes_2026_12_23": "Measured 2026-12-23, trailingAnnualDividendYield divided by dividendYield: SPY 0.75, QQQ 0.56, XLU 1.64, XLK 1.26, XLE 1.46, XLF 0.73; single shares 0.91 to 0.99, NVDA 0.50. Which one is right was not checked.",
     "notes_2026_12_23_evidence": "Measured on 21 live symbols against the dividends really paid in the last 365 days (chart events=div) over price. dividendYield/100: 0.90 to 1.02 of the paid yield for eleven funds, 1.00 to 1.10 for ordinary quarterly payers; NVDA 1.30 (a raised dividend, the field looks forward), COST 0.17 (the paid sum holds a special dividend). trailingAnnualDividendYield, the field the options route uses now: 0.50 to 1.58 for the same funds, absent for XLRE, right for single stocks. GLD and TSLA: both fields 0 and nothing paid. options().quote carries the same two fields, so the separate quote call in the route could go. Effect on the front expiry is small (largest change of a delta 0.007, XLRE, 23 days); it grows with the time to expiry. Do after the expiry instant of Q-166.",
-    "notes_2026_12_23_build": "Built on fix/q207-dividend-yield (on top of Q-166)."
+    "notes_2026_12_23_build": "Built on fix/q207-dividend-yield (on top of Q-166).",
+    "notes_2026_12_23_review3": "Third review, OPEN, fix before a draft. (1) MEDIUM: 'close to what was paid' is false for some option-income funds (SPYI, QQQI, XDTE, QDTE, SVOL, QYLD: 2 to 138 times too low); the old field was 0 for them, so nothing got worse. Correct the comment and the draft text. (2) LOW: above 100% the yield drops to 0: show no Greeks instead. (3) LOW, old: Yahoo's volatility fits a rate and a yield of 0, ours use both (see Q-224). Put-call parity supports the new field for JEPQ, JEPI and TSM."
   },
   {
     "id": "Q-208",
@@ -5142,5 +5144,28 @@
     ],
     "notes_2026_12_23": "Measured 2026-12-23 at 14:50 UTC on 28 front chains, most of them expiring the same day. The share price implied by put-call parity differed from the quoted one by up to 1.8%. At the same strike Yahoo's in-the-money volatility was 1.2 to 5 times the out-of-the-money one (parity says equal), and for many in-the-money contracts it is a placeholder although bid and ask are there. Against volatilities computed from bid and ask, the exposure per strike of the panel is off by a median of 67% of the gross, also where 98% is covered. Filling a gap from the other side of the strike raises the covered share (7 to 25 of 33 tickers above 95%) and not the accuracy. Own volatilities cover 97% or more for most tickers. The first 20 minutes of trading only; ref.log of that day has the later hours.",
     "notes_2026_12_23_narrowed": "NARROWED. The 67% above is from the front chains, most of them expiring the same day, in the first 20 minutes of trading. On an expiry 30 days out, 14 tickers at 15:00 UTC, Yahoo's figures and the ones computed from bid and ask differ by a median of 6% of the gross per strike (2% to 17%), and nearly every contract has a volatility. So this is a fault of expiry day, not of the panel in general, and the reference agrees with Yahoo where both are well defined. The reference is not validated on expiry day itself: Yahoo's out-of-the-money figures differ from it almost as much (62%). Do not build before the measurements after the close."
+  },
+  {
+    "id": "Q-225",
+    "title": "The Quant Lab shows every dividend yield 100 times too high",
+    "domain": "Data/Units",
+    "priority": "P1",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "app/api/analytics/[ticker]/route.ts",
+      "components/stock/quantlab/tabs/TechnicalsTab.tsx",
+      "lib/options/chain.ts"
+    ],
+    "acceptance_criteria": [
+      "A yield of 2% reads 2%, tested from the route to the text on the page",
+      "One shared reader for Yahoo's percent field, also used by the options code"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_23": "Found by the quant review, confirmed on the live site: Yahoo's dividendYield is in percent, the route passes it on, and the page multiplies by 100 again. Old fault, on main. First task after the usage reset."
   }
 ]

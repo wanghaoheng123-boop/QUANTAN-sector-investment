@@ -1336,9 +1336,10 @@
         "#301": "Q-223"
       },
       "to_do_next": [
+        "Q-225: dividend yield 100 times too high on the live site",
         "#297: take in #300 (e9656eb) and #301; reword three comments; dark-pool hyphen form; run the half-day case of the closing bell; gates",
         "Q-200: three findings of the third review, then its draft",
-        "Q-166 and Q-207: result of the quant review, live figures after 15:35 UTC, then their drafts",
+        "Q-166 and Q-207: findings of the quant review (see their rows), then #297 again, then their drafts",
         "Q-224: measurements after the close decide whether anything is built"
       ],
       "withdrawn": "A first fix of Q-223 filled the missing day with a row that held the figures of the running day. Never pushed. The fixtures had repeated the wrong assumption; a range check on live data exposed it."
