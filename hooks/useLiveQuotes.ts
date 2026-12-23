@@ -136,13 +136,14 @@ export function useLiveQuotes(tickers: ReadonlyArray<string>): UseLiveQuotesResu
 
     // Demultiplex map: the SERVER normalizes symbols (e.g. `VIX` → `^VIX`),
     // so a payload's `ticker` may not be byte-identical to the key the caller
-    // subscribed with. Mapping both forms back to the caller's key keeps
-    // `quotes` addressable by exactly the strings that were passed in.
-    const keyByServerSymbol = new Map<string, string>()
+    // subscribed with. Mapping both forms back to the caller's keys keeps
+    // `quotes` addressable by exactly the strings that were passed in, also
+    // when two of them name one security (BRK.B and BRK-B).
+    const keysByServerSymbol = new Map<string, string[]>()
     for (const t of subscribed) {
-      keyByServerSymbol.set(t, t)
-      const normalized = normalizeTicker(t)
-      if (normalized) keyByServerSymbol.set(normalized, t)
+      for (const symbol of new Set([t, normalizeTicker(t) ?? t])) {
+        keysByServerSymbol.set(symbol, [...(keysByServerSymbol.get(symbol) ?? []), t])
+      }
     }
 
     closedManuallyRef.current = false
@@ -212,11 +213,12 @@ export function useLiveQuotes(tickers: ReadonlyArray<string>): UseLiveQuotesResu
           const raw = JSON.parse((evt as MessageEvent).data) as unknown
           const data = parseLiveQuote(raw)
           if (!data) return
-          const key = keyByServerSymbol.get(data.ticker)
-          if (!key) return  // not a symbol this hook subscribed to
-          setQuotes((q) => ({ ...q, [key]: data }))
-          // Authoritative for THIS symbol, in both directions.
-          setOpenBySymbol((m) => (m[key] === data.marketOpen ? m : { ...m, [key]: data.marketOpen }))
+          // No keys: not a symbol this hook subscribed to.
+          for (const key of keysByServerSymbol.get(data.ticker) ?? []) {
+            setQuotes((q) => ({ ...q, [key]: data }))
+            // Authoritative for THIS symbol, in both directions.
+            setOpenBySymbol((m) => (m[key] === data.marketOpen ? m : { ...m, [key]: data.marketOpen }))
+          }
         } catch (err) {
           console.warn('[useLiveQuotes] malformed quote payload', err)
         }
