@@ -5,7 +5,7 @@
 // (QuantLabPanel below), so it always has a ticker context. Do not add a
 // bare /quant-lab page; link to /stock/<ticker> with the quant tab instead.
 
-import { bootQuoteFrom, FAILED_REASON, mergeStockTick, type StockQuoteState } from '@/lib/liveQuoteState'
+import { bootQuoteFrom, FAILED_REASON, mergeStockBoot, mergeStockTick, type StockQuoteState } from '@/lib/liveQuoteState'
 import { QuoteChangeLine, QuoteUnavailable, StreamStatusPill } from '@/components/QuoteHeadline'
 import { useState, useEffect, useCallback, useMemo, use } from 'react'
 import Link from 'next/link'
@@ -54,7 +54,7 @@ import { PanelSpinner } from '@/components/PanelSpinner'
 import type { EnrichedChain } from '@/lib/options/chain'
 import type { GexResult } from '@/lib/options/gex'
 import type { UnusualFlowItem } from '@/lib/options/flow'
-import { formatCompactNumber, formatFreshness, formatPrice } from '@/lib/format'
+import { formatCompactNumber, formatPrice, formatQuoteAge } from '@/lib/format'
 import { displayTicker } from '@/lib/tickerNormalize'
 
 type VisKey = ChartEmaKey | 'vwap' | 'bollingerBands' | 'fibonacci' | 'volSma'
@@ -191,7 +191,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
         if (signal?.aborted) return
         const boot = bootQuoteFrom<StockQuoteState & { ticker: string }>(data, ticker)
         if (boot.kind === 'priced') {
-          setQuote(boot.quote)
+          setQuote((prev) => mergeStockBoot(prev, boot.quote))
           setQuoteError(null)
           setQuoteMissing(null)
         } else {
@@ -383,8 +383,8 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                   <div className="text-xs text-slate-400 mt-1 font-mono">Market Cap: {quote.marketCap}</div>
                   {/* Phase 14 wave 36: real-time stream status pill. */}
                   <div className="flex items-center justify-end gap-2 mt-1">
-                    <StreamStatusPill connected={live.connected} marketOpen={live.marketOpen} supported={live.supported} error={live.error} />
-                    <span className="text-[10px] text-slate-400">{formatFreshness(quote.quoteTime, { stamp: 'vendor', calendar: 'us-equity' })}</span>
+                    <StreamStatusPill quote={quote} connected={live.connected} supported={live.supported} error={live.error} />
+                    <span className="text-[10px] text-slate-400">{formatQuoteAge(quote)}</span>
                   </div>
                 </div>
               ) : quoteMissing ? (

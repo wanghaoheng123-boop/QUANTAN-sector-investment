@@ -1,6 +1,6 @@
 'use client'
 
-import { bootQuoteFrom, FAILED_REASON, mergeSectorTick, type SectorQuoteState } from '@/lib/liveQuoteState'
+import { bootQuoteFrom, FAILED_REASON, mergeSectorBoot, mergeSectorTick, type SectorQuoteState } from '@/lib/liveQuoteState'
 import { QuoteChangeLine, QuoteUnavailable, StreamStatusPill } from '@/components/QuoteHeadline'
 import { useState, useEffect, useMemo, useCallback, use } from 'react'
 import Link from 'next/link'
@@ -25,7 +25,7 @@ import type { DarkPoolAnalysis } from '@/lib/darkpool'
 import { sessionMoveFor } from '@/lib/sessionMoves'
 import { tradingDefaultEmaFlags } from '@/lib/chartEma'
 import { STOCK_CHART_RANGES, isStockIntradayPollRange, chartBarKindLabel } from '@/lib/chartYahoo'
-import { formatCompactNumber, formatCurrency, formatFreshness } from '@/lib/format'
+import { formatCompactNumber, formatCurrency, formatQuoteAge } from '@/lib/format'
 import { ChartErrorBoundary } from '@/components/ChartErrorBoundary'
 import { DashboardGuide } from '@/components/DashboardGuide'
 import { MetricTooltip } from '@/components/MetricTooltip'
@@ -171,7 +171,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
         if (controller.signal.aborted) return
         const boot = bootQuoteFrom<SectorQuoteState & { ticker: string }>(data, sector.etf)
         if (boot.kind === 'priced') {
-          setQuote(boot.quote)
+          setQuote((prev) => mergeSectorBoot(prev, boot.quote))
           setQuoteError(null)
           setQuoteMissing(null)
         } else {
@@ -285,8 +285,8 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
                   <div className="text-xs text-slate-400 mt-1 font-mono">ETF: {sector.etf}</div>
                   {/* Phase 14 wave 37: real-time SSE stream status pill. */}
                   <div className="flex items-center justify-end gap-2 mt-1">
-                    <StreamStatusPill connected={live.connected} marketOpen={live.marketOpen} supported={live.supported} error={live.error} />
-                    <span className="text-[10px] text-slate-400">{formatFreshness(quote.quoteTime, { stamp: 'vendor', calendar: 'us-equity' })}</span>
+                    <StreamStatusPill quote={quote} connected={live.connected} supported={live.supported} error={live.error} />
+                    <span className="text-[10px] text-slate-400">{formatQuoteAge(quote)}</span>
                   </div>
                 </div>
               ) : quoteMissing ? (
@@ -331,7 +331,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
                 ))}
               </span>
               <span className="flex items-center gap-1">
-                <DataFreshnessIndicator quoteTime={quote.quoteTime ? Date.parse(quote.quoteTime) : null} compact calendar="us-equity" />
+                <DataFreshnessIndicator quoteTime={quote.quoteTime ? Date.parse(quote.quoteTime) : null} compact calendar="us-equity" marketOpen={quote.marketOpen} />
                 <span className="text-[10px]">data freshness</span>
               </span>
             </div>

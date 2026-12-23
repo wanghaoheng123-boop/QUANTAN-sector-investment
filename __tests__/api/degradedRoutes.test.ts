@@ -93,7 +93,7 @@ describe('/api/darkpool — a fetch failure is not explained as a coverage gap',
     expect(body.degraded).toBe(true)
     expect(body.statusNote).toBe('The market-data feed failed for this ticker; try again shortly.')
     expect(body.statusNote).not.toMatch(/security type|ETF, ADR, or OTC/)
-    expect(body.quote).toEqual({ price: null, change: null, changePct: null, quoteTime: null })
+    expect(body.quote).toEqual({ price: null, change: null, changePct: null, quoteTime: null, marketOpen: null, calendar: 'unknown', timeZone: null })
   })
 
   it('genuinely no data (calls succeed, nothing reported) keeps the coverage note and is not degraded', async () => {

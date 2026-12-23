@@ -15,6 +15,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { yahooOptions } from '@/lib/data/yahooOptions'
 import YahooFinance from 'yahoo-finance2'
+import { quoteMarket } from '@/lib/data/yahooQuotes'
 import { parseQuoteTime } from '@/lib/format'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 import { DEGRADED_CACHE_CONTROL } from '@/lib/api/reliability'
@@ -173,12 +174,14 @@ export async function GET(
               ? normalizedChangePercent(rawChangePct, rawChange, rawPrice)
               : null,
             quoteTime: parseQuoteTime(q.regularMarketTime),
+            ...quoteMarket(q),
           }
         : {
             price: null,
             change: null,
             changePct: null,
             quoteTime: null,
+            ...quoteMarket({}),
           }
 
     // ── Summary modules ───────────────────────────────────

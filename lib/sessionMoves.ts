@@ -31,6 +31,8 @@ export interface SessionMove {
   price: number
   /** Yahoo `regularMarketTime` of the quote, when it supplied one. */
   quoteTime: string | null
+  /** The vendor's word on the session; null when the quote carries none. */
+  marketOpen: boolean | null
 }
 
 export interface QuoteLike {
@@ -38,6 +40,7 @@ export interface QuoteLike {
   /** null when the vendor supplied no change (Q-145) — that is no move, not FLAT. */
   changePct: number | null
   quoteTime?: string | null
+  marketOpen?: boolean | null
 }
 
 /** Decimal places a move is shown to. */
@@ -80,6 +83,7 @@ export function sessionMoveFor(etf: string, q: QuoteLike | undefined | null): Se
     changePct: q.changePct,
     price: q.price,
     quoteTime: q.quoteTime ?? null,
+    marketOpen: q.marketOpen ?? null,
   }
 }
 

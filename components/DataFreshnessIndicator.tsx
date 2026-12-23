@@ -95,6 +95,8 @@ interface BaseProps {
    * artifact mode.
    */
   calendar?: TradingCalendar
+  /** The vendor's word on the session, where the quote carries it. */
+  marketOpen?: boolean | null
 }
 
 /**
@@ -131,6 +133,7 @@ export function DataFreshnessIndicator({
   calendar = 'always-open',
   mode = 'quote',
   ttlSec,
+  marketOpen,
 }: Props) {
   // Tick once per second to keep age fresh. The tick reaches visible text and
   // the non-live description only — never the live region (see header).
@@ -140,7 +143,7 @@ export function DataFreshnessIndicator({
     return () => clearInterval(id)
   }, [])
 
-  const state = classifyFreshness({ quoteTime, now, cached, delayedMinutes, calendar, mode, ttlSec })
+  const state = classifyFreshness({ quoteTime, now, cached, delayedMinutes, calendar, mode, ttlSec, marketOpen })
   const { kind, ageSec } = state
   const withLabel = (text: string) => (label ? `${label}: ${text}` : text)
   const p = present(kind, ageSec, state.delayedMinutes, quoteTime, mode, ttlSec)

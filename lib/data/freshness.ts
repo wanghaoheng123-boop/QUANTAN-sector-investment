@@ -79,6 +79,16 @@ export type TradingCalendar = 'us-equity' | 'always-open'
  */
 export type FreshnessMode = 'quote' | 'artifact'
 
+/** What the vendor says about the market a quote trades on (Q-198). */
+export interface QuoteMarket {
+  /** Regular session open now. null: the vendor did not say. */
+  marketOpen: boolean | null
+  /** 'unknown': not a US security, or the source did not say. We cannot tell which session was its latest. */
+  calendar: 'us-equity' | 'unknown'
+  /** IANA name of the exchange's time zone. */
+  timeZone: string | null
+}
+
 /**
  * `computed` exists only in artifact mode: inside its TTL, and deliberately not
  * `live` — see TWO MODES above.
@@ -91,14 +101,15 @@ export type FreshnessKind =
   | 'computed'
   | 'stale'
   | 'atClose'
+  | 'lastTrade'
   | 'unknown'
 
 /**
  * The states a reader must be TOLD about when they arrive, because each says
  * the number on screen may not be what it appears to be. A badge announces a
  * transition INTO one of these and nothing else — not the age ticking, not a
- * recovery (Q-161, UX-1d). `atClose` is not here: a market closing is the
- * expected state, not a fault.
+ * recovery (Q-161, UX-1d). `atClose` and `lastTrade` are not here: a market
+ * closing is the expected state, not a fault.
  */
 export const DEGRADED_KINDS: ReadonlySet<FreshnessKind> = new Set<FreshnessKind>([
   'stale',
@@ -117,7 +128,9 @@ export interface FreshnessInput {
   /** Vendor contractually delays this feed by N minutes (I1 provenance). */
   delayedMinutes?: number | null
   /** Ignored in artifact mode: our compute clock does not close for the weekend. */
-  calendar?: TradingCalendar
+  calendar?: TradingCalendar | 'unknown'
+  /** The vendor's word on the session. Without it, New York's hours decide for 'us-equity'. */
+  marketOpen?: boolean | null
   /** Defaults to `'quote'`, so every pre-Q-161 caller is unchanged. */
   mode?: FreshnessMode
   /**
@@ -152,6 +165,7 @@ export function classifyFreshness(input: FreshnessInput): Freshness {
     cached = false,
     delayedMinutes = null,
     calendar = 'always-open',
+    marketOpen = null,
     mode = 'quote',
     ttlSec = null,
   } = input
@@ -183,18 +197,33 @@ export function classifyFreshness(input: FreshnessInput): Freshness {
   // 3b. Outside the session, "old" is the expected state, not a fault — unless
   //    the stamp predates the latest session's open, which means a whole
   //    session went by with no tick and IS a fault.
-  if (calendar === 'us-equity') {
-    const nowDate = new Date(now)
-    if (!isMarketOpen(nowDate)) {
-      return isFromLatestSession(new Date(quoteTime as number), nowDate)
-        ? { kind: 'atClose', ageSec: age, delayedMinutes: null }
-        : { kind: 'stale', ageSec: age, delayedMinutes: null }
-    }
+  if (calendar === 'us-equity' && !(marketOpen ?? isMarketOpen(new Date(now)))) {
+    return isFromLatestSession(new Date(quoteTime as number), new Date(now))
+      ? { kind: 'atClose', ageSec: age, delayedMinutes: null }
+      : { kind: 'stale', ageSec: age, delayedMinutes: null }
   }
+  // Without the exchange's calendar, neither "at close" nor "stale" is known.
+  if (calendar === 'unknown' && marketOpen !== true) return { kind: 'lastTrade', ageSec: age, delayedMinutes: null }
 
   if (age < LIVE_MAX_SEC) return { kind: 'live', ageSec: age, delayedMinutes: null }
   if (age < RECENT_MAX_SEC) return { kind: 'recent', ageSec: age, delayedMinutes: null }
   return { kind: 'stale', ageSec: age, delayedMinutes: null }
+}
+
+/**
+ * What the pill beside a price may claim. `live` needs a trade within
+ * RECENT_MAX_SEC: Yahoo delays many exchanges by 15 to 20 minutes, so an open
+ * market alone does not make its price live.
+ */
+export function sessionState(
+  { quoteTime, marketOpen, calendar }: Omit<QuoteMarket, 'timeZone'> & { quoteTime?: string | null },
+  now: number = Date.now(),
+): 'live' | 'open' | 'closed' | 'unknown' {
+  const open = marketOpen ?? (calendar === 'us-equity' ? isMarketOpen(new Date(now)) : null)
+  if (open === null) return 'unknown'
+  if (!open) return 'closed'
+  const { kind } = classifyFreshness({ quoteTime: quoteTime ? Date.parse(quoteTime) : null, now })
+  return kind === 'live' || kind === 'recent' ? 'live' : 'open'
 }
 
 /** Human age, e.g. "42s", "3m 05s", "2h 11m". Used in labels and aria text. */

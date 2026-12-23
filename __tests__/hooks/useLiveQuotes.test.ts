@@ -244,6 +244,15 @@ describe('useLiveQuotes — marketOpen is derived, not latched (DQ-1)', () => {
     unmount()
   })
 
+  it('nor for a quote that does not say whether its market is open (Q-198)', () => {
+    const { result, es, unmount } = mount(['XLK'])
+    es.emit('quote', { ...quoteEvent('XLK', true), marketOpen: undefined })
+    es.emit('market_state', { open: true, timestamp: '2026-08-15T14:30:00.000Z' })
+    expect(result.current.quotes.XLK?.price).toBe(100)
+    expect(result.current.marketOpen).toBe(false)
+    unmount()
+  })
+
   it('a degraded stream (market_state open, zero quotes) reads CLOSED — fail-safe', () => {
     // Intended, not incidental: when the initial batch fails the route emits
     // `degraded` + market_state{open:true} and no quotes. Nothing has reported,

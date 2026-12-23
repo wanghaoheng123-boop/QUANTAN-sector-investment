@@ -55,7 +55,7 @@ function analysis(hasData: boolean): DarkPoolAnalysis {
   return {
     ticker: 'ABCD',
     fetchedAt: '2026-08-15T00:39:59.000Z',
-    quote: { price: 250, change: 1.2, changePct: 0.48, quoteTime: '2026-08-14T20:00:00.000Z' },
+    quote: { price: 250, change: 1.2, changePct: 0.48, quoteTime: '2026-08-14T20:00:00.000Z', marketOpen: false, calendar: 'us-equity', timeZone: 'America/New_York' },
     metrics: METRICS,
     statusNote: hasData ? null : NO_SHORT_INTEREST,
   }
@@ -278,4 +278,10 @@ describe('DarkPoolPanel — Days to Cover carries the same STALE mark as the sho
     expect(dtc(html)).not.toContain('STALE')
     expect(card(html, 'Short Interest (% as reported)', 'Days to Cover')).toContain('STALE (46 days)')
   })
+})
+
+it('the quote line judges its age by the security\'s own market (Q-198)', () => {
+  const data = analysis(true)
+  data.quote = { ...data.quote, calendar: 'unknown', timeZone: 'Asia/Tokyo' }
+  expect(render(data)).toMatch(/last trade Aug 15(, 2026)?, 05:00 GMT\+9/)
 })

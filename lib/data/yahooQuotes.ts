@@ -12,13 +12,14 @@
 import YahooFinance from 'yahoo-finance2'
 import { yahooOptions } from '@/lib/data/yahooOptions'
 import { z } from 'zod'
+import type { QuoteMarket } from '@/lib/data/freshness'
 import { parseQuoteTime } from '@/lib/format'
 import { normalizedChangePercent } from '@/lib/yahooQuoteFields'
 
 const yahoo = new YahooFinance(yahooOptions)
 
 /** null is "Yahoo did not supply it", never 0. */
-export interface YahooQuote {
+export interface YahooQuote extends QuoteMarket {
   ticker: string
   /** Finite and above 0. A row without one is not a quote. */
   price: number
@@ -52,6 +53,41 @@ export function priceUnit(currency: unknown, instrumentType: unknown): string | 
   return instrumentType !== 'INDEX' && typeof currency === 'string' && currency !== '' ? currency : null
 }
 
+/** Every state yahoo-finance2 documents. Another value is not known to be either. */
+const OPEN_BY_STATE = new Map<unknown, boolean>([
+  ['REGULAR', true], ['PRE', false], ['PREPRE', false], ['POST', false], ['POSTPOST', false], ['CLOSED', false],
+])
+
+/**
+ * Yahoo's `market` of US stocks, funds and stock indices (except ^W5000, which it
+ * files under London), of ^VIX and of ^TNX.
+ * Futures are us24_market. The time zone cannot tell them apart: ^VIX is in
+ * Chicago and gold futures in New York (37 live symbols, 2026-12-23).
+ */
+const US_SESSION_MARKETS = new Set<unknown>(['us_market', 'cboe_market', 'usir_market'])
+
+/**
+ * Yahoo's regular session for a future is the whole day, so cattle and coffee read
+ * REGULAR ten hours after their last trade. Only a recent trade shows one is open.
+ */
+const FUTURE_OPEN_MS = 30 * 60_000
+
+/** The market a Yahoo quote row trades on. Yahoo says REGULAR through a lunch break. */
+export function quoteMarket(
+  row: { marketState?: unknown; market?: unknown; exchangeTimezoneName?: unknown; regularMarketTime?: unknown },
+  now: number = Date.now(),
+): QuoteMarket {
+  const zone = row.exchangeTimezoneName
+  const open = OPEN_BY_STATE.get(row.marketState) ?? null
+  const traded = lastTrade(row.regularMarketTime, now)
+  const proven = row.market !== 'us24_market' || (traded !== null && now - Date.parse(traded) < FUTURE_OPEN_MS)
+  return {
+    marketOpen: open && !proven ? null : open,
+    calendar: US_SESSION_MARKETS.has(row.market) ? 'us-equity' : 'unknown',
+    timeZone: typeof zone === 'string' && zone !== '' ? zone : null,
+  }
+}
+
 /**
  * Only the symbol and the price can make a row unreadable. An ABSENT price is
  * Yahoo saying it has none; a price that is present but not a number is not.
@@ -69,6 +105,9 @@ const VendorRow = z.object({
   trailingPE: optional,
   marketCap: optionalSize,
   regularMarketTime: z.unknown(),
+  marketState: z.unknown(),
+  market: z.unknown(),
+  exchangeTimezoneName: z.unknown(),
 })
 
 /**
@@ -128,6 +167,7 @@ export function parseYahooQuotes(raw: unknown, tickers: readonly string[], now: 
       pe: row.trailingPE,
       marketCap: row.marketCap,
       quoteTime: lastTrade(row.regularMarketTime, now),
+      ...quoteMarket(row, now),
     })
   }
   if (quotes.size === 0 && unreadable > 0) throw new Error(`Yahoo sent no readable quote: ${unusable.join(', ')}`)

@@ -18,6 +18,8 @@
  * vendor's declared interfaces.
  */
 
+import type { QuoteMarket } from '@/lib/data/freshness'
+
 /** Why a float the vendor reported is not shown as the float. */
 export type FloatWithheldReason = 'exceeds-shares-out' | 'inconsistent-with-short-interest'
 
@@ -49,7 +51,7 @@ export interface DarkPoolMetric {
  * explicit 0 (never NaN)" when Yahoo failed — a measured-looking zero on the
  * wire. Unknown is null.
  */
-export interface PricePoint {
+export interface PricePoint extends QuoteMarket {
   price: number | null
   change: number | null
   changePct: number | null

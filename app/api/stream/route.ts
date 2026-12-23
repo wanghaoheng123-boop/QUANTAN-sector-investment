@@ -22,9 +22,9 @@
  * ADDITIVE — /api/stream/[ticker] is untouched and still serves the singular
  * consumers (app/sector/[slug], app/stock/[ticker] via hooks/useLiveQuote).
  *
- * Emits Server-Sent Events (same wire format as the singular route; the
- * `quote` payload already carries `ticker`, which is what lets a client
- * demultiplex):
+ * Emits Server-Sent Events. The `quote` payload carries `ticker`, which lets a
+ * client demultiplex. Open or closed is New York's clock here, sent as
+ * `market_state`; the singular route sends each security's own market instead:
  *   - "quote"        one event PER TICKER per poll tick
  *   - "market_state" ONE aggregated open/closed state (initial + transitions)
  *   - "heartbeat"    every 30 s (keep-alive)
@@ -208,9 +208,8 @@ export async function GET(req: Request): Promise<Response> {
         })) return
       }
 
-      // ONE aggregated market_state for the whole subscription (the singular
-      // route emits per-connection state; multiplexed, it is emitted once up
-      // front and then only on transition).
+      // ONE aggregated market_state for the whole subscription, emitted once up
+      // front and then only on transition.
       let lastMarketOpen = isMarketOpen()
       if (!emit('market_state', { open: lastMarketOpen, timestamp: new Date().toISOString() })) return
 
