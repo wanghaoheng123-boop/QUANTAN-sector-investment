@@ -198,6 +198,7 @@ export default function MADeviationPage() {
     else { setSortKey(key); setSortDir('asc') }
   }
 
+  const newestSession = data?.rows.map((r) => r.session ?? '').sort().at(-1)
   const sorted = data?.rows.slice().sort((a, b) => {
     let av: number, bv: number
     if (sortKey === 'deviation') {
@@ -218,8 +219,6 @@ export default function MADeviationPage() {
     }
     return sortDir === 'asc' ? av - bv : bv - av
   }) ?? []
-
-  const newestSession = data?.rows.map((r) => r.session ?? '').sort().at(-1)
 
   // Summary counts
   const dipCount = data?.rows.filter(r => r.regime?.dipSignal === 'STRONG_DIP').length ?? 0
