@@ -45,7 +45,7 @@ async function answerOf(route: string, closeIn: 'row' | 'meta' | 'nowhere', exce
 }
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T02:00:00Z') })
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T12:00:00Z') })
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 afterEach(() => { vi.useRealTimers() })
