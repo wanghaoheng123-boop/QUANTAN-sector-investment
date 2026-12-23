@@ -108,7 +108,7 @@ describe('GET /api/prices', () => {
     })
   })
 
-  // Q-195: /stock/VOD.L printed "$512.25" for a price of 512.25 pence.
+  // Q-195: a London price in pence was printed with a dollar sign. Prices here are invented.
   describe('the unit of the price', () => {
     async function quoteFor(ticker: string, row: Record<string, unknown>) {
       quoteMock.mockResolvedValue([{ symbol: ticker, regularMarketPrice: 512.25, ...row }])

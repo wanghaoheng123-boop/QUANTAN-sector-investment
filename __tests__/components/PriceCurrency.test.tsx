@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * Q-195 — a price must carry its own unit. /stock/VOD.L printed "$512.25" for a
- * price of 512.25 pence. Drives the real pages; only the chart is replaced, to
+ * Q-195 — a price must carry its own unit: a London price in pence was printed
+ * with a dollar sign. Drives the real pages; only the chart is replaced, to
  * read the currency each caller hands it.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
