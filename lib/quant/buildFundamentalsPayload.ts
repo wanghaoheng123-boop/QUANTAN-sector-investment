@@ -124,8 +124,7 @@ export interface TrailingPeReading {
  * `defaultKeyStatistics`, where yahoo-finance2 3.13.2 does not declare it and
  * Yahoo does not send it, so it was always null.
  *
- * For the one loss-maker checked, Yahoo sent no P/E and did send a trailing EPS
- * (its sign was not recorded; if it were not negative this reads "not reported").
+ * For a loss-maker Yahoo sends no P/E and a negative trailing EPS (three checked live).
  * The EPS is read for its SIGN alone: dividing the price by it would mix currencies
  * for a depositary receipt, whose EPS may be in the reporting currency.
  */
@@ -486,7 +485,6 @@ export function buildFundamentalsPayload(
   // from what remains, which since Q-176 is the analyst target alone.
   // Q-162: nor is a band drawn without a measured volatility — the band's
   // width IS the volatility, so a band on an imputed one is a made-up band.
-  // When volatility exists the band is computed exactly as before.
   const bands =
     price && price > 0 && dcfNotApplicable === null && vol != null
       ? computeAdaptiveBands({

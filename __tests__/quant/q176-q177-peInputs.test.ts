@@ -225,6 +225,10 @@ describe('Q-177: what the Research Score does with a real trailing P/E', () => {
     expect(v({ forwardPE: 15, trailingPEGap: 'not a single company' }).detail).toBe('Moderate multiple (forward P/E 15.0).')
     expect(v({ forwardPE: 0, trailingPEGap: 'negative earnings' }).detail)
       .toBe('Negative trailing earnings — P/E not meaningful; value pillar not scored. The forward P/E of 0 is not a valid multiple and is ignored.')
+    for (const trailingPEGap of ['not a single company', 'quote unavailable'] as const) {
+      expect(v({ forwardPE: 0, trailingPEGap }).detail).toContain('The forward P/E of 0 is not a valid multiple and is ignored.')
+    }
+    expect(readTrailingPe({ trailingPE: 20, epsTrailingTwelveMonths: 0 })).toEqual({ value: 20, gap: null })
     expect(v({ trailingPEGap: 'not reported' }).detail).toBe('No P/E reported (forward or trailing) — value pillar not scored.')
   })
 })

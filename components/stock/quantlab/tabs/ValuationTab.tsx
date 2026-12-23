@@ -44,7 +44,7 @@ export function ValuationTab({
   return (
     <div className="space-y-6">
             <p className="text-xs text-slate-400">
-              Adjust growth and discount assumptions; the server recomputes DCF scenarios and volatility-adaptive bands. This mirrors the <em>bear / base / bull</em> tables in your QUANTAN memos — not a single “true” fair value.
+              Adjust growth and discount assumptions; the server recomputes the DCF scenarios and, when the DCF and the analyst target are on the same side of the price, the volatility-adaptive bands. This mirrors the <em>bear / base / bull</em> tables in your QUANTAN memos — not a single “true” fair value.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
