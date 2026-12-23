@@ -292,13 +292,10 @@ describe('short age formatting (compact badges)', () => {
 })
 
 describe('what this classifier CANNOT do — each one is a real gap, not a caveat', () => {
-  it('does not know market holidays, so a weekday holiday alarms as if in-session', () => {
-    // 2026-12-25 is a Friday and the market is shut. `isMarketOpen` has no
-    // holiday calendar (its own docstring says so), so the session looks open
-    // and a Thursday-close quote is judged by wall clock. ~9 days a year.
-    const xmasMidday = ms('2026-12-25T16:00:00Z') // 11:00 ET
-    const prevClose = ms('2026-12-24T18:00:00Z')  // Thu 13:00 ET (early close)
-    expect(classifyFreshness({ quoteTime: prevClose, now: xmasMidday, calendar: 'us-equity' }).kind)
+  it('does not know a closure that is decided at short notice, so that day alarms as if in session', () => {
+    // 2025-01-09, a national day of mourning. The regular holidays are known (Q-202).
+    const prevClose = ms('2025-01-08T21:00:00Z')
+    expect(classifyFreshness({ quoteTime: prevClose, now: ms('2025-01-09T16:00:00Z'), calendar: 'us-equity' }).kind)
       .toBe('stale')
   })
 

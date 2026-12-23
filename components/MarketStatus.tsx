@@ -1,35 +1,22 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { usMarketPhase, type UsMarketPhase } from '@/lib/api/marketHours'
 
-interface MarketStatusData {
-  label: string
-  color: string
-  bgColor: string
-  borderColor: string
+const STYLE: Record<UsMarketPhase, { color: string; bgColor: string; borderColor: string }> = {
+  CLOSED: { color: 'text-slate-400', bgColor: 'bg-slate-800/50', borderColor: 'border-slate-700' },
+  PRE: { color: 'text-amber-400', bgColor: 'bg-amber-500/10', borderColor: 'border-amber-500/30' },
+  RTH: { color: 'text-emerald-400', bgColor: 'bg-emerald-500/10', borderColor: 'border-emerald-500/30' },
+  AH: { color: 'text-blue-400', bgColor: 'bg-blue-500/10', borderColor: 'border-blue-500/30' },
 }
 
-function getMarketStatus(): MarketStatusData {
-  const now = new Date()
-  const et = new Date(now.toLocaleString('en-US', { timeZone: 'America/New_York' }))
-  const hours = et.getHours() * 60 + et.getMinutes()
-  const day = et.getDay()
-  const isWeekend = day === 0 || day === 6
-
-  if (isWeekend) {
-    return { label: 'CLOSED', color: 'text-slate-400', bgColor: 'bg-slate-800/50', borderColor: 'border-slate-700' }
-  }
-  if (hours < 570) {
-    return { label: 'PRE', color: 'text-amber-400', bgColor: 'bg-amber-500/10', borderColor: 'border-amber-500/30' }
-  }
-  if (hours >= 570 && hours < 960) {
-    return { label: 'RTH', color: 'text-emerald-400', bgColor: 'bg-emerald-500/10', borderColor: 'border-emerald-500/30' }
-  }
-  return { label: 'AH', color: 'text-blue-400', bgColor: 'bg-blue-500/10', borderColor: 'border-blue-500/30' }
+function getMarketStatus() {
+  const label = usMarketPhase()
+  return { label, ...STYLE[label] }
 }
 
 export default function MarketStatus() {
-  const [status, setStatus] = useState<MarketStatusData | null>(null)
+  const [status, setStatus] = useState<ReturnType<typeof getMarketStatus> | null>(null)
 
   useEffect(() => {
     setStatus(getMarketStatus())
@@ -44,7 +31,7 @@ export default function MarketStatus() {
       role="status"
       aria-label={`Market status: ${status.label === 'RTH' ? 'Regular Trading Hours' : status.label === 'PRE' ? 'Pre-Market' : status.label === 'AH' ? 'After-Hours' : 'Closed'}`}
       className={`flex items-center gap-1.5 px-2 py-1 rounded-md border text-xs font-mono font-medium ${status.bgColor} ${status.borderColor} ${status.color}`}
-      title="Market hours (Eastern Time): Pre-market 4:00 AM - 9:30 AM, Regular 9:30 AM - 4:00 PM, After-hours 4:00 PM - 8:00 PM"
+      title="US market hours (Eastern Time): Pre-market 4:00 AM - 9:30 AM, Regular 9:30 AM - 4:00 PM, After-hours 4:00 PM - 8:00 PM. On half days regular hours end at 1:00 PM and after-hours at 5:00 PM. Overnight trading is not shown."
     >
       <span className={`w-1.5 h-1.5 rounded-full ${
         status.label === 'CLOSED' ? 'bg-slate-500' :
