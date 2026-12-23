@@ -1,6 +1,6 @@
 /** Why a stock has no beta or correlation to SPY although both have enough days (Q-203). */
 export const SPY_DAY_MISMATCH =
-  "No beta or correlation to SPY: they need daily closes from about New York's closing time, and this market closes at another time or we do not know when."
+  "No beta or correlation to SPY: they need daily closes from about New York's closing time. We show them only for exchanges in the Americas and for crypto."
 
 /** Align two close series by trading day key (YYYY-MM-DD). */
 

@@ -130,13 +130,16 @@ describe('dayTiming: is the newest day still trading, and does it end with New Y
   it.each([
     ['before the open the newest day is yesterday\'s, finished', '2026-12-22', { ...NY, ...today }, '2026-12-23T08:46Z', false],
     ['during the session it runs', '2026-12-23', { ...NY, ...today }, '2026-12-23T20:59Z', true],
-    ['from the close it is finished, on the same day', '2026-12-23', { ...NY, ...today }, '2026-12-23T21:00Z', false],
+    ['it still counts as running shortly after the stated close', '2026-12-23', { ...NY, ...today }, '2026-12-23T22:59Z', true],
+    ['two hours after it is finished, on the same day', '2026-12-23', { ...NY, ...today }, '2026-12-23T23:00Z', false],
     ['Tokyo is finished while New York still has the same date', '2026-12-23', { exchangeTimezoneName: 'Asia/Tokyo', ...period('2026-12-23T00:00Z', '2026-12-23T06:30Z') }, '2026-12-23T08:46Z', false],
     ['Tokyo runs while New York still has the day before', '2026-12-23', { exchangeTimezoneName: 'Asia/Tokyo', ...period('2026-12-23T00:00Z', '2026-12-23T06:30Z') }, '2026-12-23T03:00Z', true],
     ['Sydney opens on the UTC day before', '2026-12-23', { exchangeTimezoneName: 'Australia/Sydney', ...period('2026-12-22T23:00Z', '2026-12-23T05:12Z') }, '2026-12-22T23:30Z', true],
-    ['a future runs past midnight UTC', '2026-12-23', { ...NY, instrumentType: 'FUTURE', ...period('2026-12-23T05:00Z', '2026-12-24T04:59Z') }, '2026-12-24T02:00Z', true],
+    ['a future\'s bar can be a day past the period Yahoo names (recorded)', '2026-12-23', { ...NY, instrumentType: 'FUTURE', ...period('2026-12-22T05:00Z', '2026-12-23T04:59Z') }, '2026-12-23T04:52Z', true],
     ['without a trading period, today\'s day may still run', '2026-12-23', NY, '2026-12-23T23:00Z', true],
+    ['today being the exchange\'s day, not UTC\'s', '2026-12-22', NY, '2026-12-23T03:00Z', true],
     ['and an earlier one does not', '2026-12-22', NY, '2026-12-23T23:00Z', false],
+    ['half a trading period is none', '2026-12-22', { ...NY, currentTradingPeriod: { regular: { start: new Date('2026-12-22T14:30Z') } } }, '2026-12-23T15:00Z', false],
     ['without meta the day is UTC\'s', '2026-12-23', undefined, '2026-12-23T01:00Z', true],
     ['without candles nothing runs', undefined, NY, '2026-12-23T15:00Z', false],
   ])('%s', (_name, day, meta, now, expected) => {
@@ -145,7 +148,7 @@ describe('dayTiming: is the newest day still trading, and does it end with New Y
 
   it.each([
     ['America/New_York', 'EQUITY', true], ['America/Toronto', 'EQUITY', true], ['America/Sao_Paulo', 'EQUITY', true], ['America/Chicago', 'FUTURE', true],
-    ['UTC', 'CRYPTOCURRENCY', true], ['Europe/London', 'CURRENCY', true],
+    ['UTC', 'CRYPTOCURRENCY', true], ['Europe/London', 'CURRENCY', false],
     ['Europe/London', 'EQUITY', false], ['Europe/Berlin', 'EQUITY', false], ['Asia/Tokyo', 'EQUITY', false], ['Australia/Sydney', 'EQUITY', false],
     [undefined, 'EQUITY', false], [undefined, undefined, false],
   ])('%s %s: ends with New York is %s', (exchangeTimezoneName, instrumentType, expected) => {

@@ -181,7 +181,7 @@ export function TechnicalsTab({
 
             {data.pivots && (
               <div className="rounded-xl border border-slate-800 p-4 overflow-x-auto">
-                <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2">Classic pivots (prior session)</h3>
+                <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2">{`Classic pivots (session of ${data.pivots.session})`}</h3>
                 <table className="w-full text-xs font-mono text-slate-300">
                   <tbody>
                     <tr className="border-b border-slate-800/60">

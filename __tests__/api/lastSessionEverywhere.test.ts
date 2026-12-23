@@ -5,7 +5,7 @@
  * Every price here is invented.
  */
 import { NextRequest } from 'next/server'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { chartMock } = vi.hoisted(() => ({ chartMock: vi.fn() }))
 vi.mock('yahoo-finance2', () => ({
@@ -155,9 +155,9 @@ describe('beta and correlation to SPY (Q-203)', () => {
   })
 
   it.each(['Asia/Tokyo', 'Europe/London'])('are refused with the reason for %s', async (zone) => {
-    expect(await bodyFor('analytics', zone)).toMatchObject({ betaVsSpyLogReturns: null, correlationVsSpy1y: null, note: expect.stringMatching(/closes at another time/) })
+    expect(await bodyFor('analytics', zone)).toMatchObject({ betaVsSpyLogReturns: null, correlationVsSpy1y: null, note: expect.stringMatching(/only for exchanges in the Americas/) })
     const { relative } = await bodyFor('fundamentals', zone)
-    expect(relative).toMatchObject({ correlationVsSpy: null, correlationUnavailable: expect.stringMatching(/closes at another time/) })
+    expect(relative).toMatchObject({ correlationVsSpy: null, correlationUnavailable: expect.stringMatching(/only for exchanges in the Americas/) })
     expect(relative.excessReturn60dVsSpy).not.toBeNull()
   })
 
@@ -172,5 +172,30 @@ describe('beta and correlation to SPY (Q-203)', () => {
     })
     const { relative } = await (await ROUTES.fundamentals()).json()
     expect(relative).toMatchObject({ alignedSessions: SESSIONS, excessReturn20dVsSpy: 0 })
+  })
+})
+
+describe('the pivots of /api/fundamentals name the last finished session (Q-203)', () => {
+  afterEach(() => { vi.useRealTimers() })
+  const day = (start: string, end: string) => ({ regular: { start: new Date(start), end: new Date(end) } })
+  const US_22 = day('2026-12-22T14:30Z', '2026-12-22T21:00Z')
+  const US_23 = day('2026-12-23T14:30Z', '2026-12-23T21:00Z')
+
+  it.each([
+    ['the session runs', 'America/New_York', US_22, 0, '2026-12-22T20:00Z', '2026-12-21'],
+    ['Sao Paulo trades an hour past the close Yahoo states (measured)', 'America/Sao_Paulo', day('2026-12-22T13:00Z', '2026-12-22T20:00Z'), 0, '2026-12-22T21:20Z', '2026-12-21'],
+    ['two hours after the stated close', 'America/New_York', US_22, 0, '2026-12-22T23:00Z', '2026-12-22'],
+    ['the next morning', 'America/New_York', US_23, 0, '2026-12-23T08:46Z', '2026-12-22'],
+    ['Tokyo runs, a day ahead of SPY', 'Asia/Tokyo', day('2026-12-23T00:00Z', '2026-12-23T06:30Z'), DAY, '2026-12-23T03:00Z', '2026-12-22'],
+  ])('%s', async (_when, exchangeTimezoneName, currentTradingPeriod, ahead, now, session) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) })
+    vi.resetModules()
+    const spy = __SYNTHETIC__answer('row')
+    const quotes = spy.quotes.map((q) => ({ ...q, date: new Date(q.date.getTime() + ahead) }))
+    chartMock.mockImplementation(async (symbol: string) =>
+      (symbol === 'SPY' ? spy : { quotes, meta: { ...spy.meta, exchangeTimezoneName, currentTradingPeriod } }))
+    const { pivots } = await (await ROUTES.fundamentals()).json()
+    const bar = quotes.find((q) => q.date.toISOString().startsWith(session))!
+    expect(pivots).toMatchObject({ session, pivot: expect.closeTo((bar.high + bar.low + bar.close!) / 3, 8) })
   })
 })

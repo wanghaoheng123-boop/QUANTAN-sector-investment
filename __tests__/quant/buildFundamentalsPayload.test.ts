@@ -305,18 +305,26 @@ describe('buildFundamentalsPayload — when the stock\'s day ends (Q-203)', () =
     expect(build({ running: false, endsWithNewYork: true }).relative).toMatchObject({ correlationVsSpy: expect.closeTo(1, 8), correlationUnavailable: null })
   })
 
-  it.each([[{ running: false, endsWithNewYork: false }], [undefined]])('any other day (%o) gets the reason, and keeps the excess returns', (timing) => {
-    const { relative } = build(timing)
+  it('any other day gets the reason, and keeps the excess returns', () => {
+    const { relative } = build({ running: false, endsWithNewYork: false })
     expect(relative.correlationVsSpy).toBeNull()
-    expect(relative.correlationUnavailable).toMatch(/closes at another time/)
+    expect(relative.correlationUnavailable).toMatch(/only for exchanges in the Americas/)
     expect(relative.excessReturn60dVsSpy).not.toBeNull()
   })
 
-  it('pivots come from the last finished day', () => {
-    const mid = (i: number) => (ohlc.at(i)!.high + ohlc.at(i)!.low + ohlc.at(i)!.close) / 3
-    expect(build({ running: false, endsWithNewYork: true }).pivots!.pivot).toBeCloseTo(mid(-1), 10)
-    expect(build({ running: true, endsWithNewYork: true }).pivots!.pivot).toBeCloseTo(mid(-2), 10)
-    expect(build(undefined).pivots!.pivot).toBeCloseTo(mid(-2), 10)
+  it('the market\'s hours are not blamed when there are too few shared days', () => {
+    const { relative } = buildFundamentalsPayload('X', {}, closes, dates, ohlc, spy.closes.slice(-30), spy.dates.slice(-30), 150, Q, undefined, { running: false, endsWithNewYork: false })
+    expect(relative).toMatchObject({ alignedSessions: 30, correlationVsSpy: null, correlationUnavailable: null })
+  })
+
+  it('pivots come from the last finished day, and name it', () => {
+    const from = (i: number) => ({ pivot: expect.closeTo((ohlc.at(i)!.high + ohlc.at(i)!.low + ohlc.at(i)!.close) / 3, 10), session: dates.at(i) })
+    expect(build({ running: false, endsWithNewYork: true }).pivots).toMatchObject(from(-1))
+    expect(build({ running: true, endsWithNewYork: true }).pivots).toMatchObject(from(-2))
+  })
+
+  it('without the timing there are no pivots, no correlation and no reason', () => {
+    expect(build()).toMatchObject({ pivots: null, relative: { correlationVsSpy: null, correlationUnavailable: null } })
   })
 })
 

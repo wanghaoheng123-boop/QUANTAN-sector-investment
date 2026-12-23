@@ -227,8 +227,8 @@ export function buildFundamentalsPayload(
    * currency refusal below could never fire in production.
    */
   quoteCurrencyIn?: string | null,
-  /** When the newest day of `closes` ends. Left out, nothing is claimed that needs it. */
-  timing: DayTiming = { running: true, endsWithNewYork: false },
+  /** When the newest day of `closes` ends. Without it there are no pivots and no correlation. */
+  timing?: DayTiming,
 ) {
   // Narrative text only. Classification (sector, industry) is read field by
   // field below, because the DCF refusal depends on it.
@@ -443,8 +443,9 @@ export function buildFundamentalsPayload(
   const lrA = logReturns(aligned.a)
   const lrB = logReturns(aligned.b)
   const nRet = Math.min(lrA.length, lrB.length)
+  const enoughDays = nRet >= 30
   const corrSpy =
-    timing.endsWithNewYork && nRet >= 30 ? correlation(lrA.slice(-126), lrB.slice(-126)) : null
+    enoughDays && timing?.endsWithNewYork ? correlation(lrA.slice(-126), lrB.slice(-126)) : null
   const excess20 =
     aligned.a.length > 25 ? excessReturn(aligned.a, aligned.b, 20) : null
   const excess60 =
@@ -469,11 +470,10 @@ export function buildFundamentalsPayload(
   })
 
   // Floor-trader pivots come from the last finished session (Murphy 1999, p. 290).
-  let pivots: ReturnType<typeof classicPivots> | null = null
-  const prior = ohlc.at(timing.running ? -2 : -1)
-  if (prior) {
-    pivots = classicPivots(prior.high, prior.low, prior.close)
-  }
+  // They carry its date: Yahoo can lack a session, and then this is an older one.
+  const finished = timing ? closes.length - (timing.running ? 2 : 1) : -1
+  const prior = finished >= 0 ? ohlc[finished] : null
+  const pivots = prior && { ...classicPivots(prior.high, prior.low, prior.close), session: dates[finished] }
 
   const earnings = parseEarningsSnapshot(quoteSummary as Record<string, unknown>)
 
@@ -567,7 +567,7 @@ export function buildFundamentalsPayload(
     },
     relative: {
       correlationVsSpy: corrSpy,
-      correlationUnavailable: timing.endsWithNewYork ? null : SPY_DAY_MISMATCH,
+      correlationUnavailable: enoughDays && timing && !timing.endsWithNewYork ? SPY_DAY_MISMATCH : null,
       excessReturn20dVsSpy: excess20,
       excessReturn60dVsSpy: excess60,
       alignedSessions: aligned.a.length,

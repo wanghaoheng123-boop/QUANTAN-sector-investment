@@ -4,8 +4,8 @@
  *
  * Of the 24 flagged exports, 9 gained direct references via
  * __tests__/backtest/mutationHardening.golden.test.ts (Q-075 wave) and
- * signalHelpers.test.ts / frameworks.test.ts. This file covers the remaining
- * 14: calcStochRSI, calcADX, vwapArray, vwapArrayWindow,
+ * signalHelpers.test.ts / frameworks.test.ts. This file covers these:
+ * calcStochRSI, calcADX, vwapArray, vwapArrayWindow,
  * alignCloses, logReturns, trailingReturn, listPortfolioIds,
  * appendClosedTrade, loadClosedTrades, marginalVaR, formatStressResults,
  * PERP_FUNDING_MODERATE_ABS.
@@ -122,8 +122,6 @@ describe('vwapArray / vwapArrayWindow — exact hand-computed pins', () => {
     expect(vwapArrayWindow([], [], [], [], 5)).toEqual([])
   })
 })
-
-// ─── Chart quote filter ──────────────────────────────────────────────────────
 
 // ─── relativeStrength helpers ────────────────────────────────────────────────
 
