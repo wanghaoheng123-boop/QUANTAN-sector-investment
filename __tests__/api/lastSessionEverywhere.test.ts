@@ -225,8 +225,9 @@ describe('beta and correlation to SPY (Q-203)', () => {
   }
 
   it('beta is the slope against SPY over the last 252 shared returns', async () => {
-    // Twice SPY's moves for 252 days and none before, plus a move of its own that no window mixes up with SPY's.
-    const { betaVsSpyLogReturns, correlationVsSpy1y } = await betaOf((spy, day) => (day >= SESSIONS - 252 ? 2 * spy + 0.02 * Math.cos(day * 1.7) : 0))
+    // Three times SPY's moves for 126 days, once for the 126 before, not at all earlier; plus moves of its own.
+    const times = (day: number) => (day >= SESSIONS - 126 ? 3 : day >= SESSIONS - 252 ? 1 : 0)
+    const { betaVsSpyLogReturns, correlationVsSpy1y } = await betaOf((spy, day) => times(day) * spy + 0.02 * Math.cos(day * 1.7))
     expect(betaVsSpyLogReturns).toBeCloseTo(2, 1)
     expect(correlationVsSpy1y).toBeGreaterThan(0.6)
     expect(correlationVsSpy1y).toBeLessThan(0.8)
