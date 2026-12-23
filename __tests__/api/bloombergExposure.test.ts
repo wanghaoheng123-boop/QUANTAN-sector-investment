@@ -172,3 +172,36 @@ describe('Bloomberg redistribution gate through public fundamentals consumer', (
     expect(body.priceSources).toEqual({ display: 211, yahoo: 190, bloomberg: 211 })
   })
 })
+
+// Q-186: Yahoo is asked for BRK-B; a hosted bridge turns "BRK.B" into BRK/B and
+// may answer in any of three spellings. All of them must meet the Yahoo row.
+describe('a share class through the Bloomberg bridge', () => {
+  const __SYNTHETIC__row = (symbol: string) => ({ ...__SYNTHETIC__YAHOO_QUOTE, symbol })
+  const answerAs = (symbol: string) => {
+    quoteMock.mockImplementation(async (q: string | string[]) => (Array.isArray(q) ? q.map(__SYNTHETIC__row) : __SYNTHETIC__row(q)))
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ quotes: [{ ...__SYNTHETIC__BRIDGE_QUOTE, symbol }] })))
+  }
+  const posted = () => JSON.parse(String(fetchMock.mock.calls[0][1].body))
+
+  it.each(['BRK.B', 'BRK-B', 'BRK/B US Equity'])('/api/prices merges a row named %s into one quote', async (named) => {
+    answerAs(named)
+    const body = await (await pricesGET(request('/api/prices?tickers=AAPL,BRK.B'))).json()
+    expect(posted()).toEqual({ tickers: ['AAPL', 'BRK.B'] })
+    expect(body.quotes.map((q: { ticker: string; dataSource: string }) => [q.ticker, q.dataSource]))
+      .toEqual([['AAPL', 'yahoo'], ['BRK-B', 'bloomberg']])
+    expect(body.unpriced).toEqual([])
+  })
+
+  it('/api/fundamentals finds the bridge price', async () => {
+    answerAs('BRK/B US Equity')
+    const body = await (await fundamentalsGET(request('/api/fundamentals/BRK.B'), { params: Promise.resolve({ ticker: 'BRK.B' }) })).json()
+    expect(posted()).toEqual({ tickers: ['BRK.B'] })
+    expect(body.priceSources).toEqual({ display: 211, yahoo: 190, bloomberg: 211 })
+  })
+
+  it('symbols that are not share classes are posted as before', async () => {
+    answerAs('AAPL')
+    await pricesGET(request('/api/prices?tickers=^VIX,GC=F,BTC-USD,9988.HK,BAC-PL'))
+    expect(posted()).toEqual({ tickers: ['^VIX', 'GC=F', 'BTC-USD', '9988.HK', 'BAC-PL'] })
+  })
+})

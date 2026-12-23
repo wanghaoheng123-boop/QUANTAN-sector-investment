@@ -55,6 +55,7 @@ import type { EnrichedChain } from '@/lib/options/chain'
 import type { GexResult } from '@/lib/options/gex'
 import type { UnusualFlowItem } from '@/lib/options/flow'
 import { formatCompactNumber, formatCurrency, formatFreshness } from '@/lib/format'
+import { displayTicker } from '@/lib/tickerNormalize'
 
 type VisKey = ChartEmaKey | 'vwap' | 'bollingerBands' | 'fibonacci' | 'volSma'
 
@@ -85,7 +86,7 @@ const STOCK_INDICATOR_PRESETS = [
 
 export default function StockPage({ params }: { params: Promise<{ ticker: string }> }) {
   const { ticker: tickerRaw } = use(params)
-  const ticker = tickerRaw.toUpperCase()
+  const ticker = displayTicker(tickerRaw)
 
   const [candles, setCandles]           = useState<Candle[]>([])
   // Q-145: change fields are nullable and render "—", never a measured 0.
@@ -123,16 +124,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
     return { ...base, ...vis }
   }, [activeIndicator, vis])
 
-  const tickerSector = useMemo(() => {
-    for (const s of SECTORS) {
-      if (s.topHoldings.some(h => h.toUpperCase() === ticker || h.replace('.', '-').toUpperCase() === ticker)) {
-        return s
-      }
-    }
-    return null
-  }, [ticker])
-
-  const color = tickerSector?.color ?? '#3b82f6'
+  const color = SECTORS.find((s) => s.topHoldings.includes(ticker))?.color ?? '#3b82f6'
 
   // Stable callbacks — defined with useCallback to avoid stale closures
   const fetchChartData = useCallback((range: string, signal?: AbortSignal) => {

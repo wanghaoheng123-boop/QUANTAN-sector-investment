@@ -275,6 +275,20 @@ describe('useLiveQuotes — marketOpen is derived, not latched (DQ-1)', () => {
     unmount()
   })
 
+  it('a share class answered in Yahoo\'s spelling lands under the subscribed key (Q-186)', () => {
+    const { result, es, unmount } = mount(['BRK.B'])
+    es.emit('quote', { ...quoteEvent('BRK-B', true), price: 100 })
+    expect(result.current.quotes['BRK.B']?.price).toBe(100)
+    unmount()
+  })
+
+  it.each([[['BRK-B', 'BRK.B']], [['BRK.B', 'BRK-B']]])('one answer fills every spelling subscribed: %j', (tickers) => {
+    const { result, es, unmount } = mount(tickers)
+    es.emit('quote', { ...quoteEvent('BRK-B', true), price: 100 })
+    expect(tickers.map((t) => result.current.quotes[t]?.price)).toEqual([100, 100])
+    unmount()
+  })
+
   it('ignores quotes for symbols this hook never subscribed to', () => {
     const { result, es, unmount } = mount(['XLK'])
     es.emit('quote', quoteEvent('TSLA', true))

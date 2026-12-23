@@ -16,11 +16,24 @@
 /**
  * Yahoo expects `^`-prefixed symbols for US indices. Users frequently send
  * the plain form (`VIX`, `DJI`). This whitelist contains the indices we
- * support; everything else passes through unchanged.
+ * support.
  */
 const US_INDEX_SYMBOLS: ReadonlySet<string> = new Set([
   'VIX', 'GSPC', 'DJI', 'IXIC', 'NDX', 'TNX', 'IRX', 'TYX', 'RUT', 'SPX',
 ])
+
+/**
+ * A dot and one letter is an exchange for these four (Frankfurt, London, Tokyo,
+ * Toronto Venture) and a US share class for any other, which Yahoo spells with a
+ * hyphen. Measured 2026-12-23: BRK.A, BRK.B, HEI.A and MOG.A had no price, BF.B
+ * and LEN.B no row, and every hyphen form was priced; VOD.L, BMW.F and 7203.T
+ * were priced and their hyphen forms had no row.
+ *
+ * Cannot tell a US class on one of the four letters (MKC.V) from the exchange:
+ * it keeps the dot.
+ */
+const YAHOO_EXCHANGE_LETTERS = 'FLTV'
+const DOTTED_SHARE_CLASS = new RegExp(`^([A-Z]+)\\.(?![${YAHOO_EXCHANGE_LETTERS}])([A-Z])$`)
 
 /**
  * Strict allowable ticker character set. Phase 13 F7.3 (Security): defense
@@ -35,8 +48,8 @@ const US_INDEX_SYMBOLS: ReadonlySet<string> = new Set([
 const TICKER_REGEX = /^\^?[A-Z0-9][A-Z0-9.=]{0,14}(-[A-Z0-9]{1,10})?$/
 
 /**
- * Normalize a single ticker token from a user-supplied string.
- * Returns the normalized form, or null if the input fails validation.
+ * Normalize a single ticker token from a user-supplied string to the spelling
+ * Yahoo uses (^VIX, BRK-B). Returns null if the input fails validation.
  *
  * Phase 14 wave 7: `decodeURIComponent` throws `URIError` on malformed
  * escapes (e.g., `%G1`, lone `%`). Previously this propagated up to the
@@ -59,7 +72,7 @@ export function normalizeTicker(raw: string): string | null {
   if (u.startsWith('^')) return TICKER_REGEX.test(u) ? u : null
   // Known plain index → prepend ^ for Yahoo compatibility.
   const candidate = US_INDEX_SYMBOLS.has(u) ? `^${u}` : u
-  return TICKER_REGEX.test(candidate) ? candidate : null
+  return TICKER_REGEX.test(candidate) ? candidate.replace(DOTTED_SHARE_CLASS, '$1-$2') : null
 }
 
 /**
