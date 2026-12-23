@@ -218,11 +218,9 @@ function expirationMs(e: unknown): number {
  * interest > 0, finite stored gamma — with the time to expiry and rate the
  * chain priced them at.
  *
- * T mirrors `lib/options/chain.ts` enrichContract exactly: ACT/365 from the
- * as-of instant to the vendor's `expiration`, floored at 0. If Q-166 (DV-2)
- * moves the chain's expiry instant, this must move with it; until it does,
- * the consistency check in `computeGex` refuses the level
- * ('inputs_inconsistent') instead of mixing two conventions.
+ * T mirrors `lib/options/chain.ts` enrichContract: ACT/365 from the as-of
+ * instant to `expiration` (the close of the expiry day), floored at 0. If the
+ * two ever differ, the consistency check in `computeGex` refuses the level.
  */
 function legsOf(calls: EnrichedContract[], puts: EnrichedContract[], pricing: GexPricingInputs): Leg[] {
   const legs: Leg[] = []

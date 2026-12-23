@@ -57,7 +57,8 @@ import { join } from 'path'
 import ts from 'typescript'
 import { METRIC_GLOSSARY, getMetric } from '@/lib/metricGlossary'
 import { ENGINE_MAX_HOLD_DAYS } from '@/lib/backtest/strategyConstants'
-import { ZERO_GAMMA_RANGE_FRACTION } from '@/lib/options/gex'
+import { MAX_IV, MIN_IV } from '@/lib/options/chain'
+import { MIN_COVERAGE, ZERO_GAMMA_RANGE_FRACTION } from '@/lib/options/gex'
 import { offence } from './wordingRules'
 
 const ROOT = join(__dirname, '../..')
@@ -351,6 +352,14 @@ describe('Q-164 — calibration: glossary text matches the code it describes', (
     expect(read('components/options/GexChart.tsx')).toMatch(/metricKey="gammaFlip"/)
   })
 
+  it('iv, delta, gex and gammaFlip say when there is no figure, with the limits the code uses (Q-166)', () => {
+    expect(text('iv')).toContain(`"—" when the contract has no bid and ask to take it from, or when the vendor's figure is below ${MIN_IV * 100}% or above ${MAX_IV * 100}%`)
+    expect(text('delta')).toContain('"—" when the contract has no usable implied volatility')
+    expect(text('delta')).not.toMatch(/0\.00|placeholder/)
+    expect(text('gex')).toContain(`below ${MIN_COVERAGE * 100}% there is no total`)
+    expect(text('gammaFlip')).toContain(`less than ${MIN_COVERAGE * 100}% of the open interest`)
+  })
+
   it('volumeToOI states open interest 0 as FlowScanner renders it, not as a capped placeholder (Q-165)', () => {
     expect(text('volumeToOI')).toContain('"new (OI 0)"')
     expect(text('volumeToOI')).not.toMatch(/capped placeholder/)
@@ -423,11 +432,10 @@ describe('Q-164 — calibration: glossary text matches the code it describes', (
     expect(t).toMatch(/front expiry/i)
   })
 
-  it('delta defines q, discloses the 0.00 placeholder, and is not a probability', () => {
+  it('delta defines q and is not a probability', () => {
     const m = getMetric('delta')!
     expect(m.definition).not.toMatch(/probability/i)
     expect(m.definition).toMatch(/q is the trailing annual dividend yield, or 0 when unavailable/)
-    expect(text('delta')).toMatch(/0\.00.*placeholder/)
     expect(m.howToUse).toMatch(/N\(d2\)/)
   })
 
