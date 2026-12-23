@@ -41,6 +41,11 @@ describe('GET /api/chart/[ticker] — the unit of the candles', () => {
     expect(await get(ticker, '1Y')).toHaveProperty('currency', currency)
   })
 
+  it('the 3-minute path applies the index rule as well', async () => {
+    chartMock.mockResolvedValue(__SYNTHETIC__answer({ currency: 'USD', instrumentType: 'INDEX' }))
+    expect(await get('^VIX', '3m')).toHaveProperty('currency', null)
+  })
+
   it.each(['1Y', '3m'])('the stored copy states it too (%s)', async (range) => {
     chartMock.mockResolvedValue(__SYNTHETIC__answer({ currency: 'GBp', instrumentType: 'EQUITY' }))
     expect(await get('VOD.L', range)).toMatchObject({ _cached: false, currency: 'GBp' })
