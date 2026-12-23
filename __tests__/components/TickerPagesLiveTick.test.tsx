@@ -148,6 +148,17 @@ describe.each([
   })
 })
 
+it('/sector: the freshness dot takes Yahoo\'s word on the session, whatever the hour of this run (Q-198)', async () => {
+  stubNetwork({ quotes: [{ ticker: 'XLK', price: 250, change: 1, changePct: 0.4, marketCap: '1.0T', currency: 'USD' }], unpriced: [] })
+  await mountSector('technology')
+  await waitFor(() => expect(() => streamFor('XLK')).not.toThrow())
+  // New York's clock agrees with only one of these two at any moment.
+  for (const [marketOpen, dot] of [[true, /^Data is live/], [false, /^Market closed\. Data is as of/]] as const) {
+    act(() => { streamFor('XLK').emit('quote', { ...tickNoChange('XLK', marketOpen), quoteTime: new Date().toISOString() }) })
+    await waitFor(() => expect(screen.getByLabelText(dot)).toBeInTheDocument())
+  }
+})
+
 describe('/stock/vix — the route answers an index as ^VIX (red-team Q145-R2-3)', () => {
   it('the caret-prefixed quote is the page\'s quote, not "did not include this ticker"', async () => {
     stubNetwork({ quotes: [{ ticker: '^VIX', price: 18.5, change: -0.4, changePct: -2.12, marketCap: 'N/A', currency: null }], unpriced: [] })

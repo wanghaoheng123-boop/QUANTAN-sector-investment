@@ -70,7 +70,7 @@ describe('GET /api/stream/[ticker] — market hours', () => {
     await vi.advanceTimersByTimeAsync(30_000)
     expect(quotes).toHaveLength(1)
     await vi.advanceTimersByTimeAsync(15_000)
-    expect(quotes.map((q) => q.marketOpen)).toEqual([false, true])
+    expect(quotes).toMatchObject([{ marketOpen: false, calendar: 'us-equity' }, { marketOpen: true, calendar: 'us-equity' }])
   })
 
   it('a failed first answer is asked again, at any hour', async () => {
