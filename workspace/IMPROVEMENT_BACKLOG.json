@@ -4735,7 +4735,8 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Found while checking Q-203 on real pages. Live in production since #41 (2026-06-02): Yahoo's quote gives percent, the page multiplies by 100. Draft PR on fix/q206-dividend-yield, built from main, independent."
+    "notes_2026_12_23": "Found while checking Q-203 on real pages. Live in production since #41 (2026-06-02): Yahoo's quote gives percent, the page multiplies by 100. Draft PR on fix/q206-dividend-yield, built from main, independent.",
+    "notes_2026_12_23_seen_again": "Found again by the quant review, on a branch without the fix, and still on the live site. Fixed in draft #290; #297 contains it (checked on its build)."
   },
   {
     "id": "Q-207",
@@ -5144,28 +5145,5 @@
     ],
     "notes_2026_12_23": "Measured 2026-12-23 at 14:50 UTC on 28 front chains, most of them expiring the same day. The share price implied by put-call parity differed from the quoted one by up to 1.8%. At the same strike Yahoo's in-the-money volatility was 1.2 to 5 times the out-of-the-money one (parity says equal), and for many in-the-money contracts it is a placeholder although bid and ask are there. Against volatilities computed from bid and ask, the exposure per strike of the panel is off by a median of 67% of the gross, also where 98% is covered. Filling a gap from the other side of the strike raises the covered share (7 to 25 of 33 tickers above 95%) and not the accuracy. Own volatilities cover 97% or more for most tickers. The first 20 minutes of trading only; ref.log of that day has the later hours.",
     "notes_2026_12_23_narrowed": "NARROWED. The 67% above is from the front chains, most of them expiring the same day, in the first 20 minutes of trading. On an expiry 30 days out, 14 tickers at 15:00 UTC, Yahoo's figures and the ones computed from bid and ask differ by a median of 6% of the gross per strike (2% to 17%), and nearly every contract has a volatility. So this is a fault of expiry day, not of the panel in general, and the reference agrees with Yahoo where both are well defined. The reference is not validated on expiry day itself: Yahoo's out-of-the-money figures differ from it almost as much (62%). Do not build before the measurements after the close."
-  },
-  {
-    "id": "Q-225",
-    "title": "The Quant Lab shows every dividend yield 100 times too high",
-    "domain": "Data/Units",
-    "priority": "P1",
-    "status": "pending",
-    "owner_role": "Implementer",
-    "files": [
-      "app/api/analytics/[ticker]/route.ts",
-      "components/stock/quantlab/tabs/TechnicalsTab.tsx",
-      "lib/options/chain.ts"
-    ],
-    "acceptance_criteria": [
-      "A yield of 2% reads 2%, tested from the route to the text on the page",
-      "One shared reader for Yahoo's percent field, also used by the options code"
-    ],
-    "verify_commands": [
-      "npm run typecheck",
-      "npm run lint",
-      "npm run test"
-    ],
-    "notes_2026_12_23": "Found by the quant review, confirmed on the live site: Yahoo's dividendYield is in percent, the route passes it on, and the page multiplies by 100 again. Old fault, on main. First task after the usage reset."
   }
 ]
