@@ -233,11 +233,10 @@ export function useLiveQuotes(tickers: ReadonlyArray<string>): UseLiveQuotesResu
           const data = JSON.parse((evt as MessageEvent).data) as { open?: unknown }
           if (typeof data.open !== 'boolean') return
           const open = data.open
-          // The server computes ONE isMarketOpen() per tick and stamps that
-          // same scalar onto every quote in the batch AND onto this event — so
-          // it carries no per-symbol information, and it is NOT written over
-          // the aggregate (wrong for a multi-asset subscription). It is folded
-          // into the map instead, for the symbols already in it.
+          // One scalar for the whole subscription: it carries no per-symbol
+          // information, so it is NOT written over the aggregate (wrong for a
+          // multi-asset subscription). It is folded into the map instead, for
+          // the symbols already in it.
           //
           // Applying it to those symbols is what actually breaks the latch:
           // once the session closes and a price has come, the server STOPS polling
