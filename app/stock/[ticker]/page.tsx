@@ -54,7 +54,7 @@ import { PanelSpinner } from '@/components/PanelSpinner'
 import type { EnrichedChain } from '@/lib/options/chain'
 import type { GexResult } from '@/lib/options/gex'
 import type { UnusualFlowItem, FlowSentimentLabel } from '@/lib/options/flow'
-import { formatCompactNumber, formatCurrency, formatFreshness } from '@/lib/format'
+import { formatCompactNumber, formatFreshness, formatPrice } from '@/lib/format'
 import { displayTicker } from '@/lib/tickerNormalize'
 
 type VisKey = ChartEmaKey | 'vwap' | 'bollingerBands' | 'fibonacci' | 'volSma'
@@ -374,7 +374,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
               <WatchlistButton ticker={ticker} className="shrink-0 self-start" />
               {quote ? (
                 <div className="text-right">
-                  <div className="text-2xl font-bold text-white font-mono">{formatCurrency(quote.price)}</div>
+                  <div className="text-2xl font-bold text-white font-mono">{formatPrice(quote.price, quote.currency)}</div>
                   <QuoteChangeLine change={quote.change} changePct={quote.changePct} />
                   <div className="text-xs text-slate-400 mt-1 font-mono">Market Cap: {quote.marketCap}</div>
                   {/* Phase 14 wave 36: real-time stream status pill. */}
@@ -497,6 +497,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                         candles={candles}
                         color={color}
                         ticker={ticker}
+                        currency={quote?.currency ?? null}
                         range={activeRange}
                         hideTimeframeSelector
                         showRSI

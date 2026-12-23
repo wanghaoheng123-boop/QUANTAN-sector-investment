@@ -39,6 +39,8 @@ export interface QuoteProvenance {
 export type UnifiedQuote = {
   ticker: string
   price: number
+  /** Unit of `price`, from the same vendor. null: not money, or not stated. */
+  currency: string | null
   change: number | null
   changePct: number | null
   volume: number | null
@@ -141,6 +143,8 @@ export function mergeYahooAndBloomberg(
       out.push({
         ticker: y.ticker,
         price: bb.price,
+        // The bridge sends no currency, and Yahoo's describes Yahoo's price.
+        currency: null,
         change: sessionChange.change,
         changePct: sessionChange.changePct,
         volume: bb.volume ?? y.volume,
@@ -207,6 +211,7 @@ export function mergeYahooAndBloomberg(
     out.push({
       ticker: t,
       price: bb.price,
+      currency: null,
       change: bb.change,
       changePct: bb.changePct,
       volume: bb.volume,

@@ -69,7 +69,7 @@ const saved = () => JSON.parse(store.get(KEY)!) as string[]
 
 describe('/stock/[ticker]', () => {
   it.each(['brk.b', 'BRK.B', 'BRK-B', 'brk-b'])('/stock/%s: same heading, sector and price', async (ticker) => {
-    __SYNTHETIC__quotes = [{ ticker: 'BRK-B', price: 100, change: 1, changePct: 1.01, marketCap: '1T' }]
+    __SYNTHETIC__quotes = [{ ticker: 'BRK-B', price: 100, change: 1, changePct: 1.01, marketCap: '1T', currency: 'USD' }]
     await openStock(ticker)
     expect(heading()).toBe('BRK.B')
     const financials = SECTORS.find((s) => s.slug === 'financials')!

@@ -19,7 +19,7 @@
  *   surface for components.
  *
  * Server contract (app/api/stream/[ticker]/route.ts):
- *   event: quote         — { ticker, price, change, changePct, volume, marketOpen, timestamp }
+ *   event: quote         — { ticker, price, currency, change, changePct, volume, marketOpen, timestamp }
  *   event: heartbeat     — { ts }
  *   event: market_state  — { open, timestamp }
  *   event: closing_soon  — { message, reconnectInMs, timestamp }
@@ -44,6 +44,8 @@ import { useEffect, useRef, useState } from 'react'
 export interface LiveQuote {
   ticker: string
   price: number
+  /** Unit of `price`. null: not money, or not stated. */
+  currency: string | null
   /** Q-145: null when the event carried none — never a measured 0. */
   change: number | null
   changePct: number | null
@@ -87,8 +89,9 @@ export function parseLiveQuote(raw: unknown): LiveQuote | null {
   // Vendor stamp. Absent or malformed becomes null rather than borrowing
   // `timestamp`: an unknown age must read as unknown, never as "live".
   const quoteTime = typeof r.quoteTime === 'string' && r.quoteTime.length > 0 ? r.quoteTime : null
+  const currency = typeof r.currency === 'string' && r.currency.length > 0 ? r.currency : null
   const marketOpen = r.marketOpen === true
-  return { ticker, price, change, changePct, volume, marketOpen, timestamp, quoteTime }
+  return { ticker, price, currency, change, changePct, volume, marketOpen, timestamp, quoteTime }
 }
 
 export interface UseLiveQuoteResult {

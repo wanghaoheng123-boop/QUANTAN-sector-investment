@@ -97,7 +97,7 @@ describe.each([
 ] as const)('%s — a live tick with no change', (_name, mount, ticker) => {
   for (const marketOpen of [true, false]) {
     it(`renders "— (no change data)", never the previous change (market ${marketOpen ? 'open' : 'closed'})`, async () => {
-      stubNetwork({ quotes: [{ ticker, price: 250, change: 2.5, changePct: 1.01, volume: 1000, high52w: 260, low52w: 200, pe: 30, marketCap: '1.0T' }], unpriced: [] })
+      stubNetwork({ quotes: [{ ticker, price: 250, change: 2.5, changePct: 1.01, volume: 1000, high52w: 260, low52w: 200, pe: 30, marketCap: '1.0T', currency: 'USD' }], unpriced: [] })
       await mount()
       await waitFor(() => expect(document.body.textContent).toContain('(1.01%)'))
       await waitFor(() => expect(() => streamFor(ticker)).not.toThrow())
@@ -109,7 +109,7 @@ describe.each([
   }
 
   it('a degraded stream reads DEGRADED, not CLOSED or LIVE, until a fresh quote (red-team R2-9)', async () => {
-    stubNetwork({ quotes: [{ ticker, price: 250, change: 2.5, changePct: 1.01, marketCap: '1.0T' }], unpriced: [] })
+    stubNetwork({ quotes: [{ ticker, price: 250, change: 2.5, changePct: 1.01, marketCap: '1.0T', currency: 'USD' }], unpriced: [] })
     await mount()
     await waitFor(() => expect(() => streamFor(ticker)).not.toThrow())
     act(() => { streamFor(ticker).emit('degraded', { message: 'quote fetch failed' }) })
@@ -128,7 +128,7 @@ describe.each([
 
 describe('/stock/vix — the route answers an index as ^VIX (red-team Q145-R2-3)', () => {
   it('the caret-prefixed quote is the page\'s quote, not "did not include this ticker"', async () => {
-    stubNetwork({ quotes: [{ ticker: '^VIX', price: 18.5, change: -0.4, changePct: -2.12, marketCap: 'N/A' }], unpriced: [] })
+    stubNetwork({ quotes: [{ ticker: '^VIX', price: 18.5, change: -0.4, changePct: -2.12, marketCap: 'N/A', currency: null }], unpriced: [] })
     await mountStock('vix')
     await waitFor(() => expect(document.body.textContent).toContain('(2.12%)'))
     expect(document.body.textContent).not.toContain('did not include this ticker')

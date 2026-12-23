@@ -21,6 +21,8 @@ export interface YahooQuote {
   ticker: string
   /** Finite and above 0. A row without one is not a quote. */
   price: number
+  /** The unit the price is in. null: an index (points, not money), or Yahoo named none. */
+  currency: string | null
   change: number | null
   /** Percent form: 1.6 means 1.6%. */
   changePct: number | null
@@ -35,6 +37,7 @@ export interface YahooQuote {
 
 const optional = z.number().finite().nullable().catch(null)
 const optionalSize = z.number().finite().nonnegative().nullable().catch(null)
+const optionalText = z.string().min(1).nullable().catch(null)
 
 /**
  * Only the symbol and the price can make a row unreadable. An ABSENT price is
@@ -43,6 +46,12 @@ const optionalSize = z.number().finite().nonnegative().nullable().catch(null)
 const VendorRow = z.object({
   symbol: z.string().min(1),
   regularMarketPrice: z.number().finite().optional(),
+  // Measured on 30 live symbols, 2026-12-23. `currency` is the price's unit, e.g.
+  // GBp, ZAc, ILA (hundredths) or USX (US cents). For GBp, ZAc and ILA rows
+  // marketCap was in the full unit. An INDEX row (^VIX, ^TNX, ^GSPC) says USD
+  // but is points or a percent.
+  currency: optionalText,
+  quoteType: optionalText,
   regularMarketChange: optional,
   regularMarketChangePercent: optional,
   regularMarketVolume: optionalSize,
@@ -101,6 +110,7 @@ export function parseYahooQuotes(raw: unknown, tickers: readonly string[], now: 
     quotes.set(row.symbol, {
       ticker: row.symbol,
       price,
+      currency: row.quoteType === 'INDEX' ? null : row.currency,
       change: row.regularMarketChange,
       changePct: normalizedChangePercent(row.regularMarketChangePercent, row.regularMarketChange, price),
       volume: row.regularMarketVolume,
