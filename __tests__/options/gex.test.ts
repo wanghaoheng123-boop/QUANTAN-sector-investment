@@ -82,7 +82,7 @@ describe('computeGex', () => {
   })
 
   it('without any gamma the share is 0, without any open interest there is none, and an expiry that is over is measured', () => {
-    expect(computeGex([quoted(200, 100, null)], [], 200, PRICING)).toMatchObject({ coverage: 0, totalGex: null })
+    expect(computeGex([quoted(200, 100, null), quoted(210, 0, null)], [], 200, PRICING)).toMatchObject({ coverage: 0, totalGex: null })
     expect(computeGex([at(200, 0, 0.02), at(210, 0, null)], [], 200, PRICING).coverage).toBeNull()
     expect(computeGex([at(200, 100, 0), at(210, 50, null)], [], 200, { ...PRICING, asOfMs: Date.UTC(2027, 0, 1) })).toMatchObject({ coverage: 1, totalGex: 0 })
   })
