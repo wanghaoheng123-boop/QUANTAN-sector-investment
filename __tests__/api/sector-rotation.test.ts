@@ -31,7 +31,7 @@ describe('GET /api/sector-rotation', () => {
     chartMock.mockResolvedValue({
       quotes: closes.map((close, i) => ({
         date: new Date(Date.UTC(2024, 0, i + 1)),
-        close,
+        open: close, high: close, low: close, close, volume: 1000,
       })),
     })
 

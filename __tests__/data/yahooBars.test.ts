@@ -91,6 +91,10 @@ describe('the day of a bar is the day at its exchange', () => {
     expect(days(rows, { ...NY, regularMarketPrice: 507, regularMarketTime: new Date('2026-12-22T21:00Z') })).toEqual(['2026-12-21'])
   })
 
+  it.each([0, -1])('a close of %s is no price', (close) => {
+    expect(days([row('2026-12-21T14:30Z'), row('2026-12-22T14:30Z', close)], NY)).toEqual(['2026-12-21'])
+  })
+
   it('an answer without meta is still read', () => {
     expect(dailyCandles([row('2026-12-21T14:30Z')], undefined)).toMatchObject({ candles: [{ time: '2026-12-21' }], lastTradeDay: null })
   })

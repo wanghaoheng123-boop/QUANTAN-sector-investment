@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import YahooFinance from 'yahoo-finance2'
 import { buildFundamentalsPayload, type FundamentalsQuery } from '@/lib/quant/buildFundamentalsPayload'
 import { fetchBloombergQuotesViaBridge, isBloombergBridgeConfigured } from '@/lib/data/bloomberg/bridgeClient'
-import { hasPositiveClose } from '@/lib/quant/chartQuoteFilter'
+import { dailyCandles } from '@/lib/data/yahooBars'
 import { errorResponse, withRetry } from '@/lib/api/reliability'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
 import { applyRateLimit } from '@/lib/api/rateLimit'
@@ -91,28 +91,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
         }),
     ])
 
-    const quotes = chart?.quotes?.filter(hasPositiveClose) ?? []
-    const closes = quotes.map((c) => c.close!)
-    const dates = quotes.map((c) => {
-      const d = c.date
-      return d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10)
-    })
-    const ohlc = quotes.map((c) => {
-      const cl = c.close!
-      return {
-        open: c.open ?? cl,
-        high: c.high ?? cl,
-        low: c.low ?? cl,
-        close: cl,
-      }
-    })
+    const { candles } = dailyCandles(chart?.quotes ?? [], chart?.meta)
+    const closes = candles.map((c) => c.close)
+    const dates = candles.map((c) => c.time)
 
-    const spyQ = spyChart?.quotes?.filter(hasPositiveClose) ?? []
-    const spyCloses = spyQ.map((c) => c.close!)
-    const spyDates = spyQ.map((c) => {
-      const d = c.date
-      return d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10)
-    })
+    const spy = dailyCandles(spyChart?.quotes ?? [], spyChart?.meta).candles
+    const spyCloses = spy.map((c) => c.close)
+    const spyDates = spy.map((c) => c.time)
 
     const qAny = quoteRow as { regularMarketPrice?: number } | null
     const livePrice =
@@ -136,7 +121,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
       summary,
       closes,
       dates,
-      ohlc,
+      candles,
       spyCloses,
       spyDates,
       displayPrice,

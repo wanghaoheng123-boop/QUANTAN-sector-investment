@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import YahooFinance from 'yahoo-finance2'
 import { SECTORS } from '@/lib/sectors'
 import { sectorScores } from '@/lib/quant/sectorRotation'
-import { hasPositiveClose } from '@/lib/quant/chartQuoteFilter'
+import { dailyCandles } from '@/lib/data/yahooBars'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 import { sanitizeError } from '@/lib/api/sanitize'
 import { withRetry, DEGRADED_CACHE_CONTROL } from '@/lib/api/reliability'
@@ -30,9 +30,7 @@ async function fetchCloses(etf: string): Promise<FetchResult> {
       () => yahooFinance.chart(etf, { period1, interval: '1d' }),
       { attempts: 2, timeoutMs: 6000, retryLabel: `sector-rotation chart ${etf}` },
     )
-    const closes = (chart?.quotes ?? [])
-      .filter(hasPositiveClose)
-      .map((q) => q.close!)
+    const closes = dailyCandles(chart?.quotes ?? [], chart?.meta).candles.map((c) => c.close)
     if (closes.length >= MIN_CLOSES_FOR_SCORING) return { ok: true, closes }
     // R4-M-5 (Phase 14): make thin-data exclusions visible to operators.
     console.warn(JSON.stringify({

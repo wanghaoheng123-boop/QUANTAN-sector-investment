@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import YahooFinance from 'yahoo-finance2'
 import { dailyReturns } from '@/lib/quant/technicals'
 import { alignCloses, logReturns, correlation } from '@/lib/quant/relativeStrength'
-import { hasPositiveClose } from '@/lib/quant/chartQuoteFilter'
+import { dailyCandles } from '@/lib/data/yahooBars'
 import { errorResponse, withRetry } from '@/lib/api/reliability'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
 import { applyRateLimit } from '@/lib/api/rateLimit'
@@ -53,17 +53,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
         }),
     ])
 
-    const quotes = chart?.quotes?.filter(hasPositiveClose) ?? []
-    const closes = quotes.map((c) => c.close!)
-    const dates = quotes.map((c) =>
-      c.date instanceof Date ? c.date.toISOString().slice(0, 10) : String(c.date).slice(0, 10)
-    )
+    const { candles } = dailyCandles(chart?.quotes ?? [], chart?.meta)
+    const closes = candles.map((c) => c.close)
+    const dates = candles.map((c) => c.time)
 
-    const spyQ = spyChart?.quotes?.filter(hasPositiveClose) ?? []
-    const spyCloses = spyQ.map((c) => c.close!)
-    const spyDates = spyQ.map((c) =>
-      c.date instanceof Date ? c.date.toISOString().slice(0, 10) : String(c.date).slice(0, 10)
-    )
+    const spy = dailyCandles(spyChart?.quotes ?? [], spyChart?.meta).candles
+    const spyCloses = spy.map((c) => c.close)
+    const spyDates = spy.map((c) => c.time)
 
     const rets = dailyReturns(closes)
     const slice252 = rets.length >= 5 ? rets.slice(-Math.min(252, rets.length)) : []

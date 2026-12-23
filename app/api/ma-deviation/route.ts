@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import YahooFinance from 'yahoo-finance2'
 import { SECTORS } from '@/lib/sectors'
+import { dailyCandles } from '@/lib/data/yahooBars'
 import { sma, rsi, ma200Regime } from '@/lib/quant/technicals'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 import { sanitizeError } from '@/lib/api/sanitize'
@@ -90,11 +91,9 @@ export async function GET(request: Request) {
         }
       }
 
-      const quotes = result.value?.quotes?.filter(
-        (c: { close?: number | null }) => c.close != null && c.close > 0
-      ) ?? []
+      const closes = dailyCandles(result.value?.quotes ?? [], result.value?.meta).candles.map((c) => c.close)
 
-      if (quotes.length < 10) {
+      if (closes.length < 10) {
         return {
           ticker: meta.ticker,
           name: meta.name,
@@ -108,7 +107,6 @@ export async function GET(request: Request) {
         }
       }
 
-      const closes: number[] = quotes.map((c: { close?: number | null }) => c.close as number)
       const price = closes[closes.length - 1]
       const sma200val = sma(closes, 200)
       const rsi14val = rsi(closes, 14)
