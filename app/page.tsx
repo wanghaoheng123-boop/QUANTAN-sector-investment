@@ -1,6 +1,5 @@
 'use client'
 
-import { LocalTime } from '@/components/LocalTime'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import { BACKTEST_SCOPE_LINE } from '@/lib/backtest/strategyDescription'
@@ -13,6 +12,8 @@ import { useErrorToast } from '@/hooks/useErrorToast'
 import { ErrorToastList } from '@/components/ErrorToastList'
 import { useLiveQuotes } from '@/hooks/useLiveQuotes'
 import { mergeLandingTick, type LandingQuote } from '@/lib/liveQuoteState'
+import { sessionState } from '@/lib/data/freshness'
+import { formatEtDateTime } from '@/lib/format'
 
 // Real news brief from Yahoo Finance API
 interface NewsBrief {
@@ -49,14 +50,18 @@ function formatUtcDateTime(ts: string): string {
   }).format(d)
 }
 
+const PILL = {
+  live: { label: 'LIVE', box: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 shadow-emerald-900/20', dot: 'bg-emerald-400 animate-pulse' },
+  open: { label: 'MARKET OPEN', box: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 shadow-emerald-900/20', dot: 'bg-emerald-400' },
+  closed: { label: 'MARKET CLOSED', box: 'bg-amber-500/10 border-amber-500/30 text-amber-400 shadow-amber-900/20', dot: 'bg-amber-400' },
+  degraded: { label: 'DEGRADED', box: 'bg-amber-500/10 border-amber-500/30 text-amber-400 shadow-amber-900/20', dot: 'bg-amber-400' },
+  unknown: { label: 'HOURS UNKNOWN', box: 'bg-slate-700/30 border-slate-600/40 text-slate-400', dot: 'bg-slate-500' },
+  connecting: { label: 'CONNECTING', box: 'bg-slate-700/30 border-slate-600/40 text-slate-400', dot: 'bg-slate-500' },
+}
+
 export default function HomePage() {
   const { toasts, showToast, dismissToast } = useErrorToast()
   const [quotes, setQuotes] = useState<Record<string, Quote>>({})
-  const [lastUpdate, setLastUpdate] = useState<Date | null>(null)
-  // Phase 14 wave 38: removed legacy `countdown` state. The 15 s polling
-  // countdown was tied to setInterval and the badge that displayed it.
-  // The new LIVE badge sourced from useLiveQuotes replaces both — no
-  // countdown to track because SSE is push-based.
   const [newsBriefs, setNewsBriefs] = useState<NewsBrief[]>([])
   const [newsLoading, setNewsLoading] = useState(true)
   /** Q-140: /api/briefs said the feed failed or is incomplete. */
@@ -82,7 +87,6 @@ export default function HomePage() {
         const map: Record<string, Quote> = {}
         data.quotes.forEach((q: Quote) => { map[q.ticker] = q })
         setQuotes(map)
-        setLastUpdate(new Date())
       }
     } catch (e: unknown) {
       if (signal?.aborted || (e instanceof DOMException && e.name === 'AbortError')) return
@@ -96,10 +100,6 @@ export default function HomePage() {
   // the SSE streams hand off their first events (typical: 1-2 s). After that,
   // useLiveQuotes maintains N parallel EventSource connections — one per
   // ETF — and merges each tick into the `quotes` state map.
-  //
-  // The countdown timer below stays informational (15 → 0 visual) but no
-  // longer triggers a fetch. We may remove it in a future wave once users
-  // are accustomed to the LIVE badge as the freshness indicator.
   useEffect(() => {
     const controller = new AbortController()
     void fetchPrices(controller.signal)
@@ -120,6 +120,15 @@ export default function HomePage() {
   // per-ticker `connections` map is all-true or all-false. Collapse it once
   // instead of recomputing the same `.some()` five times in the badge below.
   const streamConnected = Object.values(live.connections).some(Boolean)
+
+  // The funds trade in one market, so the newest trade among them dates the page.
+  const newest = Object.values(live.quotes).reduce((a, b) => (b && (b.quoteTime ?? '') >= (a?.quoteTime ?? '') ? b : a), null)
+  // LIVE by the rule of the stock page: an open market and a trade of the last two minutes.
+  const pill = PILL[
+    !streamConnected ? 'connecting'
+      : live.error ? 'degraded'
+        : newest ? sessionState({ ...newest, marketOpen: live.marketOpen }) : 'connecting'
+  ]
 
   // Merge live updates into the `quotes` state map. We don't replace the
   // whole map (the boot REST fetch may carry fields the SSE payload doesn't,
@@ -147,15 +156,11 @@ export default function HomePage() {
         // Q-145: the whole transition is mergeLandingTick — a tick with no
         // change is "—", never 0 and never the previous change.
         //
-        // Q-101 review: `quoteTime` is NOT carried, deliberately. Nothing on
-        // this page renders an age (SectorCard does not take it; the hero pill
-        // keys off `live.marketOpen && streamConnected`). If a surface ever
-        // needs it, take `q.quoteTime` (the vendor stamp) with
-        // `calendar="us-equity"` — never `q.timestamp`, the emit time.
+        // `quoteTime` is not carried: the pill reads it from `live.quotes`, and no
+        // card shows an age.
         next[ticker] = mergeLandingTick(ticker, q)
         touched = true
       }
-      if (touched) setLastUpdate(new Date())
       return touched ? next : prev
     })
   }, [live.quotes])
@@ -196,10 +201,6 @@ export default function HomePage() {
     // and we don't want re-fetches when its identity occasionally changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-
-  // Phase 14 wave 38: countdown setInterval removed. Live SSE streams have
-  // no poll cadence to count down to — the LIVE / MARKET CLOSED / CONNECTING
-  // badge plus the `lastUpdate` timestamp already communicate freshness.
 
   // Q-135: measured session moves — sectors without a usable quote are absent,
   // not a 0% "Neutral" row (they are counted separately below).
@@ -249,44 +250,16 @@ export default function HomePage() {
 
         {/* Hero */}
         <div className="text-center space-y-4 py-6">
-          {/* Status pill — three states keyed off useLiveQuotes:
-                • emerald + pulsing  — stream connected, market open
-                • amber              — stream connected, market closed (snapshot only)
-                • slate              — reconnecting / EventSource unavailable
-              2026-08-14: the trailing "N/M streams" counter is gone. It existed
-              because the dashboard once held one SSE connection PER ticker and
-              the browser's ~6-per-origin cap silently starved most of them, so
-              the count was real signal ("6/13"). With a single multiplexed
-              stream there is nothing to count — and connection topology was
-              never something to put in front of a user anyway. */}
           <div
-            className={`inline-flex items-center gap-2.5 rounded-full px-4 py-1.5 text-xs mb-2 shadow-lg ${
-              live.marketOpen && streamConnected
-                ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 shadow-emerald-900/20'
-                : streamConnected
-                  ? 'bg-amber-500/10 border border-amber-500/30 text-amber-400 shadow-amber-900/20'
-                  : 'bg-slate-700/30 border border-slate-600/40 text-slate-400'
-            }`}
+            className={`inline-flex items-center gap-2.5 rounded-full px-4 py-1.5 text-xs mb-2 shadow-lg border ${pill.box}`}
             role="status"
             aria-live="polite"
+            title={live.error ?? undefined}
           >
-            <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                live.marketOpen && streamConnected
-                  ? 'bg-emerald-400 animate-pulse'
-                  : streamConnected
-                    ? 'bg-amber-400'
-                    : 'bg-slate-500'
-              }`}
-              aria-hidden="true"
-            />
-            {live.marketOpen && streamConnected
-              ? 'LIVE'
-              : streamConnected
-                ? 'MARKET CLOSED'
-                : 'CONNECTING'}
+            <span className={`w-1.5 h-1.5 rounded-full ${pill.dot}`} aria-hidden="true" />
+            {pill.label}
             <span className="text-slate-400">·</span>
-            {lastUpdate ? <>Updated <LocalTime value={lastUpdate} /></> : 'Awaiting first tick…'}
+            {newest?.quoteTime ? `last trade ${formatEtDateTime(newest.quoteTime)}` : 'Awaiting first tick…'}
           </div>
           <h1 className="text-4xl sm:text-5xl font-bold tracking-tight">
             <span className="gradient-text">Sector Intelligence</span>

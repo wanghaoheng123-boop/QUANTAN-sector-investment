@@ -78,6 +78,8 @@ export interface UseLiveQuotesResult {
    * is false, which is the pre-2026-08-15 initial state.
    */
   marketOpen: boolean
+  /** Why prices do not arrive although the stream is up; null again with the next price. */
+  error: string | null
   /** True if EventSource is available in this environment. */
   supported: boolean
   /** Number of tickers actually subscribed (after MAX_LIVE_STREAMS cap). */
@@ -101,6 +103,8 @@ export function useLiveQuotes(tickers: ReadonlyArray<string>): UseLiveQuotesResu
   const [connections, setConnections] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(active.map((t) => [t, false])),
   )
+
+  const [error, setError] = useState<string | null>(null)
 
   /**
    * Per-symbol open state — the source of the aggregate `marketOpen`.
@@ -211,6 +215,7 @@ export function useLiveQuotes(tickers: ReadonlyArray<string>): UseLiveQuotesResu
           const raw = JSON.parse((evt as MessageEvent).data) as unknown
           const data = parseLiveQuote(raw)
           if (!data) return
+          setError(null)
           // No keys: not a symbol this hook subscribed to.
           for (const key of keysByServerSymbol.get(data.ticker) ?? []) {
             setQuotes((q) => ({ ...q, [key]: data }))
@@ -256,6 +261,13 @@ export function useLiveQuotes(tickers: ReadonlyArray<string>): UseLiveQuotesResu
         } catch {
           /* ignore — best-effort */
         }
+      })
+
+      es.addEventListener('degraded', (evt) => {
+        if (closedManuallyRef.current) return
+        let message: unknown
+        try { message = (JSON.parse((evt as MessageEvent).data) as { message?: unknown }).message } catch { /* the event alone says it */ }
+        setError(typeof message === 'string' ? message : 'Stream degraded')
       })
 
       // Server-initiated soft close warning: schedule a reconnect right
@@ -329,6 +341,7 @@ export function useLiveQuotes(tickers: ReadonlyArray<string>): UseLiveQuotesResu
     quotes,
     connections,
     marketOpen,
+    error,
     supported,
     active: active.length,
     dropped,
