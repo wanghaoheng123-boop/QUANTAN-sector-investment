@@ -2717,3 +2717,17 @@ Yahoo sends this field in percent and other yield fields as fractions. 2,799 tes
 printed number. A reader would have seen it at once: when a page is opened for one figure, read the figures beside it.
 Slip: this entry first quoted the real yield, which is vendor data in a public repository. Corrected; the old text stays in the
 git history. The scan before a push looks for paths and email, not for numbers: read every number in a record before pushing.
+
+### 2026-12-23 — Holidays, and a beta that compared different days (#291, #292)
+
+Q-202 was filed as a wrong label at night. Two days before Christmas it turned out that no part of the site knew a holiday: every
+US price would have read stale for three days, and the landing page LIVE beside old prices. A small row can hide a dated one: ask
+when a fault will next show.
+Q-203: Tokyo's day and New York's day carry the same date and cover different hours, so beta to SPY was meaningless there. It is
+refused with a reason. The third review found that the reason itself was false when a history had not loaded ("there are 0"). A
+refusal is a claim like any other: each cause needs its own test.
+Slip: `set -euo pipefail` does nothing at the top level of the tool I run commands in; twice the next step ran after a failed one.
+Join steps with && or put them in a script file.
+Slip: #292 first said four review rounds; the transcript shows three. Corrected within minutes. Count from the record.
+The options chain took the date stamp of an expiry for its moment, so on every expiry day all gammas were zero, all session (Q-166,
+first slice, not published yet). Without a bid and an ask Yahoo's volatility is a placeholder: 999 of 1,007 were steps of a search.
