@@ -7,14 +7,15 @@ export const SPY_DAY_MISMATCH =
 /** Returns that two series must share before a correlation is shown. */
 const MIN_SHARED_RETURNS = 30
 
-/** Why a stock whose price never moves has no correlation, though its beta is a true zero. */
-export const FLAT_PRICE = 'No correlation to SPY: the price did not change.'
+/** Why a price that did not move over these returns has no correlation. */
+export const flatPrice = (returns: number) => `No correlation to SPY: the price did not change in the last ${returns} sessions.`
 
-/** Why a stock has neither beta nor correlation to SPY; null when it can have them. What waiting cannot cure comes first. */
+/** Why a stock has neither beta nor correlation to SPY; null when it can have them. What a reload cannot cure comes before what it can. */
 export function whyNoSpyFigures(days: { own: number; spy: number }, sharedReturns: number, endsWithNewYork: boolean): string | null {
-  if (!days.own || !days.spy)
-    return `No beta or correlation to SPY: the price history of ${days.own ? 'SPY' : 'this symbol'} did not load.`
+  const notLoaded = (name: string) => `No beta or correlation to SPY: the price history of ${name} did not load.`
+  if (!days.own) return notLoaded('this symbol')
   if (!endsWithNewYork) return SPY_DAY_MISMATCH
+  if (!days.spy) return notLoaded('SPY')
   return sharedReturns < MIN_SHARED_RETURNS
     ? `No beta or correlation to SPY: they need at least ${MIN_SHARED_RETURNS} shared daily returns, and there are ${sharedReturns}.`
     : null

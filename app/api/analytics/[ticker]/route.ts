@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import YahooFinance from 'yahoo-finance2'
 import { dailyReturns } from '@/lib/quant/technicals'
-import { alignCloses, logReturns, correlation, whyNoSpyFigures, FLAT_PRICE } from '@/lib/quant/relativeStrength'
+import { alignCloses, logReturns, correlation, whyNoSpyFigures, flatPrice } from '@/lib/quant/relativeStrength'
 import { dailyCandles, dayTiming } from '@/lib/data/yahooBars'
 import { errorResponse, withRetry } from '@/lib/api/reliability'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
@@ -115,9 +115,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
         correlationVsSpy1y: finiteOrNull(corr1y),
         dividendYield: finiteOrNull(q?.dividendYield),
         avgVolume3m: finiteOrNull(q?.averageDailyVolume3Month),
-        note: refusal ?? (corr1y === null ? FLAT_PRICE : n < MIN_BETA_RETURNS
-          ? `No beta to SPY: it needs at least ${MIN_BETA_RETURNS} shared daily returns, and there are ${n}.`
-          : 'Beta is a quick OLS slope on overlapping log returns vs SPY (~1y window when available), not Bloomberg-adjusted beta.'),
+        note: refusal ?? ([
+          n < MIN_BETA_RETURNS && `No beta to SPY: it needs at least ${MIN_BETA_RETURNS} shared daily returns, and there are ${n}.`,
+          corr1y === null && flatPrice(Math.min(252, n)),
+        ].filter(Boolean).join(' ')
+          || 'Beta is a quick OLS slope on overlapping log returns vs SPY (~1y window when available), not Bloomberg-adjusted beta.'),
       },
       { headers: { 'Cache-Control': 's-maxage=300, stale-while-revalidate=600' } }
     )
