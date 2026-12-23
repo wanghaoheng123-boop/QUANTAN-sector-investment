@@ -21,7 +21,10 @@ const DAY_MS = 86_400_000
 
 /** 09:30 ET, in minutes since NY midnight. */
 const SESSION_OPEN_MINUTES = 9 * 60 + 30
-/** Trading before the open starts at 04:00; trading after the close lasts four hours, on half days too. */
+/**
+ * Trading before the open starts at 04:00; trading after the close lasts four hours, on half
+ * days too. NYSE Arca's overnight session, 21:00 to 04:00, is left out.
+ */
 const EXTENDED_OPEN_MINUTES = 4 * 60
 const AFTER_CLOSE_MINUTES = 4 * 60
 

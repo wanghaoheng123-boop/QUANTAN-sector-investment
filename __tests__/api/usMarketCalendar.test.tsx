@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /**
- * Q-202 — the US market is shut on its holidays and closes early on three days a year.
+ * Q-202 — the US market is shut on its holidays and closes early on up to three days a year.
  * Without that, every US price on the site read "stale" from a holiday until the next open.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
-import { isMarketOpen } from '@/lib/api/marketHours'
+import { act, cleanup, render, screen } from '@testing-library/react'
+import { isMarketOpen, lastSessionDateYmd } from '@/lib/api/marketHours'
 import { classifyFreshness } from '@/lib/data/freshness'
 import MarketStatus from '@/components/MarketStatus'
 import aapl from '@/scripts/backtestData/AAPL.json'
@@ -41,11 +41,22 @@ it('only the day after Thanksgiving is short, also when that is the 23rd and the
   expect(['2029-11-16', '2029-11-23', '2029-11-30'].map(openAtTwo)).toEqual([true, false, true])
 })
 
-it('agrees with every trading day in the committed price history; only a day of mourning cannot be known ahead', () => {
-  const traded = new Set(aapl.candles.map(({ time }) => new Date(time * 1000).toISOString().slice(0, 10)))
-  const [first, last] = [[...traded][0], [...traded].at(-1)!]
-  expect(traded.size).toBeGreaterThan(1000)
-  expect(days(first, last).filter((day) => openInTheMorning(day) !== traded.has(day))).toEqual(['2025-01-09'])
+it('has a session on every day the committed price history has a price for', () => {
+  const traded = aapl.candles.map(({ time }) => new Date(time * 1000).toISOString().slice(0, 10))
+  expect(traded.length).toBeGreaterThan(1000)
+  expect(traded.filter((day) => !openInTheMorning(day))).toEqual([])
+})
+
+it.each(['UTC', 'Asia/Singapore', 'America/Los_Angeles', 'Pacific/Kiritimati'])('names the same day on a machine in %s', (zone) => {
+  const before = process.env.TZ
+  process.env.TZ = zone
+  try {
+    expect(['2026-12-24T14:29Z', '2026-12-24T14:30Z', '2026-12-26T04:59Z', '2026-12-28T05:01Z'].map((now) => lastSessionDateYmd(new Date(now))))
+      .toEqual([20261223, 20261224, 20261224, 20261224])
+  } finally {
+    if (before === undefined) delete process.env.TZ
+    else process.env.TZ = before
+  }
 })
 
 it('a price from Christmas Eve is "at close" until the next open, not stale', () => {
@@ -76,5 +87,19 @@ describe('the pill in the header', () => {
     vi.useFakeTimers({ now: new Date(now) })
     render(<MarketStatus />)
     expect(screen.getByRole('status')).toHaveAccessibleName(new RegExp(`arket status: ${name}$`))
+  })
+
+  it('changes by itself at the early close, is green only while the market is open, and its tooltip knows half days', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-24T17:59:30Z') })
+    render(<MarketStatus />)
+    const pill = screen.getByRole('status')
+    expect(pill).toHaveTextContent('RTH')
+    expect(pill.className).toMatch(/emerald/)
+    expect(pill.title).toMatch(/half days.*1:00 PM.*5:00 PM/)
+    act(() => { vi.advanceTimersByTime(60_000) })
+    expect(pill).toHaveTextContent('AH')
+    act(() => { vi.advanceTimersByTime(4 * 3_600_000) })
+    expect(pill).toHaveTextContent('CLOSED')
+    expect(pill.outerHTML).not.toMatch(/emerald|pulse/)
   })
 })
