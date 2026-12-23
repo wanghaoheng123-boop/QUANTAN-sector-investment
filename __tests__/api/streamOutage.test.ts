@@ -156,3 +156,9 @@ it('a quote without its market\'s state says so', async () => {
   await connect(OPEN)
   expect(market[0]).toBe('quote null')
 })
+
+it('before Yahoo has said anything the clock decides', async () => {
+  quoteMock.mockImplementation(failure)
+  await connect(OPEN)
+  expect(market).toEqual(['stream true'])
+})
