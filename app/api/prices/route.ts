@@ -67,7 +67,7 @@ export async function GET(request: NextRequest) {
 
   // Phase 14 wave 22: strict per-token validation. Each ticker passes through
   // the canonical normalizeTicker that enforces the F7.3 character whitelist
-  // (`^?[A-Z0-9][A-Z0-9.=]{0,14}(-[A-Z0-9]{1,10})?`). Invalid tokens are
+  // (TICKER_REGEX in lib/api/sanitize.ts). Invalid tokens are
   // dropped. If every supplied ticker is invalid, return 400 so the caller
   // sees the typed-error envelope instead of an empty `quotes: []`.
   const tickers = queryTickers

@@ -39,7 +39,7 @@ function getBreadcrumbs(pathname: string): Crumb[] {
 
   if (pathname.startsWith('/stock/')) {
     crumbs.push({ label: 'Markets', href: '/' })
-    const ticker = displayTicker(decodeURIComponent(pathname.replace('/stock/', '')))
+    const ticker = displayTicker(pathname.replace('/stock/', ''))
     crumbs.push({ label: ticker })
     return crumbs
   }

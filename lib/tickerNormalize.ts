@@ -6,11 +6,21 @@ import { canonicalSecurityId } from '@/lib/data/securityId'
  *
  * The dot is used only when it still asks Yahoo for the same symbol. MKC.V would
  * ask for a Toronto Venture listing, so MKC-V stays MKC-V.
+ *
+ * An address writes GC=F as GC%3DF, and lists saved before Q-196 hold it that way.
  */
 export function displayTicker(raw: string): string {
-  const t = raw.trim().toUpperCase()
+  const t = decoded(raw).trim().toUpperCase()
   const id = canonicalSecurityId(t)
   return id !== null && normalizeTicker(id) === normalizeTicker(t) ? id : t
+}
+
+function decoded(raw: string): string {
+  try {
+    return decodeURIComponent(raw)
+  } catch {
+    return raw // a stray % is not an encoding: keep the text as it was typed
+  }
 }
 
 /**

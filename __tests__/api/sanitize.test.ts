@@ -68,6 +68,19 @@ describe('normalizeTicker', () => {
     expect(normalizeTicker('AAPL+MSFT')).toBeNull()
   })
 
+  // Q-196. Yahoo priced each of these on 2026-12-23, and its search offers them.
+  it.each(['TECK-B.TO', 'RCI-B.TO', 'VOLV-B.ST', 'NOVO-B.CO', 'CAR-UN.TO', 'DX-Y.NYB'])(
+    'accepts %s, a class or unit on a named exchange, unchanged', (symbol) => {
+      expect(normalizeTicker(symbol)).toBe(symbol)
+      expect(normalizeTicker(symbol.toLowerCase())).toBe(symbol)
+    })
+
+  it('accepts one exchange after the class, of one to three letters, and nothing else', () => {
+    for (const bad of ['TECK-B.', 'TECK-B.TORO', 'TECK-B.T1', 'TECK-B.TO.TO', 'TECK-B.TO-C', 'TECK-.TO', 'BTC-USD/..', 'BTC-USD..', 'TECK-B./']) {
+      expect(normalizeTicker(bad), bad).toBeNull()
+    }
+  })
+
   it('rejects oversized strings', () => {
     expect(normalizeTicker('A'.repeat(50))).toBeNull()
   })

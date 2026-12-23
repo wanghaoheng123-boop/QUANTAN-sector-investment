@@ -95,6 +95,25 @@ describe('/stock/[ticker]', () => {
       expect(fetched).toContain(`/api/prices?tickers=${expected}`)
       expect(SilentEventSource.urls).toEqual([`/api/stream/${expected}`])
     })
+
+  // Q-196. The browser writes = as %3D and ^ as %5E, and the search box links that way.
+  it.each([['GC%3DF', 'GC=F'], ['gc%3df', 'GC=F'], ['%5EGSPC', '^GSPC'], ['EURUSD%3DX', 'EURUSD=X']])(
+    '/stock/%s is headed %s, priced, and saved under that name', async (inAddress, expected) => {
+      __SYNTHETIC__quotes = [{ ticker: expected, price: 100, change: 1, changePct: 1.01, marketCap: 'N/A' }]
+      await openStock(inAddress)
+      expect(heading()).toBe(expected)
+      expect(fetched).toContain(`/api/prices?tickers=${encodeURIComponent(expected)}`)
+      expect(SilentEventSource.urls).toEqual([`/api/stream/${encodeURIComponent(expected)}`])
+      await waitFor(() => expect(document.body.textContent).toContain('(1.01%)'))
+      await waitFor(() => expect(star()).toBeEnabled())
+      fireEvent.click(star())
+      expect(saved()).toEqual([expected])
+    })
+
+  it('an address that is not valid encoding still opens, under the text as typed', async () => {
+    await openStock('%zz')
+    expect(heading()).toBe('%ZZ')
+  })
 })
 
 describe('the watchlist holds one entry per security', () => {
@@ -110,6 +129,14 @@ describe('the watchlist holds one entry per security', () => {
     await waitFor(() => expect(screen.getAllByRole('button')[0]).toHaveAttribute('aria-pressed', 'true'))
     fireEvent.click(screen.getByRole('button', { name: 'Add MSFT to watchlist' }))
     expect(saved()).toEqual(['BRK.B', 'AAPL', 'MSFT'])
+  })
+
+  it('an entry the old page saved as GC%3DF is GC=F again, and can be removed there', async () => {
+    store.set(KEY, JSON.stringify(['AAPL', 'GC%3DF']))
+    await openStock('GC%3DF')
+    await waitFor(() => expect(star()).toHaveAttribute('aria-pressed', 'true'))
+    fireEvent.click(star())
+    expect(saved()).toEqual(['AAPL'])
   })
 
   it('other entries are stored as before, a malformed one included', async () => {
@@ -129,10 +156,10 @@ describe('the breadcrumb names the security as the heading does', () => {
   })
 })
 
-it('the breadcrumb decodes the address', () => {
-  path.current = '/stock/GC%3DF'
+it.each([['/stock/GC%3DF', 'GC=F'], ['/stock/%zz', '%ZZ']])('the breadcrumb decodes the address: %s -> %s', (pathname, crumb) => {
+  path.current = pathname
   render(<Breadcrumbs />)
-  expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).textContent).toBe('Home/Markets/GC=F')
+  expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).textContent).toBe(`Home/Markets/${crumb}`)
 })
 
 describe('the search box names the security as its page does', () => {
