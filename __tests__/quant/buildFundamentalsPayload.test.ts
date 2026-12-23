@@ -314,7 +314,7 @@ describe('buildFundamentalsPayload — when the stock\'s day ends (Q-203)', () =
 
   it.each([
     [30, true, /at least 30 shared daily returns, and there are 29/],
-    [30, false, /at least 30 shared daily returns, and there are 29/],
+    [30, false, /only for exchanges in the Americas/],
     [31, true, null],
     [31, false, /only for exchanges in the Americas/],
   ])('with %i shared days (ends with New York: %s) the reason is %s', (shared, endsWithNewYork, reason) => {
@@ -337,6 +337,28 @@ describe('buildFundamentalsPayload — when the stock\'s day ends (Q-203)', () =
     const payload = buildFundamentalsPayload('X', {}, closes, dates, flat, spy.closes, spy.dates, 150, Q, undefined, { running: false, endsWithNewYork: true })
     expect(payload.pivots).toBeNull()
     expect(payload.pivotsUnavailable).toContain(dates.at(-1))
+  })
+
+  it('while a session runs, only the finished one decides whether there are pivots', () => {
+    const flatAt = (i: number) => ohlc.map((bar, k) => (k === ohlc.length + i ? { ...bar, high: bar.close, low: bar.close } : bar))
+    const of = (bars: typeof ohlc) => buildFundamentalsPayload('X', {}, closes, dates, bars, spy.closes, spy.dates, 150, Q, undefined, { running: true, endsWithNewYork: true })
+    expect(of(flatAt(-1))).toMatchObject({ pivots: { session: dates.at(-2) }, pivotsUnavailable: null })
+    expect(of(flatAt(-2))).toMatchObject({ pivots: null, pivotsUnavailable: expect.stringContaining(`a single price for ${dates.at(-2)}.`) })
+  })
+
+  it.each([
+    ['this symbol', [[], []], [spy.closes, spy.dates]],
+    ['SPY', [closes, dates], [[], []]],
+  ] as [string, [number[], string[]], [number[], string[]]][])('says that the price history of %s did not load, instead of counting to zero', (which, own, other) => {
+    const { relative, pivots, pivotsUnavailable } = buildFundamentalsPayload('X', {}, own[0], own[1], own[0].length ? ohlc : [], other[0], other[1], 150, Q, undefined, { running: false, endsWithNewYork: false })
+    expect(relative.correlationUnavailable).toBe(`No beta or correlation to SPY: the price history of ${which} did not load.`)
+    if (which === 'SPY') expect(pivots).not.toBeNull()
+    else expect(pivotsUnavailable).toBe('No pivots: our price history has no finished session.')
+  })
+
+  it('says that a price that never changes has no correlation', () => {
+    const { relative } = buildFundamentalsPayload('X', {}, closes.map(() => 1), dates, ohlc, spy.closes, spy.dates, 1, Q, undefined, { running: false, endsWithNewYork: true })
+    expect(relative).toMatchObject({ correlationVsSpy: null, correlationUnavailable: 'No correlation to SPY: the price did not change.' })
   })
 
   it('without the timing there are no pivots, no correlation and no reason', () => {

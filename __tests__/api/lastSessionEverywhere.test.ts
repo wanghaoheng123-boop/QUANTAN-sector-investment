@@ -207,6 +207,44 @@ describe('beta and correlation to SPY (Q-203)', () => {
     expect((await bodyFor('fundamentals', 'America/Toronto')).relative).toMatchObject({ correlationVsSpy: expect.closeTo(1, 10), correlationUnavailable: null })
   })
 
+  /** /api/analytics for an invented stock whose daily log return is `own(SPY's, day)`. */
+  async function betaOf(own: (spy: number, day: number) => number) {
+    vi.resetModules()
+    chartMock.mockImplementation(async (symbol: string) => {
+      let [spy, stock] = [100, 100]
+      const quotes = __SYNTHETIC__answer('row').quotes.map((q, day) => {
+        const move = 0.01 * Math.sin(day * 1.7)
+        spy *= Math.exp(move)
+        stock *= Math.exp(own(move, day))
+        const close = symbol === 'SPY' ? spy : stock
+        return { ...q, open: close, high: close, low: close, close }
+      })
+      return { quotes, meta: __SYNTHETIC__answer('row').meta }
+    })
+    return (await ROUTES.analytics()).json()
+  }
+
+  it('beta is the slope against SPY over the last 252 shared returns', async () => {
+    // Twice SPY's moves for 252 days and none before, plus a move of its own that no window mixes up with SPY's.
+    const { betaVsSpyLogReturns, correlationVsSpy1y } = await betaOf((spy, day) => (day >= SESSIONS - 252 ? 2 * spy + 0.02 * Math.cos(day * 1.7) : 0))
+    expect(betaVsSpyLogReturns).toBeCloseTo(2, 1)
+    expect(correlationVsSpy1y).toBeGreaterThan(0.6)
+    expect(correlationVsSpy1y).toBeLessThan(0.8)
+  })
+
+  it('a price that never changes has a beta of zero, and the note says why it has no correlation', async () => {
+    expect(await betaOf(() => 0)).toMatchObject({ betaVsSpyLogReturns: 0, correlationVsSpy1y: null, note: 'No correlation to SPY: the price did not change.' })
+  })
+
+  it('says that a price history did not load, instead of counting to zero', async () => {
+    const without = async (missing: string) => {
+      vi.resetModules()
+      chartMock.mockImplementation(async (symbol: string) => ({ ...__SYNTHETIC__answer('row'), ...(symbol === missing ? { quotes: [] } : {}) }))
+      return (await (await ROUTES.analytics()).json()).note
+    }
+    expect(await without('SPY')).toBe('No beta or correlation to SPY: the price history of SPY did not load.')
+  })
+
   it.each(['Asia/Tokyo', 'Europe/London'])('are refused with the reason for %s', async (zone) => {
     expect(await bodyFor('analytics', zone)).toMatchObject({ betaVsSpyLogReturns: null, correlationVsSpy1y: null, note: expect.stringMatching(/only for exchanges in the Americas/) })
     const { relative } = await bodyFor('fundamentals', zone)

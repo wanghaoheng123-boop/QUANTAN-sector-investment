@@ -17,7 +17,7 @@ import {
   type MA200Regime,
 } from './technicals'
 import type { DayTiming } from '@/lib/data/yahooBars'
-import { alignCloses, logReturns, correlation, excessReturn, whyNoSpyFigures } from './relativeStrength'
+import { alignCloses, logReturns, correlation, excessReturn, whyNoSpyFigures, FLAT_PRICE } from './relativeStrength'
 import { bandPosition, computeResearchScore } from './researchScore'
 import { classicPivots } from './pivots'
 import { parseEarningsSnapshot } from './earningsParse'
@@ -443,9 +443,9 @@ export function buildFundamentalsPayload(
   const lrA = logReturns(aligned.a)
   const lrB = logReturns(aligned.b)
   const nRet = Math.min(lrA.length, lrB.length)
-  const correlationUnavailable = timing ? whyNoSpyFigures(nRet, timing.endsWithNewYork) : null
-  const corrSpy =
-    timing && !correlationUnavailable ? correlation(lrA.slice(-126), lrB.slice(-126)) : null
+  const refusal = timing ? whyNoSpyFigures({ own: closes.length, spy: spyCloses.length }, nRet, timing.endsWithNewYork) : null
+  const corrSpy = timing && !refusal ? correlation(lrA.slice(-126), lrB.slice(-126)) : null
+  const correlationUnavailable = timing && corrSpy === null ? refusal ?? FLAT_PRICE : null
   const excess20 =
     aligned.a.length > 25 ? excessReturn(aligned.a, aligned.b, 20) : null
   const excess60 =
@@ -478,7 +478,9 @@ export function buildFundamentalsPayload(
   const pivots = prior && !flat ? { ...classicPivots(prior.high, prior.low, prior.close), session: dates[finished] } : null
   const pivotsUnavailable = flat
     ? `No pivots: they need a session's high and low, and our data has a single price for ${dates[finished]}.`
-    : null
+    : timing && !prior
+      ? 'No pivots: our price history has no finished session.'
+      : null
 
   const earnings = parseEarningsSnapshot(quoteSummary as Record<string, unknown>)
 
