@@ -63,14 +63,12 @@ import { GET as singleStreamGET } from '@/app/api/stream/[ticker]/route'
 import { normalizedChangePercent } from '@/lib/yahooQuoteFields'
 
 /**
- * The row Yahoo returns in DECIMAL form: a 1.6% move reported as 0.016. (Strictly
- * a change of 1.6 on a price of 100 is 1.626% of the prior close; the
- * normaliser's implied value divides by the current price, which is close
- * enough to choose the scale — red-team Q145-R7, logged.)
+ * The row Yahoo returns in DECIMAL form: a 1.6% move reported as 0.016, from a
+ * prior close of 100.
  */
 const DECIMAL_FORM_ROW: MockQuoteRow = {
   symbol: 'SPY',
-  regularMarketPrice: 100,
+  regularMarketPrice: 101.6,
   regularMarketChange: 1.6,
   regularMarketChangePercent: 0.016,
   regularMarketVolume: 1_000,
