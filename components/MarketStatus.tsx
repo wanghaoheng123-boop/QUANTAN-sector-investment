@@ -1,35 +1,22 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { usMarketPhase, type UsMarketPhase } from '@/lib/api/marketHours'
 
-interface MarketStatusData {
-  label: string
-  color: string
-  bgColor: string
-  borderColor: string
+const STYLE: Record<UsMarketPhase, { color: string; bgColor: string; borderColor: string }> = {
+  CLOSED: { color: 'text-slate-400', bgColor: 'bg-slate-800/50', borderColor: 'border-slate-700' },
+  PRE: { color: 'text-amber-400', bgColor: 'bg-amber-500/10', borderColor: 'border-amber-500/30' },
+  RTH: { color: 'text-emerald-400', bgColor: 'bg-emerald-500/10', borderColor: 'border-emerald-500/30' },
+  AH: { color: 'text-blue-400', bgColor: 'bg-blue-500/10', borderColor: 'border-blue-500/30' },
 }
 
-function getMarketStatus(): MarketStatusData {
-  const now = new Date()
-  const et = new Date(now.toLocaleString('en-US', { timeZone: 'America/New_York' }))
-  const hours = et.getHours() * 60 + et.getMinutes()
-  const day = et.getDay()
-  const isWeekend = day === 0 || day === 6
-
-  if (isWeekend) {
-    return { label: 'CLOSED', color: 'text-slate-400', bgColor: 'bg-slate-800/50', borderColor: 'border-slate-700' }
-  }
-  if (hours < 570) {
-    return { label: 'PRE', color: 'text-amber-400', bgColor: 'bg-amber-500/10', borderColor: 'border-amber-500/30' }
-  }
-  if (hours >= 570 && hours < 960) {
-    return { label: 'RTH', color: 'text-emerald-400', bgColor: 'bg-emerald-500/10', borderColor: 'border-emerald-500/30' }
-  }
-  return { label: 'AH', color: 'text-blue-400', bgColor: 'bg-blue-500/10', borderColor: 'border-blue-500/30' }
+function getMarketStatus() {
+  const label = usMarketPhase()
+  return { label, ...STYLE[label] }
 }
 
 export default function MarketStatus() {
-  const [status, setStatus] = useState<MarketStatusData | null>(null)
+  const [status, setStatus] = useState<ReturnType<typeof getMarketStatus> | null>(null)
 
   useEffect(() => {
     setStatus(getMarketStatus())
