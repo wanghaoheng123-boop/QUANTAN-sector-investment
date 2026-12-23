@@ -58,7 +58,7 @@ export type ZeroGammaNullReason =
   | 'inputs_inconsistent'
   /** No contract with open interest carries any gamma (e.g. every contract expired). */
   | 'no_gamma'
-  /** Less than MIN_COVERAGE of the open interest has a gamma. */
+  /** Less than MIN_COVERAGE of the exposure is measured. */
   | 'low_coverage'
   /** Spot is not a finite positive number. */
   | 'invalid_spot'
@@ -82,7 +82,10 @@ export interface GexResult {
   strikeGex: StrikeGex[]
   /** Sum of all strikeGex values: modelled dealer gamma at today's spot, $ per 1% move. Null below MIN_COVERAGE. */
   totalGex: number | null
-  /** Share (0..1) of the open interest whose contracts have a gamma; null without open interest. */
+  /**
+   * Share (0..1) of the expiry's gross gamma exposure that is measured; null without open interest.
+   * The missing contracts are ESTIMATED, each with the volatility of the nearest strike that has one.
+   */
   coverage: number | null
   /**
    * The zero-gamma level: the hypothetical spot S′, within spot ±15%, at which
@@ -99,8 +102,8 @@ export interface GexResult {
   zeroGammaRange: { lo: number; hi: number } | null
 }
 
-/** Below half, what is left out outweighs what is measured: no total and no zero-gamma level. */
-export const MIN_COVERAGE = 0.5
+/** Below it there is no total and no zero-gamma level. */
+export const MIN_COVERAGE = 0.95
 /** Contracts per listed US equity option. */
 const CONTRACT_MULTIPLIER = 100
 /** GEX is quoted per 1% move in the underlying. */
@@ -252,6 +255,13 @@ function legGammaAt(leg: Leg, sPrime: number, q: number): number {
   return greeks(sPrime, leg.strike, leg.tYears, leg.rate, leg.sigma, leg.side, q).gamma
 }
 
+/** The gamma a strike would have with the volatility of the nearest measured one; Infinity when none is. */
+function estimatedGamma(legs: Leg[], strike: number, spot: number, q: number): number {
+  if (!legs.length) return Infinity
+  const nearest = legs.reduce((a, b) => (Math.abs(b.strike - strike) < Math.abs(a.strike - strike) ? b : a))
+  return legGammaAt({ ...nearest, strike }, spot, q)
+}
+
 function netDealerGamma(legs: Leg[], sPrime: number, q: number): number {
   let g = 0
   for (const leg of legs) g += leg.sign * leg.oi * legGammaAt(leg, sPrime, q)
@@ -313,24 +323,30 @@ export function computeGex(
 
   const dollarPer1Pct = CONTRACT_MULTIPLIER * spot * spot * ONE_PERCENT
   const byStrike = new Map<number, number>()
-  let allOi = 0
-  let measuredOi = 0
+  /** Gross exposure in contracts × gamma: what is measured, and an estimate of the rest. */
+  let measured = 0
+  let missing = 0
+  let hasOpenInterest = false
+  const legs = legsOf(calls, puts, pricing)
   // F3.3: each contract with its own gamma, because skew gives calls and puts of one strike
   // different ones. Dealers long calls (+), short puts (−).
   const add = (c: EnrichedContract, sign: 1 | -1) => {
     const oi = c.openInterest ?? 0
     if (!Number.isFinite(c.strike) || !Number.isFinite(oi)) return
-    allOi += oi
+    hasOpenInterest ||= oi > 0
     // A gamma can be missing (no quote) or not finite (near the Black-Scholes singularity).
-    if (c.gamma === null || !Number.isFinite(c.gamma)) return
-    measuredOi += oi
+    if (c.gamma === null || !Number.isFinite(c.gamma)) {
+      if (oi > 0) missing += oi * estimatedGamma(legs, c.strike, spot, pricing.dividendYield)
+      return
+    }
+    measured += oi * Math.abs(c.gamma)
     byStrike.set(c.strike, (byStrike.get(c.strike) ?? 0) + sign * oi * c.gamma * dollarPer1Pct)
   }
   for (const c of calls) add(c, 1)
   for (const p of puts) add(p, -1)
   const strikeGex: StrikeGex[] = [...byStrike].map(([strike, gex]) => ({ strike, gex })).sort((a, b) => a.strike - b.strike)
 
-  const coverage = allOi > 0 ? measuredOi / allOi : null
+  const coverage = !hasOpenInterest ? null : missing === 0 ? 1 : measured / (measured + missing)
   const totalGex = coverage !== null && coverage < MIN_COVERAGE ? null : strikeGex.reduce((s, x) => s + x.gex, 0)
   const range = {
     lo: spot - spot * ZERO_GAMMA_RANGE_FRACTION,
@@ -344,7 +360,6 @@ export function computeGex(
   if (totalGex === null) return refuse('low_coverage')
 
   const q = pricing.dividendYield
-  const legs = legsOf(calls, puts, pricing)
 
   // Same model check: re-evaluated gamma at today's spot must reproduce each
   // contract's stored gamma, or the level would come from a different model

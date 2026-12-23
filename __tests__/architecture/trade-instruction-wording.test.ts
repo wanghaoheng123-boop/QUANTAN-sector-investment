@@ -356,8 +356,8 @@ describe('Q-164 — calibration: glossary text matches the code it describes', (
     expect(text('iv')).toContain(`"—" when the contract has no bid and ask to take it from, or when the vendor's figure is below ${MIN_IV * 100}% or above ${MAX_IV * 100}%`)
     expect(text('delta')).toContain('"—" when the contract has no usable implied volatility')
     expect(text('delta')).not.toMatch(/0\.00|placeholder/)
-    expect(text('gex')).toContain(`below ${MIN_COVERAGE * 100}% there is no total`)
-    expect(text('gammaFlip')).toContain(`less than ${MIN_COVERAGE * 100}% of the open interest`)
+    expect(text('gex')).toContain(`Below ${MIN_COVERAGE * 100}% there is no total`)
+    expect(text('gammaFlip')).toContain(`less than about ${MIN_COVERAGE * 100}% of the exposure`)
   })
 
   it('volumeToOI states open interest 0 as FlowScanner renders it, not as a capped placeholder (Q-165)', () => {
