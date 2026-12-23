@@ -10,7 +10,8 @@ import { yahooOptions } from '@/lib/data/yahooOptions'
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
-it.each([['a price', true], ['the login itself', false]])('requests without an answer give their place back: %s', async (_, loggedIn) => {
+// The library keeps its login for all clients, so the case without one comes first.
+it.each([['the login itself', false], ['a price', true]])('requests without an answer give their place back: %s', async (_, loggedIn) => {
   vi.useFakeTimers()
   // The native timeout does not follow the fake clock.
   vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
@@ -20,8 +21,10 @@ it.each([['a price', true], ['the login itself', false]])('requests without an a
   })
   let silent = false
   const sent: (string | null)[] = []
+  const unanswered = new Set<string>()
   vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const { pathname } = new URL(String(input instanceof Request ? input.url : input))
+    if (silent) unanswered.add(pathname)
     if (silent) return new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason as Error)))
     if (pathname === '/v1/test/getcrumb') return Promise.resolve(new Response('test-crumb'))
     if (pathname === '/v7/finance/quote') sent.push(new Headers(init?.headers).get('cookie'))
@@ -40,8 +43,11 @@ it.each([['a price', true], ['the login itself', false]])('requests without an a
   await vi.advanceTimersByTimeAsync(7_000)
   expect((await stuck).map((r) => r.status)).toEqual(Array(4).fill('rejected'))
 
+  expect(unanswered.has('/v7/finance/quote')).toBe(loggedIn)
+
   silent = false
-  const next = ask()
-  await vi.advanceTimersByTimeAsync(3_000)
+  await vi.advanceTimersByTimeAsync(3_000) // ten seconds after they were sent
+  const next = ask().catch(String)
+  await vi.advanceTimersByTimeAsync(7_000)
   expect(await next).toMatchObject({ regularMarketPrice: 123 })
 })
