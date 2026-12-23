@@ -92,6 +92,14 @@ export function mergeStockTick(prev: StockQuoteState | null, tick: LiveTick): St
   }
 }
 
+/**
+ * The REST answer. A quote already on screen came from the stream, and this one may
+ * be a stored copy from before the close, so it adds only what a tick never carries.
+ */
+export function mergeStockBoot(prev: StockQuoteState | null, boot: StockQuoteState): StockQuoteState {
+  return prev ? { ...prev, marketCap: boot.marketCap } : boot
+}
+
 export interface SectorQuoteState extends SessionChange, QuoteMarket {
   price: number
   volume: number | null
@@ -113,6 +121,13 @@ export function mergeSectorTick(prev: SectorQuoteState | null, tick: LiveTick): 
     quoteTime: tick.quoteTime,
     ...marketOf(tick),
   }
+}
+
+/** As mergeStockBoot, for /sector/[slug]. */
+export function mergeSectorBoot(prev: SectorQuoteState | null, boot: SectorQuoteState): SectorQuoteState {
+  return prev
+    ? { ...prev, volume: prev.volume ?? boot.volume, high52w: boot.high52w, low52w: boot.low52w, pe: boot.pe }
+    : boot
 }
 
 export interface LandingQuote extends SessionChange {

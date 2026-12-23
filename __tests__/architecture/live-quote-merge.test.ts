@@ -12,8 +12,8 @@
  *
  * Two properties, decided over the parse tree:
  *   1. Every `setQuote(...)` on the stock and sector pages is `null`, a value
- *      named elsewhere (the boot fetch's quote), or an updater whose body IS
- *      `mergeXTick(prev, tick)` with its own parameter as `prev`. Every
+ *      named elsewhere, or an updater whose body IS `mergeXTick(prev, tick)` or
+ *      `mergeXBoot(prev, boot)` with its own parameter as `prev`. Every
  *      `next[...] = ...` on the landing page IS `mergeLandingTick(...)`. The
  *      transitions themselves are tested in __tests__/lib/liveQuoteState.test.tsx.
  *   2. A TRIPWIRE, not a proof (red-team Q145-R2-2): no product file coalesces
@@ -72,7 +72,7 @@ function isDelegatingUpdater(e: ts.Expression, helper: string): boolean {
 export interface MergeReport { offenders: string[]; delegating: number }
 
 /** Property 1 for a single-ticker page. */
-export function setterOffenders(path: string, source: string, setter: string, helper: string): MergeReport {
+export function setterOffenders(path: string, source: string, setter: string, ...helpers: string[]): MergeReport {
   const sf = parse(path, source)
   const offenders: string[] = []
   let delegating = 0
@@ -82,7 +82,7 @@ export function setterOffenders(path: string, source: string, setter: string, he
     const line = sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1
     if (!arg) return void offenders.push(`${path}:${line} ${setter}() with no argument`)
     if (arg.kind === ts.SyntaxKind.NullKeyword || ts.isIdentifier(arg) || ts.isPropertyAccessExpression(arg)) return
-    if (isDelegatingUpdater(arg, helper)) return void delegating++
+    if (helpers.some((helper) => isDelegatingUpdater(arg, helper))) return void delegating++
     offenders.push(`${path}:${line} ${n.getText(sf).slice(0, 100)}`)
   })
   return { offenders, delegating }
@@ -207,8 +207,8 @@ export function zeroOffenders(path: string, source: string): string[] {
 }
 
 const PAGES = [
-  { path: 'app/stock/[ticker]/page.tsx', setter: 'setQuote', helper: 'mergeStockTick' },
-  { path: 'app/sector/[slug]/page.tsx', setter: 'setQuote', helper: 'mergeSectorTick' },
+  { path: 'app/stock/[ticker]/page.tsx', setter: 'setQuote', helpers: ['mergeStockTick', 'mergeStockBoot'] },
+  { path: 'app/sector/[slug]/page.tsx', setter: 'setQuote', helpers: ['mergeSectorTick', 'mergeSectorBoot'] },
 ]
 const LANDING = { path: 'app/page.tsx', helper: 'mergeLandingTick' }
 /** Q-156: options-contract `change` still defaults to 0 — a separate package. */
@@ -222,11 +222,11 @@ describe('the pages delegate their quote transitions (property 1)', () => {
     for (const p of [...PAGES.map((x) => x.path), LANDING.path]) expect(productFiles).toContain(p)
   })
 
-  for (const { path, setter, helper } of PAGES) {
-    it(`${path}: every ${setter}() is null, a named value, or ${helper}(prev, tick)`, () => {
-      const r = setterOffenders(path, read(path), setter, helper)
-      expect(r.offenders).toEqual([])
-      expect(r.delegating).toBeGreaterThanOrEqual(1) // the live-tick updater was found, not skipped
+  for (const { path, setter, helpers } of PAGES) {
+    it(`${path}: every ${setter}() is null, a named value, or ${helpers.join(' / ')}(prev, …)`, () => {
+      expect(setterOffenders(path, read(path), setter, ...helpers).offenders).toEqual([])
+      // Each updater was found, not skipped.
+      for (const helper of helpers) expect(setterOffenders(path, read(path), setter, helper).delegating, helper).toBe(1)
     })
   }
 

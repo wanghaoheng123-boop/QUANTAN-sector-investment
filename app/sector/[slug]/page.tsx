@@ -1,6 +1,6 @@
 'use client'
 
-import { bootQuoteFrom, FAILED_REASON, mergeSectorTick, type SectorQuoteState } from '@/lib/liveQuoteState'
+import { bootQuoteFrom, FAILED_REASON, mergeSectorBoot, mergeSectorTick, type SectorQuoteState } from '@/lib/liveQuoteState'
 import { QuoteChangeLine, QuoteUnavailable, StreamStatusPill } from '@/components/QuoteHeadline'
 import { useState, useEffect, useMemo, useCallback, use } from 'react'
 import Link from 'next/link'
@@ -169,7 +169,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
         if (controller.signal.aborted) return
         const boot = bootQuoteFrom<SectorQuoteState & { ticker: string }>(data, sector.etf)
         if (boot.kind === 'priced') {
-          setQuote(boot.quote)
+          setQuote((prev) => mergeSectorBoot(prev, boot.quote))
           setQuoteError(null)
           setQuoteMissing(null)
         } else {

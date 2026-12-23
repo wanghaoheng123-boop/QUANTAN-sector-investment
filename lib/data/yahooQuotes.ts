@@ -58,17 +58,30 @@ const OPEN_BY_STATE = new Map<unknown, boolean>([
 ])
 
 /**
- * Yahoo's `market` of US stocks, funds and stock indices, of ^VIX and of ^TNX.
+ * Yahoo's `market` of US stocks, funds and stock indices (except ^W5000, which it
+ * files under London), of ^VIX and of ^TNX.
  * Futures are us24_market. The time zone cannot tell them apart: ^VIX is in
  * Chicago and gold futures in New York (37 live symbols, 2026-12-23).
  */
 const US_SESSION_MARKETS = new Set<unknown>(['us_market', 'cboe_market', 'usir_market'])
 
+/**
+ * Yahoo's regular session for a future is the whole day, so cattle and coffee read
+ * REGULAR ten hours after their last trade. Only a recent trade shows one is open.
+ */
+const FUTURE_OPEN_MS = 30 * 60_000
+
 /** The market a Yahoo quote row trades on. Yahoo says REGULAR through a lunch break. */
-export function quoteMarket(row: { marketState?: unknown; market?: unknown; exchangeTimezoneName?: unknown }): QuoteMarket {
+export function quoteMarket(
+  row: { marketState?: unknown; market?: unknown; exchangeTimezoneName?: unknown; regularMarketTime?: unknown },
+  now: number = Date.now(),
+): QuoteMarket {
   const zone = row.exchangeTimezoneName
+  const open = OPEN_BY_STATE.get(row.marketState) ?? null
+  const traded = lastTrade(row.regularMarketTime, now)
+  const proven = row.market !== 'us24_market' || (traded !== null && now - Date.parse(traded) < FUTURE_OPEN_MS)
   return {
-    marketOpen: OPEN_BY_STATE.get(row.marketState) ?? null,
+    marketOpen: open && !proven ? null : open,
     calendar: US_SESSION_MARKETS.has(row.market) ? 'us-equity' : 'unknown',
     timeZone: typeof zone === 'string' && zone !== '' ? zone : null,
   }
@@ -153,7 +166,7 @@ export function parseYahooQuotes(raw: unknown, tickers: readonly string[], now: 
       pe: row.trailingPE,
       marketCap: row.marketCap,
       quoteTime: lastTrade(row.regularMarketTime, now),
-      ...quoteMarket(row),
+      ...quoteMarket(row, now),
     })
   }
   if (quotes.size === 0 && unreadable > 0) throw new Error(`Yahoo sent no readable quote: ${unusable.join(', ')}`)

@@ -1,6 +1,6 @@
 /**
  * Q-198 — /api/stream/[ticker] follows the security's own market, not New York's.
- * The states are the ones Yahoo sent on 2026-12-23; every price is invented.
+ * The state names are Yahoo's; prices and sequences are invented.
  */
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -16,9 +16,13 @@ const __SYNTHETIC__answer = (security: typeof TOKYO, marketState?: string) =>
 let ip = 0
 let stop: () => void = () => {}
 
+/** The name of every event since the last connect. */
+let events: string[] = []
+
 /** Connects at `at` and collects every quote event from then on. */
 async function connect(symbol: string, at: string) {
   vi.setSystemTime(new Date(at))
+  events = []
   const { GET } = await import('@/app/api/stream/[ticker]/route')
   const controller = new AbortController()
   const res = await GET(
@@ -31,6 +35,7 @@ async function connect(symbol: string, at: string) {
   void (async () => {
     for (let r = await reader.read(); !r.done; r = await reader.read()) {
       const text = new TextDecoder().decode(r.value)
+      events.push(text.slice('event: '.length, text.indexOf('\n')))
       if (text.startsWith('event: quote\n')) quotes.push(JSON.parse(text.slice(text.indexOf('data: ') + 6)))
     }
   })()
@@ -55,13 +60,14 @@ describe('GET /api/stream/[ticker] — market hours', () => {
     expect(await connect('7203.T', '2026-12-22T15:00:00Z')).toMatchObject([{ marketOpen: false }])
   })
 
-  it('asks until Yahoo says closed and the last trade is an hour old, then stops', async () => {
-    quoteMock.mockResolvedValueOnce(__SYNTHETIC__answer(TOKYO, 'REGULAR')).mockResolvedValueOnce(__SYNTHETIC__answer(TOKYO, 'REGULAR'))
-      .mockResolvedValue(__SYNTHETIC__answer(TOKYO, 'POST'))
-    const quotes = await connect('7203.T', '2026-12-23T06:29:40Z')
-    await vi.advanceTimersByTimeAsync(200_000)
-    expect(quotes.map((q) => q.marketOpen)).toEqual([true, true, false])
-    expect(quoteMock).toHaveBeenCalledTimes(3)
+  it('a closed market is asked once a minute, so its opening shows within one', async () => {
+    quoteMock.mockResolvedValue(__SYNTHETIC__answer(TOKYO, 'PREPRE'))
+    const quotes = await connect('7203.T', '2026-12-22T23:58:30Z')
+    await vi.advanceTimersByTimeAsync(59_000)
+    expect(quoteMock).toHaveBeenCalledTimes(1)
+    quoteMock.mockResolvedValue(__SYNTHETIC__answer(TOKYO, 'REGULAR'))
+    await vi.advanceTimersByTimeAsync(46_000)
+    expect(quotes.map((q) => q.marketOpen)).toEqual([false, true, true, true, true])
   })
 
   // Measured on Sydney, 2026-12-23: closed from 05:12, yet the 20-minute-late prices of
@@ -81,11 +87,26 @@ describe('GET /api/stream/[ticker] — market hours', () => {
     expect(quotes[0].marketOpen).toBe(false)
   })
 
-  it('a closed security without a trade time is asked once', async () => {
-    quoteMock.mockResolvedValue([{ ...TOKYO, marketState: 'POSTPOST', regularMarketPrice: 500 }])
+  it.each([
+    ['a closed security without a trade time', { marketState: 'POSTPOST' }],
+    ['one whose hours nobody knows', { marketState: undefined, regularMarketTime: new Date('2026-12-22T06:30:00Z') }],
+  ])('%s is asked once a minute', async (_name, over) => {
+    quoteMock.mockResolvedValue([{ ...TOKYO, regularMarketPrice: 500, ...over }])
     const quotes = await connect('7203.T', '2026-12-23T04:30:00Z')
+    await vi.advanceTimersByTimeAsync(180_000)
+    expect(quotes).toHaveLength(4)
+  })
+
+  it('a closed Tokyo stock is not asked faster because New York trades', async () => {
+    quoteMock.mockResolvedValue(__SYNTHETIC__answer(TOKYO, 'POSTPOST'))
+    const quotes = await connect('7203.T', '2026-12-23T15:00:00Z')
     await vi.advanceTimersByTimeAsync(45_000)
     expect(quotes).toHaveLength(1)
+  })
+
+  it('a US stock is closed when Yahoo says so, although New York\'s clock says open', async () => {
+    quoteMock.mockResolvedValue(__SYNTHETIC__answer(APPLE, 'POST'))
+    expect(await connect('AAPL', '2026-12-24T19:00:00Z')).toMatchObject([{ marketOpen: false }]) // 13:00 close
   })
 
   it('a US stock connected before the bell gets prices from the bell on', async () => {
@@ -97,12 +118,28 @@ describe('GET /api/stream/[ticker] — market hours', () => {
     expect(quotes).toMatchObject([{ marketOpen: false, calendar: 'us-equity' }, { marketOpen: true, calendar: 'us-equity' }])
   })
 
-  it('a failed first answer is asked again, at any hour', async () => {
-    quoteMock.mockResolvedValueOnce([]).mockResolvedValue(__SYNTHETIC__answer(TOKYO, 'REGULAR'))
+  it('a failed first answer is asked again at once, then ever more slowly', async () => {
+    quoteMock.mockResolvedValue([])
+    await connect('ZZZZ', '2026-12-23T04:30:00Z')
+    const askedAt: number[] = []
+    for (let s = 15; s <= 240; s += 15) {
+      const before = quoteMock.mock.calls.length
+      await vi.advanceTimersByTimeAsync(15_000)
+      if (quoteMock.mock.calls.length > before) askedAt.push(s)
+    }
+    expect(askedAt).toEqual([15, 45, 90, 150, 210])
+  })
+
+  it('one failed answer in the session changes nothing; the second in a row is said, and the next good one still comes', async () => {
+    quoteMock.mockResolvedValue([]).mockResolvedValueOnce(__SYNTHETIC__answer(TOKYO, 'REGULAR'))
     const quotes = await connect('7203.T', '2026-12-23T04:30:00Z')
-    expect(quotes).toHaveLength(0)
     await vi.advanceTimersByTimeAsync(15_000)
-    expect(quotes).toHaveLength(1)
+    expect(events).toEqual(['quote'])
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(events.filter((e) => e !== 'heartbeat')).toEqual(['quote', 'degraded'])
+    quoteMock.mockResolvedValue(__SYNTHETIC__answer(TOKYO, 'REGULAR'))
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(quotes).toHaveLength(2)
   })
 })
 

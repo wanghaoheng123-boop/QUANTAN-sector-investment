@@ -135,10 +135,29 @@ describe.each([
     await waitFor(() => expect(screen.getByText('LIVE')).toBeInTheDocument())
     tick({ marketOpen: false, quoteTime: '2026-12-22T06:30:00Z' })
     await waitFor(() => expect(screen.getByText('CLOSED')).toBeInTheDocument())
-    expect(document.body.textContent).toContain('last trade Dec 22, 15:30 GMT+9')
+    // The year shows once it is not the current one.
+    expect(document.body.textContent).toMatch(/last trade Dec 22(, 2026)?, 15:30 GMT\+9/)
     tick({ marketOpen: null, quoteTime: '2026-12-22T06:30:00Z' })
     await waitFor(() => expect(screen.getByText('HOURS UNKNOWN')).toBeInTheDocument())
     expect(screen.queryByText('CLOSED')).not.toBeInTheDocument()
+  })
+
+  it('a first answer slower than the first tick adds its own fields and nothing else (Q-198)', async () => {
+    const quote = { ticker, price: 250, change: 2.5, changePct: 1.01, calendar: 'us-equity', timeZone: 'America/New_York', currency: 'USD', quoteTime: new Date().toISOString() }
+    stubNetwork({})
+    let answer: (r: Response) => void = () => {}
+    vi.stubGlobal('fetch', vi.fn((url: string) => (String(url).startsWith('/api/prices') ? new Promise<Response>((resolve) => { answer = resolve }) : Promise.resolve(json({})))))
+    await mount()
+    await waitFor(() => expect(() => streamFor(ticker)).not.toThrow())
+    act(() => {
+      (streamFor(ticker).onopen as unknown as () => void)()
+      streamFor(ticker).emit('quote', { ...quote, price: 252, changePct: 1.82, change: 4.5, marketOpen: false, timestamp: quote.quoteTime })
+    })
+    await waitFor(() => expect(screen.getByText('CLOSED')).toBeInTheDocument())
+    await act(async () => { answer(json({ quotes: [{ ...quote, marketOpen: true, marketCap: '1.0T', high52w: 260, low52w: 200, pe: 31.4 }], unpriced: [] })) })
+    await waitFor(() => expect(document.body.textContent).toContain(ticker === 'AAPL' ? '1.0T' : '31.4'))
+    expect(screen.getByText('CLOSED')).toBeInTheDocument()
+    expect(document.body.textContent).toContain('(1.82%)')
   })
 
   it('an unpriced boot renders "—" with the reason, not a skeleton (red-team R2)', async () => {
@@ -156,6 +175,17 @@ it('/sector: the freshness dot takes Yahoo\'s word on the session, whatever the 
   for (const [marketOpen, dot] of [[true, /^Data is live/], [false, /^Market closed\. Data is as of/]] as const) {
     act(() => { streamFor('XLK').emit('quote', { ...tickNoChange('XLK', marketOpen), quoteTime: new Date().toISOString() }) })
     await waitFor(() => expect(screen.getByLabelText(dot)).toBeInTheDocument())
+  }
+})
+
+it('/sector: the session-move card describes the quote as the header does (Q-198)', async () => {
+  stubNetwork({ quotes: [], unpriced: [] })
+  await mountSector('technology')
+  await waitFor(() => expect(() => streamFor('XLK')).not.toThrow())
+  // Yahoo's word against New York's clock: one of these two disagrees with it at any moment.
+  for (const [marketOpen, text] of [[true, /^Quote 5m \d\ds ago$/], [false, /^Quote at close$/]] as const) {
+    act(() => { streamFor('XLK').emit('quote', { ...tickNoChange('XLK', marketOpen), change: 1, changePct: 0.4, quoteTime: new Date(Date.now() - 5 * 60_000).toISOString() }) })
+    await waitFor(() => expect(screen.getByText(text)).toBeInTheDocument())
   }
 })
 

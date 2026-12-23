@@ -1,13 +1,15 @@
 /**
- * SSE streaming endpoint — real-time price + signal updates.
+ * SSE streaming endpoint — real-time price updates for one security.
  *
  * GET /api/stream/:ticker
  *
  * Emits Server-Sent Events:
- *   - "quote"  on connecting, then every 15 s until Yahoo says the security's
- *     own market is closed (Q-198). It carries that market's state.
- *   - "degraded" when the first quote could not be fetched
+ *   - "quote"  on connecting, then every 15 s while a new price can come and
+ *     once a minute otherwise (Q-198, `priceExpected`). It carries the state of
+ *     the security's own market.
+ *   - "degraded" when the first quote, or two in a row, could not be fetched
  *   - "heartbeat" every 30 s (keep-alive)
+ *   - "closing_soon" / "close" — timed from lib/api/streamBudget.ts
  *
  * Vercel compatible: uses ReadableStream (Web Streams API), no Node.js streams.
  */
@@ -39,6 +41,7 @@ import { STREAM_AUTO_CLOSE_MS, STREAM_CLOSE_WARN_LEAD_MS } from '@/lib/api/strea
 export const maxDuration = 300
 
 const QUOTE_INTERVAL_MS = 15_000     // 15 s
+const QUIET_TICKS = 4                // once a minute while no new price is expected
 const HEARTBEAT_INTERVAL_MS = 30_000 // 30 s
 
 interface QuoteEvent extends QuoteMarket {
@@ -97,13 +100,15 @@ async function fetchQuote(symbol: string): Promise<QuoteEvent | null> {
 }
 
 /**
- * No newer price is coming until the next session. "Closed" alone does not say
- * so: on 2026-12-23 Yahoo called Sydney closed at 05:12 UTC, and its prices,
- * 20 minutes late there, moved until 05:35, the closing auction among them.
+ * A new price can come at any moment. "Closed" alone does not rule that out: on
+ * 2026-12-23 Yahoo called Sydney closed at 05:12 UTC, and its prices, 20 minutes
+ * late there, went on until 05:35, the closing auction among them.
  */
-const FINAL_AFTER_MS = 60 * 60_000
-function isFinal({ marketOpen, quoteTime }: QuoteEvent): boolean {
-  return marketOpen === false && (quoteTime === null || Date.now() - Date.parse(quoteTime) >= FINAL_AFTER_MS)
+const TAIL_MS = 60 * 60_000
+function priceExpected({ marketOpen, calendar, quoteTime }: QuoteEvent): boolean {
+  return marketOpen === true
+    || (calendar === 'us-equity' && isMarketOpen())
+    || (quoteTime !== null && Date.now() - Date.parse(quoteTime) < TAIL_MS)
 }
 
 function sseMessage(event: string, data: unknown): string {
@@ -188,17 +193,29 @@ export async function GET(
       }
 
       // Always armed: a client that connects before the bell must get prices
-      // from the bell on. New York's hours are asked through, so the US open
-      // shows at once. Another market's opening shows when the client
-      // reconnects, at most STREAM_AUTO_CLOSE_MS later.
+      // from the bell on.
       let last = initial
+      let misses = initial ? 0 : 1
+      let ticks = 0
       quoteTimer = setInterval(async () => {
-        if (closed || (last && isFinal(last) && !isMarketOpen())) return
+        ticks += 1
+        // A symbol that never had a price is asked ever more slowly.
+        const wait = last ? (priceExpected(last) ? 1 : QUIET_TICKS) : Math.min(misses, QUIET_TICKS)
+        if (closed || ticks < wait) return
+        ticks = 0
         const q = await fetchQuote(symbol)
-        if (closed || !q) return
-        last = q
-        try { controller.enqueue(encode(sseMessage('quote', q))) }
-        catch { close() }
+        if (closed) return
+        last = q ?? last
+        misses = q ? 0 : misses + 1
+        // One miss is a blip. After two, the price on screen no longer follows the market.
+        if (!q && misses !== 2) return
+        try {
+          controller.enqueue(encode(q ? sseMessage('quote', q) : sseMessage('degraded', {
+            code: 'quote_unavailable',
+            message: 'The last two price updates failed.',
+            timestamp: new Date().toISOString(),
+          })))
+        } catch { close() }
       }, QUOTE_INTERVAL_MS)
 
       // Heartbeat to keep connection alive

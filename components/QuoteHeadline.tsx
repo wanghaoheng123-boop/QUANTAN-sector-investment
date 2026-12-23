@@ -63,9 +63,9 @@ export function StreamStatusPill({ quote, connected, supported, error }: {
   const dotClass = { live: 'bg-emerald-400 animate-pulse', open: 'bg-emerald-400', closed: 'bg-amber-400', degraded: 'bg-amber-400', unknown: 'bg-slate-500', reconnect: 'bg-slate-500' }[state]
   const title = {
     live: 'Live stream connected — market open',
-    open: 'Market open, but the last trade we have is over 2 minutes old. Many exchanges are delayed 15 to 20 minutes.',
+    open: 'Market open, but we have no trade from the last 2 minutes. Many exchanges are delayed 15 to 20 minutes.',
     closed: 'Live stream connected — market closed (snapshot)',
-    unknown: 'The vendor did not say whether this market is open',
+    unknown: 'The data does not say whether this market is open',
     degraded: `Stream degraded: ${error ?? ''}`,
     reconnect: supported ? 'Reconnecting…' : 'Polling (SSE unavailable)',
   }[state]

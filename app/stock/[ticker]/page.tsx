@@ -5,7 +5,7 @@
 // (QuantLabPanel below), so it always has a ticker context. Do not add a
 // bare /quant-lab page; link to /stock/<ticker> with the quant tab instead.
 
-import { bootQuoteFrom, FAILED_REASON, mergeStockTick, type StockQuoteState } from '@/lib/liveQuoteState'
+import { bootQuoteFrom, FAILED_REASON, mergeStockBoot, mergeStockTick, type StockQuoteState } from '@/lib/liveQuoteState'
 import { QuoteChangeLine, QuoteUnavailable, StreamStatusPill } from '@/components/QuoteHeadline'
 import { useState, useEffect, useCallback, useMemo, use } from 'react'
 import Link from 'next/link'
@@ -189,7 +189,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
         if (signal?.aborted) return
         const boot = bootQuoteFrom<StockQuoteState & { ticker: string }>(data, ticker)
         if (boot.kind === 'priced') {
-          setQuote(boot.quote)
+          setQuote((prev) => mergeStockBoot(prev, boot.quote))
           setQuoteError(null)
           setQuoteMissing(null)
         } else {

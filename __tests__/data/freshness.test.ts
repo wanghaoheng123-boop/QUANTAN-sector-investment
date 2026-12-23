@@ -244,6 +244,7 @@ describe('sessionState — what the pill may claim (Q-198)', () => {
   it.each([
     ['open and just traded', { ...TOKYO, marketOpen: true, quoteTime: at(RECENT_MAX_SEC - 1) }, 'live'],
     ['open, but the price is delayed', { ...TOKYO, marketOpen: true, quoteTime: at(RECENT_MAX_SEC) }, 'open'],
+    ['open in the US, but the price is old', { ...US, marketOpen: true, quoteTime: at(RECENT_MAX_SEC) }, 'open'],
     ['open, trade time unknown', { ...TOKYO, marketOpen: true, quoteTime: null }, 'open'],
     ['closed, even with a trade seconds ago', { ...US, marketOpen: false, quoteTime: at(1) }, 'closed'],
     ['nobody says', { ...TOKYO, marketOpen: null, quoteTime: at(1) }, 'unknown'],

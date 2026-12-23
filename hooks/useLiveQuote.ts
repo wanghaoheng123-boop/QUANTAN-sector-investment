@@ -6,7 +6,7 @@
  * Phase 14 wave 36 (real-time platform initiative):
  *   The SSE infrastructure was built in Phase 13 (server route at
  *   app/api/stream/[ticker]/route.ts) — proper market-hours-aware quote
- *   polling, 30-second heartbeat, market_state transition events, soft
+ *   polling, 30-second heartbeat, soft
  *   close with closing_soon pre-warning — but had ZERO consumers in the
  *   UI. Every stock page used 15-second polling instead. This wasted the
  *   investment in real-time infrastructure AND made the UI a step behind

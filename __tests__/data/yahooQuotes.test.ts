@@ -192,6 +192,20 @@ describe('whether the security\'s own market is open (Q-198)', () => {
     expect(read({ marketState })).toMatchObject({ marketOpen: null, price: 100 })
   })
 
+  // Yahoo's regular session for futures runs from 00:00 to 23:59, so cattle and coffee
+  // read REGULAR ten hours after their last trade (seven contracts, 2026-12-23).
+  it.each([
+    ['us24_market', 29, true], ['us24_market', 30, null], ['us24_market', null, null],
+    ['jp_market', 600, true], ['us_market', 600, true],
+  ])('REGULAR on %s with a last trade %s minutes ago: open is %s', (market, minutes, marketOpen) => {
+    const regularMarketTime = minutes === null ? undefined : new Date(NOW - minutes * 60_000)
+    expect(read({ marketState: 'REGULAR', market, regularMarketTime })).toMatchObject({ marketOpen })
+  })
+
+  it('a future that Yahoo calls closed is closed', () => {
+    expect(read({ marketState: 'POSTPOST', market: 'us24_market', regularMarketTime: new Date(NOW - 60_000) })).toMatchObject({ marketOpen: false })
+  })
+
   // As measured on 37 live symbols, 2026-12-23. The time zone alone cannot tell: ^VIX is Chicago, gold is New York.
   it.each([
     ['us_market', 'us-equity'], ['cboe_market', 'us-equity'], ['usir_market', 'us-equity'],

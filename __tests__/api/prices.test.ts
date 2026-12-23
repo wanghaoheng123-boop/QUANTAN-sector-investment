@@ -67,12 +67,16 @@ describe('GET /api/prices', () => {
       trailingPE: 28,
       marketCap: 3_000_000_000_000,
       regularMarketTime: new Date('2026-05-24T20:00:00Z'),
+      marketState: 'POSTPOST',
+      market: 'us_market',
+      exchangeTimezoneName: 'America/New_York',
     }])
 
     const res = await GET(request('http://localhost:3000/api/prices?tickers=AAPL'))
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.quotes).toHaveLength(1)
+    expect(body.quotes[0]).toMatchObject({ marketOpen: false, calendar: 'us-equity', timeZone: 'America/New_York' })
     expect(body.quotes[0]).toMatchObject({
       ticker: 'AAPL',
       price: 190,

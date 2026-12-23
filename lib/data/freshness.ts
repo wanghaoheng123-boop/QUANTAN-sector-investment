@@ -57,7 +57,7 @@ export type TradingCalendar = 'us-equity' | 'always-open'
 export interface QuoteMarket {
   /** Regular session open now. null: the vendor did not say. */
   marketOpen: boolean | null
-  /** 'unknown': not a US security, so we cannot tell which session was its latest. */
+  /** 'unknown': not a US security, or the source did not say. We cannot tell which session was its latest. */
   calendar: 'us-equity' | 'unknown'
   /** IANA name of the exchange's time zone. */
   timeZone: string | null
