@@ -14,12 +14,15 @@ import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import BriefCard from '@/app/briefs/BriefCard'
 import BriefsPage from '@/app/briefs/page'
+import { GET } from '@/app/api/briefs/[sector]/route'
+import { NextRequest } from 'next/server'
+import { DEGRADED_CACHE_CONTROL } from '@/lib/api/reliability'
 import LiveBriefClient from '@/app/briefs/sector/[sector]/LiveBriefClient'
 import type { SectorBrief } from '@/lib/briefs/sectorBrief'
 import { formatEtDateTime } from '@/lib/format'
 
-const { getAllSectorBriefs } = vi.hoisted(() => ({ getAllSectorBriefs: vi.fn() }))
-vi.mock('@/lib/briefs/sectorBrief', async (original) => ({ ...await original<object>(), getAllSectorBriefs }))
+const { getAllSectorBriefs, buildSectorBrief } = vi.hoisted(() => ({ getAllSectorBriefs: vi.fn(), buildSectorBrief: vi.fn() }))
+vi.mock('@/lib/briefs/sectorBrief', async (original) => ({ ...await original<object>(), getAllSectorBriefs, buildSectorBrief }))
 
 const ORIGINAL_TZ = process.env.TZ
 afterEach(() => { process.env.TZ = ORIGINAL_TZ })
@@ -121,5 +124,18 @@ describe('Q-219: complete data is not live data', () => {
     const page = text(renderToStaticMarkup(await BriefsPage()))
     expect(page).toContain('All data loaded from Yahoo Finance')
     expect(page).not.toMatch(/\blive\b|every 5 minutes|analyst rating/i)
+  })
+
+  it.each([
+    ['complete', null, 's-maxage=60, stale-while-revalidate=300'],
+    ['partial', '◐ Partial', DEGRADED_CACHE_CONTROL],
+    ['unavailable', '✕ Unavailable', DEGRADED_CACHE_CONTROL],
+  ] as const)('%s: the card and the cache header follow it', async (dataQuality, mark, cacheControl) => {
+    const card = text(renderToStaticMarkup(<BriefCard brief={brief({ dataQuality })} />))
+    if (mark) expect(card).toContain(mark)
+    else expect(card).not.toMatch(/Partial|Unavailable/)
+    buildSectorBrief.mockResolvedValue(brief({ dataQuality }))
+    const res = await GET(new NextRequest('http://localhost/api/briefs/technology'), { params: Promise.resolve({ sector: 'technology' }) })
+    expect(res.headers.get('Cache-Control')).toBe(cacheControl)
   })
 })
