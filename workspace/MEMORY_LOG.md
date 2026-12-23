@@ -2748,3 +2748,18 @@ drafts are a debt; combine them early.
 
 Two reviews (Q-166, Q-209) found what my own planted faults had not: a total made from part of the open interest that looked like
 the whole, and an empty answer that counted as success. My faults changed the code I had thought about; the reviewers changed the input.
+
+### 2026-12-23 — Two reviews and two faults that every test had passed (#293, #298)
+
+The library update of #293 broke company data for MSFT, JPM, XOM, KO and INTC (502). My check had compared the old and new library on
+12 to 14 symbols and found every field equal, and the draft said so. The reviewer asked for more symbols. The new version drops a whole
+answer when one word in it is not on its list. Lesson: "identical on a sample" says nothing about the inputs that make the new version
+refuse. Compare what each version REJECTS, not only what it returns, and take 50 symbols when 50 cost a minute.
+
+Q-218 came from one line in that review ("the next earnings date never shows"). Before fixing it, the shape of Yahoo's answer was
+printed for 16 symbols, and the quarters stood oldest first: the box had shown the earnings of a year ago as the last quarter. The dash
+where the date should be had hidden it. 16 tests were green, with a comment that their shape was "verified against" Yahoo. When a field
+is always empty, look at its neighbours before filling it.
+
+Q-166: a total from part of the contracts was judged by open interest. The reviewer showed a chain with 28% of it and the wrong sign,
+and others with 60% and a total within 2%. The weight has to be the quantity that is summed. Measure the rule on the thing it protects.
