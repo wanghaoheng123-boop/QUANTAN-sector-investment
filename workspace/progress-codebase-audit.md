@@ -41,6 +41,7 @@ vendor time as its own type. 4. One copy of each formula. 5. Delete dead code, a
 - Q-199 (Quant Lab shows "[object Object]" on an outage) built on fix/q199-quantlab-error-text from main. Reviewed; draft PR #285.
 - Filed: Q-197 the daily chart silently drops the newest session after the close (Yahoo sends it with empty prices; seen on
   AAPL, header down 0.14%, chart up 1.26%); Q-198 every stock page uses New York hours (Toyota reads CLOSED while Tokyo trades).
-- Next: Q-197 (P1, the daily chart is a day behind after the close), then Q-198 (foreign market hours).
+- Q-197 (daily chart a day behind after the close) built on fix/q197-chart-last-session, stacked on #286; in review, no PR yet.
+  Before merge: compare the completed US closes with what Yahoo publishes later. Q-200 and Q-201 filed. Then Q-198.
 - Combined copy of 22 of the 26 open PRs plus #286, 2026-12-23: type check passes; 6 of 4,272 tests fail, all in #251's
   degradedRoutes.test.ts and already described in #284.
