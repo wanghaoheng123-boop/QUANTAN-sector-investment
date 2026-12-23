@@ -58,6 +58,8 @@ export type ZeroGammaNullReason =
   | 'inputs_inconsistent'
   /** No contract with open interest carries any gamma (e.g. every contract expired). */
   | 'no_gamma'
+  /** Less than MIN_COVERAGE of the open interest has a gamma. */
+  | 'low_coverage'
   /** Spot is not a finite positive number. */
   | 'invalid_spot'
 
@@ -76,10 +78,12 @@ export interface GexPricingInputs {
 }
 
 export interface GexResult {
-  /** GEX contribution broken down by strike, sorted ascending by strike. */
+  /** GEX by strike, ascending. A strike where no contract has a gamma is left out, not zero. */
   strikeGex: StrikeGex[]
-  /** Sum of all strikeGex values: modelled dealer gamma at today's spot, $ per 1% move. */
-  totalGex: number
+  /** Sum of all strikeGex values: modelled dealer gamma at today's spot, $ per 1% move. Null below MIN_COVERAGE. */
+  totalGex: number | null
+  /** Share (0..1) of the open interest whose contracts have a gamma; null without open interest. */
+  coverage: number | null
   /**
    * The zero-gamma level: the hypothetical spot S′, within spot ±15%, at which
    * modelled dealer gamma RE-EVALUATED AT S′ changes sign. When there are
@@ -95,6 +99,8 @@ export interface GexResult {
   zeroGammaRange: { lo: number; hi: number } | null
 }
 
+/** Below half, what is left out outweighs what is measured: no total and no zero-gamma level. */
+export const MIN_COVERAGE = 0.5
 /** Contracts per listed US equity option. */
 const CONTRACT_MULTIPLIER = 100
 /** GEX is quoted per 1% move in the underlying. */
@@ -281,8 +287,7 @@ export function dealerGammaAt(
  * Computes per-strike and total GEX from enriched calls and puts for the same
  * expiry, and the zero-gamma level.
  *
- * Per-strike bars use the chain's stored gammas (averaged within a side when a
- * strike appears more than once). The zero-gamma level RE-EVALUATES gamma at
+ * Per-strike bars use the chain's stored gammas. The zero-gamma level RE-EVALUATES gamma at
  * each hypothetical spot S′ over spot ±15% (`dealerGammaAt`), finds every sign
  * change (`zeroCrossings`), and reports the one nearest spot. It is NOT the
  * strike at which the running sum of per-strike GEX changes sign — that
@@ -303,82 +308,42 @@ export function computeGex(
   // every per-strike GEX value and the totalGex sum.
   if (!Number.isFinite(spot) || spot <= 0) {
     return {
-      totalGex: 0, strikeGex: [],
+      totalGex: 0, coverage: null, strikeGex: [],
       zeroGammaLevel: null, zeroGammaLevels: [], zeroGammaReason: 'invalid_spot', zeroGammaRange: null,
     }
   }
 
-  // Per-strike, per-side accumulators. Multiple contracts at the same strike
-  // (rare but possible across providers) get OI summed and gamma averaged
-  // (within-side average is meaningful — same side IV is consistent).
-  interface StrikeAccum {
-    callOI: number
-    callGammaSum: number
-    callGammaCount: number
-    putOI: number
-    putGammaSum: number
-    putGammaCount: number
-  }
-  const strikeMap = new Map<number, StrikeAccum>()
-
-  function upsert(strike: number, oi: number, gamma: number | null, side: 'call' | 'put') {
-    // Phase 14 wave 7: NaN gamma comes from deep-ITM/OTM Greeks near the B-S
-    // singularity or 0-DTE contracts. A single NaN poisoned every downstream
-    // sum. We treat non-finite gamma like zero-OI: count it in side OI for
-    // depth-of-book metrics but EXCLUDE it from the gamma average so the
-    // healthy contracts retain accurate gamma. Same defence for non-finite
-    // OI or strike.
-    if (!Number.isFinite(strike) || !Number.isFinite(oi)) return
-    let entry = strikeMap.get(strike)
-    if (!entry) {
-      entry = {
-        callOI: 0, callGammaSum: 0, callGammaCount: 0,
-        putOI: 0, putGammaSum: 0, putGammaCount: 0,
-      }
-      strikeMap.set(strike, entry)
-    }
-    if (side === 'call') {
-      entry.callOI += oi
-      // F3.3: only accumulate gamma if OI > 0 — zero-OI contracts shouldn't
-      // pollute the side average (and they contribute nothing to GEX anyway).
-      // Phase 14 wave 7: also require gamma finite.
-      if (oi > 0 && gamma !== null && Number.isFinite(gamma)) {
-        entry.callGammaSum += gamma
-        entry.callGammaCount++
-      }
-    } else {
-      entry.putOI += oi
-      if (oi > 0 && gamma !== null && Number.isFinite(gamma)) {
-        entry.putGammaSum += gamma
-        entry.putGammaCount++
-      }
-    }
-  }
-
-  for (const c of calls) upsert(c.strike, c.openInterest ?? 0, c.gamma, 'call')
-  for (const p of puts)  upsert(p.strike, p.openInterest ?? 0, p.gamma, 'put')
-
-  const strikes = Array.from(strikeMap.keys()).sort((a, b) => a - b)
   const dollarPer1Pct = CONTRACT_MULTIPLIER * spot * spot * ONE_PERCENT
+  const byStrike = new Map<number, number>()
+  let allOi = 0
+  let measuredOi = 0
+  // F3.3: each contract with its own gamma, because skew gives calls and puts of one strike
+  // different ones. Dealers long calls (+), short puts (−).
+  const add = (c: EnrichedContract, sign: 1 | -1) => {
+    const oi = c.openInterest ?? 0
+    if (!Number.isFinite(c.strike) || !Number.isFinite(oi)) return
+    allOi += oi
+    // A gamma can be missing (no quote) or not finite (near the Black-Scholes singularity).
+    if (c.gamma === null || !Number.isFinite(c.gamma)) return
+    measuredOi += oi
+    byStrike.set(c.strike, (byStrike.get(c.strike) ?? 0) + sign * oi * c.gamma * dollarPer1Pct)
+  }
+  for (const c of calls) add(c, 1)
+  for (const p of puts) add(p, -1)
+  const strikeGex: StrikeGex[] = [...byStrike].map(([strike, gex]) => ({ strike, gex })).sort((a, b) => a.strike - b.strike)
 
-  const strikeGex: StrikeGex[] = strikes.map((strike) => {
-    const e = strikeMap.get(strike)!
-    const callGamma = e.callGammaCount > 0 ? e.callGammaSum / e.callGammaCount : 0
-    const putGamma = e.putGammaCount > 0 ? e.putGammaSum / e.putGammaCount : 0
-    // F3.3: per-side gamma weighting; dealers long calls (+), short puts (−).
-    const gex = (e.callOI * callGamma - e.putOI * putGamma) * dollarPer1Pct
-    return { strike, gex }
-  })
-
-  const totalGex = strikeGex.reduce((s, x) => s + x.gex, 0)
+  const coverage = allOi > 0 ? measuredOi / allOi : null
+  const totalGex = coverage !== null && coverage < MIN_COVERAGE ? null : strikeGex.reduce((s, x) => s + x.gex, 0)
   const range = {
     lo: spot - spot * ZERO_GAMMA_RANGE_FRACTION,
     hi: spot + spot * ZERO_GAMMA_RANGE_FRACTION,
   }
-  const base = { strikeGex, totalGex, zeroGammaRange: range }
+  const base = { strikeGex, totalGex, coverage, zeroGammaRange: range }
   const refuse = (reason: ZeroGammaNullReason): GexResult => ({
     ...base, zeroGammaLevel: null, zeroGammaLevels: [], zeroGammaReason: reason,
   })
+
+  if (totalGex === null) return refuse('low_coverage')
 
   const q = pricing.dividendYield
   const legs = legsOf(calls, puts, pricing)

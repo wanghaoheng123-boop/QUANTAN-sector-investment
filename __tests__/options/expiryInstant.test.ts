@@ -105,6 +105,33 @@ describe('fetchOptionsChain on and around the expiry day', () => {
   })
 })
 
+describe('when the answer for the next expiry is of no use', () => {
+  it.each([
+    ['fails', () => Promise.reject(new Error('Too Many Requests'))],
+    ['is empty', () => Promise.resolve({ options: [] })],
+    ['holds no contracts', () => Promise.resolve({ options: [{ expirationDate: day('2026-12-21'), calls: [], puts: [] }] })],
+  ])('it %s: the first answer stays, under its own expiry', async (_name, second) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.setSystemTime(new Date('2026-12-18T21:05:00Z'))
+    __SYNTHETIC__yahoo(['2026-12-18', '2026-12-21'])
+    const first: unknown = await optionsMock('X')
+    optionsMock.mockImplementation((_symbol: string, { date }: { date?: Date } = {}) => date ? second() : Promise.resolve(first))
+    const chain = await fetchOptionsChain('X')
+    expect(chain).toMatchObject({ currentExpiry: day('2026-12-18'), underlyingPrice: 200 })
+    expect(chain.calls.map((c) => c.contractSymbol)).toEqual(['X2026-12-18'])
+  })
+
+  it('it has contracts and no price: the price of the first answer is used', async () => {
+    vi.setSystemTime(new Date('2026-12-18T21:05:00Z'))
+    __SYNTHETIC__yahoo(['2026-12-18', '2026-12-21'])
+    const yahoo = optionsMock.getMockImplementation()!
+    optionsMock.mockImplementation(async (symbol: string, query: { date?: Date }) => ({ ...await yahoo(symbol, query) as object, ...(query.date && { quote: undefined }) }))
+    const chain = await fetchOptionsChain('X')
+    expect(chain).toMatchObject({ currentExpiry: day('2026-12-21'), underlyingPrice: 200 })
+    expect(chain.calls[0].gamma).toBeGreaterThan(0)
+  })
+})
+
 describe('a contract without a usable implied volatility', () => {
   const NONE = { impliedVolatility: null, delta: null, gamma: null, theta: null, vega: null, rho: null }
   it.each([
@@ -115,6 +142,7 @@ describe('a contract without a usable implied volatility', () => {
     ['no volatility', { impliedVolatility: undefined }],
     ['a volatility of zero', { impliedVolatility: 0 }],
     ['a volatility in percent', { impliedVolatility: 30 }],
+    ['the lower end of Yahoo\'s search, although it has a bid and an ask', { impliedVolatility: 0.00001 }],
   ])('%s: no Greeks, instead of zeros', async (_name, over) => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.setSystemTime(new Date('2026-12-17T15:00:00Z'))
@@ -122,5 +150,13 @@ describe('a contract without a usable implied volatility', () => {
     const { calls, puts } = await fetchOptionsChain('X')
     expect(calls[0]).toMatchObject({ ...NONE, strike: 200, openInterest: 10 })
     expect(puts[0]).toMatchObject(NONE)
+  })
+  it.each([
+    ['expiry', { expiration: undefined }],
+    ['strike', { strike: 0 }],
+  ])('without an %s it has a volatility and no Greeks', async (_name, over) => {
+    vi.setSystemTime(new Date('2026-12-17T15:00:00Z'))
+    __SYNTHETIC__yahoo(['2026-12-18'], over)
+    expect((await fetchOptionsChain('X')).calls[0]).toMatchObject({ ...NONE, impliedVolatility: 0.3 })
   })
 })
