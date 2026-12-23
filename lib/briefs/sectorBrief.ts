@@ -137,7 +137,7 @@ function defaultBriefFetchers(): BriefFetchers {
   return {
     quote: (symbol) => yf.quote(symbol) as Promise<unknown>,
     quoteSummary: (symbol, options) =>
-      yf.quoteSummary(symbol, options as never) as Promise<unknown>,
+      yf.quoteSummary(symbol, options as never, { validateResult: false }) as Promise<unknown>,
     // validateResult:false — Yahoo's SearchResult response has drifted from
     // yahoo-finance2 v3's schema, so validation throws (news silently dropped +
     // log spam). News is display-only and each field is null-guarded downstream,

@@ -158,7 +158,7 @@ export async function GET(
       yahooFinance.quote(ticker),
       yahooFinance.quoteSummary(ticker, {
         modules: ['defaultKeyStatistics', 'financialData', 'quoteType'],
-      }),
+      }, { validateResult: false }),
     ]) as [
       PromiseSettledResult<unknown>,
       PromiseSettledResult<unknown>,
