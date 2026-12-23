@@ -436,6 +436,8 @@ describe('F-4: net-of-cost win classification', () => {
   const fakeResult = (trades: ReturnType<typeof trade>[]) => ({
     ticker: 'FAKE', sector: 'Technology', initialPrice: 100, finalPrice: 100,
     totalReturn: 0, annualizedReturn: 0, sharpeRatio: null, sortinoRatio: null,
+    // Q-143: the comparator fields every result carries.
+    comparatorSharpe: null, comparatorSortino: null, sharpeDiff: null, sharpeDiffSE: null, sharpeDiffZ: null, avgGrossExposure: null, sharpeBasis: null, periodSplit: [],
     maxDrawdown: 0, winRate: 0, profitFactor: 0, avgTradeReturn: 0,
     totalTrades: trades.length, closedTrades: trades, openTrade: null,
     dailyReturns: [], equityCurve: new Array(40).fill(100_000),

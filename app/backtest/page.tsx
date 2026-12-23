@@ -37,6 +37,16 @@ interface BacktestData {
     alpha: number | null
     sharpeRatio: number | null
     sortinoRatio: number | null
+    // Q-143: the comparator the corrected Sharpe ships with. Optional for
+    // CDN-cached responses from before the fields existed; not rendered on
+    // this page yet (the strip is Q-168's).
+    comparatorSharpe?: number | null
+    comparatorSortino?: number | null
+    sharpeDiff?: number | null
+    sharpeDiffSE?: number | null
+    sharpeDiffZ?: number | null
+    avgGrossExposure?: number | null
+    timingMatchedReturn?: number | null
     maxPortfolioDd: number | null
     /** Q-167 (QV-2): null when no trade closed (was 0). */
     winRate: number | null

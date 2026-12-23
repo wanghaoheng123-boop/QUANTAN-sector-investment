@@ -58,6 +58,8 @@ function mkResult(over: Partial<BacktestResult> & { ticker: string }): BacktestR
     initialPrice: 100, finalPrice: 110,
     totalReturn: 0.1, annualizedReturn: 0.05,
     sharpeRatio: 1, sortinoRatio: 1,
+    // Q-143: the comparator fields every result carries.
+    comparatorSharpe: 1, comparatorSortino: 1, sharpeDiff: 0, sharpeDiffSE: 0.3, sharpeDiffZ: 0, avgGrossExposure: 0, sharpeBasis: null, periodSplit: [],
     maxDrawdown: 0.05, winRate: 0.5, profitFactor: 1.5, avgTradeReturn: 0.01,
     totalTrades: 0, closedTrades: [], openTrade: null,
     dailyReturns: [], equityCurve: [], bnhCurve: undefined,
@@ -90,8 +92,11 @@ describe('aggregatePortfolio — end-aligned combine goldens', () => {
   const bnh2 = [...Array(10).fill(50), ...Array(30).fill(80), ...Array(10).fill(88)] // 80→88 = +10%
   const trades = [mkTrade(0.05), mkTrade(0.001), mkTrade(-0.02)]
 
+  // Q-143: r1 holds a position over marks 5..30, so W_{t−1} = ΣP/ΣE is
+  // non-zero on part of the window and the rf charge is exercised.
+  const p1 = c1.map((_, k) => (k >= 5 && k <= 30 ? 50_000 : 0))
   const r1 = mkResult({
-    ticker: 'AAA', sector: 'Technology', equityCurve: c1, bnhCurve: bnh1,
+    ticker: 'AAA', sector: 'Technology', equityCurve: c1, bnhCurve: bnh1, positionValueCurve: p1,
     closedTrades: trades, totalReturn: 0.21, annualizedReturn: 0.11,
   })
   const r2 = mkResult({
@@ -115,20 +120,32 @@ describe('aggregatePortfolio — end-aligned combine goldens', () => {
     expect(s.excludedTickers).toEqual([])
   })
 
-  it('Sharpe matches an independent recomputation of the combined curve', () => {
+  // MIGRATION NOTE — Q-143 (2026-12-05). This test recomputed
+  // ((mean(r) − rf_d)/sd(r))·√q on the combined curve: the idle-cash hurdle.
+  // The oracle is now the excess return on invested capital, recomputed here
+  // from the fixture's own curves (not by calling lib/quant/excessSharpe):
+  //   D_t = r_t − W_{t−1}·rf_d,  W = ΣP/ΣE,  t from the comparator start + 1,
+  // and the basket comparator on the same intervals with W = 1.
+  it('Sharpe matches an independent recomputation of the excess return on invested capital', () => {
     const combined = c1.map((v, k) => v + c2[k + 10])
-    const rets: number[] = []
-    for (let i = 1; i < combined.length; i++) rets.push(combined[i] / combined[i - 1] - 1)
-    const mean = rets.reduce((a, b) => a + b, 0) / rets.length
-    const sd = Math.sqrt(rets.reduce((x, r) => x + (r - mean) ** 2, 0) / (rets.length - 1))
-    // Q-167 MIGRATION: periodicity was the constant 252; it is now the
-    // OBSERVED number of return intervals per elapsed year on the dated
-    // window, so membership cannot flip it. The Sharpe formula is unchanged.
     const q = 39 / elapsedYears(weekdaysEnding(40))
     const rfD = 0.045 / q // cold-cache constant / observed periodicity
+    const S = 1 // first common date that is no member's seed
+    const mean = (x: number[]) => x.reduce((a, b) => a + b, 0) / x.length
+    const sd = (x: number[]) => { const m = mean(x); return Math.sqrt(x.reduce((a, v) => a + (v - m) ** 2, 0) / (x.length - 1)) }
+    const D: number[] = []
+    for (let t = S + 1; t < combined.length; t++) {
+      D.push(combined[t] / combined[t - 1] - 1 - (p1[t - 1] / combined[t - 1]) * rfD)
+    }
+    const iid = (mean(D) / sd(D)) * Math.sqrt(q)
     expect(s.sharpeRatio).not.toBeNull()
-    expect(s.sharpeRatio!).toBeCloseTo(((mean - rfD) / sd) * Math.sqrt(q), 10)
-    expect(s.sortinoRatio).not.toBeNull()
+    expect(s.sharpeBasis?.strategyIid).toBeCloseTo(iid, 10)
+    expect(s.sharpeRatio!).toBeLessThanOrEqual(iid + 1e-12)
+    const V = bnh1.map((v, k) => v / bnh1[S] + bnh2[k + 10] / bnh2[S + 10])
+    const DB: number[] = []
+    for (let t = S + 1; t < V.length; t++) DB.push(V[t] / V[t - 1] - 1 - rfD)
+    expect(s.sharpeBasis?.comparatorIid).toBeCloseTo((mean(DB) / sd(DB)) * Math.sqrt(q), 10)
+    expect(s.sharpeDiff).toBeCloseTo(s.sharpeBasis!.strategyIid - s.sharpeBasis!.comparatorIid, 12)
   })
 
   it('F-4/Q-123/Q-124: win and profit factor are exact NET CASH', () => {

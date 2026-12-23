@@ -60,6 +60,8 @@ describe('Q-124 — profit factor is net dollars, and size matters', () => {
   const resultWith = (trades: Trade[]) => ({
     ticker: 'AAA', sector: 'Technology', initialPrice: 100, finalPrice: 110,
     totalReturn: 0.1, annualizedReturn: 0.1, sharpeRatio: null, sortinoRatio: null,
+    // Q-143: the comparator fields every result carries.
+    comparatorSharpe: null, comparatorSortino: null, sharpeDiff: null, sharpeDiffSE: null, sharpeDiffZ: null, avgGrossExposure: null, sharpeBasis: null, periodSplit: [],
     maxDrawdown: 0, winRate: 0, profitFactor: 0, avgTradeReturn: 0,
     totalTrades: trades.length, closedTrades: trades, openTrade: null,
     equityCurve: Array.from({ length: 300 }, (_, i) => 100_000 + i),
