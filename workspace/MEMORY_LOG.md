@@ -2673,3 +2673,17 @@ two-estimate minimum, and rejected my words "the estimates disagree". The target
 DCF is a value today; in 8 of the 21 refusals that gap alone could explain the two sides. The text now names each date.
 Slip: I ran the type check and the build in parallel; the build rewrites .next/types, so the type check failed for a
 reason that had nothing to do with the code. Those two must run one after the other. Q-194 filed.
+
+### 2026-12-23 — One security, one unit, one readable error (#284, #285, #286)
+
+Q-186: Yahoo prices a US share class only with a hyphen, so /stock/BRK.B had no price. One rule in normalizeTicker fixes
+every route. Q-195: every price was printed with a dollar sign, including pence, yen and the VIX; quotes and chart
+answers now carry their own unit. Q-199: the Quant Lab printed [object Object] on an outage.
+Two reviews: 15 findings, all confirmed, all low. The reviewer could not reach Yahoo and left two questions; one live
+check answered both, and one was a real bug (Kuwaiti market caps labelled 1,000 times too small).
+Slip: my tests used a real Yahoo price as the example number, and my scan before pushing looked only for paths and email.
+The advisor caught it before the push; the unpushed commits were rewritten with an invented price. Use invented numbers
+in fixtures from the start, and compare them with the vendor's before publishing.
+Slip: two sabotage runs in parallel shared one temporary file, and six of them never ran. The runner printed TARGET
+MISSING, not SURVIVED, which is why it was noticed.
+Found on the way: Q-197 (the daily chart drops the newest session after the close) and Q-198 (New York hours everywhere).

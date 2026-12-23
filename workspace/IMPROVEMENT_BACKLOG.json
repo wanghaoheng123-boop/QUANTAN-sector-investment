@@ -4476,7 +4476,7 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Seen in the running app on /stock/VOD.L while checking Q-186; pre-existing. formatCurrency hard-codes the dollar sign and YahooQuote has no currency field. First part built on fix/q195-price-currency (stacked on Q-186): quote, chart and both streams carry the unit; stock header and chart print it. Yahoo gives market cap in the full unit where the price is in hundredths (GBp, ZAc, ILA), and labels indexes USD although they are points. Still to do: Quant Lab tabs (after the #283 decision), DarkPoolPanel (after #251), /desk (^VIX, after Q-160)."
+    "notes_2026_12_23": "Seen in the running app on /stock/VOD.L while checking Q-186; pre-existing. formatCurrency hard-codes the dollar sign and YahooQuote has no currency field. First part built on fix/q195-price-currency (stacked on Q-186): quote, chart and both streams carry the unit; stock header and chart print it. Yahoo gives market cap in the full unit where the price is in hundredths (GBp, ZAc, ILA), and labels indexes USD although they are points. Still to do: Quant Lab tabs (after the #283 decision), DarkPoolPanel (after #251), /desk (^VIX, after Q-160). Draft PR #286 (merge #281, #284 first; small conflicts with #265, #268, #270). Review: 5 low findings, see Q195-R1..R4 in the ledger. Kuwaiti prices (KWF) are in thousandths of a dinar while the market cap is in dinars; handled. Also still to do: the chart's hover readout and screen-reader label (bare numbers, as before), and index and bond futures (ES=F, ZN=F), which Yahoo labels exactly like gold."
   },
   {
     "id": "Q-196",
@@ -4561,6 +4561,6 @@
     "verify_commands": [
       "npx vitest run __tests__/components/stock/QuantLabPanel.test.tsx"
     ],
-    "notes_2026_12_23": "Found by the Q-186 review, older than that change. Built on fix/q199-quantlab-error-text from main; in review."
+    "notes_2026_12_23": "Found by the Q-186 review, older than that change. Built on fix/q199-quantlab-error-text from main as draft PR #285. Review: 2 low findings, both fixed (the rate-limit code, and a broken 200 answer that printed OK)."
   }
 ]

@@ -37,7 +37,10 @@ vendor time as its own type. 4. One copy of each formula. 5. Delete dead code, a
 - 2026-12-23: Q-186 reviewed (8 low findings, all fixed) and opened as draft PR #284, stacked on #281. #251 also handles dotted
   tickers in the dark-pool route: 6 expectations in degradedRoutes.test.ts change for whichever lands second.
 - Q-195 (price unit) built on fix/q195-price-currency, stacked on Q-186: header, chart, both streams; checked live (GBp, JPY,
-  index, USD). Not yet reviewed, no PR. Left out on purpose: Quant Lab tabs (wait for the #283 decision), dark pool (#251), desk (^VIX).
-- Q-199 (Quant Lab shows "[object Object]" on an outage) built on fix/q199-quantlab-error-text from main. Not yet reviewed, no PR.
+  index, KWF, USD). Reviewed; draft PR #286. Left out on purpose: Quant Lab tabs (wait for the #283 decision), dark pool (#251), desk (^VIX).
+- Q-199 (Quant Lab shows "[object Object]" on an outage) built on fix/q199-quantlab-error-text from main. Reviewed; draft PR #285.
 - Filed: Q-197 the daily chart silently drops the newest session after the close (Yahoo sends it with empty prices; seen on
   AAPL, header down 0.14%, chart up 1.26%); Q-198 every stock page uses New York hours (Toyota reads CLOSED while Tokyo trades).
+- Next: Q-197 (P1, the daily chart is a day behind after the close), then Q-198 (foreign market hours).
+- Combined copy of 22 of the 26 open PRs plus #286, 2026-12-23: type check passes; 6 of 4,272 tests fail, all in #251's
+  degradedRoutes.test.ts and already described in #284.
