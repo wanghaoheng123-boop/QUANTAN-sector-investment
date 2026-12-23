@@ -43,7 +43,7 @@ describe('computeGex', () => {
     expect(known).toMatchObject({ totalGex: 80_000, coverage: 1, strikeGex: [{ strike: 200, gex: 80_000 }] })
     // Also at the same strike and side; and its own strike is left out, not zero.
     for (const gamma of [null, NaN]) {
-      const some = computeGex([at(200, 100, 0.02), at(200, 40, gamma)], [at(200, 20, gamma), at(210, 40, gamma)], 200, PRICING)
+      const some = computeGex([at(200, 40, gamma), at(200, 100, 0.02)], [at(200, 20, gamma), at(210, 40, gamma)], 200, PRICING)
       expect(some).toMatchObject({ ...known, coverage: 0.5 })
     }
   })

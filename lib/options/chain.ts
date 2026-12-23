@@ -151,22 +151,22 @@ function enrichContract(
   type: 'call' | 'put',
   q = 0,
 ): EnrichedContract {
-  const T = (contract.expiration.getTime() - today) / (365 * 24 * 60 * 60 * 1000)
+  const T = Math.max(0, (contract.expiration.getTime() - today) / (365 * 24 * 60 * 60 * 1000))
   const sigma = contract.impliedVolatility
 
   // Q-052-NEW: tenor-matched risk-free rate. T is in years; convert to days
   // for the seriesId lookup (DGS3MO / DGS1 / DGS2 / DGS10). When the FRED
   // cache is cold, this returns the static OPTIONS_RFR_ANNUAL / BACKTEST_
   // RFR_ANNUAL fallback so behaviour matches pre-Q-052 in tests / CI.
-  const daysToExpiry = Math.max(0, T) * 365
+  const daysToExpiry = T * 365
   const RISK_FREE_RATE = getRiskFreeRateSync(daysToExpiry)
 
   // After its close a contract is worth its intrinsic value, whatever its volatility was:
   // greeks() gives a delta of 0 or ±1 there and zero for the rest (Hull 2017, p. 373).
-  if (!(spot > 0 && contract.strike > 0 && (T <= 0 || (T > 0 && sigma !== null)))) {
+  if (!(spot > 0 && contract.strike > 0 && (T === 0 || (T > 0 && sigma !== null)))) {
     return { ...contract, delta: null, gamma: null, theta: null, vega: null, rho: null }
   }
-  const g: Greeks = greeks(spot, contract.strike, Math.max(0, T), RISK_FREE_RATE, sigma ?? 0, type, q)
+  const g: Greeks = greeks(spot, contract.strike, T, RISK_FREE_RATE, sigma ?? 0, type, q)
 
   return { ...contract, ...g }
 }
