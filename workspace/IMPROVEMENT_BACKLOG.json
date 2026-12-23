@@ -4699,5 +4699,49 @@
       "npm run test"
     ],
     "notes_2026_12_23": "Q-203 shows a dash. Candidates: Scholes and Williams 1977, Dimson 1979, or weekly returns. Measured on two years: the methods agree for Europe (SAP.DE 0.81 and 0.91) and disagree for Tokyo (7203.T 0.61 and 0.18), so picking one by its result would be a choice of answer."
+  },
+  {
+    "id": "Q-206",
+    "title": "The Quant Lab shows every dividend yield 100 times too high",
+    "domain": "Quant",
+    "priority": "P1",
+    "status": "in_progress",
+    "owner_role": "Implementer",
+    "files": [
+      "app/api/analytics/[ticker]/route.ts"
+    ],
+    "acceptance_criteria": [
+      "The printed yield equals Yahoo's summaryDetail yield for eight dividend payers",
+      "A test reads the printed text"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_23": "Found while checking Q-203 on real pages. Live in production since #41 (2026-06-02): Yahoo's quote gives percent, the page multiplies by 100. Draft PR on fix/q206-dividend-yield, built from main, independent."
+  },
+  {
+    "id": "Q-207",
+    "title": "Options are priced with Yahoo's trailing dividend yield, which disagrees with its other yield field, most of all for funds",
+    "domain": "Options",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "Quant",
+    "files": [
+      "app/api/options/[ticker]/route.ts",
+      "lib/options/chain.ts"
+    ],
+    "acceptance_criteria": [
+      "The yield field is chosen with evidence from the fund's own distributions",
+      "The effect on delta and implied volatility is measured before and after",
+      "quant-validator review"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_23": "Measured 2026-12-23, trailingAnnualDividendYield divided by dividendYield: SPY 0.75, QQQ 0.56, XLU 1.64, XLK 1.26, XLE 1.46, XLF 0.73; single shares 0.91 to 0.99, NVDA 0.50. Which one is right was not checked."
   }
 ]

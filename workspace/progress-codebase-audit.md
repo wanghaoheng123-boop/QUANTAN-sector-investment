@@ -48,3 +48,4 @@ vendor time as its own type. 4. One copy of each formula. 5. Delete dead code, a
 - 2026-12-23: Q-198 (own market hours) is draft PR #288, Q-201 (last session on the board and the ranking) is draft PR #289. Three
   reviewers in all; the last fix on each has only my own checks. Q-203 is built (fix/q203-quant-lab-sessions), in review, stacked on
   Q-201. Q-204 (badges judge compute time) and Q-205 (lag-adjusted beta) filed.
+- 2026-12-23: Q-206 (dividend yield 100 times too high, live in production) is draft PR #290, independent of all others. Q-207 filed.

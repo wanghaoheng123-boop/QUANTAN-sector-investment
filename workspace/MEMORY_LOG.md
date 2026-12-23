@@ -2709,3 +2709,9 @@ close on exactly that day, so two days were still mixed, now under one date. A t
 it. A fix made after a review is new code: have it reviewed too, and test the sentence in the comment, not only the case.
 Slip: three of 16 faults in those last fixes got through at first. Each was a limit I had written and not tested.
 Yahoo published five of the 20 saved closes (Europe): all equal the price Q-197 used. The US ones are still open.
+
+### 2026-12-23 — A dividend yield of 228% (#290)
+
+Found by reading the whole Technicals box while checking something else in it: Coca-Cola's yield read 228%, live since 2 June.
+Yahoo sends this field in percent and other yield fields as fractions. 2,799 tests were green on it, because no test read the
+printed number. A reader would have seen it at once: when a page is opened for one figure, read the figures beside it.
