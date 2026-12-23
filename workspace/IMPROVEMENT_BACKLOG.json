@@ -4799,11 +4799,11 @@
     "title": "A Yahoo request that times out keeps its place in the queue",
     "domain": "Data/Reliability",
     "priority": "P2",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
-      "lib/api/reliability.ts",
-      "lib/data/yahooQuotes.ts"
+      "lib/data/yahooOptions.ts",
+      "eslint.config.mjs"
     ],
     "acceptance_criteria": [
       "A timed-out request is cancelled (AbortSignal reaches the fetch), shown with the real yahoo-finance2 and a server that never answers",
@@ -4814,7 +4814,8 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "yahoo-finance2 runs four requests at a time per process. withTimeout only stops waiting, so four hanging requests block every Yahoo price in that process for up to about five minutes. Reproduced by a reviewer."
+    "notes_2026_12_23": "yahoo-finance2 runs four requests at a time per process. withTimeout only stops waiting, so four hanging requests block every Yahoo price in that process for up to about five minutes. Reproduced by a reviewer.",
+    "progress_2026_12_23": "Draft PR #294, after #281 and #293. Every client ends a request after 10 s (shared yahooOptions; ESLint refuses a client without them). Built app, local server that never answers: without the limit prices still failed 45 s after Yahoo was back; with it the first request succeeds in 1 s. Not independently reviewed yet. scripts/ are not covered."
   },
   {
     "id": "Q-211",
