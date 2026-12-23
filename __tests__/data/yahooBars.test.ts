@@ -149,6 +149,7 @@ describe('dayTiming: is the newest day still trading, and does it end with New Y
   it.each([
     ['America/New_York', 'EQUITY', true], ['America/Toronto', 'EQUITY', true], ['America/Sao_Paulo', 'EQUITY', true], ['America/Chicago', 'FUTURE', true],
     ['UTC', 'CRYPTOCURRENCY', true], ['Europe/London', 'CURRENCY', false],
+    ['America/Mexico_City', 'EQUITY', true], ['America/Argentina/Buenos_Aires', 'EQUITY', true],
     ['Europe/London', 'EQUITY', false], ['Europe/Berlin', 'EQUITY', false], ['Asia/Tokyo', 'EQUITY', false], ['Australia/Sydney', 'EQUITY', false],
     [undefined, 'EQUITY', false], [undefined, undefined, false],
   ])('%s %s: ends with New York is %s', (exchangeTimezoneName, instrumentType, expected) => {

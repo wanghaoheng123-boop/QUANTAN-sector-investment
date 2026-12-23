@@ -111,6 +111,7 @@ export type QuantLabPayload = {
     lastSurprisePct: number | null
   }
   pivots?: { pivot: number; r1: number; s1: number; r2: number; s2: number; r3: number; s3: number; session: string } | null
+  pivotsUnavailable?: string | null
   ma200Regime?: {
     zone: string
     deviationPct: number | null

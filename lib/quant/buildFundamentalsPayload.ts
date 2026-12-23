@@ -17,7 +17,7 @@ import {
   type MA200Regime,
 } from './technicals'
 import type { DayTiming } from '@/lib/data/yahooBars'
-import { alignCloses, logReturns, correlation, excessReturn, SPY_DAY_MISMATCH } from './relativeStrength'
+import { alignCloses, logReturns, correlation, excessReturn, whyNoSpyFigures } from './relativeStrength'
 import { bandPosition, computeResearchScore } from './researchScore'
 import { classicPivots } from './pivots'
 import { parseEarningsSnapshot } from './earningsParse'
@@ -443,9 +443,9 @@ export function buildFundamentalsPayload(
   const lrA = logReturns(aligned.a)
   const lrB = logReturns(aligned.b)
   const nRet = Math.min(lrA.length, lrB.length)
-  const enoughDays = nRet >= 30
+  const correlationUnavailable = timing ? whyNoSpyFigures(nRet, timing.endsWithNewYork) : null
   const corrSpy =
-    enoughDays && timing?.endsWithNewYork ? correlation(lrA.slice(-126), lrB.slice(-126)) : null
+    timing && !correlationUnavailable ? correlation(lrA.slice(-126), lrB.slice(-126)) : null
   const excess20 =
     aligned.a.length > 25 ? excessReturn(aligned.a, aligned.b, 20) : null
   const excess60 =
@@ -470,10 +470,15 @@ export function buildFundamentalsPayload(
   })
 
   // Floor-trader pivots come from the last finished session (Murphy 1999, p. 290).
-  // They carry its date: Yahoo can lack a session, and then this is an older one.
+  // They carry its date: Yahoo can lack a session, and then this is an older one. It can also
+  // have one price for a whole session (Hong Kong's half days, mutual funds).
   const finished = timing ? closes.length - (timing.running ? 2 : 1) : -1
   const prior = finished >= 0 ? ohlc[finished] : null
-  const pivots = prior && { ...classicPivots(prior.high, prior.low, prior.close), session: dates[finished] }
+  const flat = prior !== null && prior.high === prior.low
+  const pivots = prior && !flat ? { ...classicPivots(prior.high, prior.low, prior.close), session: dates[finished] } : null
+  const pivotsUnavailable = flat
+    ? `No pivots: they need a session's high and low, and our data has a single price for ${dates[finished]}.`
+    : null
 
   const earnings = parseEarningsSnapshot(quoteSummary as Record<string, unknown>)
 
@@ -567,7 +572,7 @@ export function buildFundamentalsPayload(
     },
     relative: {
       correlationVsSpy: corrSpy,
-      correlationUnavailable: enoughDays && timing && !timing.endsWithNewYork ? SPY_DAY_MISMATCH : null,
+      correlationUnavailable,
       excessReturn20dVsSpy: excess20,
       excessReturn60dVsSpy: excess60,
       alignedSessions: aligned.a.length,
@@ -575,6 +580,7 @@ export function buildFundamentalsPayload(
     researchScore,
     earnings,
     pivots,
+    pivotsUnavailable,
     ma200Regime: ma200RegimeVal,
     range52w: {
       high: high52w,

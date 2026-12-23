@@ -138,6 +138,18 @@ it.each(Object.keys(ROUTES))('/api/%s: a close of zero is no price', async (rout
   expect(body).toMatchObject(same[route as keyof typeof same])
 })
 
+it('a close of zero in the middle of the history does not move the date of the pivots', async () => {
+  const good = await answerOf('fundamentals', 'row')
+  chartMock.mockReset()
+  vi.resetModules()
+  const answer = __SYNTHETIC__answer('row')
+  Object.assign(answer.quotes[100], { close: 0, low: 0 })
+  chartMock.mockResolvedValue(answer)
+  const { pivots } = await (await ROUTES.fundamentals()).json()
+  expect(pivots.session).toBe('2026-12-22')
+  expect(pivots).toEqual(good.pivots)
+})
+
 describe('beta and correlation to SPY (Q-203)', () => {
   /** Tokyo's days carry New York's dates and end 14.5 hours earlier. */
   async function bodyFor(route: 'analytics' | 'fundamentals', exchangeTimezoneName: string) {
@@ -159,6 +171,22 @@ describe('beta and correlation to SPY (Q-203)', () => {
     const { relative } = await bodyFor('fundamentals', zone)
     expect(relative).toMatchObject({ correlationVsSpy: null, correlationUnavailable: expect.stringMatching(/only for exchanges in the Americas/) })
     expect(relative.excessReturn60dVsSpy).not.toBeNull()
+  })
+
+  it.each([
+    [30, false, false, /at least 30 shared daily returns, and there are 29/],
+    [31, false, true, /No beta to SPY: it needs at least 120 shared daily returns, and there are 30/],
+    [120, false, true, /at least 120 shared daily returns, and there are 119/],
+    [121, true, true, /OLS slope/],
+  ])('with %i shared days: beta %s, correlation %s, and the note says why', async (shared, beta, correlation, note) => {
+    vi.resetModules()
+    chartMock.mockImplementation(async (symbol: string) => {
+      const answer = __SYNTHETIC__answer('row')
+      return symbol === 'SPY' ? { ...answer, quotes: answer.quotes.slice(-shared) } : answer
+    })
+    const body = await (await ROUTES.analytics()).json()
+    expect([body.betaVsSpyLogReturns !== null, body.correlationVsSpy1y !== null]).toEqual([beta, correlation])
+    expect(body.note).toMatch(note)
   })
 
   it('days are paired by the exchange\'s date: Sydney\'s Monday opens on the UTC Sunday', async () => {

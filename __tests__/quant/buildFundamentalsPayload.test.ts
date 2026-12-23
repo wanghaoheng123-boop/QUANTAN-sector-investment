@@ -312,19 +312,35 @@ describe('buildFundamentalsPayload — when the stock\'s day ends (Q-203)', () =
     expect(relative.excessReturn60dVsSpy).not.toBeNull()
   })
 
-  it('the market\'s hours are not blamed when there are too few shared days', () => {
-    const { relative } = buildFundamentalsPayload('X', {}, closes, dates, ohlc, spy.closes.slice(-30), spy.dates.slice(-30), 150, Q, undefined, { running: false, endsWithNewYork: false })
-    expect(relative).toMatchObject({ alignedSessions: 30, correlationVsSpy: null, correlationUnavailable: null })
+  it.each([
+    [30, true, /at least 30 shared daily returns, and there are 29/],
+    [30, false, /at least 30 shared daily returns, and there are 29/],
+    [31, true, null],
+    [31, false, /only for exchanges in the Americas/],
+  ])('with %i shared days (ends with New York: %s) the reason is %s', (shared, endsWithNewYork, reason) => {
+    const { relative } = buildFundamentalsPayload('X', {}, closes, dates, ohlc, spy.closes.slice(-shared), spy.dates.slice(-shared), 150, Q, undefined, { running: false, endsWithNewYork })
+    expect(relative.alignedSessions).toBe(shared)
+    expect(relative.correlationUnavailable).toEqual(reason && expect.stringMatching(reason))
+    expect(relative.correlationVsSpy === null).toBe(reason !== null)
   })
 
   it('pivots come from the last finished day, and name it', () => {
     const from = (i: number) => ({ pivot: expect.closeTo((ohlc.at(i)!.high + ohlc.at(i)!.low + ohlc.at(i)!.close) / 3, 10), session: dates.at(i) })
     expect(build({ running: false, endsWithNewYork: true }).pivots).toMatchObject(from(-1))
     expect(build({ running: true, endsWithNewYork: true }).pivots).toMatchObject(from(-2))
+    expect(build({ running: true, endsWithNewYork: true }).pivotsUnavailable).toBeNull()
+  })
+
+  it('a session that has one price for high and low gives no pivots, and says so', () => {
+    // Seen from Yahoo: Hong Kong's half days, a day without trades, every mutual fund.
+    const flat = ohlc.map((bar, i) => (i === ohlc.length - 1 ? { ...bar, high: bar.close, low: bar.close } : bar))
+    const payload = buildFundamentalsPayload('X', {}, closes, dates, flat, spy.closes, spy.dates, 150, Q, undefined, { running: false, endsWithNewYork: true })
+    expect(payload.pivots).toBeNull()
+    expect(payload.pivotsUnavailable).toContain(dates.at(-1))
   })
 
   it('without the timing there are no pivots, no correlation and no reason', () => {
-    expect(build()).toMatchObject({ pivots: null, relative: { correlationVsSpy: null, correlationUnavailable: null } })
+    expect(build()).toMatchObject({ pivots: null, pivotsUnavailable: null, relative: { correlationVsSpy: null, correlationUnavailable: null } })
   })
 })
 

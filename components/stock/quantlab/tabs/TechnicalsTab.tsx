@@ -179,6 +179,7 @@ export function TechnicalsTab({
               </div>
             )}
 
+            {data.pivotsUnavailable && <p className="text-xs text-slate-400">{data.pivotsUnavailable}</p>}
             {data.pivots && (
               <div className="rounded-xl border border-slate-800 p-4 overflow-x-auto">
                 <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2">{`Classic pivots (session of ${data.pivots.session})`}</h3>

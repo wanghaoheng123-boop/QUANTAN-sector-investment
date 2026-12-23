@@ -16,8 +16,8 @@ const Q = { wacc: 0.09, terminalGrowth: 0.025, gBear: 0.02, gBase: 0.06, gBull: 
 
 afterEach(() => { vi.unstubAllGlobals() })
 
-async function technicals(endsWithNewYork: boolean, analytics: Record<string, unknown>) {
-  const fundamentals = buildFundamentalsPayload('X', {}, closes, dates, ohlc, closes, dates, 150, Q, undefined, { running: false, endsWithNewYork })
+async function technicals(endsWithNewYork: boolean, analytics: Record<string, unknown>, bars = ohlc) {
+  const fundamentals = buildFundamentalsPayload('X', {}, closes, dates, bars, closes, dates, 150, Q, undefined, { running: false, endsWithNewYork })
   vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(url.includes('/analytics/') ? analytics : fundamentals))))
   render(<QuantLabPanel ticker="X" />)
   fireEvent.click(screen.getByText('Technicals & RS'))
@@ -39,4 +39,14 @@ it('numbers come without the reason, and the pivots name their session', async (
   expect(screen.getByText('ρ (log ret, ~6m): 1.00')).toBeInTheDocument()
   expect(screen.queryByText(SPY_DAY_MISMATCH)).toBeNull()
   expect(screen.getByText(`Classic pivots (session of ${dates.at(-1)})`)).toBeInTheDocument()
+  // High and low are one above and one below the close, so every level is a whole number away from it.
+  const level = (n: number) => (closes.at(-1)! + n).toFixed(2)
+  const cell = (label: string) => screen.getByRole('cell', { name: label }).nextElementSibling?.textContent
+  expect(['P', 'R1', 'S1', 'R2', 'S2', 'R3/S3'].map(cell)).toEqual([level(0), level(1), level(-1), level(2), level(-2), `${level(3)} / ${level(-3)}`])
+})
+
+it('a session without a price range shows the reason in place of seven equal levels', async () => {
+  await technicals(true, { winRate252d: 0.5 }, closes.map((c) => ({ open: c, high: c, low: c, close: c })))
+  expect(screen.queryByText(/^Classic pivots/)).toBeNull()
+  expect(screen.getByText(new RegExp(`^No pivots: .*${dates.at(-1)}`))).toBeInTheDocument()
 })

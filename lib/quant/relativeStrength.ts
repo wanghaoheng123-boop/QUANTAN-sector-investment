@@ -1,11 +1,20 @@
-/** Why a stock has no beta or correlation to SPY although both have enough days (Q-203). */
+import { pearsonCorrelation } from './correlation'
+
+/** Why a stock whose day ends at another time than SPY's has no beta or correlation to it (Q-203). */
 export const SPY_DAY_MISMATCH =
   "No beta or correlation to SPY: they need daily closes from about New York's closing time. We show them only for exchanges in the Americas and for crypto."
 
+/** Returns that two series must share before a correlation is shown. */
+const MIN_SHARED_RETURNS = 30
+
+/** Why a stock has neither beta nor correlation to SPY; null when it can have them. */
+export function whyNoSpyFigures(sharedReturns: number, endsWithNewYork: boolean): string | null {
+  if (sharedReturns < MIN_SHARED_RETURNS)
+    return `No beta or correlation to SPY: they need at least ${MIN_SHARED_RETURNS} shared daily returns, and there are ${sharedReturns}.`
+  return endsWithNewYork ? null : SPY_DAY_MISMATCH
+}
+
 /** Align two close series by trading day key (YYYY-MM-DD). */
-
-import { pearsonCorrelation } from './correlation'
-
 export function alignCloses(
   datesA: string[],
   closesA: number[],
