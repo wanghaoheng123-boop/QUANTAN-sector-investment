@@ -285,7 +285,7 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
     // takes no adjustment, so quality is 50+20+10 = 80 and the total moves by
     // 15 x 25% (quality weight; every pillar observed) = +3.75.
     // MIGRATION NOTE (Q-176): total was 59.66357202 with a band pillar of 66.78082192
-    // on a composite of 160. The estimates disagree at 150, so the band pillar has no
+    // on a composite of 160. The estimates are on opposite sides of 150, so the band pillar has no
     // score and the total is the other four over 85%.
     expect(payload.researchScore.total).toBeCloseTo(58.40758675, 6)
     expect(agreeing.researchScore.total).toBeCloseTo(62.15323229, 6)

@@ -161,7 +161,7 @@ export function forwardEarningsAnchorRefusal(
     return `${lead} forward P/E is the price divided by forward EPS, so forward EPS × forward P/E is the current price again, not separate evidence of value.`
   }
   if (trailingPe != null && trailingPe > 0) {
-    return `${lead} forward EPS × trailing P/E is the current price scaled by expected EPS growth, so it moves with the price and is not separate evidence of value.`
+    return `${lead} forward EPS × trailing P/E is the current price × forward EPS ÷ trailing EPS, so it moves with the price and is not separate evidence of value.`
   }
   return `${lead} no positive P/E is available, and none is assumed.`
 }
@@ -467,8 +467,8 @@ export function buildFundamentalsPayload(
 
   // Q-176: two anchors, neither computed from the price.
   const anchors = [
-    { label: 'DCF base', value: dcfBase?.valuePerShare },
-    { label: 'analyst mean target', value: targetMean },
+    { label: 'DCF base, as of today', value: dcfBase?.valuePerShare },
+    { label: 'analyst mean target, normally 12 months ahead', value: targetMean },
   ]
 
   // Q-162 / DV-10b: null — never a default — unless the measured volatility is
@@ -621,7 +621,7 @@ export function buildFundamentalsPayload(
     pctB: bb.pctB,
     excessVsSpy60d: excess60,
     bandPosition: bPos,
-    bandDisagreement: bands?.disagreement ?? null,
+    bandOppositeSides: bands?.oppositeSides ?? null,
   })
 
   // Floor-trader pivots: derive from the most-recent COMPLETED session's HLC.

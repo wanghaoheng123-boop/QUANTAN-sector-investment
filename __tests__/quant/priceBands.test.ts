@@ -171,10 +171,10 @@ describe('Q-176: no composite when one estimate is above the price and another i
     expect(a.oppositeSides).toBe('the estimates fall on different sides of the price (above: estimate 2; below: estimate 1)')
     expect(a.methodology).toBe('No composite fair value: the estimates fall on different sides of the price (above: estimate 2; below: estimate 1), so they are not averaged.')
     expect(run(115, 60).oppositeSides).toBe('the estimates fall on different sides of the price (above: estimate 1; below: estimate 2)')
-    expect(run(60, 115, 130).oppositeSides).toMatch(/above the price: estimate 2, estimate 3; below the price: estimate 1/)
+    expect(run(60, 115, 130).oppositeSides).toMatch(/above: estimate 2; estimate 3; below: estimate 1/)
   })
 
-  it('both above, or both below, is a composite with no disagreement', () => {
+  it('both above, or both below, is a composite', () => {
     expect(run(110, 130)).toMatchObject({ fairValueMid: 120, oppositeSides: null })
     expect(run(60, 90)).toMatchObject({ fairValueMid: 75, oppositeSides: null })
   })
@@ -183,7 +183,7 @@ describe('Q-176: no composite when one estimate is above the price and another i
     expect(run(100, 120)).toMatchObject({ fairValueMid: 110, oppositeSides: null })
     expect(run(80, 100)).toMatchObject({ fairValueMid: 90, oppositeSides: null })
     expect(run(100, 100)).toMatchObject({ fairValueMid: 100, oppositeSides: null })
-    expect(run(80, 100, 120)).toMatchObject(REFUSED) // the other two still disagree
+    expect(run(80, 100, 120)).toMatchObject(REFUSED) // the other two are still on opposite sides
   })
 
   it('the rule is a hard switch: two estimates just either side of the price are refused too', () => {
@@ -191,7 +191,7 @@ describe('Q-176: no composite when one estimate is above the price and another i
     expect(run(100.01, 100.02).fairValueMid).toBeCloseTo(100.015, 10)
   })
 
-  it('an unusable estimate takes no side: what is left is one anchor, not a disagreement', () => {
+  it('an unusable estimate takes no side: what is left is one anchor, not a refusal for opposite sides', () => {
     expect(run(-5, 115)).toMatchObject({ ...REFUSED, oppositeSides: null })
     expect(run(null, 60)).toMatchObject({ ...REFUSED, oppositeSides: null })
   })

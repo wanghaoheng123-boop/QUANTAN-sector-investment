@@ -72,6 +72,9 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
                 </div>
               ))}
             </div>
+            <p className="text-[10px] text-slate-400 -mt-3" data-testid="pe-basis">
+              This page cannot tell which earnings basis Yahoo uses for either P/E. Trailing and forward may use different ones, so the gap between them is not a growth forecast.
+            </p>
             {data.volatility.annualized == null && (
               // Q-162: the tile's "—" carries its reason here, because the band
               // panel shows the DCF refusal instead when both apply.
@@ -207,7 +210,7 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
                     {`No band: ${data.volatility.unavailableReason ?? 'Volatility could not be measured.'} A band's width is set by volatility, so no band is drawn without a measured one.`}
                   </p>
                 ) : (
-                  // Q-176: the band says why there is none (too few estimates, or they disagree); with no price there is no band object at all.
+                  // Q-176: the band says why there is none (too few estimates, or on opposite sides of the price); with no price there is no band object at all.
                   <p className="text-xs text-amber-300" data-testid="bands-refused-anchors">
                     {data.bands?.methodology ?? 'No band: the current price is unavailable.'}
                   </p>

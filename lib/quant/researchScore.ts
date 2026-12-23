@@ -52,7 +52,7 @@ export interface ResearchScoreInput {
   /** 0 = deep buy zone, 0.5 neutral, 1 = above sell zone heuristic */
   bandPosition: number | null
   /** Q-176: set when no band was drawn because the estimates are on opposite sides of the price. */
-  bandDisagreement?: string | null
+  bandOppositeSides?: string | null
   /**
    * Q-175 red-team R1: set when the payload rejected a reported debt/equity at
    * its unit check, so the pillar says so instead of "not reported".
@@ -64,7 +64,7 @@ export interface ResearchScoreInput {
  * - `observed`: at least one input present; `score` is a number.
  * - `missing`: no input present; `score` is null.
  * - `not_meaningful`: the input is present but the rubric cannot score it (a
- *   negative P/E, a fund's P/E, or value estimates that disagree); `score` is null.
+ *   negative P/E, a fund's P/E, or value estimates on opposite sides of the price); `score` is null.
  */
 export type PillarState = 'observed' | 'missing' | 'not_meaningful'
 
@@ -438,11 +438,11 @@ function rsScore(excess: number | null): PillarScore {
   return { name, weight, score: clamp01(s), state: 'observed', detail }
 }
 
-function valuationBandScore(pos: number | null, disagreement: string | null): PillarScore {
+function valuationBandScore(pos: number | null, oppositeSides: string | null): PillarScore {
   const name = 'Valuation band fit'
   const weight = PILLAR_WEIGHT_PCT[4] / 100
-  if (disagreement) {
-    return { name, weight, score: null, state: 'not_meaningful', detail: `Not scored: ${disagreement}.` }
+  if (oppositeSides) {
+    return { name, weight, score: null, state: 'not_meaningful', detail: `Not scored: ${oppositeSides}.` }
   }
   if (!present(pos)) {
     return { name, weight, score: null, state: 'missing', detail: 'No valuation band was drawn — not scored.' }
@@ -482,7 +482,7 @@ export function computeResearchScore(i: ResearchScoreInput): ResearchScoreResult
     qualityScore(i.debtToEquity, i.returnOnEquity, i.profitMargin, i.debtToEquityUnavailableReason ?? null),
     momentumScore(i.rsi14, i.trendScore, i.pctB),
     rsScore(i.excessVsSpy60d),
-    valuationBandScore(i.bandPosition, i.bandDisagreement ?? null),
+    valuationBandScore(i.bandPosition, i.bandOppositeSides ?? null),
   ]
   const weights =
     '20% value · 25% quality · 20% momentum · 20% vs SPY · 15% band position — heuristic weights, not backtested'

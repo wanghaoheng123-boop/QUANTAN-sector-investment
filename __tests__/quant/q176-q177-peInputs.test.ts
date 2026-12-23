@@ -131,7 +131,7 @@ describe('Q-146 / Q-176: when there is no composite, the payload says why', () =
     expect(p.researchScore.pillars[4]).toMatchObject({ score: null, state: 'missing' })
   })
 
-  it('no estimate at all says none, and is still "no data", not a disagreement', () => {
+  it('no estimate at all says none, and is still "no data", not opposite sides', () => {
     const p = build(summary(100, { fin: { freeCashflow: -1e9, targetMeanPrice: undefined } }), 100, equity(100))
     expect(p.bands!.methodology).toBe('No band: a composite fair value needs at least 2 anchors, and none is available.')
     expect(p.researchScore.pillars[4]).toMatchObject({ state: 'missing', detail: 'No valuation band was drawn — not scored.' })

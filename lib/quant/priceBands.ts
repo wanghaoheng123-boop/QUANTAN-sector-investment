@@ -31,20 +31,21 @@ export interface PriceBands {
   sellZoneLow: number | null
   methodology: string
   /** Q-176: which estimates are above and below the price, when they are on opposite sides; else null. */
-  disagreement: string | null
+  oppositeSides: string | null
 }
 
 /** No composite, and why. */
-function refuse(methodology: string, disagreement: string | null = null): PriceBands {
-  return { fairValueMid: null, buyZoneHigh: null, sellZoneLow: null, methodology, disagreement }
+function refuse(methodology: string, oppositeSides: string | null = null): PriceBands {
+  return { fairValueMid: null, buyZoneHigh: null, sellZoneLow: null, methodology, oppositeSides }
 }
 
 /**
  * The composite (median of the usable anchors) and its band, or a refusal.
  *
  * Q-176: when one estimate is above the price and another below it there is no
- * composite. They disagree on which side of the price value lies, and a number
- * between them would hide that. An estimate equal to the price is on neither
+ * composite: a number between them would hide that. It is not proof that they
+ * disagree, because their dates may differ (accountant gate, 2026-12-23), so the
+ * labels carry the dates. An estimate equal to the price is on neither
  * side. There is no tolerance, so the rule is a hard switch at the price: two
  * estimates just either side of it are refused too.
  */
@@ -52,7 +53,7 @@ export function computeAdaptiveBands(i: BandInputs): PriceBands {
   const usable = (a: Anchor): a is { label: string; value: number } =>
     typeof a.value === 'number' && Number.isFinite(a.value) && a.value > 0
   const anchors = i.anchors.filter(usable)
-  const names = (xs: Anchor[]) => xs.map((a) => a.label).join(', ')
+  const names = (xs: Anchor[]) => xs.map((a) => a.label).join('; ')
   // Phase 14 wave 12 (Q2-M-3): vol cap raised 0.8 → 1.5 to admit crisis-regime
   // volatility. The 80% cap silently suppressed crypto crash periods (2018,
   // 2022 — both hit 100%+ realized 30-day annualized vol) and equity stress
@@ -80,8 +81,8 @@ export function computeAdaptiveBands(i: BandInputs): PriceBands {
   const above = anchors.filter((a) => a.value > i.currentPrice)
   const below = anchors.filter((a) => a.value < i.currentPrice)
   if (above.length > 0 && below.length > 0) {
-    const disagreement = `the estimates disagree (above the price: ${names(above)}; below the price: ${names(below)})`
-    return refuse(`No composite fair value: ${disagreement}, so they are not averaged.`, disagreement)
+    const oppositeSides = `the estimates fall on different sides of the price (above: ${names(above)}; below: ${names(below)})`
+    return refuse(`No composite fair value: ${oppositeSides}, so they are not averaged.`, oppositeSides)
   }
 
   const sorted = anchors.map((a) => a.value).sort((a, b) => a - b)
@@ -100,7 +101,7 @@ export function computeAdaptiveBands(i: BandInputs): PriceBands {
     fairValueMid: mid,
     buyZoneHigh,
     sellZoneLow,
-    disagreement: null,
+    oppositeSides: null,
     // Methodology string previously claimed "buy zone X%-(X+12)%" of fair
     // value, which conflated the *actual* margin (m) with the dynamic
     // range of m as vol varies. The +0.12 was already INSIDE m via
