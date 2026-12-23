@@ -134,16 +134,14 @@ export function useLiveQuotes(tickers: ReadonlyArray<string>): UseLiveQuotesResu
     // effect body can't close over a stale identity.
     const subscribed = activeKey.split(',')
 
-    // Demultiplex map: the SERVER normalizes symbols (e.g. `VIX` → `^VIX`),
-    // so a payload's `ticker` may not be byte-identical to the key the caller
-    // subscribed with. Mapping both forms back to the caller's keys keeps
-    // `quotes` addressable by exactly the strings that were passed in, also
-    // when two of them name one security (BRK.B and BRK-B).
+    // Demultiplex map: the SERVER answers with the normalized symbol (`^VIX` for
+    // `VIX`). Mapping it back to the caller's keys keeps `quotes` addressable by
+    // exactly the strings that were passed in, also when two of them name one
+    // security (BRK.B and BRK-B).
     const keysByServerSymbol = new Map<string, string[]>()
     for (const t of subscribed) {
-      for (const symbol of new Set([t, normalizeTicker(t) ?? t])) {
-        keysByServerSymbol.set(symbol, [...(keysByServerSymbol.get(symbol) ?? []), t])
-      }
+      const symbol = normalizeTicker(t) ?? t
+      keysByServerSymbol.set(symbol, [...(keysByServerSymbol.get(symbol) ?? []), t])
     }
 
     closedManuallyRef.current = false
