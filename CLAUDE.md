@@ -560,7 +560,8 @@ repo's history has been advisory. Evidenced, not hypothetical: PR #120 merged
 to production with a red `test` job via merge skew.
 `refresh-data.yml:137` (`git push origin HEAD:main`) lands bot commits weekly
 with **zero** typecheck/test/coverage/smoke, each auto-deploying to production.
-The Vercel build — the only gate that catches Next.js route-config errors — is
+A production build — the only gate that catches Next.js route-config errors; CI
+runs one since 2026-12-23, beside Vercel's own — is
 not required either, so a failed build merges, prod silently keeps serving the
 old deployment, and nothing alarms. No rollback script or procedure exists;
 `VERCEL_OPERATIONS.md:351` forbids `vercel rollback` without owner request.
@@ -843,7 +844,7 @@ ROLLBACK FIRST, diagnose second. Never debug in prod.
 ```
 
 Next.js route config is **static-analysis-only** — `tsc` and `vitest` cannot
-catch it. The Vercel build is the only gate that will.
+catch it. Only a production build will: the CI `build` job, or `npm run build`.
 
 ## FORBIDDEN
 
