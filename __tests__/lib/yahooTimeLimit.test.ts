@@ -10,7 +10,7 @@ import { yahooOptions } from '@/lib/data/yahooOptions'
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
-it('requests without an answer give their place back', async () => {
+it.each([['a price', true], ['the login itself', false]])('requests without an answer give their place back: %s', async (_, loggedIn) => {
   vi.useFakeTimers()
   // The native timeout does not follow the fake clock.
   vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
@@ -30,8 +30,10 @@ it('requests without an answer give their place back', async () => {
   }))
   const yahoo = new YahooFinance(yahooOptions)
   const ask = () => withRetry(() => yahoo.quote('TEST', undefined, { validateResult: false }), { attempts: 1, timeoutMs: 7_000 })
-  await ask()
-  expect(sent).toEqual([expect.stringContaining('A3=test')]) // the library's own settings still go out
+  if (loggedIn) {
+    await ask()
+    expect(sent).toEqual([expect.stringContaining('A3=test')]) // the library's own settings still go out
+  }
 
   silent = true
   const stuck = Promise.allSettled([ask(), ask(), ask(), ask()])
