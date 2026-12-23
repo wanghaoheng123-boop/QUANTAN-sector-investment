@@ -29,7 +29,7 @@
  *   - "market_state" ONE aggregated open/closed state (initial + transitions)
  *   - "heartbeat"    every 30 s (keep-alive)
  *   - "closing_soon" / "close" — timed from lib/api/streamBudget.ts
- *   - "degraded"     when a whole batch fetch fails
+ *   - "degraded"     when the first batch, or two in a row, brought no price
  *
  * Vercel compatible: uses ReadableStream (Web Streams API), no Node streams.
  */
@@ -96,10 +96,10 @@ interface QuoteEvent {
  *
  * Never throws: a rejected promise inside the setInterval callback below
  * would surface as an unhandled rejection (the interval callback is async and
- * nothing awaits it), so a failure is logged and is null; an empty batch means that
- * Yahoo answered and has no price.
+ * nothing awaits it), so a failure is logged and is an empty batch, like an
+ * answer without a price.
  */
-async function fetchQuotes(symbols: readonly string[]): Promise<QuoteEvent[] | null> {
+async function fetchQuotes(symbols: readonly string[]): Promise<QuoteEvent[]> {
   try {
     const quotes = await withRetry(
       () => fetchYahooQuotes(symbols),
@@ -122,7 +122,7 @@ async function fetchQuotes(symbols: readonly string[]): Promise<QuoteEvent[] | n
     // Mirrors the singular route's diagnostic: a silent catch left operators
     // with no signal when stream quotes started failing (Phase 13 S2).
     console.warn('[stream:multi] batch quote fetch failed for', symbols.join(','), err)
-    return null
+    return []
   }
 }
 
@@ -197,19 +197,16 @@ export async function GET(req: Request): Promise<Response> {
       // render, and the poll below is what's gated on market hours.
       const initial = await fetchQuotes(symbols)
       if (closed) return
-      let answered = initial !== null
-      let misses = initial?.length ? 0 : 2 // below, a first batch without a price is reported at once
-      if (initial?.length) {
-        for (const q of initial) {
-          if (!emit('quote', q)) return
-        }
-      } else {
-        if (!emit('degraded', {
-          code: 'initial_quote_unavailable',
-          message: 'The first price update failed.',
-          timestamp: new Date().toISOString(),
-        })) return
+      let misses = initial.length ? 0 : 2 // a first batch without a price is reported at once
+      let rest = misses
+      for (const q of initial) {
+        if (!emit('quote', q)) return
       }
+      if (misses && !emit('degraded', {
+        code: 'initial_quote_unavailable',
+        message: 'The latest price update failed.',
+        timestamp: new Date().toISOString(),
+      })) return
 
       // ONE aggregated market_state for the whole subscription, emitted once up
       // front and then only on transition.
@@ -227,13 +224,14 @@ export async function GET(req: Request): Promise<Response> {
           lastMarketOpen = open
           if (!emit('market_state', { open, timestamp: new Date().toISOString() })) return
         }
-        // Outside market hours one answer is enough, but it has to come.
-        if (!open && answered) return
+        // Outside market hours one price is enough, but it has to come. Each miss adds one
+        // tick to the wait: about 5 requests in the life of a connection, not 18.
+        if (!open && (misses === 0 || --rest > 0)) return
         const batch = await fetchQuotes(symbols)
         if (closed) return
-        answered = batch !== null
-        misses = batch?.length ? 0 : misses + 1
-        for (const q of batch ?? []) {
+        misses = batch.length ? 0 : misses + 1
+        rest = misses
+        for (const q of batch) {
           if (!emit('quote', q)) return
         }
         // One miss is a blip. After two, the prices on screen no longer follow the market.

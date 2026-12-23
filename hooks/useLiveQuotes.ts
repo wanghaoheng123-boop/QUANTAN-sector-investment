@@ -74,11 +74,10 @@ export interface UseLiveQuotesResult {
    * the equity session is shut. Derived from a per-symbol map (see
    * `openBySymbol` below), so it falls back to false as soon as every symbol
    * that has reported is closed. Symbols that have never reported are unknown
-   * and never count as open; before the first report the map is empty and this
-   * is false, which is the pre-2026-08-15 initial state.
+   * and never count as open; null until one has reported.
    */
-  marketOpen: boolean
-  /** Why prices do not arrive although the stream is up; null again with the next price. */
+  marketOpen: boolean | null
+  /** Why the server has no new prices; null again with the next one. A lost connection is `connections`. */
   error: string | null
   /** True if EventSource is available in this environment. */
   supported: boolean
@@ -241,9 +240,9 @@ export function useLiveQuotes(tickers: ReadonlyArray<string>): UseLiveQuotesResu
           // into the map instead, for the symbols already in it.
           //
           // Applying it to those symbols is what actually breaks the latch:
-          // once the session closes the server STOPS polling quotes
-          // (app/api/stream/route.ts — `if (!open) return`), so this event is
-          // the last word we get about every symbol. Without it their per-
+          // once the session closes and a price has come, the server STOPS polling
+          // (app/api/stream/route.ts), so this event is the last word we get
+          // about every symbol. Without it their per-
           // symbol `true` would freeze and the aggregate would stay lit for as
           // long as the tab is open.
           //
@@ -333,9 +332,9 @@ export function useLiveQuotes(tickers: ReadonlyArray<string>): UseLiveQuotesResu
     // ticker-list changes.
   }, [activeKey, supported])
 
-  // ANY-semantics, derived — never latched. An empty map (nothing has reported
-  // yet) is false, which is the initial state the pill has always rendered.
-  const marketOpen = Object.values(openBySymbol).some(Boolean)
+  // ANY-semantics, derived — never latched. An empty map: nothing has reported yet.
+  const reported = Object.values(openBySymbol)
+  const marketOpen = reported.length ? reported.some(Boolean) : null
 
   return {
     quotes,
