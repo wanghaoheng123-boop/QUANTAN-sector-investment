@@ -29,12 +29,12 @@ export interface CallOrPut {
   /** The close of the expiry day in New York. */
   expiration: Date
   lastTradeDate: Date
-  /** null when Yahoo has none that comes from a quote. */
+  /** null when Yahoo has none that comes from a bid and an ask. */
   impliedVolatility: number | null
   inTheMoney: boolean
 }
 
-/** The Greeks are null together, when there is no implied volatility to compute them from. */
+/** The Greeks are null together, when an input to compute them from is missing. */
 export interface EnrichedContract extends CallOrPut {
   delta: number | null
   gamma: number | null
@@ -75,15 +75,22 @@ function toDate(d: unknown): Date {
 }
 
 /**
- * Yahoo's implied volatility (0.25 is 25%), or null when it measures nothing.
+ * Below 0.1% it is the lower end of Yahoo's search: the price is at or under the intrinsic
+ * value, so no volatility fits it. Before the open on 2026-12-23, 5% of 7,821 contracts with
+ * a bid and an ask had 0.00001.
+ */
+const MIN_IV = 0.001
+
+/**
+ * Yahoo's implied volatility (0.25 is 25%), or null when it does not come from a bid and an ask.
  *
- * Without a bid and an ask Yahoo sends a placeholder. On 2026-12-23, before the open, all
- * 1,007 contracts of seven front expiries had neither. 999 of their volatilities were 0.00001
- * or 1, 1/2, 1/4 and so on down to 1/64: the steps of a search that had no price.
+ * Without either, Yahoo sends a placeholder: 0.00001, or 1, 1/2, 1/4 and so on, the steps of a
+ * search that had no price (99% of 11,548 contracts, same morning). With an ask alone it takes
+ * the middle of 0 and the ask, a price that nobody quoted.
  */
 function impliedVolatilityOf(raw: Record<string, unknown>): number | null {
   const iv = Number(raw.impliedVolatility)
-  if (!(Number(raw.bid) > 0 && Number(raw.ask) > 0) || !(iv > 0)) return null
+  if (!(Number(raw.bid) > 0 && Number(raw.ask) > 0) || !(iv >= MIN_IV)) return null
   // Q3-H-3 (Phase 14): above 500% it is most likely a percentage, which would
   // blow up every Greek. Logged, so that a change of Yahoo's format shows early.
   if (iv > 5.0) {
@@ -159,7 +166,9 @@ function enrichContract(
 
   // After its close a contract is worth its intrinsic value, whatever its volatility was:
   // greeks() gives a delta of 0 or ±1 there and zero for the rest (Hull 2017, p. 373).
-  if (sigma === null && T > 0) return { ...contract, delta: null, gamma: null, theta: null, vega: null, rho: null }
+  if (!(spot > 0 && contract.strike > 0 && (T === 0 || (T > 0 && sigma !== null)))) {
+    return { ...contract, delta: null, gamma: null, theta: null, vega: null, rho: null }
+  }
   const g: Greeks = greeks(spot, contract.strike, T, RISK_FREE_RATE, sigma ?? 0, type, q)
 
   return { ...contract, ...g }
@@ -211,19 +220,25 @@ export async function fetchOptionsChain(
     (answer.options as { calls?: Record<string, unknown>[]; puts?: Record<string, unknown>[]; expirationDate?: unknown }[] | undefined)?.[0]
   const hasTime = (expiry: Date) => sessionEndInstant(expiry).getTime() - Date.now() > LAST_HOUR_MS
 
-  let raw = await ask(date)
+  const first = await ask(date)
+  let raw = first
   const expirationDates = ((raw.expirationDates as unknown[]) ?? []).map(toDate)
   // An answer holds the contracts of one expiry, the first when none was asked for. Once
   // that one is as good as over, the next one is worth showing, and has to be asked for.
-  const front = blockOf(raw)
+  const front = blockOf(first)
   if (!date && front && !hasTime(toDate(front.expirationDate))) {
     const next = expirationDates.find(hasTime)
-    if (next) raw = await ask(next)
+    // A failed or empty second answer is no reason to lose the first.
+    const later = next && await ask(next).catch((err: unknown) => {
+      console.warn('[options chain] next expiry failed for', symbol, err)
+      return undefined
+    })
+    if (later && (blockOf(later)?.calls?.length || blockOf(later)?.puts?.length)) raw = later
   }
 
   const block = blockOf(raw)
-  const quote = raw.quote as Record<string, unknown> | undefined
-  const spot = Number(quote?.regularMarketPrice ?? 0)
+  const priceIn = (answer: Record<string, unknown>) => Number((answer.quote as Record<string, unknown> | undefined)?.regularMarketPrice ?? 0)
+  const spot = priceIn(raw) || priceIn(first)
   const today = Date.now()
 
   // Defensive clamp: dividend yield outside [0, 0.20] is almost certainly

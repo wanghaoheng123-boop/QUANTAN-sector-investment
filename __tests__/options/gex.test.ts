@@ -36,11 +36,25 @@ function makeEnriched(
 }
 
 describe('computeGex', () => {
-  it('a contract without a gamma adds nothing, whatever its open interest', () => {
-    const at = (strike: number, oi: number, gamma: number | null) => ({ ...makeEnriched(strike, oi, 0.01, 'call'), gamma })
+  const at = (strike: number, oi: number, gamma: number | null) => ({ ...makeEnriched(strike, oi, 0.01, 'call'), gamma })
+
+  it('a contract without a gamma adds nothing but its share of what is missing (Q-166)', () => {
     const known = computeGex([at(200, 100, 0.02)], [], 200, PRICING)
-    expect(computeGex([at(200, 100, 0.02)], [at(200, 5000, null), at(210, 5000, null)], 200, PRICING).totalGex).toBe(known.totalGex)
-    expect(known.totalGex).toBeGreaterThan(0)
+    expect(known).toMatchObject({ totalGex: 80_000, coverage: 1, strikeGex: [{ strike: 200, gex: 80_000 }] })
+    // Also at the same strike and side; and its own strike is left out, not zero.
+    for (const gamma of [null, NaN]) {
+      const some = computeGex([at(200, 40, gamma), at(200, 100, 0.02)], [at(200, 20, gamma), at(210, 40, gamma)], 200, PRICING)
+      expect(some).toMatchObject({ ...known, coverage: 0.5 })
+    }
+  })
+
+  it('two contracts of one strike count with their own gammas', () => {
+    expect(computeGex([at(200, 100, 0.02), at(200, 300, 0.01)], [], 200, PRICING).totalGex).toBe(200_000)
+  })
+
+  it('below half of the open interest there is no total and no level, and without any no share', () => {
+    expect(computeGex([at(200, 100, 0.02)], [at(210, 101, null)], 200, PRICING)).toMatchObject({ totalGex: null, zeroGammaLevel: null, zeroGammaReason: 'low_coverage' })
+    expect(computeGex([at(200, 0, 0.02)], [], 200, PRICING).coverage).toBeNull()
   })
 
   const SPOT = 100

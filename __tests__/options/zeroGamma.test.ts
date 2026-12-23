@@ -47,7 +47,7 @@ describe('zero-gamma level — diagnosis scenarios (deriv-demo2 §F)', () => {
     const atSpot = dealerGammaAt(calls, puts, SPOT, PRICING)
     expect(atSpot).toBeLessThan(0) // demo2: −1.29M
     expect(atSpot / 1e6).toBeCloseTo(-1.29, 1)
-    expect(Math.sign(result.totalGex)).toBe(Math.sign(atSpot))
+    expect(Math.sign(result.totalGex!)).toBe(Math.sign(atSpot))
     // Spot is below the level; just below the level gamma has spot's sign,
     // just above it the opposite.
     expect(SPOT).toBeLessThan(level)
@@ -81,7 +81,7 @@ describe('zero-gamma level — the re-evaluation uses the chain\'s own gammas', 
   it('re-evaluating at S′ = spot reproduces the bars (Σ per-strike GEX = totalGex)', () => {
     const { calls, puts, result } = gexOf(OI_C)
     const reEval = dealerGammaAt(calls, puts, SPOT, PRICING)
-    expect(Math.abs(reEval - result.totalGex)).toBeLessThan(1e-9 * Math.abs(result.totalGex))
+    expect(Math.abs(reEval - result.totalGex!)).toBeLessThan(1e-9 * Math.abs(result.totalGex!))
   })
 
   it('every contract: Γ re-evaluated at spot equals its stored gamma', () => {
