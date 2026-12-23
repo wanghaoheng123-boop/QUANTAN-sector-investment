@@ -4805,7 +4805,8 @@
     "notes_2026_12_23": "Rendered by a reviewer 2026-12-23 with a mocked outage: LIVE stays for the whole outage. The stream sends its degraded event only for the first batch, and useLiveQuotes has no listener for it. Older than this program.",
     "progress_2026_12_23": "Branch fix/q209-landing-live (stacked on #288), not published yet: the stream reports two failed updates in a row once and asks again after a failed first request in a closed market; the hook keeps the reason until the next price; the pill uses the stock page's sessionState() and shows the time of the newest trade instead of the browser clock. 3,181 tests and the build pass, 20 of 20 deliberate faults caught. Seen in the built app in a closed market: DEGRADED, then MARKET CLOSED 14 s after Yahoo came back (needs Q-215 when the server started during the outage). Open: a check in market hours, and a review.",
     "progress_2026_12_23_b": "Reviewed (red-team, accept with fixes), 11 findings: 8 fixed in 9af59cc, 2 older ones moved to Q-188 and Q-204, 1 was a wrong sentence in the claims, not in the code. An answer without a price now counts as a miss; in a closed market the wait grows by one tick per miss (5 requests per connection, it was 18); the reason is text on the page. 3,188 tests, 21 of 21 faults caught. Open: the check in market hours.",
-    "notes_2026_12_23_review": "Second review: the page went by our clock only, so a holiday or an early close Yahoo knows read as open. Now open needs our clock AND Yahoo's marketState; an outage over the bell is not carried into the session (daf0d53)."
+    "notes_2026_12_23_review": "Second review: the page went by our clock only, so a holiday or an early close Yahoo knows read as open. Now open needs our clock AND Yahoo's marketState; an outage over the bell is not carried into the session (daf0d53).",
+    "notes_2026_12_23_open": "Draft #300. Watched in the built app at the US open: closed until the bell, LIVE 41 s after it; Yahoo cut off for 103 s: DEGRADED after 22 s with the reason, LIVE 10 s after it was back."
   },
   {
     "id": "Q-210",
@@ -5009,7 +5010,7 @@
     "title": "Sector briefs say LIVE and today over an old close",
     "domain": "Data/Freshness",
     "priority": "P2",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "app/briefs/sector/[sector]/LiveBriefClient.tsx",
@@ -5023,7 +5024,8 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Found while reviewing Q-209: LiveBriefClient.tsx:106 and sectorBrief.ts:394."
+    "notes_2026_12_23": "Found while reviewing Q-209: LiveBriefClient.tsx:106 and sectorBrief.ts:394.",
+    "notes_2026_12_23_build": "Draft #299. Left as it was: a brief writes '-19.3% below 52W high', a minus and a below."
   },
   {
     "id": "Q-220",
@@ -5087,5 +5089,50 @@
       "npm run test"
     ],
     "notes_2026_12_23": "The library checks the status, not the text, in 3.13.2 and 3.15.4. Not seen in production."
+  },
+  {
+    "id": "Q-223",
+    "title": "Yesterday is missing from every US and Canadian daily chart after the open",
+    "domain": "Data/Freshness",
+    "priority": "P1",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/data/yahooBars.ts",
+      "app/api/chart/[ticker]/route.ts"
+    ],
+    "acceptance_criteria": [
+      "While the market is open the daily chart, the Quant Lab and the boards hold the session before",
+      "The fill is tested against Yahoo's later row"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_23": "Measured 2026-12-23 from 14:31 UTC, also on the live site: Yahoo's row of 22 December is empty (no open, high, low, close, volume) for 21 of 21 US and Canadian symbols, and complete for the 9 others. The page shows +0.03% in the header and -0.10% on the chart; its label 'Dec 23 vs Dec 21' is right. A request that ends before today still returns open, high, low and volume (not for mutual funds); the close is quote.regularMarketPreviousClose. How long the row stays empty: gap.log and usopen.log of that day."
+  },
+  {
+    "id": "Q-224",
+    "title": "Option volatilities are wrong while the share moves: Yahoo sets 15-minute-old option quotes against a newer share price",
+    "domain": "Options/Quant",
+    "priority": "P1",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/options/chain.ts",
+      "lib/options/gex.ts"
+    ],
+    "acceptance_criteria": [
+      "One volatility per strike, from the bid and ask of the out-of-the-money side and the share price that put-call parity implies",
+      "Agrees with Yahoo's figures when share and options are both at rest after the close",
+      "quant-validator review"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_23": "Measured 2026-12-23 at 14:50 UTC on 28 front chains, most of them expiring the same day. The share price implied by put-call parity differed from the quoted one by up to 1.8%. At the same strike Yahoo's in-the-money volatility was 1.2 to 5 times the out-of-the-money one (parity says equal), and for many in-the-money contracts it is a placeholder although bid and ask are there. Against volatilities computed from bid and ask, the exposure per strike of the panel is off by a median of 67% of the gross, also where 98% is covered. Filling a gap from the other side of the strike raises the covered share (7 to 25 of 33 tickers above 95%) and not the accuracy. Own volatilities cover 97% or more for most tickers. The first 20 minutes of trading only; ref.log of that day has the later hours."
   }
 ]
