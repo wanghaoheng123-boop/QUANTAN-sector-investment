@@ -151,6 +151,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
         : typeof (chart as { meta?: { currency?: unknown } } | null)?.meta?.currency === 'string'
           ? ((chart as { meta: { currency: string } }).meta.currency)
           : null,
+      // Q-177: trailing P/E, trailing EPS and quote type. None of the
+      // quoteSummary modules requested here carries a trailing P/E.
+      quoteRow,
     )
 
     return NextResponse.json(

@@ -44,7 +44,7 @@ export function ValuationTab({
   return (
     <div className="space-y-6">
             <p className="text-xs text-slate-400">
-              Adjust growth and discount assumptions; the server recomputes DCF scenarios and volatility-adaptive bands. This mirrors the <em>bear / base / bull</em> tables in your QUANTAN memos — not a single “true” fair value.
+              Adjust growth and discount assumptions; the server recomputes the DCF scenarios and, when the DCF and the analyst target are on the same side of the price, the volatility-adaptive bands. This mirrors the <em>bear / base / bull</em> tables in your QUANTAN memos — not a single “true” fair value.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -124,14 +124,16 @@ export function ValuationTab({
                 </div>
               </div>
               <div className="rounded-lg border border-slate-800 p-3">
-                <div className="text-slate-400">Forward EPS × P/E heuristic</div>
-                <div className="font-mono text-white mt-1">
-                  {data.anchors.forwardEarningsHeuristic != null
-                    ? `$${data.anchors.forwardEarningsHeuristic.toFixed(2)}`
-                    : '—'}
-                </div>
+                <div className="text-slate-400">Forward EPS × P/E</div>
+                <div className="font-mono text-white mt-1">—</div>
+                <p className="text-[10px] text-slate-400 mt-1 leading-snug" data-testid="forward-anchor-refused">
+                  {data.forwardEarningsAnchorRefusal}
+                </p>
               </div>
             </div>
+            {data.bands && data.bands.fairValueMid == null && (
+              <p role="status" className="text-xs text-amber-300" data-testid="composite-refused">{data.bands.methodology}</p>
+            )}
 
             <div className="text-[10px] text-slate-400 space-y-1">
               {/* Q-086: the second line said the DCF "ignores net cash/debt" — true only by

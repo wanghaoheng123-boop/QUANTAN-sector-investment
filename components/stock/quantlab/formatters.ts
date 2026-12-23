@@ -43,3 +43,35 @@ export function isLlmProviderAuthFailure(code: string | null, message: string): 
     (m.includes('api key') && (m.includes('invalid') || m.includes('incorrect')))
   )
 }
+
+/**
+ * Q-175: debt/equity is a RATIO by the time it reaches the client (the payload
+ * converts Yahoo's percent), so it renders with an "x": 0.84286 -> "0.84x".
+ * A negative value is negative book equity, where the ratio means nothing: a
+ * dash with the reason, never a number (design invariants I1/I2). A figure the
+ * payload rejected at its unit check shows that reason instead (red-team R1).
+ */
+export function fmtDebtToEquity(de: number | null | undefined, unavailableReason?: string | null): string {
+  if (unavailableReason) return '— (unit check failed)'
+  if (de == null || !Number.isFinite(de)) return '—'
+  if (de < 0) return '— (neg. book equity)'
+  if (de === 0) return '0x'
+  // Red-team R9: three decimals, so a value either side of the rubric's 0.5x and
+  // 2x thresholds reads differently, and a trace of debt does not read as none.
+  if (de < DE_DISPLAY_FLOOR) return `<${DE_DISPLAY_FLOOR}x`
+  return `${de.toFixed(3)}x`
+}
+
+/**
+ * Q-177: a P/E tile prints a positive multiple or a dash with its reason, never
+ * a zero or negative one. `gap` is the payload's reason for a missing trailing
+ * P/E; a negative forward P/E is a negative consensus EPS estimate.
+ */
+export function fmtPe(pe: number | null | undefined, gap?: string | null): string {
+  if (gap) return `— (${gap})`
+  if (pe == null || !Number.isFinite(pe) || pe === 0) return '—'
+  return pe > 0 ? pe.toFixed(1) : '— (negative EPS estimate)'
+}
+
+/** Smallest debt/equity the tile prints as a number (three decimals). */
+const DE_DISPLAY_FLOOR = 0.001

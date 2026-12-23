@@ -20,6 +20,10 @@ export type QuantLabPayload = {
   }
   market: Record<string, number | null | undefined>
   health: Record<string, number | null | undefined>
+  /** Q-175 red-team R1: why health.debtToEquity is null although a figure was reported. */
+  debtToEquityUnavailableReason?: string | null
+  /** Q-177: why market.trailingPE is null; null when there is one. */
+  trailingPEUnavailableReason?: string | null
   balances: {
     endDate: string | null
     totalAssets: number | null
@@ -56,7 +60,10 @@ export type QuantLabPayload = {
     }
   }
   anchors: Record<string, number | null>
-  volatility: { annualized: number; sampleDays: number }
+  /** Q-176: why forward EPS × P/E is not an anchor. */
+  forwardEarningsAnchorRefusal?: string
+  /** Q-162: `annualized` is null below the minimum sample; then there is no band, and `unavailableReason` says why. */
+  volatility: { annualized: number | null; sampleDays: number; unavailableReason: string | null }
   bands: {
     fairValueMid: number | null
     buyZoneHigh: number | null
@@ -90,9 +97,23 @@ export type QuantLabPayload = {
     alignedSessions: number
   }
   researchScore?: {
-    total: number
+    /** Q-162: null when the pillars with a score carry less than `minObservedWeight`. Never imputed. */
+    total: number | null
+    /** Why `total` is null, naming every pillar without a score; null when there is a total. */
+    totalUnavailableReason: string | null
+    observedPillars: number
+    /** Declared weight (0–1) carried by the pillars with a score; the total is rescaled over it. */
+    observedWeight: number
+    minObservedWeight: number
     weights: string
-    pillars: { name: string; score: number; detail: string }[]
+    pillars: {
+      name: string
+      /** Null when the pillar's inputs are absent or not meaningful (a negative P/E). */
+      score: number | null
+      weight: number
+      state: 'observed' | 'missing' | 'not_meaningful'
+      detail: string
+    }[]
     rubricLines?: string[]
     benchmarkNote?: string
   }

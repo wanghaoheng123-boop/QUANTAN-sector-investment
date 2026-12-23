@@ -62,11 +62,23 @@ beforeEach(() => {
 
 describe('fundamentals route — DCF refusal reaches the response', () => {
   it('an admitted company gets scenarios and bands', async () => {
+    // Both estimates above the price (Q-176); this ran at 150, between them.
+    quoteMock.mockResolvedValue({ __SYNTHETIC__: true, regularMarketPrice: 120, currency: 'USD' })
     quoteSummaryMock.mockResolvedValue(summary('Technology', 'Software'))
     const body = await get('ACME')
     expect(body.dcf.notApplicable).toBeNull()
     expect(body.dcf.scenarios.base).not.toBeNull()
-    expect(body.bands).not.toBeNull()
+    expect(body.bands.fairValueMid).not.toBeNull()
+    expect(body.signal).not.toBeNull()
+  })
+
+  it('Q-176: a price between the DCF and the target gets no composite, and the response says which is which', async () => {
+    quoteSummaryMock.mockResolvedValue(summary('Technology', 'Software'))
+    const body = await get('ACME')
+    expect(body.anchors.dcfBase).toBeLessThan(150)
+    expect(body.bands.fairValueMid).toBeNull()
+    expect(body.bands.oppositeSides).toBe('the estimates fall on different sides of the price (above: analyst mean target, normally 12 months ahead; below: DCF base, as of today)')
+    expect(body.signal).toBeNull()
   })
 
   it('a bank gets no scenarios, no bands and no signal', async () => {
