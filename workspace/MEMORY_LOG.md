@@ -2763,3 +2763,10 @@ is always empty, look at its neighbours before filling it.
 
 Q-166: a total from part of the contracts was judged by open interest. The reviewer showed a chain with 28% of it and the wrong sign,
 and others with 60% and a total within 2%. The weight has to be the quantity that is summed. Measure the rule on the thing it protects.
+
+## 2026-12-23, US session: the third review, and a fix that was withdrawn
+
+- After the US open Yahoo's row of the day before is empty. A second request seemed to return it. It returned the running day under yesterday's date. 3,227 tests were green, because the fixtures repeated the assumption. Live data and a range check showed the fault. The published fix (#301) names the missing day and fills nothing in.
+- The third review found that one failed update before the bell could leave the landing page on LIVE for almost four minutes after the close. Fixed in #300.
+- Yahoo's option volatilities were first recorded as wrong in general. An expiry a month out agrees with a separate calculation to about 6%: the fault belongs to expiry day (Q-224, now P2).
+- The rule behind #287 was checked against five-minute prices: a row without a close has its own day's open, high and low.

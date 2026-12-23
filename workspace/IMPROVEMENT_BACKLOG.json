@@ -4594,7 +4594,8 @@
       "npm run test"
     ],
     "notes_2026_12_23": "Measured 2026-12-23 on AAPL, XLK, VOD.L and BTC-USD: after the row of the current week or month, Yahoo adds a row at the last trade time, and its high and low are not always inside the period's row. Found while building Q-197. Also measured 2026-12-23: Yahoo stamps these bars at local midnight, and the route labels them in UTC. Weekly bars of BHP.AX, AIR.NZ and 7203.T are labelled Sunday instead of Monday, monthly bars with the last day of the month before. Since Q-197 the 1Y chart uses the exchange's date, so 1Y and 2Y disagree there. (Finding A4 of the Q-197 review.)",
-    "notes_2026_12_23_build": "Built on fix/q200-weekly-bars (on top of integration/2026-12-23). Measured on 29 symbols: the newest day is a row of its own; the period's row stops the day before (24 of 29 by volume exactly). Known: Yahoo has no monthly row for futures when a month starts on a Sunday (44 gaps in ES=F, GC=F, CL=F)."
+    "notes_2026_12_23_build": "Built on fix/q200-weekly-bars (on top of integration/2026-12-23). Measured on 29 symbols: the newest day is a row of its own; the period's row stops the day before (24 of 29 by volume exactly). Known: Yahoo has no monthly row for futures when a month starts on a Sunday (44 gaps in ES=F, GC=F, CL=F).",
+    "notes_2026_12_23_review3": "Third review, OPEN, fix before a draft: (1) MEDIUM the newest row can carry a wrong high or low (LE=F, CIBN, FRMO, BFYW, ^W5000), and the merge takes it over into a correct week or month: when that row closes outside its own range or has a zero price, take only its close; (2) MEDIUM after the US open the running week and month lack yesterday's session (Q-223): correct the comment, state the limit; (3) LOW a future's Sunday evening goes into the week before; a month without a row of its own is named as a month although it holds one day."
   },
   {
     "id": "Q-201",
@@ -4639,7 +4640,8 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Rendered at five moments 2026-12-23: PRE at 02:00, AH at 23:40, RTH at 10:00 on Christmas Day. Found while building Q-198. Wider than first filed: no holiday or half day was known anywhere, so every US price would read stale from Christmas Day to 28 December and the landing page LIVE beside old prices. Draft PR #291, independent, CI green; wanted before 2026-12-24 18:00 UTC. The calendar equals the NYSE's published one for 2026 to 2028 at 315,648 five-minute steps. Known gaps: closures decided at short notice; Toronto, Sao Paulo and Mexico read closed on US holidays until #288 is in (next such day 2027-01-18)."
+    "notes_2026_12_23": "Rendered at five moments 2026-12-23: PRE at 02:00, AH at 23:40, RTH at 10:00 on Christmas Day. Found while building Q-198. Wider than first filed: no holiday or half day was known anywhere, so every US price would read stale from Christmas Day to 28 December and the landing page LIVE beside old prices. Draft PR #291, independent, CI green; wanted before 2026-12-24 18:00 UTC. The calendar equals the NYSE's published one for 2026 to 2028 at 315,648 five-minute steps. Known gaps: closures decided at short notice; Toronto, Sao Paulo and Mexico read closed on US holidays until #288 is in (next such day 2027-01-18).",
+    "notes_2026_12_23_combined": "Found in the combined branch: three comments still say that our clock knows no holidays (app/api/stream/route.ts twice, lib/backtest/engine.ts:57). Untrue once #291 is in. Also there: the dark-pool page no longer finds a share class typed with a dot and F, L, T or V (MKC.V), because the merge removed the second try with a hyphen. LOW."
   },
   {
     "id": "Q-203",
@@ -4807,7 +4809,8 @@
     "progress_2026_12_23": "Branch fix/q209-landing-live (stacked on #288), not published yet: the stream reports two failed updates in a row once and asks again after a failed first request in a closed market; the hook keeps the reason until the next price; the pill uses the stock page's sessionState() and shows the time of the newest trade instead of the browser clock. 3,181 tests and the build pass, 20 of 20 deliberate faults caught. Seen in the built app in a closed market: DEGRADED, then MARKET CLOSED 14 s after Yahoo came back (needs Q-215 when the server started during the outage). Open: a check in market hours, and a review.",
     "progress_2026_12_23_b": "Reviewed (red-team, accept with fixes), 11 findings: 8 fixed in 9af59cc, 2 older ones moved to Q-188 and Q-204, 1 was a wrong sentence in the claims, not in the code. An answer without a price now counts as a miss; in a closed market the wait grows by one tick per miss (5 requests per connection, it was 18); the reason is text on the page. 3,188 tests, 21 of 21 faults caught. Open: the check in market hours.",
     "notes_2026_12_23_review": "Second review: the page went by our clock only, so a holiday or an early close Yahoo knows read as open. Now open needs our clock AND Yahoo's marketState; an outage over the bell is not carried into the session (daf0d53).",
-    "notes_2026_12_23_open": "Draft #300. Watched in the built app at the US open: closed until the bell, LIVE 41 s after it; Yahoo cut off for 103 s: DEGRADED after 22 s with the reason, LIVE 10 s after it was back."
+    "notes_2026_12_23_open": "Draft #300. Watched in the built app at the US open: closed until the bell, LIVE 41 s after it; Yahoo cut off for 103 s: DEGRADED after 22 s with the reason, LIVE 10 s after it was back.",
+    "notes_2026_12_23_review3": "Third review: one failed update just before the closing bell, then an answer with the old state, left the page on LIVE for almost four minutes after the close. Fixed in #300 (e9656eb): a quote on this stream cannot say open once the clock says closed. 2 faults planted, 2 caught. To check in the combined branch: the same on a half day, which needs the calendar of #291."
   },
   {
     "id": "Q-210",
@@ -5096,7 +5099,7 @@
     "title": "Yesterday is missing from every US and Canadian daily chart after the open",
     "domain": "Data/Freshness",
     "priority": "P1",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "lib/data/yahooBars.ts",
@@ -5113,7 +5116,8 @@
     ],
     "notes_2026_12_23": "Measured 2026-12-23 from 14:31 UTC, also on the live site: Yahoo's row of 22 December is empty (no open, high, low, close, volume) for 21 of 21 US and Canadian symbols, and complete for the 9 others. The page shows +0.03% in the header and -0.10% on the chart; its label 'Dec 23 vs Dec 21' is right. How long the row stays empty: gap.log and usopen.log of that day.",
     "notes_2026_12_23_correction": "CORRECTION. An earlier text of this row said that a request ending before today still returns the open, high, low and volume of 22 December. FALSE: that row holds TODAY's figures under yesterday's date. On 6 of 6 symbols open, high, low and volume equal today's row exactly, and differ from the 5-minute bars of 22 December by up to 1.3%. A fix built on it (local branch, never pushed) would have drawn an invented candle: 13 of 30 charts got one, with 3,227 tests green, because the fixtures repeated the wrong assumption. The check that a close must lie inside the day's range refused 7 others, and that is how it was found. No other form of the daily request has the day (8 tried on 2 hosts). 5-minute bars rebuild a finished day's high and low to a median of 0.0 bp (p90 0.8, one outlier of 286) over 120 days, but only 74% of its volume. So: say that the day is missing, or rebuild it and mark it as rebuilt; never pass it off as Yahoo's row.",
-    "notes_2026_12_23_reach": "Who else asks for days that end before today: nothing under app, lib or scripts sets period2 (searched on main and on the combined branch), so neither the site nor a data job is affected. quant_framework/data_engine.py get_daily() ends today by default: called during US trading its last row can hold today's open, high and low under yesterday's date. Used by two offline research tools; nothing is stored."
+    "notes_2026_12_23_reach": "Who else asks for days that end before today: nothing under app, lib or scripts sets period2 (searched on main and on the combined branch), so neither the site nor a data job is affected. quant_framework/data_engine.py get_daily() ends today by default: called during US trading its last row can hold today's open, high and low under yesterday's date. Used by two offline research tools; nothing is stored.",
+    "notes_2026_12_23_build": "Draft #301: the chart names the missing day, from Yahoo's own rows; nothing is filled in. Also fixes a fault of #287: a fund's chart named today as missing, because Yahoo stamps the price of the evening before again in the morning. Live at 15:16 UTC with the market open: 22 of 22 affected symbols name 22 December, 9 of 9 complete ones name none. Open: the same note on the moving-average board, the sector ranking and the Quant Lab; no independent review yet."
   },
   {
     "id": "Q-224",
