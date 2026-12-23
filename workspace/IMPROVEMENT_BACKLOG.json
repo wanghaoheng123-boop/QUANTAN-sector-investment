@@ -4267,7 +4267,7 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Reproduced on production 2026-12-23: Yahoo answers BRK.B with a stub row that has no price. Q-080 made identity consistent for fixtures and Q110-P1 for the backtest API; live vendor calls were not covered. Built on fix/q186-share-class-symbol (3d5786b, stacked on #281): normalizeTicker applies the share-class rule. Checked live in the running app: price, chart, options, news and Quant Lab for BRK.B under both spellings; VOD.L unchanged. Independent review still to do."
+    "notes_2026_12_23": "Reproduced on production 2026-12-23: Yahoo answers BRK.B with a stub row that has no price. Q-080 made identity consistent for fixtures and Q110-P1 for the backtest API; live vendor calls were not covered. Built on fix/q186-share-class-symbol (3d5786b, stacked on #281): normalizeTicker applies the share-class rule. Checked live in the running app: price, chart, options, news and Quant Lab for BRK.B under both spellings; VOD.L unchanged. Independent review still to do. Draft PR #284 (merge #281 first). Review: 8 low findings, all fixed. When #251 also lands, 6 expectations in __tests__/api/degradedRoutes.test.ts change (the hyphen form is now sent first); its fallback stays useful for F/L/T/V classes such as MKC.V."
   },
   {
     "id": "Q-187",
@@ -4459,7 +4459,7 @@
     "title": "Every price is shown in dollars whatever its currency: a London stock quoted in pence reads as dollars",
     "domain": "Data/Provenance",
     "priority": "P1",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "lib/format.ts",
@@ -4476,7 +4476,7 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Seen in the running app on /stock/VOD.L while checking Q-186; pre-existing. formatCurrency hard-codes the dollar sign and YahooQuote has no currency field."
+    "notes_2026_12_23": "Seen in the running app on /stock/VOD.L while checking Q-186; pre-existing. formatCurrency hard-codes the dollar sign and YahooQuote has no currency field. First part built on fix/q195-price-currency (stacked on Q-186): quote, chart and both streams carry the unit; stock header and chart print it. Yahoo gives market cap in the full unit where the price is in hundredths (GBp, ZAc, ILA), and labels indexes USD although they are points. Still to do: Quant Lab tabs (after the #283 decision), DarkPoolPanel (after #251), /desk (^VIX, after Q-160)."
   },
   {
     "id": "Q-196",
@@ -4498,5 +4498,69 @@
       "npm run typecheck"
     ],
     "notes_2026_12_23": "Found by the Q-186 implementer; both pre-existing, not reproduced by the coordinator."
+  },
+  {
+    "id": "Q-197",
+    "title": "After the close the daily chart silently drops the newest session, so its last price and % change are a day old beside today's header",
+    "domain": "Data/Freshness",
+    "priority": "P1",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "app/api/chart/[ticker]/route.ts",
+      "components/KLineChart.tsx"
+    ],
+    "acceptance_criteria": [
+      "The chart says which day its last bar is, or includes the finished session",
+      "A session Yahoo sends with empty prices is reported in the answer, not dropped silently",
+      "The chart's % change is never shown beside a newer header without its own date"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_23": "Reproduced in the running app 2026-12-23 02:40 UTC on AAPL, BRK-B, XLK and VOD.L: Yahoo sends the 22 December row with a null close and the route filters it out. /stock/AAPL showed the header down 0.14% and the chart up 1.26%. ^VIX and 7203.T were complete. How long Yahoo leaves the row empty is not measured; the backtest path (Q-144) already stores settled bars only."
+  },
+  {
+    "id": "Q-198",
+    "title": "Every stock page uses New York hours: a Tokyo or London stock reads CLOSED while its own market trades",
+    "domain": "Data/Freshness",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "app/stock/[ticker]/page.tsx",
+      "lib/api/marketHours.ts",
+      "app/api/stream/[ticker]/route.ts"
+    ],
+    "acceptance_criteria": [
+      "Open or closed comes from the security's own exchange (Yahoo's marketState, or the exchange's hours)",
+      "When the exchange's hours are not known, the page says so instead of using New York's"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_23": "Seen in the running app 2026-12-23 on /stock/7203.T: quote time 02:24 UTC, labelled CLOSED, at close. The stream also polls on New York hours, so a foreign stock gets no live updates during its own session (read in the code, not run)."
+  },
+  {
+    "id": "Q-199",
+    "title": "The Quant Lab prints [object Object] when company data fails to load",
+    "domain": "UI/Errors",
+    "priority": "P2",
+    "status": "in_progress",
+    "owner_role": "Implementer",
+    "files": [
+      "components/stock/quantlab/hooks/useQuantLabFundamentals.ts"
+    ],
+    "acceptance_criteria": [
+      "The panel shows the route's message; a page that is not JSON says the load failed"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/components/stock/QuantLabPanel.test.tsx"
+    ],
+    "notes_2026_12_23": "Found by the Q-186 review, older than that change. Built on fix/q199-quantlab-error-text from main; in review."
   }
 ]
