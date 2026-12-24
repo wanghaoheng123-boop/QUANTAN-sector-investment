@@ -216,6 +216,22 @@ describe('beta and correlation to SPY (Q-203)', () => {
     expect((await bodyFor('fundamentals', 'Asia/Tokyo', 'JPY')).relative.currencyNote).toMatch(/^Quoted in JPY/)
   })
 
+  it.each([
+    ['a correlation but no beta', 61, false, true],
+    ['a beta but no correlation', SESSIONS, true, true],
+    ['neither', 61, true, false],
+  ])('the exchange rate is mentioned with %s: %i days, flat price %s', async (_what, days, flat, mentioned) => {
+    vi.resetModules()
+    chartMock.mockImplementation(async (symbol: string) => {
+      const answer = __SYNTHETIC__answer('row')
+      if (symbol === 'SPY') return answer
+      const quotes = answer.quotes.slice(-days).map((q) => (flat ? { ...q, open: 9, high: 9, low: 9, close: 9 } : q))
+      return { quotes, meta: { ...answer.meta, currency: 'CAD' } }
+    })
+    const { note } = await (await ROUTES.analytics()).json()
+    expect(/Quoted in CAD/.test(note)).toBe(mentioned)
+  })
+
   const spyMove = (day: number) => 0.01 * Math.sin(day * 1.7)
   /** /api/analytics for an invented stock whose daily log return is `own(SPY's, day)`. */
   async function betaOf(own: (spy: number, day: number) => number) {
