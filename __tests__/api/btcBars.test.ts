@@ -21,7 +21,7 @@ type Bar = { time: number; open: number; high: number; low: number; close: numbe
 const bars = (seconds: number, count: number): Bar[] =>
   Array.from({ length: count }, (_, i) => {
     const close = 100 + (i % 7)
-    return { time: Math.floor(NOW / seconds) * seconds - (count - 1 - i) * seconds, open: 101, high: 120 + i, low: 90 - i / 1000, close, volume: 2 + i }
+    return { time: Math.floor(NOW / seconds) * seconds - (count - 1 - i) * seconds, open: 101, high: 120 + ((i * 7) % 11), low: 90 - ((i * 5) % 13), close, volume: 2 + i }
   })
 
 const kraken = (rows: Bar[]) => ({
@@ -32,8 +32,19 @@ const kraken = (rows: Bar[]) => ({
 const coinbase = (rows: Bar[]) => rows.map((b) => [b.time, b.low, b.high, b.open, b.close, b.volume]).reverse()
 
 type Exchange = (url: URL) => unknown
-const krakenOk: Exchange = (u) => kraken(bars(Number(u.searchParams.get('interval')) * 60, 721))
-const coinbaseOk: Exchange = (u) => coinbase(bars(Number(u.searchParams.get('granularity')), 300))
+/** Each refuses a length it does not have, as the real ones do. */
+const krakenOk: Exchange = (u) => {
+  const minutes = Number(u.searchParams.get('interval'))
+  return [1, 5, 15, 30, 60, 240, 1440, 10080, 21600].includes(minutes)
+    ? kraken(bars(minutes * 60, 721))
+    : { error: ['EGeneral:Invalid arguments'] }
+}
+const coinbaseOk: Exchange = (u) => {
+  const seconds = Number(u.searchParams.get('granularity'))
+  return [60, 300, 900, 3600, 21600, 86400].includes(seconds)
+    ? coinbase(bars(seconds, 300))
+    : { message: 'Unsupported granularity' }
+}
 const down: Exchange = () => { throw new Error('down') }
 
 const asked: string[] = []
@@ -141,6 +152,24 @@ describe('months', () => {
 })
 
 describe('what an exchange may send', () => {
+  it('Coinbase puts low and high before open and close', async () => {
+    exchanges(down, coinbaseOk)
+    expect((await get('1h')).body.candles).toEqual(bars(3600, 300))
+  })
+
+  it('bars of two lengths in one answer are refused: the page had four-day bars with daily ones behind them', async () => {
+    const mixed = bars(DAY, 100)
+    mixed[50] = { ...mixed[50], time: mixed[50].time - 6 * 3600 }
+    exchanges(() => kraken(mixed), down)
+    expect((await get('1d')).status).toBe(503)
+  })
+
+  it('a month whose first day is missing still starts on the 1st', async () => {
+    const feb1 = Date.UTC(2026, 1, 1) / 1000
+    exchanges(() => kraken(bars(DAY, 721).filter((b) => b.time !== feb1)), down)
+    expect((await get('1M')).body.candles.at(-2)!.time).toBe(feb1)
+  })
+
   it('minutes without a trade are missing, not a different length', async () => {
     exchanges(() => kraken(bars(60, 721).filter((_, i) => i % 5 !== 0)), down)
     const { status, body } = await get('1m')
@@ -165,5 +194,11 @@ describe('what an exchange may send', () => {
   ])('%s from Kraken is not an answer: Coinbase is asked', async (_, answer) => {
     exchanges(() => answer, coinbaseOk)
     expect((await get('1d')).body.source).toBe('Coinbase')
+  })
+
+  it('the log names the reason Kraken gave', async () => {
+    exchanges(() => ({ error: ['EGeneral:Too many requests'], result: {} }), coinbaseOk)
+    await get('1d')
+    expect(console.warn).toHaveBeenCalledWith('[btc] no 1d bars from Kraken:', 'EGeneral:Too many requests')
   })
 })

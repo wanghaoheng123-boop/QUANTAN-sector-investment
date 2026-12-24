@@ -110,6 +110,9 @@ describe('one series per timeframe', () => {
     expect(result.current.candles).toEqual([])
     act(() => socket().bars('snapshot', hourly))
     expect(result.current.candles).toEqual(hourly)
+    // A last message of the closed daily stream.
+    act(() => FakeSocket.all[0].bars('update', [{ time: T0 + 4 * DAY, close: 126 }]))
+    expect(result.current.candles).toEqual(hourly)
     await act(async () => release(Response.json({ candles: hourly })))
     expect(result.current.candles).toEqual(hourly)
 
@@ -134,6 +137,8 @@ describe('when our own server does not answer', () => {
     await waitFor(() => expect(result.current.candles).toHaveLength(3))
     expect(result.current.restFallbackNote).toBe('Our server did not answer. These bars come directly from Kraken.')
     expect(result.current.fetchError).toBeNull()
+    act(() => socket().bars('update', [{ time: T, close: 111 }]))
+    expect(result.current.candles.map((c) => c.close)).toEqual([110, 110, 111])
   })
 
   it('bars of another length are not shown; the error is', async () => {
