@@ -21,17 +21,19 @@ class FakeSocket {
 }
 let barRequests = 0
 let barsWork = true
+let source = 'Kraken'
 
 beforeEach(() => {
   vi.useFakeTimers()
   FakeSocket.open = []
   barRequests = 0
   barsWork = true
+  source = 'Kraken'
   vi.stubGlobal('WebSocket', FakeSocket)
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     if (/\/api\/crypto\/btc\?/.test(url)) {
       barRequests++
-      if (barsWork) return Response.json({ candles: __SYNTHETIC__bars })
+      if (barsWork) return Response.json({ candles: __SYNTHETIC__bars, source })
     }
     return Response.json({ userMessage: 'Kraken and Coinbase did not answer.' }, { status: 400 })
   }))
@@ -80,4 +82,26 @@ it('when the bars cannot be renewed, the Quant Lab says so', async () => {
   await settle(90_000)
   expect(screen.getByText('The price bars could not be renewed: Kraken and Coinbase did not answer.')).toBeInTheDocument()
   expect(rsi()).toBeLessThan(60)
+})
+
+it('nor into bars the browser fetched from Coinbase itself', async () => {
+  const today = Math.floor(Date.now() / 1000 / DAY) * DAY
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => String(url).includes('coinbase')
+    ? Response.json(Array.from({ length: 60 }, (_, i) => [today - i * DAY, 90, 900, 100, 101, 5]))
+    : Response.json({}, { status: 503 })))
+  render(<BtcPage />)
+  await settle()
+  expect(FakeSocket.open).toHaveLength(1)
+  await settle(3_000)
+  expect(FakeSocket.open).toHaveLength(0)
+})
+
+it('Kraken\'s stream is not mixed into bars from Coinbase, whose volumes are several times larger', async () => {
+  source = 'Coinbase'
+  await openQuantLab()
+  expect(FakeSocket.open).toHaveLength(0)
+  source = 'Kraken'
+  await settle(76_000)
+  expect(FakeSocket.open).toHaveLength(1)
+  expect(barRequests).toBe(2)
 })

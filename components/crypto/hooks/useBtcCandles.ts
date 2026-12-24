@@ -33,6 +33,8 @@ export function useBtcCandles() {
   const [loading, setLoading] = useState(true)
   const [fetchError, setFetchError] = useState<string | null>(null)
   const [restFallbackNote, setRestFallbackNote] = useState<string | null>(null)
+  /** The exchange the bars on show come from. */
+  const [source, setSource] = useState<string | null>(null)
 
   const candleCacheRef = useRef<Map<string, BtcCandle[]>>(new Map())
   const candlesRequestIdRef = useRef(0)
@@ -89,6 +91,7 @@ export function useBtcCandles() {
             details?: string
             candles?: BtcCandle[]
             note?: string
+            source?: string
           }
           if (!r.ok) {
             let msg =
@@ -120,6 +123,7 @@ export function useBtcCandles() {
             }
             candleCacheRef.current.set(interval, normalized)
             setCandles(normalized)
+            setSource(p.source ?? null)
             setRestFallbackNote(typeof p.note === 'string' ? p.note : null)
             setFetchError(null)
           } else {
@@ -145,6 +149,7 @@ export function useBtcCandles() {
         if (direct) {
           candleCacheRef.current.set(interval, direct.candles)
           setCandles(direct.candles)
+          setSource(direct.source)
           setRestFallbackNote(`Our server could not supply the bars. These come directly from ${direct.source}.`)
           setFetchError(null)
           return
@@ -176,6 +181,7 @@ export function useBtcCandles() {
     loading,
     fetchError,
     restFallbackNote,
+    source,
     fetchCandles,
     candleCacheRef,
   }

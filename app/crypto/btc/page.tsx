@@ -34,10 +34,10 @@ export default function BtcPage() {
     activeRangeRef.current = activeRange
   }, [activeRange])
 
-  const { candles, setCandles, loading, fetchError, restFallbackNote, fetchCandles, candleCacheRef } =
+  const { candles, setCandles, loading, fetchError, restFallbackNote, source, fetchCandles, candleCacheRef } =
     useBtcCandles()
 
-  const { wsConnected, connectKlineWs, clearKlineReconnectTimer } = useBtcKlineWs({
+  const { wsConnected, connectKlineWs, disconnectKlineWs } = useBtcKlineWs({
     activeRangeRef,
     candleCacheRef,
     setCandles,
@@ -64,11 +64,15 @@ export default function BtcPage() {
   // On both tabs: the Quant Lab computes over the same bars.
   useEffect(() => {
     fetchCandles(activeRange)
+  }, [activeRange, fetchCandles])
+
+  // Kraken's stream continues Kraken's bars only: Coinbase trades several times the volume.
+  const streams = source !== 'Coinbase'
+  useEffect(() => {
+    if (!streams) return
     connectKlineWs(activeRange)
-    return () => {
-      clearKlineReconnectTimer()
-    }
-  }, [activeRange, fetchCandles, connectKlineWs, clearKlineReconnectTimer])
+    return disconnectKlineWs
+  }, [streams, activeRange, connectKlineWs, disconnectKlineWs])
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -124,7 +128,7 @@ export default function BtcPage() {
         <div className="text-center text-[10px] text-slate-400 max-w-3xl mx-auto space-y-1">
           <p>
             Live price from Coinbase. Price bars from Kraken, or from Coinbase when Kraken fails; Kraken&apos;s stream keeps
-            the last bar live, except for months. Funding, open interest and liquidations from Bybit and OKX.
+            the last bar live, except for months and for bars from Coinbase. Funding, open interest and liquidations from Bybit and OKX.
           </p>
           <p>Prices are indicative.</p>
         </div>

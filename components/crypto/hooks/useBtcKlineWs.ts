@@ -119,21 +119,13 @@ export function useBtcKlineWs({ activeRangeRef, candleCacheRef, setCandles }: Us
     [activeRangeRef, candleCacheRef, setCandles]
   )
 
-  const clearKlineReconnectTimer = useCallback(() => {
-    if (klineReconnectTimerRef.current) {
-      clearTimeout(klineReconnectTimerRef.current)
-      klineReconnectTimerRef.current = null
-    }
+  const disconnectKlineWs = useCallback(() => {
+    klineGenRef.current += 1
+    if (klineReconnectTimerRef.current) clearTimeout(klineReconnectTimerRef.current)
+    klineWsRef.current?.close()
+    klineWsRef.current = null
+    setWsConnected(false)
   }, [])
 
-  useEffect(() => {
-    return () => {
-      klineGenRef.current += 1
-      if (klineReconnectTimerRef.current) clearTimeout(klineReconnectTimerRef.current)
-      klineWsRef.current?.close()
-      klineWsRef.current = null
-    }
-  }, [])
-
-  return { wsConnected, connectKlineWs, clearKlineReconnectTimer }
+  return { wsConnected, connectKlineWs, disconnectKlineWs }
 }
