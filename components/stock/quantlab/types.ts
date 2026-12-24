@@ -1,3 +1,4 @@
+import type { AnnualTables } from '@/lib/data/yahooStatements'
 /** One DCF scenario as the Valuation tab reads it. */
 export interface DcfScenario {
   valuePerShare: number
@@ -20,22 +21,10 @@ export type QuantLabPayload = {
   }
   market: Record<string, number | null | undefined>
   health: Record<string, number | null | undefined>
-  balances: {
-    endDate: string | null
-    totalAssets: number | null
-    totalLiab: number | null
-    equity: number | null
-    cash: number | null
-    longTermDebt: number | null
-    currentAssets: number | null
-    currentLiab: number | null
-  }[]
-  incomes: {
-    endDate: string | null
-    revenue: number | null
-    netIncome: number | null
-    grossProfit: number | null
-  }[]
+  balances: AnnualTables['balances']
+  incomes: AnnualTables['incomes']
+  /** Why a table or a revenue is missing. */
+  statementsNote?: AnnualTables['statementsNote']
   dcf: {
     /** Q-086: Yahoo's free cash flow, treated as cash to equity, at a cost of equity. */
     model?: 'FCFE'

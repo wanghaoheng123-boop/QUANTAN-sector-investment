@@ -74,6 +74,30 @@
     },
     {
       "kind": "http-host",
+      "id": "query1.finance.yahoo.com",
+      "lifecycle": "active",
+      "classification": "market-data-vendor",
+      "vendor": "Yahoo Finance",
+      "end_user_exposed": true,
+      "authenticated": false,
+      "licence_status": "NONE_NO_AGREEMENT",
+      "finding": "The same vendor and the same unauthenticated endpoints as the yahoo-finance2 row, called directly for one service: fundamentals-timeseries, the annual balance sheets and income statements of the Quant Lab's Financials tab. Called directly because the library drops the currency Yahoo sends with each figure. Not a new exposure in kind: the tab showed Yahoo statement figures before. It is more data than before, because the balance sheet used to be empty.",
+      "recorded_by": "Q-230 (agent, lead engineer) — factual position recorded from the repository; no legal conclusion drawn",
+      "recorded_on": "2026-12-24",
+      "evidence": [
+        "lib/data/yahooStatements.ts:46"
+      ],
+      "exposed_via": [
+        "app/api/fundamentals/[ticker]/route.ts"
+      ],
+      "routes_to": [
+        "Q-082",
+        "Q-083"
+      ],
+      "redistribution_position": "UNRESOLVED — the substantive redistribution question is routed to Q-082 (licence) and Q-083 (MAS/FAA). Counsel only. Recording this finding does NOT assert that the consumption or the redistribution is permitted."
+    },
+    {
+      "kind": "http-host",
       "id": "api.coingecko.com",
       "lifecycle": "active",
       "classification": "market-data-vendor",

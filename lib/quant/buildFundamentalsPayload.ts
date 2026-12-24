@@ -33,16 +33,6 @@ function num(x: unknown): number | null {
 }
 
 /** Yahoo `endDate`-style cells: `{ fmt, raw }`. */
-function yahooDateCell(x: unknown): string | number | null {
-  if (!x || typeof x !== 'object') return null
-  const o = x as AnyRec
-  const fmt = o.fmt
-  const raw = o.raw
-  if (typeof fmt === 'string' || typeof fmt === 'number') return fmt
-  if (typeof raw === 'string' || typeof raw === 'number') return raw
-  return null
-}
-
 function extractStatementRows(moduleObj: unknown, fallbacks: string[]): AnyRec[] {
   if (!moduleObj || typeof moduleObj !== 'object') return []
   const o = moduleObj as AnyRec
@@ -80,10 +70,6 @@ function pickFcf0(cashflowModule: unknown, financialData: AnyRec | null): { valu
     return v > 0 ? { value: v, source: 'statement.ocfLessCapex' } : null
   }
   return null
-}
-
-function lastAnnualBalanceSheets(rows: AnyRec[], max = 5): AnyRec[] {
-  return rows.slice(0, max)
 }
 
 function firstString(a: unknown, b: unknown, key: string): string | null {
@@ -239,14 +225,6 @@ export function buildFundamentalsPayload(
   const profile = (quoteSummary.summaryProfile || quoteSummary.assetProfile) as AnyRec | null
   const financialData = quoteSummary.financialData as AnyRec | null
   const keyStats = quoteSummary.defaultKeyStatistics as AnyRec | null
-  const incomeHist = extractStatementRows(quoteSummary.incomeStatementHistory, [
-    'incomeStatementHistory',
-    'incomeStatements',
-  ])
-  const balanceHist = extractStatementRows(quoteSummary.balanceSheetHistory, [
-    'balanceSheetHistory',
-    'balanceSheets',
-  ])
   const cashModule = quoteSummary.cashflowStatementHistory
 
   // `ordinarySharesNumber` was a second fallback here; it is not a
@@ -370,26 +348,6 @@ export function buildFundamentalsPayload(
           annualizedVol: vol,
         })
       : null
-
-  const balances = lastAnnualBalanceSheets(balanceHist, 5).map((b) => ({
-    endDate: yahooDateCell(b.endDate),
-    totalAssets: num(b.totalAssets),
-    totalLiab: num(b.totalLiab),
-    equity: num(b.totalStockholderEquity),
-    cash: num(b.cash),
-    longTermDebt: num(b.longTermDebt),
-    currentAssets: num(b.totalCurrentAssets),
-    currentLiab: num(b.totalCurrentLiab),
-  }))
-
-  const incomes = incomeHist
-    .slice(0, 5)
-    .map((r) => ({
-        endDate: yahooDateCell(r.endDate),
-        revenue: num(r.totalRevenue),
-        netIncome: num(r.netIncome),
-        grossProfit: num(r.grossProfit),
-      }))
 
   const health = {
     debtToEquity: num(financialData?.debtToEquity),
@@ -560,8 +518,6 @@ export function buildFundamentalsPayload(
     narrative,
     market,
     health,
-    balances,
-    incomes,
     dcf: {
       /** Q-086: Yahoo's free cash flow, treated as cash to equity, at a cost of equity — no debt bridge. */
       model: 'FCFE' as const,
@@ -644,7 +600,8 @@ export function buildFundamentalsPayload(
     fibRetracement: fib,
     dataLineage: {
       sources: [
-        'Yahoo Finance quoteSummary: profile, financialData, defaultKeyStatistics, statements (balance, income, cash flow), calendarEvents, earningsHistory, recommendations.',
+        'Yahoo Finance quoteSummary: profile, financialData, defaultKeyStatistics, calendarEvents, earningsHistory, recommendations.',
+        'Yahoo Finance fundamentals-timeseries: annual balance sheets and income statements.',
         'Yahoo Finance daily chart (~800 sessions) for volatility, technicals, 52-week range, and SPY alignment for relative strength.',
       ],
       refresh:

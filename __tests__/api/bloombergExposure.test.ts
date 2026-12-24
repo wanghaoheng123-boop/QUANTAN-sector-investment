@@ -22,6 +22,7 @@ vi.mock('@/lib/api/reliability', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/lib/api/reliability')>(),
   withRetry: vi.fn((fn: () => Promise<unknown>) => fn()),
 }))
+vi.mock('@/lib/data/yahooStatements', async (load) => ({ ...(await load<typeof import('@/lib/data/yahooStatements')>()), fetchAnnualStatements: async () => [] }))
 vi.mock('@/lib/quant/buildFundamentalsPayload', () => ({
   buildFundamentalsPayload: buildPayloadMock,
 }))

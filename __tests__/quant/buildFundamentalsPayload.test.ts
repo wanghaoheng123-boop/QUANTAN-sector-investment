@@ -77,22 +77,6 @@ const richQuoteSummary = {
     enterpriseValue: 200_000_000_000,
     bookValue: 15,
   },
-  incomeStatementHistory: {
-    incomeStatementHistory: [
-      { endDate: { fmt: '2025-12-31' }, totalRevenue: 50e9, netIncome: 12e9, grossProfit: 30e9 },
-      { endDate: { raw: 1703980800 }, totalRevenue: 45e9, netIncome: 10e9, grossProfit: 27e9 },
-    ],
-  },
-  balanceSheetHistory: {
-    balanceSheets: [
-      {
-        endDate: { fmt: '2025-12-31' },
-        totalAssets: 120e9, totalLiab: 60e9, totalStockholderEquity: 60e9,
-        cash: 20e9, longTermDebt: 30e9, shortLongTermDebt: 5e9,
-        totalCurrentAssets: 40e9, totalCurrentLiab: 25e9,
-      },
-    ],
-  },
   cashflowStatementHistory: {
     cashflowStatements: [
       { freeCashflow: 7_500_000_000 },
@@ -118,18 +102,6 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
     })
     expect(payload.health).toMatchObject({
       debtToEquity: 55, returnOnEquity: 0.32, profitMargin: 0.25, revenueGrowth: 0.12,
-    })
-  })
-
-  it('maps statements incl. Yahoo {fmt}/{raw} date cells', () => {
-    expect(payload.incomes).toHaveLength(2)
-    expect(payload.incomes[0]).toEqual({
-      endDate: '2025-12-31', revenue: 50e9, netIncome: 12e9, grossProfit: 30e9,
-    })
-    expect(payload.incomes[1].endDate).toBe(1703980800) // raw fallback
-    expect(payload.balances).toHaveLength(1)
-    expect(payload.balances[0]).toMatchObject({
-      endDate: '2025-12-31', totalAssets: 120e9, equity: 60e9, longTermDebt: 30e9,
     })
   })
 
@@ -386,8 +358,6 @@ describe('buildFundamentalsPayload — MINIMAL fixture (fail-closed)', () => {
   it('never throws; degrades to nulls/empties without modules', () => {
     expect(payload.symbol).toBe('BARE')
     expect(payload.narrative.name).toBe('BARE') // falls back to symbol
-    expect(payload.balances).toEqual([])
-    expect(payload.incomes).toEqual([])
     expect(payload.dcf.inputs.fcf0).toBeNull()
     expect(payload.dcf.scenarios).toEqual({ bear: null, base: null, bull: null })
     expect(payload.anchors.forwardEarningsHeuristic).toBeNull()
