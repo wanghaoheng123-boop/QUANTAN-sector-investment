@@ -59,6 +59,13 @@ describe('a share quoted in pence', () => {
     quoteSummaryMock.mockResolvedValue(summary('ILS'))
     expect((await get()).market).toMatchObject({ forwardPE: 10, trailingPE: quote.trailingPE })
   })
+  // Its P/E would be that of what it holds, and the score rates one company.
+  it('a fund gets no P/E and no score from one', async () => {
+    quoteMock.mockResolvedValue({ ...quote, quoteType: 'ETF' })
+    const body = await get()
+    expect(body.market).toMatchObject({ trailingPE: null, forwardPE: null })
+    expect(body.researchScore.pillars[0].state).toBe('missing')
+  })
   it('pence and pounds are one currency; pounds and dollars are not', async () => {
     quoteMock.mockResolvedValue({ ...quote, trailingPE: undefined })
     expect((await get()).market.priceToBook).toBe(2)
@@ -73,7 +80,7 @@ describe('a share quoted in pence', () => {
   it.each([['X', undefined], ['X-PD', 9e9]])('a preferred share gets neither P/B nor enterprise value: %s, market value %s', async (ticker, marketCap) => {
     quoteMock.mockResolvedValue({ ...quote, marketCap })
     const body = await get(ticker)
-    expect(body.market).toMatchObject({ priceToBook: null, enterpriseValue: null })
+    expect(body.market).toMatchObject({ priceToBook: null, enterpriseValue: null, trailingPE: null, forwardPE: null })
     expect(body.marketGaps).toEqual([expect.stringMatching(/^No P\/B: .*preferred share/), expect.stringMatching(/^No enterprise value: .*preferred share/)])
     // Also when Yahoo sends no P/B to refuse.
     quoteMock.mockResolvedValue({ ...quote, marketCap, priceToBook: undefined })

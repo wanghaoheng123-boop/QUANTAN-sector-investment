@@ -40,7 +40,7 @@ function series(bars: number, rate = 0.0015) {
 }
 
 /** Q-238: both P/Es come from the quote. */
-const QUOTE_ROW = { quoteType: 'EQUITY', trailingPE: 25, forwardPE: 20 }
+const QUOTE_ROW = { quoteType: 'EQUITY', marketCap: 1e11, trailingPE: 25, forwardPE: 20 }
 
 const richQuoteSummary = {
   summaryProfile: {
@@ -401,7 +401,7 @@ describe('buildFundamentalsPayload — BRANCH fixture (fallback chains)', () => 
     ['a negative one: no figure', { forwardPE: -4 }, null],
   ])('forward heuristic uses the P/E on show: %s', (_which, pe, expected) => {
     const p = buildFundamentalsPayload('X', { financialData: { currentPrice: 100 }, defaultKeyStatistics: { forwardEps: 5, forwardPE: 99 } },
-      closes, dates, ohlc, [], [], 100, Q, undefined, undefined, { quoteType: 'EQUITY', ...pe })
+      closes, dates, ohlc, [], [], 100, Q, undefined, undefined, { quoteType: 'EQUITY', marketCap: 1e11, ...pe })
     expect(p.anchors.forwardEarningsHeuristic).toBe(expected)
   })
 

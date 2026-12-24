@@ -300,13 +300,19 @@ export function buildFundamentalsPayload(
   /** Accountant S1: the bear/base/bull labels must describe the inputs actually used. */
   const scenarioNote = scenarioOrderNote(q, rates)
 
+  // Yahoo does not mark preferred shares. It has a market value for each of 177 common shares
+  // and for 2 of 32 preferred ones; those two are named the New York way, like BAC-PL (2026-12-24).
+  const preferred = !!quoteRow && (num(quoteRow.marketCap) === null || /-P[A-Z]$/.test(symbol))
   const forwardEps = num(keyStats?.forwardEps)
   // Q-229: from the quote. defaultKeyStatistics divides the price by earnings in the reporting
   // currency without converting: about 100 times too high for a price in pence. It has no trailing
   // P/E at all (0 of 35 securities, Q-238).
   // The quote converts too, except for Israeli shares that report in dollars: all 8 checked
   // against their New York listing were 3 to 10 times too high (2026-12-24).
-  const quotePe = (pe: unknown) => (quoteCurrency === 'ILA' && reportingCurrency !== 'ILS' ? null : num(pe))
+  // A fund's P/E is that of what it holds, and a preferred share's sets its own price against the
+  // earnings of the common share: neither rates one company.
+  const quotePe = (pe: unknown) =>
+    quoteRow?.quoteType !== 'EQUITY' || preferred || (quoteCurrency === 'ILA' && reportingCurrency !== 'ILS') ? null : num(pe)
   const trailingPe = quotePe(quoteRow?.trailingPE)
   const forwardPe = quotePe(quoteRow?.forwardPE)
   const targetMean = num(financialData?.targetMeanPrice)
@@ -372,9 +378,6 @@ export function buildFundamentalsPayload(
   }
 
   const sameCurrency = reportingCurrency !== null && currencyOf(quoteCurrency) === reportingCurrency
-  // Yahoo does not mark preferred shares. It has a market value for each of 177 common shares
-  // and for 2 of 32 preferred ones; those two are named the New York way, like BAC-PL (2026-12-24).
-  const preferred = !!quoteRow && (num(quoteRow.marketCap) === null || /-P[A-Z]$/.test(symbol))
   const priceToBook = readPriceToBook({
     quoteType: quoteRow?.quoteType,
     preferred,

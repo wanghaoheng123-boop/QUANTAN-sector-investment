@@ -42,7 +42,7 @@ function build(summary: Record<string, unknown>, closes: number[], withHistory =
   const spy = series(320, 0.0008)
   const p = buildFundamentalsPayload(
     'X', summary, closes, s.dates, s.ohlc, withHistory ? spy.closes : [], withHistory ? spy.dates : [], 150, Q,
-    undefined, undefined, { quoteType: 'EQUITY', forwardPE: (summary.defaultKeyStatistics as { forwardPE?: number } | undefined)?.forwardPE },
+    undefined, undefined, { quoteType: 'EQUITY', marketCap: 1e11, forwardPE: (summary.defaultKeyStatistics as { forwardPE?: number } | undefined)?.forwardPE },
   )
   // Typed assignments, so `tsc` checks the builder's fields against the client
   // type the tab renders (the tests elsewhere cast through `unknown`, which
