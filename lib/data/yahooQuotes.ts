@@ -11,6 +11,7 @@
  */
 import YahooFinance from 'yahoo-finance2'
 import { z } from 'zod'
+import { isMarketOpen } from '@/lib/api/marketHours'
 import type { QuoteMarket } from '@/lib/data/freshness'
 import { parseQuoteTime } from '@/lib/format'
 import { normalizedChangePercent } from '@/lib/yahooQuoteFields'
@@ -66,23 +67,31 @@ const OPEN_BY_STATE = new Map<unknown, boolean>([
 const US_SESSION_MARKETS = new Set<unknown>(['us_market', 'cboe_market', 'usir_market'])
 
 /**
- * Yahoo's regular session for a future is the whole day, so cattle and coffee read
- * REGULAR ten hours after their last trade. Only a recent trade shows one is open.
+ * REGULAR alone does not show that a market is open. Yahoo says it for cattle and coffee
+ * ten hours after their last trade, and on the half days of Paris, Sydney and Toronto until
+ * the usual close (2026-12-24). A recent trade shows it. Of 34 foreign shares over five
+ * sessions, with Yahoo's delay of 15 minutes counted in, 32 reach this age only in a lunch
+ * break or for up to 1% of the time; two that hardly trade, for more than half of it.
  */
-const FUTURE_OPEN_MS = 30 * 60_000
+const OPEN_PROOF_MS = 45 * 60_000
 
-/** The market a Yahoo quote row trades on. Yahoo says REGULAR through a lunch break. */
+/**
+ * The market a Yahoo quote row trades on. REGULAR without a recent trade: a US market
+ * follows our clock, which knows its half days; of any other the state is not known.
+ */
 export function quoteMarket(
   row: { marketState?: unknown; market?: unknown; exchangeTimezoneName?: unknown; regularMarketTime?: unknown },
   now: number = Date.now(),
 ): QuoteMarket {
   const zone = row.exchangeTimezoneName
+  const calendar = US_SESSION_MARKETS.has(row.market) ? 'us-equity' : 'unknown'
   const open = OPEN_BY_STATE.get(row.marketState) ?? null
   const traded = lastTrade(row.regularMarketTime, now)
-  const proven = row.market !== 'us24_market' || (traded !== null && now - Date.parse(traded) < FUTURE_OPEN_MS)
+  const proven = traded !== null && now - Date.parse(traded) < OPEN_PROOF_MS
+  const unproven = calendar === 'us-equity' ? isMarketOpen(new Date(now)) : null
   return {
-    marketOpen: open && !proven ? null : open,
-    calendar: US_SESSION_MARKETS.has(row.market) ? 'us-equity' : 'unknown',
+    marketOpen: open && !proven ? unproven : open,
+    calendar,
     timeZone: typeof zone === 'string' && zone !== '' ? zone : null,
   }
 }
