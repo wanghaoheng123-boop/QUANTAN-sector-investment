@@ -151,6 +151,17 @@ it('at the closing bell it says closed by the clock, because it asks no more', a
   expect(market).toEqual(['quote true', 'stream true', 'stream false'])
 })
 
+it('a failed update before the bell and an old state after it cannot say open again', async () => {
+  quoteMock.mockImplementation(inState('REGULAR'))
+  await connect('2026-12-23T20:59:20Z')
+  quoteMock.mockImplementation(failure)
+  await vi.advanceTimersByTimeAsync(30_000)
+  quoteMock.mockImplementation(inState('REGULAR'))
+  await vi.advanceTimersByTimeAsync(90_000)
+  expect(market.at(-1)).toMatch(/false$/)
+  expect(market.slice(market.indexOf('stream false'))).not.toContain('quote true')
+})
+
 it('a quote without its market\'s state says so', async () => {
   quoteMock.mockImplementation(inState())
   await connect(OPEN)

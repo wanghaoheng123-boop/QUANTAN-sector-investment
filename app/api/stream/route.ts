@@ -23,8 +23,8 @@
  * consumers (app/sector/[slug], app/stock/[ticker] via hooks/useLiveQuote).
  *
  * Emits Server-Sent Events. The `quote` payload carries `ticker`, which lets a
- * client demultiplex. Open or closed is New York's clock here, sent as
- * `market_state`; the singular route sends each security's own market instead:
+ * client demultiplex. Open needs both New York's clock and Yahoo's word here, in the
+ * quotes and in `market_state`; the singular route goes by each security's own market:
  *   - "quote"        one event PER TICKER per poll tick
  *   - "market_state" ONE aggregated open/closed state (initial + transitions)
  *   - "heartbeat"    every 30 s (keep-alive)
@@ -114,7 +114,8 @@ async function fetchQuotes(symbols: readonly string[]): Promise<QuoteEvent[]> {
       change: q.change,
       changePct: q.changePct,
       volume: q.volume ?? undefined,
-      marketOpen: q.marketOpen,
+      // Yahoo can still say open just after the bell, and then no later batch would correct it.
+      marketOpen: q.marketOpen && isMarketOpen(),
       timestamp,
       quoteTime: q.quoteTime,
     }))
