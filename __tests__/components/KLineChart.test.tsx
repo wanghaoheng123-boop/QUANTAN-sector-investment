@@ -536,6 +536,26 @@ describe('KLineChart price unit (Q-195)', () => {
     if (currency !== 'USD') expect(text).not.toContain('$')
   })
 
+  it('a high and low below 100 keep their decimals', async () => {
+    expect(await legend('USD', 5.25, 0.5)).toContain('H $5.50 L $5.00')
+  })
+
+  it.each([[0.000003, 9, 10], [1250.5, 2, 2]])('the axis of a price of %s has %i decimals, and %i under MACD and ATR', async (close, price, difference) => {
+    await legend('USD', close, close / 100)
+    const decimals = (s: { applyOptionsCalls: Record<string, unknown>[] }) =>
+      s.applyOptionsCalls.map((o) => (o.priceFormat as { precision: number; minMove: number } | undefined)).filter((f) => f)
+    const [main, , macd, atr] = await waitFor(() => {
+      expect(lwc.charts.length).toBeGreaterThan(3)
+      const four = lwc.charts.slice(-4)
+      expect(four[0].series[0].setData).toHaveBeenCalled()
+      return four
+    })
+    for (const s of main.series.filter((x) => x.kind !== 'histogram' && x.opts.priceScaleId !== 'volume')) {
+      expect(decimals(s).at(-1)).toEqual({ type: 'price', precision: price, minMove: 10 ** -price })
+    }
+    for (const s of [...macd.series, ...atr.series]) expect(decimals(s).at(-1)?.precision).toBe(difference)
+  })
+
   it('an ATR of 1,000 or more gets the thousands separator the other prices have', async () => {
     expect(await legend('USD', 60_000, 1500)).toContain('ATR(14) $1,500.00')
   })

@@ -43,7 +43,7 @@ describe('KLineChart legend', () => {
     chart(CANDLES)
     expect(text()).toContain('+1.00%Dec 22 vs Dec 21')
     expect(text()).not.toMatch(/not in Yahoo/)
-    expect(label()).toContain('Latest close 505.00 (Dec 22),')
+    expect(label()).toContain('Latest close $505.00 (Dec 22),')
   })
 
   it('a gap before the last bar shows in the date it is measured from', () => {
@@ -83,13 +83,13 @@ describe('KLineChart legend', () => {
   ])('names the periods it compares: %s', (interval, candles, latest, basis) => {
     chart(candles, null, interval)
     expect(text()).toContain(`+1.00%${latest} vs ${basis}`)
-    expect(label()).toContain(`Latest close 505.00 (${latest}), range`)
+    expect(label()).toContain(`Latest close $505.00 (${latest}), range`)
   })
 
   it.each([null, '5m', '3m (from 1m)'])('prints no day when the bars are shorter than a day: %s', (interval) => {
     chart(CANDLES, null, interval)
     expect(text()).not.toMatch(/Dec \d|not in Yahoo/)
-    expect(label()).toContain('Latest close 505.00, range')
+    expect(label()).toContain('Latest close $505.00, range')
   })
 })
 

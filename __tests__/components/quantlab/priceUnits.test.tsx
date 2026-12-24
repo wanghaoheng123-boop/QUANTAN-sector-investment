@@ -79,6 +79,11 @@ describe('Quant Lab prices', () => {
     expect(page('EUR')).toContain('Income (annual snapshots, in EUR)')
     expect(page(null).match(/currency unknown/g)).toHaveLength(2)
   })
+  it('the price rail: its two ends and the tooltip of each line', () => {
+    const html = renderToStaticMarkup(tabs.Summary(payload('EUR')))
+    expect(html.match(/<span>[\d,.]+ EUR<\/span>/g)).toHaveLength(2)
+    expect(html.match(/title="[^"]*"/g)).toEqual(['Fair', 'Buy zone ceiling', 'Sell zone floor', 'Spot'].map((name) => expect.stringMatching(new RegExp(`^title="${name} [\\d,.]+ EUR"$`))))
+  })
   it('enterprise value names its currency', () => {
     const data = payload('EUR')
     expect(text('Summary', { ...data, market: { ...data.market, enterpriseValue: 7e9 } })).toContain('EV (raw, EUR) 7.00B')

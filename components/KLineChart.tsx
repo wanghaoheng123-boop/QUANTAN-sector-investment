@@ -403,16 +403,16 @@ export default function KLineChart({
         {crosshairData ? (
           <span className="flex items-center gap-3 text-xs font-mono">
             <span className="text-slate-400">
-              O <span className="text-slate-300">{crosshairData.open.toFixed(2)}</span>
+              O <span className="text-slate-300">{formatPrice(crosshairData.open, null)}</span>
             </span>
             <span className="text-slate-400">
-              H <span className="text-green-400">{crosshairData.high.toFixed(2)}</span>
+              H <span className="text-green-400">{formatPrice(crosshairData.high, null)}</span>
             </span>
             <span className="text-slate-400">
-              L <span className="text-red-400">{crosshairData.low.toFixed(2)}</span>
+              L <span className="text-red-400">{formatPrice(crosshairData.low, null)}</span>
             </span>
             <span className="text-slate-400">
-              C <span className={crosshairData.close >= crosshairData.open ? 'text-green-400' : 'text-red-400'}>{crosshairData.close.toFixed(2)}</span>
+              C <span className={crosshairData.close >= crosshairData.open ? 'text-green-400' : 'text-red-400'}>{formatPrice(crosshairData.close, null)}</span>
             </span>
             <span className="text-slate-400">
               Vol <span className="text-slate-300">{formatLegendVolume(crosshairData.volume)}</span>
@@ -467,9 +467,9 @@ export default function KLineChart({
             ? `Price chart for ${ticker} failed to load. Try refreshing the page.`
             : sortedCandlesPreview.length > 0 && latestCandle
             ? `Price chart for ${ticker}: ${sortedCandlesPreview.length} candles. ` +
-              `Latest close ${latestCandle.close?.toFixed(2) ?? 'N/A'}${latestName ? ` (${latestName})` : ''}, ` +
-              `range ${Math.min(...sortedCandlesPreview.map(c => c.low ?? Infinity)).toFixed(2)}–` +
-              `${Math.max(...sortedCandlesPreview.map(c => c.high ?? 0)).toFixed(2)}.` +
+              `Latest close ${formatPrice(latestCandle.close, currency)}${latestName ? ` (${latestName})` : ''}, ` +
+              `range ${formatPrice(Math.min(...sortedCandlesPreview.map(c => c.low ?? Infinity)), currency)}–` +
+              `${formatPrice(Math.max(...sortedCandlesPreview.map(c => c.high ?? 0)), currency)}.` +
               (missingSession ? ` ${missingSession}.` : '')
             : `Price chart for ${ticker} (loading)`
         }
