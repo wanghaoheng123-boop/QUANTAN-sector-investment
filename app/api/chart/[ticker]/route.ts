@@ -98,7 +98,7 @@ export async function GET(
         interval = '1m'
         break
       case '3m': {
-        period1.setDate(period1.getDate() - 10)
+        period1.setDate(period1.getDate() - 7) // Yahoo gives one-minute bars for at most 8 days a request
         const result3 = await yahooFinance.chart(ticker, { period1, interval: '1m' })
         if (!result3?.quotes?.length) {
           return NextResponse.json({ error: 'No historical data found for ticker' }, { status: 404 })

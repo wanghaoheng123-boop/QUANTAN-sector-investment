@@ -6,6 +6,7 @@
  * same answer's `meta` already carries the session's last price. Dropping that row
  * left the chart a day behind the page header.
  */
+import { isMarketOpen } from '@/lib/api/marketHours'
 import { parseQuoteTime } from '@/lib/format'
 import { sortChartCandles } from '@/lib/sortChartCandles'
 
@@ -153,6 +154,8 @@ export function periodCandles(
  * null. After the US open Yahoo can empty the row of the day before for US and Canadian symbols:
  * on 2026-12-23 from the open until after 22:00 UTC, on the 24th not at all. A request that ends
  * before today returns TODAY's open, high, low and volume in it, so the day cannot be had that way.
+ * Yahoo also sends empty rows for days without a session, so only a day on which New York had one is
+ * named, or any day of a cryptocurrency. Futures and currencies have holidays of their own: none.
  */
 export function dailyCandles(
   rows: ReadonlyArray<YahooChartRow>,
@@ -161,13 +164,14 @@ export function dailyCandles(
   const dayOf = dayNamer(meta)
   const days = withDays(rows, dayOf)
   const candles = sortChartCandles(days.flatMap(({ row, day }) => withClose(row, row.close, day) ?? []))
+  const hadSession = (day: string) => meta?.instrumentType === 'CRYPTOCURRENCY' || isMarketOpen(new Date(`${day}T16:00Z`))
   const answer = (shown: DailyCandle[], lastTradeDay: string | null) => {
     const before = shown.at(-2)?.time ?? ''
     const missing = [...days.map(({ day }) => day), lastTradeDay ?? '']
-      .filter((day) => day > before && day <= (lastTradeDay ?? '') && !shown.some((c) => c.time === day))
+      .filter((day) => day > before && day <= (lastTradeDay ?? '') && !shown.some((c) => c.time === day) && hadSession(day))
     return { candles: shown, lastTradeDay, missingDay: missing.sort().at(-1) ?? null }
   }
-  if (ROUND_THE_CLOCK.has(meta?.instrumentType)) return answer(candles, candles.at(-1)?.time ?? null)
+  if (ROUND_THE_CLOCK.has(meta?.instrumentType)) return { candles, lastTradeDay: candles.at(-1)?.time ?? null, missingDay: null }
 
   const tradedAt = parseQuoteTime(meta?.regularMarketTime)
   let lastTradeDay = tradedAt && dayOf(tradedAt)

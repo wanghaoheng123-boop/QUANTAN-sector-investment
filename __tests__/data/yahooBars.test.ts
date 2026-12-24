@@ -175,7 +175,10 @@ describe('the day that has no candle', () => {
     ['not a day that has not traded yet', [row(monday), row(tuesday), empty(wednesday)], at('2026-12-22T21:00Z'), null],
     ['not a last trade older than the newest candle', [row(monday), row(tuesday)], at('2026-12-18T21:00Z'), null],
     ['not a hole further back', [row('2026-12-17T14:30Z'), empty('2026-12-18T14:30Z'), row(monday), row(tuesday)], at('2026-12-22T21:00Z'), null],
-    ['a hole before the newest day of a market without a close', [row('2026-12-21T00:00Z'), empty('2026-12-22T00:00Z'), row('2026-12-23T00:00Z')], { instrumentType: 'FUTURE' }, '2026-12-22'],
+    ['an empty row of a future: it can be a holiday of its own', [row('2026-12-21T00:00Z'), empty('2026-12-22T00:00Z'), row('2026-12-23T00:00Z')], { instrumentType: 'FUTURE' }, null],
+    ['an empty Sunday of a market without Sundays', [row('2026-12-18T05:00Z'), empty('2026-12-20T05:00Z'), row('2026-12-21T05:00Z')], at('2026-12-21T21:00Z'), null],
+    ['an empty holiday of an index', [row('2026-11-25T14:30Z'), empty('2026-11-26T14:30Z'), row('2026-11-27T14:30Z')], at('2026-11-27T18:00Z', { instrumentType: 'INDEX' }), null],
+    ['an empty Sunday of a market that has them', [row('2026-12-13T00:00Z'), row('2026-12-19T00:00Z'), empty('2026-12-20T00:00Z'), row('2026-12-21T00:00Z')], { instrumentType: 'CRYPTOCURRENCY', regularMarketTime: new Date('2026-12-21T12:00Z') }, '2026-12-20'],
     ['no time of a last trade: nothing is claimed', [row(monday), empty(tuesday)], NY, null],
   ])('%s', (_name, rows, meta, missingDay) => {
     expect(dailyCandles(rows, meta).missingDay).toBe(missingDay)

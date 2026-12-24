@@ -75,13 +75,13 @@ describe('the gamma panel', () => {
     expect(panel([0, 0.02]).textContent).toBe('No gamma exposure to show: this expiry has no open interest.')
     expect(panel([0, null]).textContent).toBe('No gamma exposure to show: this expiry has no open interest.')
     expect(render(<GexChart spot={0} gex={computeGex([__SYNTHETIC__contract(0.25)], [], 0, PRICING)} />).container.textContent).toBe('No gamma exposure to show: the price of the underlying is missing.')
-    expect(panel([100, 0]).textContent).toBe('No gamma exposure to show: the gamma of every contract in this expiry is zero.')
+    expect(panel([100, 0]).textContent).toBe('No gamma exposure to show: it is zero at every strike of this expiry.')
   })
 
   it('no level found where enough is measured: the panel names that range', () => {
     const gex = { ...computeGex([__SYNTHETIC__contract(0.25)], [], 200, PRICING), zeroGammaLevel: null, zeroGammaReason: 'range_not_covered' as const, zeroGammaRange: { lo: 191.25, hi: 230 } }
     const { container } = render(<GexChart spot={200} gex={gex} />)
-    expect(container.textContent).toContain('— (no crossing between $191.25 and $230.00; beyond that less than 95% of the exposure is measured)')
+    expect(container.textContent).toContain('— (no crossing between $191.25 and $230.00, searched up to ±15% as long as 95% of the exposure is measured)')
   })
 
   it('strikes that cancel out are a chart with a total of zero', () => {
