@@ -19,7 +19,8 @@ deployed.
 **Decisions and why**
 - *Our own clock does not overrule Yahoo on the page of one security.* The rule was added for
   the minutes after an early close. It also closed ^VIX and the Treasury yields, which trade
-  before New York opens. A share that reads OPEN a little too long is the smaller fault.
+  before New York opens. Measured at the early close of 24 December: Yahoo changed all eleven US
+  shares, funds and indices watched within two seconds, so nothing is lost.
 - *Each strike takes a weighted mean of the call's and the put's volatility.* The price error
   that comes from quotes 15 minutes older than the share price then cancels to first order. It
   does not where Yahoo has no usable figure for one of the two; the text says so.
@@ -27,6 +28,14 @@ deployed.
   when it adds the day. Two rules built on prices failed on live data within an hour.
 - *The lint rule for signs looks for a bare sign, not for one spelling.* The first rule caught
   one form of eight.
+
+**Early close of 24 December, 18:00 UTC (measured, branch of #297 against the live site)**
+
+| | #297 | Live site |
+|---|---|---|
+| Landing page says closed | in the same second | not in the two minutes until its stream ended |
+| Options panel moves to the next expiry | by 17:02:30, one hour before | still the old one at 18:07 |
+| Stock page (AAPL, ^GSPC, ^VIX) at 18:08 | closed, closed, open: all right | not looked at |
 
 **What went wrong, and what now stops it**
 - A page scan that loaded pages in frames returned zero characters for each and looked clean.
@@ -39,8 +48,8 @@ deployed.
   in the full run. It no longer waits (Q-168, #271).
 
 **Next**
-1. Read the logs of the early close (18:00 UTC), of midnight in UTC and New York, and of the
-   moment Yahoo adds a day to its week.
-2. Say in #297 whether it is ready.
+1. An agent that did not do the work checks #297 against `spec.md`. Then say in #297 whether it is
+   ready. Its text, title and numbers are up to date.
+2. Read the logs of midnight in UTC and New York, and of the moment Yahoo adds a day to its week.
 3. The next tasks that wait for nobody: Q-212, Q-216, Q-184, Q-188, Q-191 to Q-194, Q-205, Q-208,
    Q-211, Q-213, Q-214, Q-220 to Q-222, Q-225, Q-227.
