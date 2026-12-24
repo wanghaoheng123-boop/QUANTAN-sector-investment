@@ -62,7 +62,7 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
                 ['Trailing P/E', data.market.trailingPE != null ? data.market.trailingPE.toFixed(1) : '—'],
                 ['Forward P/E', data.market.forwardPE != null ? data.market.forwardPE.toFixed(1) : '—'],
                 ['P/B', data.market.priceToBook != null ? data.market.priceToBook.toFixed(2) : '—'],
-                ['EV (raw)', fmtB(data.market.enterpriseValue as number | null)],
+                [`EV (raw${data.market.enterpriseValue != null && data.reportingCurrency ? `, ${data.reportingCurrency}` : ''})`, fmtB(data.market.enterpriseValue as number | null)],
                 ['Analyst target', money(data.market.targetMeanPrice)],
                 ['Vol (ann.)', fmtPct(data.volatility.annualized)],
                 ['Beta', data.market.beta != null ? data.market.beta.toFixed(2) : '—'],

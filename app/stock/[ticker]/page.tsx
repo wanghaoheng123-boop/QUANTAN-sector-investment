@@ -359,7 +359,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
         <div className="max-w-7xl mx-auto px-4">
           <div className="flex items-start justify-between flex-wrap gap-4">
             <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl flex items-center justify-center text-xl shadow-lg font-bold font-mono text-white"
+              <div className="min-w-12 h-12 px-2 rounded-xl flex items-center justify-center text-xl shadow-lg font-bold font-mono text-white"
                 style={{ backgroundColor: `${color}20`, border: `1px solid ${color}40` }}>
                 {ticker}
               </div>

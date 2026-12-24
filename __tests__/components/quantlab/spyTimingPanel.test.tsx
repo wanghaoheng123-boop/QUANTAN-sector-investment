@@ -40,7 +40,7 @@ it('numbers come without the reason, and the pivots name their session', async (
   expect(screen.queryByText(SPY_DAY_MISMATCH)).toBeNull()
   expect(screen.getByText(`Classic pivots (session of ${dates.at(-1)})`)).toBeInTheDocument()
   // High and low are one above and one below the close, so every level is a whole number away from it.
-  const level = (n: number) => (closes.at(-1)! + n).toFixed(2)
+  const level = (n: number) => `$${(closes.at(-1)! + n).toFixed(2)}`
   const cell = (label: string) => screen.getByRole('cell', { name: label }).nextElementSibling?.textContent
   expect(['P', 'R1', 'S1', 'R2', 'S2', 'R3/S3'].map(cell)).toEqual([level(0), level(1), level(-1), level(2), level(-2), `${level(3)} / ${level(-3)}`])
 })

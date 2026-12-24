@@ -4,9 +4,10 @@ import { fmtB } from '@/components/stock/quantlab/formatters'
 import type { QuantLabPayload } from '@/components/stock/quantlab/types'
 
 export function FinancialsTab({ data }: { data: QuantLabPayload }) {
+  const unit = data.reportingCurrency ? `, in ${data.reportingCurrency}` : ', currency unknown'
   return (
     <div className="space-y-6">
-            <h3 className="text-sm font-semibold text-white">Balance sheet (annual snapshots)</h3>
+            <h3 className="text-sm font-semibold text-white">{`Balance sheet (annual snapshots${unit})`}</h3>
             <div className="overflow-x-auto rounded-xl border border-slate-800">
               <table className="w-full text-xs font-mono">
                 <thead>
@@ -38,7 +39,7 @@ export function FinancialsTab({ data }: { data: QuantLabPayload }) {
               </table>
             </div>
 
-            <h3 className="text-sm font-semibold text-white">Income (annual snapshots)</h3>
+            <h3 className="text-sm font-semibold text-white">{`Income (annual snapshots${unit})`}</h3>
             <div className="overflow-x-auto rounded-xl border border-slate-800">
               <table className="w-full text-xs font-mono">
                 <thead>

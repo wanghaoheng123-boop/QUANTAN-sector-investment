@@ -596,6 +596,7 @@ export function buildFundamentalsPayload(
     bands,
     price,
     currency: quoteCurrency,
+    reportingCurrency,
     signal,
     technicals: {
       sma20,

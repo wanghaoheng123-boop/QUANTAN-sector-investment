@@ -320,8 +320,9 @@ export default function KLineChart({
   const isUp = chgPctNum == null ? true : chgPctNum >= 0
   const priceStr = latestCandle ? formatPrice(latestCandle.close, currency) : ''
   const volStr = latestCandle ? formatLegendVolume(latestCandle.volume) : ''
+  const rangeDigits = latestCandle?.high < 100 ? undefined : 0
   const rangeStr = latestCandle
-    ? `H ${formatPrice(latestCandle.high, currency, 0)} L ${formatPrice(latestCandle.low, currency, 0)}`
+    ? `H ${formatPrice(latestCandle.high, currency, rangeDigits)} L ${formatPrice(latestCandle.low, currency, rangeDigits)}`
     : ''
 
   const previousCandle = sortedCandlesPreview[sortedCandlesPreview.length - 2]

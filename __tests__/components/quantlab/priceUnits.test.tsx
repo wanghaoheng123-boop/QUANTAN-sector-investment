@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { buildFundamentalsPayload } from '@/lib/quant/buildFundamentalsPayload'
+import { FinancialsTab } from '@/components/stock/quantlab/tabs/FinancialsTab'
 import { SummaryTab } from '@/components/stock/quantlab/tabs/SummaryTab'
 import { TechnicalsTab } from '@/components/stock/quantlab/tabs/TechnicalsTab'
 import { ValuationTab } from '@/components/stock/quantlab/tabs/ValuationTab'
@@ -71,5 +72,16 @@ describe('Quant Lab prices', () => {
   it('the Bloomberg line uses the same unit', () => {
     const data = { ...payload('EUR'), priceSources: { display: 170, yahoo: 163.25, bloomberg: 170 } } as QuantLabPayload
     expect(text('Summary', data)).toMatch(/Bloomberg spot 170\.00 EUR \(Yahoo ref: 163\.25 EUR\)/)
+  })
+  it('the statements say which currency they are in, or that it is unknown', () => {
+    const page = (currency: string | null) => renderToStaticMarkup(<FinancialsTab data={payload(currency)} />)
+    expect(page('EUR')).toContain('Balance sheet (annual snapshots, in EUR)')
+    expect(page('EUR')).toContain('Income (annual snapshots, in EUR)')
+    expect(page(null).match(/currency unknown/g)).toHaveLength(2)
+  })
+  it('enterprise value names its currency', () => {
+    const data = payload('EUR')
+    expect(text('Summary', { ...data, market: { ...data.market, enterpriseValue: 7e9 } })).toContain('EV (raw, EUR) 7.00B')
+    expect(text('Summary', data)).toContain('EV (raw) —')
   })
 })
