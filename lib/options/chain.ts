@@ -275,8 +275,9 @@ export async function fetchOptionsChain(
   // it there is none.
   const calls = (block.calls ?? []).map(normaliseContract)
   const puts = (block.puts ?? []).map(normaliseContract)
-  const ofCall = new Map(calls.map((c) => [c.strike, c.impliedVolatility]))
-  const ofPut = new Map(puts.map((p) => [p.strike, p.impliedVolatility]))
+  const quoted = (side: CallOrPut[]) => new Map(side.filter((c) => c.impliedVolatility !== null).map((c) => [c.strike, c.impliedVolatility]))
+  const ofCall = quoted(calls)
+  const ofPut = quoted(puts)
   const volatility = (strike: number, expiry: Date): number | null => {
     const call = ofCall.get(strike) ?? null
     const put = ofPut.get(strike) ?? null

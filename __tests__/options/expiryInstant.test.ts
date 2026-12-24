@@ -164,6 +164,11 @@ describe('a call and a put of one strike share one volatility', () => {
     expect([...calls, ...puts].map((c) => c.impliedVolatility)).toEqual([expect.closeTo(0.6, 12), expect.closeTo(0.4, 12), expect.closeTo(0.6, 12)])
   })
 
+  it('a second contract of the strike without a quote takes nothing away', async () => {
+    const { calls } = await chainOf(200, rows([210, 0.2], [210, 0.9, 0]), [])
+    expect(calls.map((c) => c.impliedVolatility)).toEqual([twice(0.2), twice(0.2)])
+  })
+
   /** Quotes made at 200 with a volatility of 0.5; Yahoo solves them with a newer share price. */
   const late = (spot: number, strike: number) => {
     const iv = (side: 'call' | 'put') => impliedVolatility(blackScholesPrice(200, strike, 1 / 365, 0, 0.5, side), spot, strike, 1 / 365, 0, side)!
