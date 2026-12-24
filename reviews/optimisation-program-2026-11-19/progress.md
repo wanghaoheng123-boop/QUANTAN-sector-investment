@@ -3,6 +3,41 @@
 Where the work stands, why, and what comes next. Goal and limits are in `spec.md`; details of
 every task are in `workspace/IMPROVEMENT_BACKLOG.json`. Newest entry first.
 
+## 2026-12-24, night (UTC)
+
+**State.** Six more draft pull requests. Nothing is merged or deployed. Two agents that did not do
+the work are checking #297 and #306 to #311.
+
+| What | Where | State |
+|---|---|---|
+| P/E, P/B, enterprise value for pence shares and foreign companies (Q-229) | #307, after #297 | under review, 4,470 tests |
+| Comparison with SPY names the exchange rate (Q-208) | #308, after #306 | under review, 4,531 tests |
+| Quant Lab prices with currency and digits (Q-213, Q-195) | #309, after #307 and #308 | under review, 4,634 tests |
+| Annual statements with dates, currency, balance sheet (Q-230) | #310, after #309 | under review, 4,651 tests |
+| Bitcoin bars as long as their label (Q-231) | #311, after #297 | under review |
+| Simulated dark-pool tiles labelled (Q-232) | #312, after #306 | 4,519 tests, not yet reviewed |
+
+**Decisions and why**
+- *Bitcoin bars come from Kraken, and every answer is checked for its bar length.* CoinGecko picks
+  its own length. The label said one day, the bars were four. One check for whoever answers is
+  better than a repair per timeframe.
+- *#311 waits for #297.* With true daily bars the 200-day card has enough history to appear, and
+  on `main` that card can say "BUY THE DIP".
+- *Statement amounts are "currency unknown" when Yahoo's labels change from year to year.* For two
+  companies the labels alternate while the amounts run on smoothly.
+- *Revenue is gross profit plus cost of revenue, or a dash.* Yahoo's total is empty in the new
+  service and was up to 2.6 times too low in the old one.
+- *Simulated figures carry their label inside the component.* A page cannot forget it.
+
+**What went wrong, and what now stops it**
+- The text of #310 claimed a comparison of the final build that had been made one change earlier.
+  The script failed when it was run again; it was adapted and the claim is now true.
+- The first test run for #311 counted failures that came from the request limiter. The number was
+  taken again without it: 39 of 50 tests fail on the old code.
+- #312 first replaced a better tile from #297 with the old one. A test of #297 caught it.
+- #311 said that only the long averages are empty for months. In fact the whole panel was hidden.
+  The reviewer found it.
+
 ## 2026-12-24, evening (UTC)
 
 **State.** Everything is on its own branch and in a draft pull request. Nothing is merged or

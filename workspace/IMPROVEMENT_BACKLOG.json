@@ -4463,7 +4463,8 @@
       "npx vitest run __tests__/quant __tests__/api",
       "npm run typecheck"
     ],
-    "notes_2026_12_23": "Found by the accountant gate on #283; pre-existing except the zero-EPS test, which #283 added. Halving the share count in a constructed case doubled the DCF and created a buy-zone label. Smaller if the owner removes the composite and labels."
+    "notes_2026_12_23": "Found by the accountant gate on #283; pre-existing except the zero-EPS test, which #283 added. Halving the share count in a constructed case doubled the DCF and created a buy-zone label. Smaller if the owner removes the composite and labels.",
+    "notes_2026_12_25": "Also found: the DCF's fallback to the statement modules has been dead since Yahoo emptied them in November 2024 (left alone by Q-230). A P/B that does not fit the share count is a usable sign of a depositary receipt counted in ordinary shares."
   },
   {
     "id": "Q-195",
@@ -4487,7 +4488,8 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Seen in the running app on /stock/VOD.L while checking Q-186; pre-existing. formatCurrency hard-codes the dollar sign and YahooQuote has no currency field. First part built on fix/q195-price-currency (stacked on Q-186): quote, chart and both streams carry the unit; stock header and chart print it. Yahoo gives market cap in the full unit where the price is in hundredths (GBp, ZAc, ILA), and labels indexes USD although they are points. Still to do: Quant Lab tabs (after the #283 decision), DarkPoolPanel (after #251), /desk (^VIX, after Q-160). Draft PR #286 (merge #281, #284 first; small conflicts with #265, #268, #270). Review: 5 low findings, see Q195-R1..R4 in the ledger. Kuwaiti prices (KWF) are in thousandths of a dinar while the market cap is in dinars; handled. Also still to do: the chart's hover readout and screen-reader label (bare numbers, as before), and index and bond futures (ES=F, ZN=F), which Yahoo labels exactly like gold."
+    "notes_2026_12_23": "Seen in the running app on /stock/VOD.L while checking Q-186; pre-existing. formatCurrency hard-codes the dollar sign and YahooQuote has no currency field. First part built on fix/q195-price-currency (stacked on Q-186): quote, chart and both streams carry the unit; stock header and chart print it. Yahoo gives market cap in the full unit where the price is in hundredths (GBp, ZAc, ILA), and labels indexes USD although they are points. Still to do: Quant Lab tabs (after the #283 decision), DarkPoolPanel (after #251), /desk (^VIX, after Q-160). Draft PR #286 (merge #281, #284 first; small conflicts with #265, #268, #270). Review: 5 low findings, see Q195-R1..R4 in the ledger. Kuwaiti prices (KWF) are in thousandths of a dinar while the market cap is in dinars; handled. Also still to do: the chart's hover readout and screen-reader label (bare numbers, as before), and index and bond futures (ES=F, ZN=F), which Yahoo labels exactly like gold.",
+    "notes_2026_12_25": "The Quant Lab part is in #309. Left: the Options and Dark Pool tabs still print a dollar sign (Q-233)."
   },
   {
     "id": "Q-196",
@@ -4776,7 +4778,7 @@
     "title": "Excess returns against SPY subtract a dollar return from a local-currency return and do not say so",
     "domain": "Quant/UI",
     "priority": "P2",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "lib/quant/buildFundamentalsPayload.ts",
@@ -4791,7 +4793,8 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Found by the Q-203 review. Five years of rolling windows, local figure against the same share in dollars: 60 days median gap 2.3 points for SAP.DE and 4.1 for 7203.T; the sign differs in 10 to 14 percent of the windows; a lira share looks 8 points better on average. The one-day shift alone is small (0.8 to 0.9 points). It feeds the Research Score slightly."
+    "notes_2026_12_23": "Found by the Q-203 review. Five years of rolling windows, local figure against the same share in dollars: 60 days median gap 2.3 points for SAP.DE and 4.1 for 7203.T; the sign differs in 10 to 14 percent of the windows; a lira share looks 8 points better on average. The one-day shift alone is small (0.8 to 0.9 points). It feeds the Research Score slightly.",
+    "notes_2026_12_25": "Draft #308 (36473c0, after #306). The page says when the exchange rate is left out; it does not convert. Over 60 days the excess differs by 1.6 to 3.6 points (median) and has the other sign in 3 to 12 percent of windows."
   },
   {
     "id": "Q-209",
@@ -4894,7 +4897,7 @@
     "title": "Prices below about one cent print as 0.00 in the Quant Lab",
     "domain": "UI",
     "priority": "P3",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "components/stock/quantlab/tabs/TechnicalsTab.tsx"
@@ -4907,7 +4910,8 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Found by the Q-203 review: on 12 of 61 sessions seven different pivot levels printed equal."
+    "notes_2026_12_23": "Found by the Q-203 review: on 12 of 61 sessions seven different pivot levels printed equal.",
+    "notes_2026_12_25": "Draft #309 (6f98ca1, after #307 and #308). Every price in the Quant Lab has its currency and enough digits, chart axis and screen-reader text included. Yahoo itself rounds the daily history of tokens below about 0.0001 to six decimals."
   },
   {
     "id": "Q-214",
@@ -5248,5 +5252,180 @@
       "npm run test"
     ],
     "notes_2026_12_24": "Older than all open drafts and live today: the route asked for 10 days, Yahoo allows 8 per request. Now 7 days (#302, 6939697). Live on a built server: 1,100 bars for KO."
+  },
+  {
+    "id": "Q-229",
+    "title": "P/E, P/B and enterprise value of shares quoted in pence and of foreign companies",
+    "domain": "Quant/Valuation",
+    "priority": "P1",
+    "status": "in_progress",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/quant/buildFundamentalsPayload.ts"
+    ],
+    "acceptance_criteria": [
+      "A share quoted in pence shows ratios built from one currency",
+      "No enterprise value where Yahoo mixes currencies or share counts"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_25": "Draft #307 (f32056f, after #297). Yahoo divides a price by per-share figures in the reporting currency. Enterprise value was up to 76 times off for 25 companies."
+  },
+  {
+    "id": "Q-230",
+    "title": "The Financials tab has no dates, no balance sheet and a gross profit of 0.00 for every company",
+    "domain": "Data/Provenance",
+    "priority": "P1",
+    "status": "in_progress",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/data/yahooStatements.ts",
+      "app/api/fundamentals/[ticker]/route.ts",
+      "components/stock/quantlab/tabs/FinancialsTab.tsx"
+    ],
+    "acceptance_criteria": [
+      "Every year has its date and the table its currency",
+      "Revenue is only shown where two Yahoo figures agree or can be added up",
+      "A failed request and a security without statements read differently"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_25": "Draft #310 (ccf846f, after #309); live today. Reads the statement service directly, because the library drops the currency of each figure. For 6 of 64 foreign listings the statement currency is not the company's stated one."
+  },
+  {
+    "id": "Q-231",
+    "title": "The Bitcoin page's bars are not as long as their label says",
+    "domain": "Data/Charts",
+    "priority": "P1",
+    "status": "in_progress",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/btcBars.ts",
+      "app/api/crypto/btc/route.ts",
+      "components/crypto/hooks/useBtcCandles.ts",
+      "components/crypto/hooks/useBtcKlineWs.ts"
+    ],
+    "acceptance_criteria": [
+      "Bars of another length than asked are refused, whoever sends them",
+      "The live stream never adds a bar twice",
+      "A new timeframe never shows the old one's bars"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_25": "Draft #311 (0f1b94d, after #297, because main would then show BUY THE DIP). Live today: 1D is four days a bar, 1H four hours, 5m and 15m thirty minutes, 1M one day. RSI was off by 14 points and ATR 1.8 times too high."
+  },
+  {
+    "id": "Q-232",
+    "title": "The stock page shows sums of random dark-pool prints without saying that they are simulated",
+    "domain": "Data/Provenance",
+    "priority": "P1",
+    "status": "in_progress",
+    "owner_role": "Implementer",
+    "files": [
+      "components/SimulatedDarkPoolSummary.tsx",
+      "app/stock/[ticker]/page.tsx",
+      "app/sector/[slug]/page.tsx"
+    ],
+    "acceptance_criteria": [
+      "The tiles carry their label on every page",
+      "A test refuses a page that opens simulated data itself",
+      "No page with simulated figures says that all its data come from Yahoo"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_25": "Draft #312 (5bec7e1, after #306); live today, for every ticker. Found by the review of #297. Whether the figures stay at all is still Q-089 (owner)."
+  },
+  {
+    "id": "Q-233",
+    "title": "The Options and Dark Pool tabs print a dollar sign for every security",
+    "domain": "Data/Provenance",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "components/options",
+      "components/DarkPoolPanel.tsx"
+    ],
+    "acceptance_criteria": [
+      "Strike, spot, premium and exposure carry the security's own currency, or none when it is unknown"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_25": "Rest of Q-195, found while #309 was checked."
+  },
+  {
+    "id": "Q-234",
+    "title": "The freshness badge on /ma-deviation shows the age of our calculation as the age of the data",
+    "domain": "UI/Provenance",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "app/ma-deviation/page.tsx"
+    ],
+    "acceptance_criteria": [
+      "The badge names what it measures, and the prices have their own time"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_25": "Found by the review of #297; live today. The badge has no artifact mode there."
+  },
+  {
+    "id": "Q-235",
+    "title": "On a half day ^VIX and Toronto shares can read OPEN after their close",
+    "domain": "Data/Sessions",
+    "priority": "P3",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/data/yahooQuotes.ts"
+    ],
+    "acceptance_criteria": [
+      "A half day of the security's own exchange closes it"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_25": "Measured on 2026-12-24: Yahoo kept the state REGULAR for these after their early close. US shares, funds and indices were right."
+  },
+  {
+    "id": "Q-236",
+    "title": "The Bitcoin Quant Lab does not refresh its bars while it is open",
+    "domain": "UI",
+    "priority": "P3",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "app/crypto/btc/page.tsx"
+    ],
+    "acceptance_criteria": [
+      "The indicators name the time of their last bar, or the bars keep loading on that tab"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_25": "Older than Q-231 and live today. The page says that the tab uses the bars last loaded on the Chart tab, but not when."
   }
 ]
