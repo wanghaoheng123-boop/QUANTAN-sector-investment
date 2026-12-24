@@ -19,7 +19,7 @@ const DAY = 24 * HOUR
  * Per timeframe: the bar length asked of each exchange, in seconds. Where an
  * exchange has no such bar, a shorter one that is grouped into it.
  * Kraken: docs.kraken.com/api/docs/rest-api/get-ohlc-data (720 bars at most).
- * Coinbase: docs.cdp.coinbase.com/exchange/reference (300 at most).
+ * Coinbase: docs.cdp.coinbase.com/exchange/reference (350 came back when measured).
  */
 const ASK = {
   '1m': { kraken: 60, coinbase: 60 },
