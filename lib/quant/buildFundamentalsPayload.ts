@@ -326,7 +326,9 @@ export function buildFundamentalsPayload(
   const trailingPe = num(keyStats?.trailingPE)
   // Q-229: from the quote. defaultKeyStatistics divides the price by earnings in the reporting
   // currency without converting: about 100 times too high for a price in pence.
-  const forwardPe = num(quoteRow?.forwardPE)
+  // The quote converts too, except for Israeli shares that report in dollars: all 8 checked
+  // against their New York listing were 3 to 10 times too high (2026-12-24).
+  const forwardPe = quoteCurrency === 'ILA' && reportingCurrency !== 'ILS' ? null : num(quoteRow?.forwardPE)
   const targetMean = num(financialData?.targetMeanPrice)
 
   let forwardHeuristic: number | null = null

@@ -30,6 +30,7 @@ export function readPriceToBook(i: PriceToBookInputs): { value: number | null; u
   const no = (unavailable: string | null) => ({ value: null, unavailable })
   if (i.priceToBook === null) return no(null)
   if (i.quoteType !== 'EQUITY') return no('No P/B: it describes one company, and this is not one.')
+  if (i.priceToBook < 0) return no('No P/B: the book value is negative.')
   if (i.trailingPE === null || i.returnOnEquity === null || i.trailingPE <= 0 || i.returnOnEquity <= 0) {
     return i.sameCurrency
       ? { value: i.priceToBook, unavailable: null }
@@ -38,5 +39,5 @@ export function readPriceToBook(i: PriceToBookInputs): { value: number | null; u
   const factor = i.priceToBook / (i.trailingPE * i.returnOnEquity)
   return factor <= MAX_FACTOR && factor >= 1 / MAX_FACTOR
     ? { value: i.priceToBook, unavailable: null }
-    : no("No P/B: Yahoo's figure does not fit its own P/E and return on equity. This happens with foreign companies listed in New York.")
+    : no("No P/B: Yahoo's figure does not fit its own P/E and return on equity. Often the book value is in another currency or belongs to another share class.")
 }

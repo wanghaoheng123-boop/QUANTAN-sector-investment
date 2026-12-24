@@ -50,6 +50,15 @@ describe('a share quoted in pence', () => {
     quoteMock.mockRejectedValue(new Error('down'))
     expect((await get()).market).toMatchObject({ forwardPE: null, priceToBook: null })
   })
+  it('a price in Israeli agorot with a report in dollars has no forward P/E: Yahoo does not convert that one', async () => {
+    quoteMock.mockResolvedValue({ ...quote, currency: 'ILA' })
+    quoteSummaryMock.mockResolvedValue(summary('USD'))
+    const body = await get()
+    expect(body.market.forwardPE).toBeNull()
+    expect(body.researchScore.pillars[0].state).not.toBe('observed')
+    quoteSummaryMock.mockResolvedValue(summary('ILS'))
+    expect((await get()).market.forwardPE).toBe(10)
+  })
   it('pence and pounds are one currency; pounds and dollars are not', async () => {
     quoteMock.mockResolvedValue({ ...quote, trailingPE: undefined })
     expect((await get()).market.priceToBook).toBe(2)

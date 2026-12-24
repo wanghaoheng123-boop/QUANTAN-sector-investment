@@ -22,6 +22,11 @@ describe('readPriceToBook', () => {
   it.each(['ETF', 'MUTUALFUND', 'CRYPTOCURRENCY', undefined])('%s has none', (quoteType) => {
     expect(readPriceToBook({ ...row, quoteType }).value).toBeNull()
   })
+  it('a negative book value gives no P/B, and says so', () => {
+    for (const patch of [{}, { returnOnEquity: null }]) {
+      expect(readPriceToBook({ ...row, ...patch, priceToBook: -90 })).toEqual({ value: null, unavailable: expect.stringMatching(/book value is negative/) })
+    }
+  })
   it('a figure Yahoo did not send needs no explanation', () => {
     expect(readPriceToBook({ ...row, priceToBook: null, quoteType: 'ETF' })).toEqual({ value: null, unavailable: null })
   })
