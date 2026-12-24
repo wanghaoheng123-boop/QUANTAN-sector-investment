@@ -27,14 +27,11 @@ import { useEffect, useMemo, useState } from 'react'
 import type { BacktestResult, PeriodStats } from '@/lib/backtest/engine'
 import { tradingDaysPerYear } from '@/lib/backtest/calendar'
 import { CLAIM_Z } from '@/lib/quant/excessSharpe'
-import { formatSignedNumber } from '@/lib/format'
+import { formatPercent, formatSignedNumber, formatSignedPercent } from '@/lib/format'
 import { INDISTINGUISHABLE_TEXT, formatHeadlineSharpe, riskFreeNote } from '@/lib/backtest/formatMetrics'
 
 const PERIODS = 4
 
-function pct(v: number | null | undefined, digits = 1): string {
-  return v == null || !Number.isFinite(v) ? '—' : `${(v * 100).toFixed(digits)}%`
-}
 function ratio(v: number | null | undefined): string {
   return v == null || !Number.isFinite(v) ? '—' : v.toFixed(2)
 }
@@ -94,7 +91,7 @@ export function PeriodSplitPanel({ results }: { results: BacktestResult[] }) {
               <div key={p.index} className="bg-slate-800/60 rounded-lg p-3 border border-slate-700/50">
                 <div className="text-[10px] text-slate-400 mb-1">Period {p.index}</div>
                 <div className={`text-lg font-bold font-mono ${(p.annualizedReturn ?? 0) >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                  {pct(p.annualizedReturn)}
+                  {formatSignedPercent(p.annualizedReturn, 1)}
                 </div>
                 <div className="text-[10px] text-slate-400 mt-0.5">annualised</div>
                 <div className="text-[10px] text-slate-400 mt-0.5">
@@ -113,10 +110,10 @@ export function PeriodSplitPanel({ results }: { results: BacktestResult[] }) {
                   </div>
                 )}
                 <div className="text-[10px] text-slate-400 mt-0.5">
-                  Invested {pct(p.avgGrossExposure)} · B&amp;H total {pct(p.comparatorTotalReturn)}
+                  Invested {formatPercent(p.avgGrossExposure, 1)} · B&amp;H total {formatSignedPercent(p.comparatorTotalReturn, 1)}
                 </div>
                 <div className={`text-[10px] mt-0.5 ${p.totalReturn >= 0 ? 'text-emerald-500' : 'text-red-500'}`}>
-                  Period total: {pct(p.totalReturn)}
+                  Period total: {formatSignedPercent(p.totalReturn, 1)}
                 </div>
               </div>
             ))}
@@ -129,19 +126,19 @@ export function PeriodSplitPanel({ results }: { results: BacktestResult[] }) {
         <div className="bg-slate-800/40 rounded-lg p-3 border border-slate-700/50">
           <div className="text-[10px] text-slate-400 uppercase mb-1">Strategy total return</div>
           <div className={`text-xl font-bold font-mono ${selected.totalReturn >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-            {pct(selected.totalReturn)}
+            {formatSignedPercent(selected.totalReturn, 1)}
           </div>
         </div>
         <div className="bg-slate-800/40 rounded-lg p-3 border border-slate-700/50">
           <div className="text-[10px] text-slate-400 uppercase mb-1">Buy &amp; hold total return</div>
           <div className={`text-xl font-bold font-mono ${selected.bnhReturn >= 0 ? 'text-slate-300' : 'text-red-300'}`}>
-            {pct(selected.bnhReturn)}
+            {formatSignedPercent(selected.bnhReturn, 1)}
           </div>
         </div>
         <div className="bg-slate-800/40 rounded-lg p-3 border border-slate-700/50">
           <div className="text-[10px] text-slate-400 uppercase mb-1">Excess vs buy &amp; hold</div>
           <div className={`text-xl font-bold font-mono ${selected.excessReturn >= 0 ? 'text-cyan-400' : 'text-orange-400'}`}>
-            {pct(selected.excessReturn)}
+            {formatSignedPercent(selected.excessReturn, 1)}
           </div>
         </div>
       </div>
