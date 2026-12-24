@@ -86,7 +86,8 @@ async function fetchQuote(symbol: string): Promise<{ quote: QuoteEvent | null; a
       change: q.change,
       changePct: q.changePct,
       volume: q.volume ?? undefined,
-      marketOpen: q.marketOpen,
+      // Yahoo can still say open after the bell: for an index, or in the seconds before the next batch.
+      marketOpen: q.marketOpen && (q.calendar !== 'us-equity' || isMarketOpen()),
       calendar: q.calendar,
       timeZone: q.timeZone,
       timestamp: new Date().toISOString(),
