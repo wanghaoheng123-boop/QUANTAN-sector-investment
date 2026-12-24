@@ -25,6 +25,14 @@ describe('fetchAnnualStatements', () => {
       ['2025-12-31', 'USD', 120, 7, null], ['2024-12-31', 'USD', 100, -5, null],
     ])
   })
+  it('reads each figure from its own field', async () => {
+    const fields = ['TotalAssets', 'TotalLiabilitiesNetMinorityInterest', 'StockholdersEquity', 'CashAndCashEquivalents', 'LongTermDebt', 'CurrentAssets', 'CurrentLiabilities', 'OperatingRevenue', 'CostOfRevenue', 'GrossProfit', 'NetIncome']
+    reply(answer(Object.fromEntries(fields.map((f, i) => [`annual${f}`, [point('2025-12-31', i + 1)]]))))
+    expect(await load()).toEqual([{
+      endDate: '2025-12-31', currency: 'USD', totalAssets: 1, totalLiab: 2, equity: 3, cash: 4, longTermDebt: 5, currentAssets: 6,
+      currentLiab: 7, operatingRevenue: 8, costOfRevenue: 9, grossProfit: 10, netIncome: 11,
+    }])
+  })
   it('keeps the currency of each year, and never puts two currencies in one row', async () => {
     reply(answer({
       annualTotalAssets: [point('2024-12-31', 9000, 'TRY'), point('2025-12-31', 120)],

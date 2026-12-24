@@ -42,6 +42,11 @@ it('has the date, the currency and the figures of each year', async () => {
   expect(body.dataLineage.sources.join(' ')).toMatch(/fundamentals-timeseries/)
 })
 
+it("a bank's revenue comes from the older service when both agree", async () => {
+  fetchMock.mockImplementation(async () => Response.json({ __SYNTHETIC__: true, timeseries: { result: [figure('annualOperatingRevenue', 40), figure('annualNetIncome', 7)] } }))
+  expect((await get()).incomes).toEqual([{ endDate: '2025-12-31', currency: 'USD', revenue: 39, grossProfit: null, netIncome: 7 }])
+})
+
 it('a failed statement call costs only the statements', async () => {
   const good = await get()
   fetchMock.mockImplementation(async () => new Response('no', { status: 500 }))
