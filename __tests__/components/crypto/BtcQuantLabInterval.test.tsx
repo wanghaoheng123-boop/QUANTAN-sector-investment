@@ -113,7 +113,13 @@ describe('BtcQuantLab — few bars (Q-231: there are about 23 true monthly ones)
     expect(screen.getByRole('button', { name: 'Liquidations' })).toBeInTheDocument()
   })
 
-  it.each([[11, 'The indicators need at least 20 bars; 11 monthly bars are loaded. The Chart tab has shorter timeframes with more bars.'],
+  it('twenty are enough', () => {
+    renderSignals('1M', months(20))
+    expect(screen.getByText('RSI(14)')).toBeInTheDocument()
+  })
+
+  it.each([[19, 'The indicators need at least 20 bars; 19 monthly bars are loaded. The Chart tab has shorter timeframes with more bars.'],
+    [11, 'The indicators need at least 20 bars; 11 monthly bars are loaded. The Chart tab has shorter timeframes with more bars.'],
     [0, 'No price bars are loaded yet.']])('%i bars: says how many there are and what helps', (count, words) => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('not mocked'))))
     render(<BtcQuantLab candles={months(count)} interval="1M" />)
