@@ -101,8 +101,18 @@ export function formatCompactNumber(value: number | null | undefined, digits = 1
   }).format(value)
 }
 
+/**
+ * Decimals for a price: 2, and below 1 enough for four figures (0.0000031 is not "0.00").
+ * Four, because US shares below $1 are quoted in hundredths of a cent (SEC Rule 612).
+ */
+export function priceDigits(price: number | null | undefined): number {
+  const size = Math.abs(price ?? 0)
+  // 20 is the most that every engine's number formatting accepts.
+  return size > 0 && size < 1 ? Math.min(3 - Math.floor(Math.log10(size)), 20) : 2
+}
+
 /** A price with the unit it is in. `currency` null: points, or unit unknown. */
-export function formatPrice(value: number | null | undefined, currency: string | null, digits = 2): string {
+export function formatPrice(value: number | null | undefined, currency: string | null, digits = priceDigits(value)): string {
   if (value == null || !Number.isFinite(value)) return '—'
   if (currency === 'USD') return formatCurrency(value, digits)
   const n = value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })

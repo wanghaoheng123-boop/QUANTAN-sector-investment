@@ -1,0 +1,75 @@
+/**
+ * Q-213 / Q-195 — every price in the Quant Lab has the unit it is in and enough digits.
+ * The payload comes from the real builder. __SYNTHETIC__: every number is invented.
+ */
+import { describe, expect, it } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { buildFundamentalsPayload } from '@/lib/quant/buildFundamentalsPayload'
+import { SummaryTab } from '@/components/stock/quantlab/tabs/SummaryTab'
+import { TechnicalsTab } from '@/components/stock/quantlab/tabs/TechnicalsTab'
+import { ValuationTab } from '@/components/stock/quantlab/tabs/ValuationTab'
+import type { QuantLabPayload } from '@/components/stock/quantlab/types'
+
+const Q = { wacc: 0.09, terminalGrowth: 0.025, gBear: 0.02, gBase: 0.06, gBull: 0.1 }
+const noop = () => {}
+
+function payload(currency: string | null, scale = 1): QuantLabPayload {
+  const closes = Array.from({ length: 320 }, (_, i) => scale * (100 + i * 0.2 + Math.sin(i * 0.7)))
+  const dates = closes.map((_, i) => new Date(Date.UTC(2024, 0, 1) + i * 86400_000).toISOString().slice(0, 10))
+  const ohlc = closes.map((c) => ({ open: c, high: c * 1.01, low: c * 0.99, close: c }))
+  return buildFundamentalsPayload('X', {
+    summaryProfile: { sector: 'Technology', industry: 'Software' },
+    financialData: { freeCashflow: 8e9 * scale, targetMeanPrice: 180 * scale, financialCurrency: currency ?? undefined },
+    defaultKeyStatistics: { sharesOutstanding: 1e9, forwardEps: 8 * scale, forwardPE: 20 },
+  }, closes, dates, ohlc, [], [], 163.25 * scale, Q, currency, { running: false, endsWithNewYork: true }) as unknown as QuantLabPayload
+}
+
+const tabs = {
+  Summary: (data: QuantLabPayload) => <SummaryTab data={data} summaryOpen={false} setSummaryOpen={noop} />,
+  Technicals: (data: QuantLabPayload) => (
+    <TechnicalsTab data={data} adv={null} advLoading={false} kellyP={0.5} setKellyP={noop} kellyWin={1} setKellyWin={noop} kellyLoss={1} setKellyLoss={noop} />
+  ),
+  Valuation: (data: QuantLabPayload) => (
+    <ValuationTab data={data} wacc={0.09} setWacc={noop} tg={0.025} setTg={noop} gBear={0} setGBear={noop} gBase={0} setGBase={noop} gBull={0} setGBull={noop} buildQuery={() => ''} fetchPayload={async () => {}} />
+  ),
+}
+const text = (tab: keyof typeof tabs, data: QuantLabPayload) => renderToStaticMarkup(tabs[tab](data)).replace(/<[^>]*title="([^"]*)"[^>]*>/g, ' $1 ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+
+/** The words in front of each price. */
+const PRICES: Array<[keyof typeof tabs, string]> = [
+  ...['Price', 'Analyst target', 'Buy ceiling', 'Fair mid', 'Spot', 'Sell floor', 'Rail span', 'for this model): ≤'].map((w) => ['Summary', w] as ['Summary', string]),
+  ...['SMA20', 'SMA50', 'SMA200', '200DMA:', '2 ATR below:', '2 ATR above:', 'High:', 'Low:', '38.2%:', '50%:', '61.8%:', ' P', 'R1', 'S1', 'R2', 'S2', 'R3/S3']
+    .map((w) => ['Technicals', w] as ['Technicals', string]),
+  ...['DCF base anchor', 'Analyst mean target', 'heuristic'].map((w) => ['Valuation', w] as ['Valuation', string]),
+]
+const after = (words: string, page: string) => page.split(`${words} `)[1]?.match(/^[^\s–]+(?: EUR)?/)?.[0]
+
+describe('Quant Lab prices', () => {
+  it.each(PRICES)('%s, %s: dollars, euros and no known unit', (tab, words) => {
+    const read = (currency: string | null) => after(words, text(tab, payload(currency)))
+    expect(read('USD')).toMatch(/^\$[\d,]+\.\d\d$/)
+    expect(read('EUR')).toMatch(/^[\d,]+\.\d\d EUR$/)
+    expect(read(null)).toMatch(/^[\d,]+\.\d\d$/)
+  })
+  it.each(Object.keys(tabs) as Array<keyof typeof tabs>)('no dollar sign is left on the %s tab of a share in euros', (tab) => {
+    expect(text(tab, payload('EUR'))).not.toContain('$')
+  })
+  it.each(PRICES)('%s, %s: a price of 0.0000016 shows four figures', (tab, words) => {
+    const shown = after(words, text(tab, payload('USD', 1e-8))) ?? ''
+    expect(shown.replace(/^\$0\.0+/, '')).toMatch(/^[1-9]\d{3}$/)
+  })
+  it('MACD and ATR of a tiny price are not zero', () => {
+    const t = text('Technicals', payload('USD', 1e-8))
+    expect(t).not.toMatch(/(MACD|MACD sig|ATR\(14\)) \$?-?0\.0+ /)
+  })
+  it('the three scenarios of the valuation table', () => {
+    const cells = (currency: string | null) => text('Valuation', payload(currency)).match(/\d+% \d+% (\S+(?: EUR)?)|\d\.\d% \d+% (\S+(?: EUR)?)/g) ?? []
+    expect(cells('EUR')).toHaveLength(3)
+    for (const cell of cells('EUR')) expect(cell).toMatch(/ [\d,]+\.\d\d EUR$/)
+    for (const cell of cells('USD')) expect(cell).toMatch(/ \$[\d,]+\.\d\d$/)
+  })
+  it('the Bloomberg line uses the same unit', () => {
+    const data = { ...payload('EUR'), priceSources: { display: 170, yahoo: 163.25, bloomberg: 170 } } as QuantLabPayload
+    expect(text('Summary', data)).toMatch(/Bloomberg spot 170\.00 EUR \(Yahoo ref: 163\.25 EUR\)/)
+  })
+})

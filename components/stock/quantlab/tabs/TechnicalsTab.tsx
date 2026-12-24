@@ -2,10 +2,10 @@
 
 import { slopeState, slopeText } from '@/lib/quant/technicals'
 import { halfKelly } from '@/lib/quant/kelly'
-import { fmtB, fmtPct } from '@/components/stock/quantlab/formatters'
+import { fmtB, fmtPct, pricePrinter } from '@/components/stock/quantlab/formatters'
 import type { QuantLabAdvMetrics } from '@/components/stock/quantlab/hooks/useQuantLabFundamentals'
 import type { QuantLabPayload } from '@/components/stock/quantlab/types'
-import { formatSignedPoints } from '@/lib/format'
+import { formatSignedPoints, priceDigits } from '@/lib/format'
 
 export function TechnicalsTab({
   data,
@@ -35,6 +35,10 @@ export function TechnicalsTab({
     return <p className="text-sm text-slate-400">Technicals could not be computed for this symbol.</p>
   }
 
+  const money = pricePrinter(data)
+  /** Differences of prices need one more decimal than the price. */
+  const fine = Math.max(3, priceDigits(data.price) + 1)
+
   return (
     <div className="space-y-6">
             <p className="text-xs text-slate-400">
@@ -43,14 +47,14 @@ export function TechnicalsTab({
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
               {[
-                ['SMA20', data.technicals.sma20?.toFixed(2) ?? '—'],
-                ['SMA50', data.technicals.sma50?.toFixed(2) ?? '—'],
-                ['SMA200', data.technicals.sma200?.toFixed(2) ?? '—'],
+                ['SMA20', money(data.technicals.sma20)],
+                ['SMA50', money(data.technicals.sma50)],
+                ['SMA200', money(data.technicals.sma200)],
                 ['RSI(14)', data.technicals.rsi14?.toFixed(1) ?? '—'],
-                ['MACD', data.technicals.macd.histogram?.toFixed(3) ?? '—'],
-                ['MACD sig', data.technicals.macd.signal?.toFixed(3) ?? '—'],
+                ['MACD', data.technicals.macd.histogram?.toFixed(fine) ?? '—'],
+                ['MACD sig', data.technicals.macd.signal?.toFixed(fine) ?? '—'],
                 ['Boll %B', data.technicals.bollinger.pctB?.toFixed(2) ?? '—'],
-                ['ATR(14)', data.technicals.atr14?.toFixed(3) ?? '—'],
+                ['ATR(14)', data.technicals.atr14?.toFixed(fine) ?? '—'],
               ].map(([k, v]) => (
                 <div key={k} className="rounded-lg border border-slate-800 bg-slate-900/40 p-2.5">
                   <div className="text-slate-400 text-[10px]">{k}</div>
@@ -81,7 +85,7 @@ export function TechnicalsTab({
                 <div className="text-xl font-bold text-slate-200">{data.ma200Regime.label}</div>
                 <div className="text-xs text-slate-400 mt-0.5">
                   {data.technicals.sma200 != null
-                    ? `200DMA: $${data.technicals.sma200.toFixed(2)}`
+                    ? `200DMA: ${money(data.technicals.sma200)}`
                     : ''}
                   {data.ma200Regime.deviationPct != null
                     ? ` · Deviation: ${formatSignedPoints(data.ma200Regime.deviationPct, 1)}`
@@ -113,15 +117,15 @@ export function TechnicalsTab({
                     stop-placement copy of the kind removed from the sector page (S1). */}
                 <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2">Last close ± 2 × ATR(14)</h3>
                 <div className="text-xs space-y-1 font-mono text-slate-300">
-                  <div>2 ATR below: {data.technicals.atrStopLong?.toFixed(2) ?? '—'}</div>
-                  <div>2 ATR above: {data.technicals.atrStopShort?.toFixed(2) ?? '—'}</div>
+                  <div>2 ATR below: {money(data.technicals.atrStopLong)}</div>
+                  <div>2 ATR above: {money(data.technicals.atrStopShort)}</div>
                 </div>
               </div>
               <div className="rounded-xl border border-slate-800 p-4">
                 <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2">52-week range</h3>
                 <div className="text-xs space-y-1 font-mono text-slate-300">
-                  <div>High: {data.range52w?.high?.toFixed(2) ?? '—'}</div>
-                  <div>Low: {data.range52w?.low?.toFixed(2) ?? '—'}</div>
+                  <div>High: {money(data.range52w?.high)}</div>
+                  <div>Low: {money(data.range52w?.low)}</div>
                   <div>Position in range: {data.range52w?.position != null ? fmtPct(data.range52w.position) : '—'}</div>
                 </div>
               </div>
@@ -131,9 +135,9 @@ export function TechnicalsTab({
               <div className="rounded-xl border border-slate-800 p-4">
                 <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2">Fib retracement (52w high → low)</h3>
                 <div className="flex flex-wrap gap-3 text-xs font-mono text-slate-300">
-                  <span>38.2%: {data.fibRetracement.fib382.toFixed(2)}</span>
-                  <span>50%: {data.fibRetracement.fib500.toFixed(2)}</span>
-                  <span>61.8%: {data.fibRetracement.fib618.toFixed(2)}</span>
+                  <span>38.2%: {money(data.fibRetracement.fib382)}</span>
+                  <span>50%: {money(data.fibRetracement.fib500)}</span>
+                  <span>61.8%: {money(data.fibRetracement.fib618)}</span>
                 </div>
               </div>
             )}
@@ -146,20 +150,20 @@ export function TechnicalsTab({
                   <tbody>
                     <tr className="border-b border-slate-800/60">
                       <td className="py-1 text-slate-400">P</td>
-                      <td className="text-right">{data.pivots.pivot.toFixed(2)}</td>
+                      <td className="text-right">{money(data.pivots.pivot)}</td>
                       <td className="pl-4 text-slate-400">R1</td>
-                      <td className="text-right">{data.pivots.r1.toFixed(2)}</td>
+                      <td className="text-right">{money(data.pivots.r1)}</td>
                       <td className="pl-4 text-slate-400">S1</td>
-                      <td className="text-right">{data.pivots.s1.toFixed(2)}</td>
+                      <td className="text-right">{money(data.pivots.s1)}</td>
                     </tr>
                     <tr>
                       <td className="py-1 text-slate-400">R2</td>
-                      <td className="text-right">{data.pivots.r2.toFixed(2)}</td>
+                      <td className="text-right">{money(data.pivots.r2)}</td>
                       <td className="pl-4 text-slate-400">S2</td>
-                      <td className="text-right">{data.pivots.s2.toFixed(2)}</td>
+                      <td className="text-right">{money(data.pivots.s2)}</td>
                       <td className="pl-4 text-slate-400">R3/S3</td>
                       <td className="text-right">
-                        {data.pivots.r3.toFixed(2)} / {data.pivots.s3.toFixed(2)}
+                        {money(data.pivots.r3)} / {money(data.pivots.s3)}
                       </td>
                     </tr>
                   </tbody>

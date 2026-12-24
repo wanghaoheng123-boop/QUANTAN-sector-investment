@@ -1,4 +1,9 @@
-import { formatPercent } from '@/lib/format'
+import { formatPercent, formatPrice, priceDigits } from '@/lib/format'
+
+/** Prints any price of this security: its unit, and the decimals its own price needs. */
+export function pricePrinter(data: { price: number | null; currency?: string | null }) {
+  return (value: number | null | undefined) => formatPrice(value, data.currency ?? null, priceDigits(data.price))
+}
 
 export function fmtB(n: number | null | undefined) {
   if (n == null || !Number.isFinite(n)) return '—'

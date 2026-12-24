@@ -65,6 +65,8 @@ export type QuantLabPayload = {
     methodology: string
   } | null
   price: number | null
+  /** The unit of every price here, as Yahoo spells it (GBp is pence). Null when unknown. */
+  currency?: string | null
   signal: { label: string; detail: string } | null
   technicals?: {
     sma20: number | null

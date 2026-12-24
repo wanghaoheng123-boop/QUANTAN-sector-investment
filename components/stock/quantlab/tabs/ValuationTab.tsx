@@ -1,5 +1,6 @@
 'use client'
 
+import { pricePrinter } from '@/components/stock/quantlab/formatters'
 import { Slider } from '@/components/stock/quantlab/ui'
 import type { DcfScenario, QuantLabPayload } from '@/components/stock/quantlab/types'
 
@@ -41,6 +42,7 @@ export function ValuationTab({
   fetchPayload: (q: string) => Promise<void>
 }) {
   const rates = data.dcf.inputs.scenarioRates
+  const money = pricePrinter(data)
   return (
     <div className="space-y-6">
             <p className="text-xs text-slate-400">
@@ -89,7 +91,7 @@ export function ValuationTab({
                     <td className="p-3 text-right">{rates ? pct1(rates.bear) : '—'}</td>
                     <td className="p-3 text-right">{terminalShare(data.dcf.scenarios.bear)}</td>
                     <td className="p-3 text-right">
-                      {data.dcf.scenarios.bear ? `$${data.dcf.scenarios.bear.valuePerShare.toFixed(2)}` : '—'}
+                      {money(data.dcf.scenarios.bear?.valuePerShare)}
                     </td>
                   </tr>
                   <tr className="border-t border-slate-800">
@@ -97,7 +99,7 @@ export function ValuationTab({
                     <td className="p-3 text-right">{rates ? pct1(rates.base) : '—'}</td>
                     <td className="p-3 text-right">{terminalShare(data.dcf.scenarios.base)}</td>
                     <td className="p-3 text-right">
-                      {data.dcf.scenarios.base ? `$${data.dcf.scenarios.base.valuePerShare.toFixed(2)}` : '—'}
+                      {money(data.dcf.scenarios.base?.valuePerShare)}
                     </td>
                   </tr>
                   <tr className="border-t border-slate-800">
@@ -105,7 +107,7 @@ export function ValuationTab({
                     <td className="p-3 text-right">{rates ? pct1(rates.bull) : '—'}</td>
                     <td className="p-3 text-right">{terminalShare(data.dcf.scenarios.bull)}</td>
                     <td className="p-3 text-right">
-                      {data.dcf.scenarios.bull ? `$${data.dcf.scenarios.bull.valuePerShare.toFixed(2)}` : '—'}
+                      {money(data.dcf.scenarios.bull?.valuePerShare)}
                     </td>
                   </tr>
                 </tbody>
@@ -115,20 +117,18 @@ export function ValuationTab({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div className="rounded-lg border border-slate-800 p-3">
                 <div className="text-slate-400">DCF base anchor</div>
-                <div className="font-mono text-white mt-1">{data.anchors.dcfBase != null ? `$${data.anchors.dcfBase.toFixed(2)}` : '—'}</div>
+                <div className="font-mono text-white mt-1">{money(data.anchors.dcfBase)}</div>
               </div>
               <div className="rounded-lg border border-slate-800 p-3">
                 <div className="text-slate-400">Analyst mean target</div>
                 <div className="font-mono text-white mt-1">
-                  {data.anchors.analystTarget != null ? `$${data.anchors.analystTarget.toFixed(2)}` : '—'}
+                  {money(data.anchors.analystTarget)}
                 </div>
               </div>
               <div className="rounded-lg border border-slate-800 p-3">
                 <div className="text-slate-400">Forward EPS × P/E heuristic</div>
                 <div className="font-mono text-white mt-1">
-                  {data.anchors.forwardEarningsHeuristic != null
-                    ? `$${data.anchors.forwardEarningsHeuristic.toFixed(2)}`
-                    : '—'}
+                  {money(data.anchors.forwardEarningsHeuristic)}
                 </div>
               </div>
             </div>
