@@ -39,7 +39,7 @@ export function readPriceToBook(i: PriceToBookInputs): { value: number | null; u
   if (i.trailingPE === null || i.returnOnEquity === null || i.trailingPE <= 0 || i.returnOnEquity <= 0) {
     return i.sameCurrency
       ? { value: i.priceToBook, unavailable: null, misfit: false }
-      : no("No P/B: the company reports in another currency than its price, and without a profit Yahoo's figure cannot be checked.")
+      : no("No P/B: the company reports in another currency than its price, and without a P/E and a return on equity above zero Yahoo's figure cannot be checked.")
   }
   const factor = i.priceToBook / (i.trailingPE * i.returnOnEquity)
   return factor <= MAX_FACTOR && factor >= 1 / MAX_FACTOR
