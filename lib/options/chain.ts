@@ -265,7 +265,9 @@ export async function fetchOptionsChain(
   // the put by +(1 - delta of the call), both over vega. So each one is weighted with the size of the
   // delta of the other, and the error cancels to first order. Far from the price that leaves the
   // contract out of the money, whose quote is the one that says something about volatility: without
-  // it there is none.
+  // it there is none. Limit: a price error can push the contract in the money below its intrinsic
+  // value. Yahoo then sends its floor, the other one stands alone, and nothing cancels (5 of 43
+  // strikes near the price on an expiry day, 6 of 153 four to seven days out, none after 20 days).
   const calls = (block.calls ?? []).map(normaliseContract)
   const puts = (block.puts ?? []).map(normaliseContract)
   const quoted = (side: CallOrPut[]) => new Map(side.filter((c) => c.impliedVolatility !== null).map((c) => [c.strike, c.impliedVolatility]))
