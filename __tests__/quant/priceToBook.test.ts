@@ -10,24 +10,25 @@ describe('readPriceToBook', () => {
     const r = readPriceToBook({ ...row, priceToBook })
     expect(r.value).toBe(shown ? priceToBook : null)
     expect(r.unavailable === null).toBe(shown)
+    expect(r.misfit).toBe(!shown)
   })
   it('the currency does not matter where the check can be made', () => {
     expect(readPriceToBook({ ...row, sameCurrency: false }).value).toBe(5)
   })
   it.each([['a loss', { trailingPE: null }], ['a negative return', { returnOnEquity: -0.1 }], ['no return', { returnOnEquity: null }], ['a negative P/E', { trailingPE: -4 }]])(
     'with %s there is no check: shown only when the currencies are the same', (_what, patch) => {
-      expect(readPriceToBook({ ...row, ...patch })).toEqual({ value: 5, unavailable: null })
-      expect(readPriceToBook({ ...row, ...patch, sameCurrency: false })).toEqual({ value: null, unavailable: expect.stringMatching(/another currency than its price/) })
+      expect(readPriceToBook({ ...row, ...patch })).toEqual({ value: 5, unavailable: null, misfit: false })
+      expect(readPriceToBook({ ...row, ...patch, sameCurrency: false })).toEqual({ value: null, unavailable: expect.stringMatching(/another currency than its price/), misfit: false })
     })
   it.each(['ETF', 'MUTUALFUND', 'CRYPTOCURRENCY', undefined])('%s has none', (quoteType) => {
     expect(readPriceToBook({ ...row, quoteType }).value).toBeNull()
   })
   it('a negative book value gives no P/B, and says so', () => {
     for (const patch of [{}, { returnOnEquity: null }]) {
-      expect(readPriceToBook({ ...row, ...patch, priceToBook: -90 })).toEqual({ value: null, unavailable: expect.stringMatching(/book value is negative/) })
+      expect(readPriceToBook({ ...row, ...patch, priceToBook: -90 })).toEqual({ value: null, unavailable: expect.stringMatching(/book value is negative/), misfit: false })
     }
   })
   it('a figure Yahoo did not send needs no explanation', () => {
-    expect(readPriceToBook({ ...row, priceToBook: null, quoteType: 'ETF' })).toEqual({ value: null, unavailable: null })
+    expect(readPriceToBook({ ...row, priceToBook: null, quoteType: 'ETF' })).toEqual({ value: null, unavailable: null, misfit: false })
   })
 })

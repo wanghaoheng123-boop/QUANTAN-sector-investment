@@ -73,7 +73,7 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
                 </div>
               ))}
             </div>
-            {data.priceToBookUnavailable && <p className="text-[10px] text-slate-400 -mt-3">{data.priceToBookUnavailable}</p>}
+            {data.marketGaps?.map((gap) => <p key={gap} className="text-[10px] text-slate-400 -mt-3">{gap}</p>)}
             {data.volatility.annualized == null && (
               // Q-162: the tile's "—" carries its reason here, because the band
               // panel shows the DCF refusal instead when both apply.

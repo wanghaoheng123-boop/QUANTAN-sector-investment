@@ -16,7 +16,7 @@ const summary = (financialCurrency: string) => ({
   __SYNTHETIC__: true,
   summaryProfile: { sector: 'Energy', industry: 'Oil' },
   financialData: { financialCurrency, returnOnEquity: 0.2 },
-  defaultKeyStatistics: { forwardEps: 0.5, forwardPE: 1000, priceToBook: 200 },
+  defaultKeyStatistics: { forwardEps: 0.5, forwardPE: 1000, priceToBook: 200, enterpriseValue: 7e9 },
 })
 const quote = { __SYNTHETIC__: true, quoteType: 'EQUITY', regularMarketPrice: 500, currency: 'GBp', forwardPE: 10, trailingPE: 12, priceToBook: 2 }
 
@@ -36,7 +36,7 @@ describe('a share quoted in pence', () => {
   it('has the ratios of the quote, and a score that does not call it expensive', async () => {
     const body = await get()
     expect(body.market).toMatchObject({ forwardPE: 10, priceToBook: 2 })
-    expect(body.priceToBookUnavailable).toBeNull()
+    expect(body.marketGaps).toEqual([])
     expect(body.researchScore.pillars[0]).toMatchObject({ state: 'observed', detail: expect.not.stringMatching(/high multiple/i) })
   })
   it('has no value from earnings per share: they are in the reporting currency', async () => {
@@ -63,10 +63,24 @@ describe('a share quoted in pence', () => {
     quoteMock.mockResolvedValue({ ...quote, trailingPE: undefined })
     expect((await get()).market.priceToBook).toBe(2)
     quoteSummaryMock.mockResolvedValue(summary('USD'))
-    expect(await get()).toMatchObject({ market: { priceToBook: null }, priceToBookUnavailable: expect.stringMatching(/another currency/) })
+    expect(await get()).toMatchObject({ market: { priceToBook: null }, marketGaps: expect.arrayContaining([expect.stringMatching(/^No P\/B: .*another currency/)]) })
   })
   it('a figure that does not fit P/E times return on equity is refused with the reason', async () => {
     quoteMock.mockResolvedValue({ ...quote, priceToBook: 30 })
-    expect(await get()).toMatchObject({ market: { priceToBook: null }, priceToBookUnavailable: expect.stringMatching(/does not fit its own P\/E/) })
+    expect(await get()).toMatchObject({ market: { priceToBook: null }, marketGaps: expect.arrayContaining([expect.stringMatching(/does not fit its own P\/E/)]) })
+  })
+  it('enterprise value: only when debt and market value are in one currency and count the same shares', async () => {
+    const reason = expect.stringMatching(/^No enterprise value: /)
+    expect((await get()).market.enterpriseValue).toBe(7e9)
+    quoteSummaryMock.mockResolvedValue(summary('USD'))
+    expect(await get()).toMatchObject({ market: { enterpriseValue: null }, marketGaps: expect.arrayContaining([reason]) })
+    // The same currency, but a book value per share that belongs to another share: so does the share count.
+    quoteSummaryMock.mockResolvedValue(summary('GBP'))
+    quoteMock.mockResolvedValue({ ...quote, priceToBook: 30 })
+    expect(await get()).toMatchObject({ market: { enterpriseValue: null }, marketGaps: expect.arrayContaining([reason]) })
+  })
+  it('an enterprise value Yahoo did not send needs no explanation', async () => {
+    quoteSummaryMock.mockResolvedValue({ ...summary('USD'), defaultKeyStatistics: {} })
+    expect((await get()).marketGaps.filter((g: string) => /enterprise/.test(g))).toEqual([])
   })
 })

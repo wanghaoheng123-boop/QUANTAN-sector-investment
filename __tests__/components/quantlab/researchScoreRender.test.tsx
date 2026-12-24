@@ -104,9 +104,9 @@ describe('Q-162 — the Summary tab renders a missing total as "—" with its re
     expect(card).toMatch(/data-testid="research-score-coverage"[^>]*>Based on 4 of 5 pillars \(80% of the declared weight\), rescaled/) // ...and says so
   })
 
-  it('Q-229: a refused price-to-book says why under the tiles', () => {
+  it('Q-229: a refused figure says why under the tiles', () => {
     const data = build(RICH, series(320).closes)
-    expect(render({ ...data, priceToBookUnavailable: 'No P/B: invented reason.' })).toContain('No P/B: invented reason.')
+    expect(render({ ...data, marketGaps: ['No P/B: invented reason.'] })).toContain('No P/B: invented reason.')
     expect(render(data)).not.toContain('No P/B')
   })
 

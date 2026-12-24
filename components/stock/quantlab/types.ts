@@ -132,8 +132,8 @@ export type QuantLabPayload = {
   }
   pivots?: { pivot: number; r1: number; s1: number; r2: number; s2: number; r3: number; s3: number; session: string } | null
   pivotsUnavailable?: string | null
-  /** Why there is no price-to-book although Yahoo sent one. */
-  priceToBookUnavailable?: string | null
+  /** Why a figure in `market` is missing although Yahoo sent one. */
+  marketGaps?: string[]
   ma200Regime?: {
     zone: string
     deviationPct: number | null
