@@ -55,7 +55,7 @@ function analysis(hasData: boolean): DarkPoolAnalysis {
   return {
     ticker: 'ABCD',
     fetchedAt: '2026-08-15T00:39:59.000Z',
-    quote: { price: 250, change: 1.2, changePct: 0.48, quoteTime: '2026-08-14T20:00:00.000Z', marketOpen: false, calendar: 'us-equity', timeZone: 'America/New_York' },
+    quote: { price: 250, currency: 'USD', change: 1.2, changePct: 0.48, quoteTime: '2026-08-14T20:00:00.000Z', marketOpen: false, calendar: 'us-equity', timeZone: 'America/New_York' },
     metrics: METRICS,
     statusNote: hasData ? null : NO_SHORT_INTEREST,
   }
@@ -86,6 +86,18 @@ function printsSection(html: string): string {
   expect(i).toBeGreaterThan(-1)
   return html.slice(i)
 }
+
+describe('DarkPoolPanel — prices name their unit (Q-233)', () => {
+  const text = (currency: string | null) => {
+    const a = analysis(true)
+    return render({ ...a, quote: { ...a.quote, currency } }).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
+  }
+  it.each([['USD', 'Last: $250.00', ' $100.07 '], ['GBp', 'Last: 250.00 GBp', ' 100.07 GBp '], [null, 'Last: 250.00 ', ' 100.07 ']])('%s', (currency, last, print) => {
+    expect(text(currency)).toContain(last)
+    expect(text(currency)).toContain(print)
+    if (currency !== 'USD') expect(text(currency)).not.toContain('$')
+  })
+})
 
 describe('DarkPoolPanel — the prints table is disclosed unconditionally (UX-6)', () => {
   it('shows ILLUSTRATIVE when the real metrics DID load (the regression case)', () => {
