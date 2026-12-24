@@ -46,6 +46,17 @@ describe('the age of the board', () => {
     expect(container.textContent).not.toMatch(/Data is|Data: /)
   })
 
+  it('so is the age of a stored board, in the words for screen readers too', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      rows: [__SYNTHETIC__row('AAA', '2026-12-22')], computedAt: new Date(Date.now() - 20_000).toISOString(), _cached: true, _cachedAt: Date.now() - 20_000,
+    }))))
+    const { container } = render(<MaDeviationPage />)
+    await screen.findByText('Fund AAA')
+    expect(container.textContent).toMatch(/Cached · 2\ds/)
+    expect(container.textContent).toMatch(/Stored result, computed 2\d seconds ago; the data in it can be older/)
+    expect(container.textContent).not.toMatch(/data is 2\d seconds old/)
+  })
+
   it('no page passes the time of a calculation as the time of a price', () => {
     const files = execFileSync('git', ['ls-files', 'app', 'components'], { encoding: 'utf8' }).split('\n').filter((f) => f.endsWith('.tsx'))
     const badges = files.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/<DataFreshnessIndicator\b[\s\S]*?\/>/g)].map((m) => ({ f, tag: m[0] })))
