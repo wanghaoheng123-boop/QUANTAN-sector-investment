@@ -198,8 +198,8 @@ describe('the page tablist is the shared Tabs primitive', () => {
 // ─── 3. Freshness (Q161-R3, Q161-R2) ────────────────────────────────────────
 
 describe('the /backtest response badge is an artifact badge fed from _cachedAt', () => {
-  it('130 s after the compute it is neither Live nor Stale, and the age is visible', async () => {
-    stubFetch({ backtest: () => Promise.resolve(json(backtestPayload({ _cachedAt: Date.now() - 130_000 }))) })
+  it('135 s after the compute it is neither Live nor Stale, and the age is visible', async () => {
+    stubFetch({ backtest: () => Promise.resolve(json(backtestPayload({ _cachedAt: Date.now() - 135_000 }))) })
     render(<BacktestPage />)
     await screen.findByRole('tablist')
     await waitFor(() => expect(badge(/seconds old/).textContent).toMatch(/2m 1\ds/))
