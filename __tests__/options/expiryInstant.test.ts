@@ -11,7 +11,7 @@ const { optionsMock } = vi.hoisted(() => ({ optionsMock: vi.fn() }))
 vi.mock('yahoo-finance2', () => ({ default: class { options = optionsMock } }))
 
 import { fetchOptionsChain } from '@/lib/options/chain'
-import { blackScholesPrice, greeks } from '@/lib/options/greeks'
+import { blackScholesPrice, greeks, impliedVolatility } from '@/lib/options/greeks'
 import { getRiskFreeRateSync } from '@/lib/quant/riskFreeRate'
 import { sessionEndInstant } from '@/lib/api/marketHours'
 
@@ -140,23 +140,51 @@ describe('when the answer for the next expiry is of no use', () => {
   })
 })
 
-it('a call and a put of one strike share the volatility of the one that is out of the money', async () => {
-  vi.setSystemTime(new Date('2026-12-18T15:00:00Z'))
+describe('a call and a put of one strike share one volatility', () => {
+  const NOW = new Date('2026-12-18T15:00:00Z') // six hours to go, a full day for Yahoo
+  const twice = (iv: number) => expect.closeTo(iv * 2, 2)
   const rows = (...ivs: [strike: number, iv: number, bid?: number][]) => ivs.map(([strike, iv, bid = 1.9]) => contract('2026-12-18', { strike, bid, impliedVolatility: iv }))
-  optionsMock.mockResolvedValue({
-    quote: { regularMarketPrice: 200 }, expirationDates: [day('2026-12-18')],
-    options: [{
-      expirationDate: day('2026-12-18'),
-      calls: rows([180, 0.9], [190, 0.9], [195, 0.9], [200, 0.1], [210, 0.2]),
-      puts: rows([190, 0.3], [195, 0.4, 0], [200, 0.9], [210, 0.9], [220, 0.5]),
-    }],
+  const chainOf = (spot: number, calls: unknown[], puts: unknown[]) => {
+    vi.setSystemTime(NOW)
+    optionsMock.mockResolvedValue({ quote: { regularMarketPrice: spot }, expirationDates: [day('2026-12-18')], options: [{ expirationDate: day('2026-12-18'), calls, puts }] })
+    return fetchOptionsChain('X')
+  }
+
+  it('far from the price it is the one that is out of the money; without that one there is none', async () => {
+    const { calls, puts } = await chainOf(200, rows([180, 0.9], [190, 0.9], [195, 0.9], [210, 0.2]), rows([190, 0.3], [195, 0.4, 0], [210, 0.9], [220, 0.5]))
+    expect(calls.map((c) => c.impliedVolatility)).toEqual([null, twice(0.3), null, twice(0.2)])
+    expect(puts.map((c) => c.impliedVolatility)).toEqual([twice(0.3), null, twice(0.2), null])
+    expect(calls[1].impliedVolatility).toBe(puts[0].impliedVolatility)
+    expect(calls[1].gamma).toBeCloseTo(puts[0].gamma!, 12)
+    expect(calls[2].gamma).toBeNull()
   })
-  const { calls, puts } = await fetchOptionsChain('X')
-  const twice = (iv: number) => expect.closeTo(iv * 2, 12) // a full day for Yahoo, six hours for us
-  expect(calls.map((c) => c.impliedVolatility)).toEqual([twice(0.9), twice(0.3), null, twice(0.1), twice(0.2)])
-  expect(puts.map((c) => c.impliedVolatility)).toEqual([twice(0.3), null, twice(0.1), twice(0.2), twice(0.5)])
-  expect(calls[1].gamma).toBeCloseTo(puts[0].gamma!, 12)
-  expect(calls[2].gamma).toBeNull()
+
+  it('the out-of-the-money one alone is enough', async () => {
+    const { calls, puts } = await chainOf(200, rows([190, 0.9, 0], [210, 0.2]), rows([190, 0.3]))
+    expect([...calls, ...puts].map((c) => c.impliedVolatility)).toEqual([expect.closeTo(0.6, 12), expect.closeTo(0.4, 12), expect.closeTo(0.6, 12)])
+  })
+
+  it('a second contract of the strike without a quote takes nothing away', async () => {
+    const { calls } = await chainOf(200, rows([210, 0.2], [210, 0.9, 0]), [])
+    expect(calls.map((c) => c.impliedVolatility)).toEqual([twice(0.2), twice(0.2)])
+  })
+
+  /** Quotes made at 200 with a volatility of 0.5; Yahoo solves them with a newer share price. */
+  const late = (spot: number, strike: number) => {
+    const iv = (side: 'call' | 'put') => impliedVolatility(blackScholesPrice(200, strike, 1 / 365, 0, 0.5, side), spot, strike, 1 / 365, 0, side)!
+    return { call: iv('call'), put: iv('put'), chain: chainOf(spot, rows([strike, iv('call')]), rows([strike, iv('put')])) }
+  }
+
+  it.each([[200.4, 200], [199.6, 200], [200.4, 201], [199.6, 198]])('quotes older than the share price: the errors of the two cancel (price %s, strike %s)', async (spot, strike) => {
+    const { call, put, chain } = late(spot, strike)
+    expect(Math.min(Math.abs(call / 0.5 - 1), Math.abs(put / 0.5 - 1))).toBeGreaterThan(0.05)
+    expect((await chain).calls[0].impliedVolatility! / 2 / 0.5).toBeCloseTo(1, 1.7)
+  })
+
+  it('nothing jumps when the price crosses a strike', async () => {
+    const [below, above] = [await late(200.399, 200.4).chain, await late(200.401, 200.4).chain]
+    expect(above.calls[0].gamma! / below.calls[0].gamma!).toBeCloseTo(1, 2)
+  })
 })
 
 describe('a contract without a usable implied volatility', () => {

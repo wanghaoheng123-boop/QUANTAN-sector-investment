@@ -103,7 +103,7 @@ export interface GexResult {
   /**
    * The scanned range of hypothetical spots: ±15%, or less where MIN_COVERAGE is not measured. Which
    * contracts matter depends on the spot: XLE had 98% measured at its price and 0.2% at its level
-   * (2026-12-23). Null when spot is invalid.
+   * (2026-12-23). Null when spot is invalid or less than that is measured at today's.
    */
   zeroGammaRange: { lo: number; hi: number } | null
 }
@@ -242,7 +242,6 @@ function legsOf(calls: EnrichedContract[], puts: EnrichedContract[], pricing: Ge
       if (oi > 0) blank.push({ strike: c.strike, oi })
       return
     }
-    if (c.impliedVolatility === null || !Number.isFinite(c.impliedVolatility)) return
     const exp = expirationMs(c.expiration)
     if (!Number.isFinite(exp)) return
     const tYears = Math.max(0, (exp - pricing.asOfMs) / YEAR_MS)
@@ -251,7 +250,7 @@ function legsOf(calls: EnrichedContract[], puts: EnrichedContract[], pricing: Ge
       side,
       strike: c.strike,
       oi,
-      sigma: c.impliedVolatility,
+      sigma: c.impliedVolatility ?? 0, // without one only an expiry that is over has a gamma: 0
       tYears,
       rate: pricing.riskFreeRate(tYears * 365),
       storedGamma: c.gamma,
@@ -366,13 +365,14 @@ export function computeGex(
     while (step < COVERAGE_STEPS && coverageAt(at(step + 1)) >= MIN_COVERAGE) step++
     return at(step)
   }
-  const range = { lo: coveredTo(-1), hi: coveredTo(1) }
+  const range = totalGex === null ? null : { lo: coveredTo(-1), hi: coveredTo(1) }
   const base = { strikeGex, totalGex, coverage, zeroGammaRange: range }
   const refuse = (reason: ZeroGammaNullReason): GexResult => ({
     ...base, zeroGammaLevel: null, zeroGammaLevels: [], zeroGammaReason: reason,
   })
 
-  if (totalGex === null) return refuse('low_coverage')
+  if (range === null) return refuse('low_coverage')
+  if (strikeGex.every((s) => s.gex === 0)) return refuse('no_gamma')
 
   // Same model check: re-evaluated gamma at today's spot must reproduce each
   // contract's stored gamma, or the level would come from a different model
@@ -383,7 +383,6 @@ export function computeGex(
     gross += leg.oi * Math.abs(leg.storedGamma)
     mismatch += leg.oi * Math.abs(legGammaAt(leg, spot, q) - leg.storedGamma)
   }
-  if (gross === 0) return refuse('no_gamma')
   if (!(mismatch <= CONSISTENCY_REL_TOL * gross)) return refuse('inputs_inconsistent')
 
   const levels = zeroCrossings((s) => netDealerGamma(legs, s, q), range.lo, range.hi)

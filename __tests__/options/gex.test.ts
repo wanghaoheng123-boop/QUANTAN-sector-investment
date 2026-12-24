@@ -75,6 +75,24 @@ describe('computeGex', () => {
     expect(coverage).toBeCloseTo(gammaAt(200) / (gammaAt(200) + 0.1 * gammaAt(220, 0.5)), 12)
   })
 
+  it('after the last bell every gamma is 0, whether or not old quotes are left', () => {
+    const over = { ...PRICING, asOfMs: Date.UTC(2030, 0, 1) }
+    for (const iv of [0.25, null]) {
+      const { coverage, zeroGammaReason } = computeGex([{ ...quoted(200, 100, iv), gamma: 0 }], [], 200, over)
+      expect({ coverage, zeroGammaReason }).toEqual({ coverage: 1, zeroGammaReason: 'no_gamma' })
+    }
+  })
+
+  it('calls and puts that cancel at every strike leave no level to look for', () => {
+    const both = [190, 200, 210].map((k) => quoted(k, 100))
+    expect(computeGex(both, both, 200, PRICING)).toMatchObject({ totalGex: 0, zeroGammaLevel: null, zeroGammaLevels: [], zeroGammaReason: 'no_gamma' })
+  })
+
+  it('too little measured at the price: no range either', () => {
+    expect(computeGex([quoted(200, 100, null)], [], 200, PRICING)).toMatchObject({ coverage: 0, zeroGammaRange: null, zeroGammaReason: 'low_coverage' })
+    expect(computeGex([quoted(200, 100), quoted(201, 100, null)], [], 200, PRICING)).toMatchObject({ zeroGammaRange: null, zeroGammaReason: 'low_coverage' })
+  })
+
   it('MIN_COVERAGE itself is enough', () => {
     const share = (missing: number) => computeGex([quoted(200, 1000 - missing), quoted(200, missing, null)], [], 200, PRICING).totalGex
     const most = Math.round(1000 * (1 - MIN_COVERAGE))
