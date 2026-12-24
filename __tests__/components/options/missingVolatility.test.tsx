@@ -84,6 +84,12 @@ describe('the gamma panel', () => {
     expect(container.textContent).toContain('— (no crossing between $191.25 and $230.00, searched up to ±15% as long as 95% of the exposure is measured)')
   })
 
+  it('enough is measured at today\'s price only: nothing was searched', () => {
+    const gex = { ...computeGex([__SYNTHETIC__contract(0.25)], [], 200, PRICING), zeroGammaLevel: null, zeroGammaReason: 'range_not_covered' as const, zeroGammaRange: { lo: 200, hi: 200.004 } }
+    const { container } = render(<GexChart spot={200} gex={gex} />)
+    expect(container.textContent).toContain("— (not searched: away from today's price less than 95% of the exposure is measured)")
+  })
+
   it('strikes that cancel out are a chart with a total of zero', () => {
     const at = (strike: number) => ({ ...__SYNTHETIC__contract(0.25), strike, gamma: 0.02 })
     const { container } = render(<GexChart gex={computeGex([at(200)], [at(210)], 200, PRICING)} spot={200} />)
