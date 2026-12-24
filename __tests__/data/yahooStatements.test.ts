@@ -105,6 +105,16 @@ describe('annualTables', () => {
     expect(t.balances.map((b) => b.endDate)).toEqual(['2025-12-31'])
     expect(t.incomes.map((r) => r.endDate)).toEqual(['2024-12-31'])
   })
+  it('trusts no currency when the years of one company name different ones', () => {
+    const years = (...currencies: (string | null)[]) => annualTables(currencies.map((currency, i) => row({ endDate: `202${5 - i}-12-31`, currency, totalAssets: 5, netIncome: 1, grossProfit: 4, costOfRevenue: 6 })), undefined)
+    const mixed = years('USD', 'TRY', 'USD')
+    expect(mixed).toMatchObject({ statementsCurrency: null, statementsNote: expect.stringMatching(/USD.*TRY/) })
+    expect(mixed.balances).toHaveLength(3)
+    expect(years('USD', null).statementsCurrency).toBeNull()
+    expect(years('USD', 'USD')).toMatchObject({ statementsCurrency: 'USD', statementsNote: null })
+    expect(years(null)).toMatchObject({ statementsCurrency: null, statementsNote: null })
+    expect(annualTables([row({ netIncome: 1 }), row({ endDate: '2024-12-31', currency: 'TRY', netIncome: 1 })], undefined).statementsNote).toMatch(/revenue.*TRY/i)
+  })
   it('tells "could not be loaded" from "there are none"', () => {
     expect(annualTables(null, undefined)).toMatchObject({ balances: [], incomes: [], statementsNote: expect.stringMatching(/could not be loaded/) })
     expect(annualTables([], undefined).statementsNote).toMatch(/no annual statements/i)

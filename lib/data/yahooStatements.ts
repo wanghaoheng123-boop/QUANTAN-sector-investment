@@ -4,9 +4,8 @@
  * quoteSummary's statement modules have carried almost nothing since November 2024: no
  * balance sheet at all, and a gross profit of 0 for every company. This is the service Yahoo
  * uses now. It is called directly because yahoo-finance2 drops the currency Yahoo sends with
- * each figure, and that currency is needed: it can change from one year to the next, and for
- * 6 of 64 foreign listings it was not the reporting currency that Yahoo's quoteSummary names
- * (measured 2026-12-24).
+ * each figure, and that currency is needed: for 6 of 64 foreign listings it was not the
+ * reporting currency that Yahoo's quoteSummary names (measured 2026-12-24).
  */
 import { z } from 'zod'
 import { yahooOptions } from '@/lib/data/yahooOptions'
@@ -97,21 +96,23 @@ export function annualTables(rows: AnnualStatement[] | null, olderIncome: unknow
     const year = OlderYear.safeParse(sent)
     if (year.success) older.set(year.data.endDate.toISOString().slice(0, 10), year.data.totalRevenue)
   }
+  // Two of those listings named a new currency from year to year while their amounts ran on
+  // smoothly, so some of the names are wrong. We cannot tell which.
   const all = rows ?? []
+  const currencies = [...new Set(all.map((r) => r.currency))]
   const balances = all
     .filter((r) => [r.totalAssets, r.totalLiab, r.equity, r.cash, r.longTermDebt, r.currentAssets, r.currentLiab].some((v) => v !== null))
-    .map(({ endDate, currency, totalAssets, totalLiab, equity, cash, longTermDebt, currentAssets, currentLiab }) =>
-      ({ endDate, currency, totalAssets, totalLiab, equity, cash, longTermDebt, currentAssets, currentLiab }))
+    .map(({ endDate, totalAssets, totalLiab, equity, cash, longTermDebt, currentAssets, currentLiab }) =>
+      ({ endDate, totalAssets, totalLiab, equity, cash, longTermDebt, currentAssets, currentLiab }))
   const incomes = all
-    .map((r) => ({ endDate: r.endDate, currency: r.currency, revenue: totalRevenue(r, older), grossProfit: r.grossProfit, netIncome: r.netIncome }))
+    .map((r) => ({ endDate: r.endDate, revenue: totalRevenue(r, older), grossProfit: r.grossProfit, netIncome: r.netIncome }))
     .filter((r) => r.revenue !== null || r.grossProfit !== null || r.netIncome !== null)
-  return {
-    balances,
-    incomes,
-    statementsNote:
-      rows === null ? 'The annual statements could not be loaded from Yahoo.'
-      : balances.length + incomes.length === 0 ? 'Yahoo has no annual statements for this security.'
-      : incomes.some((r) => r.revenue === null) ? 'A revenue of — : Yahoo has no total for that year, or two totals that differ by more than 5%.'
-      : null,
-  }
+  const notes =
+    rows === null ? ['The annual statements could not be loaded from Yahoo.']
+    : balances.length + incomes.length === 0 ? ['Yahoo has no annual statements for this security.']
+    : [
+        ...(incomes.some((r) => r.revenue === null) ? ['A revenue of — : Yahoo has no total for that year, or two totals that differ by more than 5%.'] : []),
+        ...(currencies.length > 1 ? [`Currency unknown: Yahoo names a different one from year to year (${currencies.map((c) => c ?? 'none').join(', ')}).`] : []),
+      ]
+  return { balances, incomes, statementsCurrency: currencies.length === 1 ? currencies[0] : null, statementsNote: notes.length > 0 ? notes.join(' ') : null }
 }

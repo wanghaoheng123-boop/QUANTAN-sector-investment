@@ -3,9 +3,7 @@
 import { fmtB } from '@/components/stock/quantlab/formatters'
 import type { QuantLabPayload } from '@/components/stock/quantlab/types'
 
-interface Year { endDate: string; currency: string | null }
-
-function AnnualTable<Row extends Year>({ title, rows, columns }: {
+function AnnualTable<Row extends { endDate: string }>({ title, rows, columns }: {
   title: string
   rows: Row[]
   columns: [heading: string, figure: (row: Row) => number | null][]
@@ -22,10 +20,9 @@ function AnnualTable<Row extends Year>({ title, rows, columns }: {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr key={`${row.endDate} ${row.currency}`} className="border-b border-slate-800/60 text-slate-300">
-                {/* Each year has its own unit: some companies changed theirs from one year to the next. */}
-                <td className="p-2 text-slate-400 whitespace-nowrap">{`${row.endDate} ${row.currency ?? '(currency unknown)'}`}</td>
+            {rows.map((row, i) => (
+              <tr key={i} className="border-b border-slate-800/60 text-slate-300">
+                <td className="p-2 text-slate-400 whitespace-nowrap">{row.endDate}</td>
                 {columns.map(([heading, figure]) => <td key={heading} className="p-2 text-right">{fmtB(figure(row))}</td>)}
               </tr>
             ))}
@@ -37,11 +34,12 @@ function AnnualTable<Row extends Year>({ title, rows, columns }: {
 }
 
 export function FinancialsTab({ data }: { data: QuantLabPayload }) {
+  const unit = data.statementsCurrency ? `annual, in ${data.statementsCurrency}` : 'annual, currency unknown'
   return (
     <div className="space-y-6">
       {data.balances.length > 0 && (
         <div>
-          <AnnualTable title="Balance sheet (annual)" rows={data.balances} columns={[
+          <AnnualTable title={`Balance sheet (${unit})`} rows={data.balances} columns={[
             ['Assets', (b) => b.totalAssets],
             ['Liabilities', (b) => b.totalLiab],
             ['Equity', (b) => b.equity],
@@ -56,7 +54,7 @@ export function FinancialsTab({ data }: { data: QuantLabPayload }) {
         </div>
       )}
       {data.incomes.length > 0 && (
-        <AnnualTable title="Income (annual)" rows={data.incomes} columns={[
+        <AnnualTable title={`Income (${unit})`} rows={data.incomes} columns={[
           ['Revenue', (r) => r.revenue],
           ['Gross profit', (r) => r.grossProfit],
           ['Net income', (r) => r.netIncome],

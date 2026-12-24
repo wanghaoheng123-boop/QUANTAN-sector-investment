@@ -85,7 +85,7 @@
       "recorded_by": "Q-230 (agent, lead engineer) — factual position recorded from the repository; no legal conclusion drawn",
       "recorded_on": "2026-12-24",
       "evidence": [
-        "lib/data/yahooStatements.ts:46"
+        "lib/data/yahooStatements.ts:45"
       ],
       "exposed_via": [
         "app/api/fundamentals/[ticker]/route.ts"

@@ -23,7 +23,9 @@ export type QuantLabPayload = {
   health: Record<string, number | null | undefined>
   balances: AnnualTables['balances']
   incomes: AnnualTables['incomes']
-  /** Why a table or a revenue is missing. */
+  /** null: unknown. Not always the currency of the company's other figures. */
+  statementsCurrency?: AnnualTables['statementsCurrency']
+  /** Why a table, a revenue or the currency is missing. */
   statementsNote?: AnnualTables['statementsNote']
   dcf: {
     /** Q-086: Yahoo's free cash flow, treated as cash to equity, at a cost of equity. */

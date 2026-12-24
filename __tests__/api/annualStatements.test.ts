@@ -36,15 +36,17 @@ afterEach(() => vi.unstubAllGlobals())
 
 it('has the date, the currency and the figures of each year', async () => {
   const body = await get()
-  expect(body.incomes).toEqual([{ endDate: '2025-12-31', currency: 'USD', revenue: 100, grossProfit: 40, netIncome: 7 }])
-  expect(body.balances).toEqual([expect.objectContaining({ endDate: '2025-12-31', currency: 'USD', totalAssets: 900, longTermDebt: null })])
+  expect(body.incomes).toEqual([{ endDate: '2025-12-31', revenue: 100, grossProfit: 40, netIncome: 7 }])
+  expect(body.balances).toEqual([expect.objectContaining({ endDate: '2025-12-31', totalAssets: 900, longTermDebt: null })])
+  // The company data say BRL; the statements themselves say USD.
+  expect(body.statementsCurrency).toBe('USD')
   expect(body.statementsNote).toBeNull()
   expect(body.dataLineage.sources.join(' ')).toMatch(/fundamentals-timeseries/)
 })
 
 it("a bank's revenue comes from the older service when both agree", async () => {
   fetchMock.mockImplementation(async () => Response.json({ __SYNTHETIC__: true, timeseries: { result: [figure('annualOperatingRevenue', 40), figure('annualNetIncome', 7)] } }))
-  expect((await get()).incomes).toEqual([{ endDate: '2025-12-31', currency: 'USD', revenue: 39, grossProfit: null, netIncome: 7 }])
+  expect((await get()).incomes).toEqual([{ endDate: '2025-12-31', revenue: 39, grossProfit: null, netIncome: 7 }])
 })
 
 it('a failed statement call costs only the statements', async () => {
