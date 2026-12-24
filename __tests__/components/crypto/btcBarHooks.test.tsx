@@ -195,6 +195,23 @@ describe('when our own server does not answer', () => {
     })
   })
 
+  it('a change of timeframe between two tries cancels the second one', async () => {
+    vi.useFakeTimers()
+    const signals: AbortSignal[] = []
+    answer = async (url, init) => {
+      if (url.includes('interval=1d')) signals.push(init!.signal!)
+      return url.includes('interval=1h') ? Response.json({ candles: hourly }) : Response.json({}, { status: 500 })
+    }
+    const { result } = renderHook(usePage)
+    act(() => result.current.show('1d'))
+    await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+    act(() => result.current.show('1h'))
+    await act(async () => { await vi.advanceTimersByTimeAsync(3_000) })
+    vi.useRealTimers()
+    expect(signals.slice(1).every((s) => s.aborted)).toBe(true)
+    expect(result.current.candles).toEqual(hourly)
+  })
+
   it('bars of another length are not shown; the error is', async () => {
     answer = async (url) => {
       if (ourServer(url)) return Response.json({ userMessage: 'No bars.' }, { status: 400 })
