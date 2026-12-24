@@ -74,6 +74,19 @@ describe('/api/ma-deviation — a degraded board is not cached', () => {
     expect(second.disclaimer).toBe(first.disclaimer)
   })
 
+  it('a stored board is served for five minutes, with the time it was made, and then made again', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T15:00:00Z') })
+    const { GET } = await import('@/app/api/ma-deviation/route')
+    const board = async () => (await GET(req('/api/ma-deviation'))).json()
+    chartMock.mockResolvedValue(__SYNTHETIC__chart())
+    const madeAt = Date.now()
+    expect(await board()).toMatchObject({ _cached: false, _cachedAt: madeAt })
+    vi.setSystemTime(madeAt + 299_000)
+    expect(await board()).toMatchObject({ _cached: true, _cachedAt: madeAt })
+    vi.setSystemTime(madeAt + 301_000)
+    expect(await board()).toMatchObject({ _cached: false, _cachedAt: madeAt + 301_000 })
+  })
+
   it('a degraded board is held at the CDN for 30 s only, not the healthy 5 minutes', async () => {
     const { GET } = await import('@/app/api/ma-deviation/route')
     chartMock.mockRejectedValue(new Error('yahoo down'))
