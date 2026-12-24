@@ -20,8 +20,8 @@ const summary = (financialCurrency: string) => ({
 })
 const quote = { __SYNTHETIC__: true, quoteType: 'EQUITY', marketCap: 9e9, regularMarketPrice: 500, currency: 'GBp', forwardPE: 10, trailingPE: 12, priceToBook: 2 }
 
-async function get() {
-  const res = await GET(new NextRequest('http://localhost/api/fundamentals/X.L'), { params: Promise.resolve({ ticker: 'X.L' }) })
+async function get(ticker = 'X.L') {
+  const res = await GET(new NextRequest(`http://localhost/api/fundamentals/${ticker}`), { params: Promise.resolve({ ticker }) })
   expect(res.status).toBe(200)
   return res.json()
 }
@@ -69,14 +69,18 @@ describe('a share quoted in pence', () => {
     quoteMock.mockResolvedValue({ ...quote, priceToBook: 30 })
     expect(await get()).toMatchObject({ market: { priceToBook: null }, marketGaps: expect.arrayContaining([expect.stringMatching(/does not fit its own P\/E/)]) })
   })
-  it('a preferred share, for which Yahoo has no market value, gets neither P/B nor enterprise value', async () => {
-    quoteMock.mockResolvedValue({ ...quote, marketCap: undefined })
-    const body = await get()
+  // Yahoo has a market value for a few of them, so the name counts too.
+  it.each([['X', undefined], ['X-PD', 9e9]])('a preferred share gets neither P/B nor enterprise value: %s, market value %s', async (ticker, marketCap) => {
+    quoteMock.mockResolvedValue({ ...quote, marketCap })
+    const body = await get(ticker)
     expect(body.market).toMatchObject({ priceToBook: null, enterpriseValue: null })
-    expect(body.marketGaps).toEqual([expect.stringMatching(/^No P\/B: .*no market value/), expect.stringMatching(/^No enterprise value: .*no market value/)])
+    expect(body.marketGaps).toEqual([expect.stringMatching(/^No P\/B: .*preferred share/), expect.stringMatching(/^No enterprise value: .*preferred share/)])
     // Also when Yahoo sends no P/B to refuse.
-    quoteMock.mockResolvedValue({ ...quote, marketCap: undefined, priceToBook: undefined })
-    expect((await get()).market.enterpriseValue).toBeNull()
+    quoteMock.mockResolvedValue({ ...quote, marketCap, priceToBook: undefined })
+    expect((await get(ticker)).market.enterpriseValue).toBeNull()
+  })
+  it.each(['BRK-B', 'X-P.L', 'PD', 'X-PD.CO'])('%s is not taken for one', async (ticker) => {
+    expect((await get(ticker)).market).toMatchObject({ priceToBook: 2, enterpriseValue: 7e9 })
   })
   it('enterprise value: only when debt and market value are in one currency and count the same shares', async () => {
     const reason = expect.stringMatching(/^No enterprise value: /)

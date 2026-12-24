@@ -371,9 +371,12 @@ export function buildFundamentalsPayload(
   }
 
   const sameCurrency = reportingCurrency !== null && currencyOf(quoteCurrency) === reportingCurrency
+  // Yahoo does not mark preferred shares. It has a market value for each of 177 common shares
+  // and for 2 of 32 preferred ones; those two are named the New York way, like BAC-PL (2026-12-24).
+  const preferred = !!quoteRow && (num(quoteRow.marketCap) === null || /-P[A-Z]$/.test(symbol))
   const priceToBook = readPriceToBook({
     quoteType: quoteRow?.quoteType,
-    marketCap: num(quoteRow?.marketCap),
+    preferred,
     priceToBook: num(quoteRow?.priceToBook),
     trailingPE: num(quoteRow?.trailingPE),
     returnOnEquity: health.returnOnEquity,
@@ -382,8 +385,7 @@ export function buildFundamentalsPayload(
   // Yahoo adds debt to market value without converting: up to 76 times the figure of the home
   // listing (25 companies, 2026-12-24).
   const enterpriseValue = num(keyStats?.enterpriseValue)
-  const noMarketValue = !!quoteRow && num(quoteRow.marketCap) === null
-  const evUsable = sameCurrency && !priceToBook.misfit && !noMarketValue
+  const evUsable = sameCurrency && !priceToBook.misfit && !preferred
 
   const market = {
     trailingPE: trailingPe,
@@ -590,8 +592,8 @@ export function buildFundamentalsPayload(
     marketGaps: [
       priceToBook.unavailable,
       enterpriseValue !== null && !evUsable
-        ? noMarketValue
-          ? 'No enterprise value: Yahoo gives no market value for this security.'
+        ? preferred
+          ? "No enterprise value: this looks like a preferred share, and Yahoo's figure sets its price against the whole company's debt."
           : "No enterprise value: Yahoo's debt and market value for this share are in different currencies or count different shares."
         : null,
     ].filter((gap): gap is string => gap !== null),
