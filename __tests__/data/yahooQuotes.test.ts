@@ -185,21 +185,32 @@ describe('whether the security\'s own market is open (Q-198)', () => {
   const read = (patch: Record<string, unknown>) => parseYahooQuotes([__SYNTHETIC__row('AAPL', patch)], ['AAPL'], NOW).quotes.get('AAPL')
 
   it.each([['REGULAR', true], ['PRE', false], ['PREPRE', false], ['POST', false], ['POSTPOST', false], ['CLOSED', false]])('%s', (marketState, marketOpen) => {
-    expect(read({ marketState })).toMatchObject({ marketOpen })
+    expect(read({ marketState, regularMarketTime: new Date(NOW - 60_000) })).toMatchObject({ marketOpen })
   })
 
   it.each([undefined, null, '', 'HALTED', 'regular', 1])('%j is not known to be either', (marketState) => {
     expect(read({ marketState })).toMatchObject({ marketOpen: null, price: 100 })
   })
 
-  // Yahoo's regular session for futures runs from 00:00 to 23:59, so cattle and coffee
-  // read REGULAR ten hours after their last trade (seven contracts, 2026-12-23).
+  // Yahoo says REGULAR for futures ten hours after their last trade (seven contracts, 2026-12-23), and until
+  // the usual close on the half days of Paris, Sydney and Toronto (2026-12-24).
   it.each([
-    ['us24_market', 29, true], ['us24_market', 30, null], ['us24_market', null, null],
-    ['jp_market', 600, true], ['us_market', 600, true],
+    ['us24_market', 44, true], ['us24_market', 45, null], ['us24_market', null, null],
+    ['jp_market', 44, true], ['jp_market', 45, null], ['jp_market', null, null], ['cboe_market', 44, true],
   ])('REGULAR on %s with a last trade %s minutes ago: open is %s', (market, minutes, marketOpen) => {
     const regularMarketTime = minutes === null ? undefined : new Date(NOW - minutes * 60_000)
     expect(read({ marketState: 'REGULAR', market, regularMarketTime })).toMatchObject({ marketOpen })
+  })
+
+  // ^VIX stopped at 18:15 UTC on 2026-12-24, and Yahoo said REGULAR until 21:15.
+  it.each([
+    ['2026-10-16T19:00:00Z', true], ['2026-10-16T20:59:00Z', false], ['2026-10-17T15:00:00Z', false],
+  ])('a US security without a recent trade follows the US clock: at %s open is %s', (at, marketOpen) => {
+    const now = Date.parse(at)
+    for (const regularMarketTime of [undefined, new Date(now - 45 * 60_000)]) {
+      const row = __SYNTHETIC__row('^VIX', { marketState: 'REGULAR', market: 'cboe_market', regularMarketTime })
+      expect(parseYahooQuotes([row], ['^VIX'], now).quotes.get('^VIX')).toMatchObject({ marketOpen })
+    }
   })
 
   it('a future that Yahoo calls closed is closed', () => {
