@@ -165,12 +165,17 @@ it('a finished period that closes at zero has no price', async () => {
   expect(candles.map((c: { time: string }) => c.time)).toEqual(['2025-06-01'])
 })
 
-it.each(['2026-12-21T00:30Z', '2026-12-24T16:00Z', '2026-12-27T23:30Z'])('weekly bars are asked for from a Monday on, so that the first is a whole week (%s)', async (now) => {
+it.each([
+  ['Saturday', '2026-12-21T12:00Z', '2024-12-16'],
+  ['Sunday', '2026-12-22T12:00Z', '2024-12-16'],
+  ['Monday', '2026-12-23T12:00Z', '2024-12-23'],
+  ['Tuesday', '2026-12-24T12:00Z', '2024-12-23'],
+])('two years ago was a %s: weekly bars start on its Monday, so that the first is a whole week', async (_name, now, monday) => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) })
   try {
     await get('2Y', 'America/New_York', __SYNTHETIC__rows('2026-12-14T05:00Z', '2026-12-21T05:00Z'))
   } finally { vi.useRealTimers() }
-  expect(chartMock.mock.calls[0][1].period1.toISOString()).toBe('2024-12-' + (now.includes('-21') ? '16' : '23') + 'T00:00:00.000Z')
+  expect(chartMock.mock.calls[0][1].period1.toISOString()).toBe(`${monday}T00:00:00.000Z`)
 })
 
 it('a row without prices or without a date changes nothing', async () => {
