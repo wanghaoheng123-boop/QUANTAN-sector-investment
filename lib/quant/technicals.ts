@@ -8,6 +8,7 @@
 // Re-export the OhlcBar type from canonical source
 export type { OhlcBar } from './indicators'
 
+import { formatSignedPoints } from '@/lib/format'
 import {
   smaLatest,
   rsiLatest,
@@ -146,11 +147,9 @@ export function formatSlopePct(slopePct: number, vsThreshold = true): string {
   const pct = slopePct * 100
   const edge = MA200_RISING_THRESHOLD * 100
   const magnitude = Math.abs(pct)
-  let text = magnitude.toFixed(2)
-  for (let dp = 3; vsThreshold && dp <= SLOPE_MAX_DECIMALS && Number(text) === edge && Math.abs(slopePct) !== MA200_RISING_THRESHOLD; dp++) {
-    text = magnitude.toFixed(dp)
-  }
-  return `${Number(text) === 0 ? '' : pct > 0 ? '+' : '−'}${text}%`
+  let digits = 2
+  while (vsThreshold && digits < SLOPE_MAX_DECIMALS && Number(magnitude.toFixed(digits)) === edge && Math.abs(slopePct) !== MA200_RISING_THRESHOLD) digits++
+  return formatSignedPoints(pct, digits)
 }
 
 /**

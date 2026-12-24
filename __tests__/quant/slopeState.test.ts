@@ -50,7 +50,7 @@ describe('formatSlopePct — a value is never printed AS the threshold from the 
     expect(slopeText(0.00504)).toBe('▲ rising +0.504% / 20d')
     expect(slopeText(0.00496)).toBe('● flat +0.496% / 20d (within ±0.5%)')
     expect(slopeText(-0.00504)).toBe('▼ falling −0.504% / 20d')
-    expect(slopeText(-0.00496)).toBe('● flat -0.496% / 20d (within ±0.5%)')
+    expect(slopeText(-0.00496)).toBe('● flat −0.496% / 20d (within ±0.5%)')
     // Three decimals still collide for these two, so it goes on.
     expect(formatSlopePct(0.0050004)).toBe('+0.50004%')
     expect(formatSlopePct(0.0049996)).toBe('+0.49996%')

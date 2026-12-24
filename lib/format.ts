@@ -38,6 +38,7 @@ export function formatSignedCurrency(value: number | null | undefined, digits = 
   if (value == null || !Number.isFinite(value)) return '—'
   const r = Number(value.toFixed(digits))
   const body = Math.abs(r).toLocaleString(UI_LOCALE, { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  // eslint-disable-next-line no-restricted-syntax -- this file is where the sign is made
   return `${r === 0 ? '' : r < 0 ? '−' : '+'}$${body}`
 }
 
@@ -54,6 +55,7 @@ export function formatSignedNumber(value: number | null | undefined, digits = 2)
   }).format(Math.abs(value))
   // Every digit shown is zero → neutral, whatever the raw sign was.
   if (!/[1-9]/.test(magnitude)) return magnitude
+  // eslint-disable-next-line no-restricted-syntax -- this file is where the sign is made
   return `${value < 0 ? '−' : '+'}${magnitude}`
 }
 

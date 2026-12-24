@@ -27,6 +27,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { BacktestResult, PeriodStats } from '@/lib/backtest/engine'
 import { tradingDaysPerYear } from '@/lib/backtest/calendar'
 import { CLAIM_Z } from '@/lib/quant/excessSharpe'
+import { formatSignedNumber } from '@/lib/format'
 import { INDISTINGUISHABLE_TEXT, formatHeadlineSharpe, riskFreeNote } from '@/lib/backtest/formatMetrics'
 
 const PERIODS = 4
@@ -36,9 +37,6 @@ function pct(v: number | null | undefined, digits = 1): string {
 }
 function ratio(v: number | null | undefined): string {
   return v == null || !Number.isFinite(v) ? '—' : v.toFixed(2)
-}
-function signed(v: number): string {
-  return `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`
 }
 
 export function PeriodSplitPanel({ results }: { results: BacktestResult[] }) {
@@ -111,7 +109,7 @@ export function PeriodSplitPanel({ results }: { results: BacktestResult[] }) {
                         ? ` ${INDISTINGUISHABLE_TEXT}`
                         : ''}`}
                   >
-                    Δ (iid, unadjusted) {signed(p.sharpeDiff)} ± {p.sharpeDiffSE.toFixed(2)}
+                    Δ (iid, unadjusted) {formatSignedNumber(p.sharpeDiff)} ± {p.sharpeDiffSE.toFixed(2)}
                   </div>
                 )}
                 <div className="text-[10px] text-slate-400 mt-0.5">

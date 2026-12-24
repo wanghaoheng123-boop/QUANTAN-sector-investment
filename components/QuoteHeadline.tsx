@@ -16,7 +16,7 @@ export function QuoteChangeLine({ change, changePct }: { change: number | null; 
   const up = changePct >= 0
   return (
     <div className={`text-sm font-mono ${up ? 'text-green-400' : 'text-red-400'}`}>
-      <span aria-hidden="true">{up ? '▲' : '▼'}</span> {formatSignedNumber(change)} ({formatSignedPoints(changePct)})
+      <span aria-hidden="true">{up ? '▲' : '▼'}</span> {formatSignedNumber(change, change && Math.abs(change) < 0.005 ? 4 : 2)} ({formatSignedPoints(changePct)})
     </div>
   )
 }

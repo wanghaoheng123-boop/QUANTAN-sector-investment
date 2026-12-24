@@ -167,7 +167,7 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
                     {r.avgGrossExposure != null && Number.isFinite(r.avgGrossExposure) ? `${(r.avgGrossExposure * 100).toFixed(1)}%` : '—'}
                   </td>
                   <td className="px-3 py-2.5 font-mono text-right text-red-400">
-                    {r.maxDrawdown > 0 ? `−${(r.maxDrawdown * 100).toFixed(1)}%` : '—'}
+                    {r.maxDrawdown > 0 ? formatSignedPercent(-r.maxDrawdown, 1) : '—'}
                   </td>
                   {/* Q-167 (QV-2): winRate is null with no closed trades; the
                       sort above already puts nulls last. 

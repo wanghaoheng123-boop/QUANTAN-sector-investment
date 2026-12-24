@@ -152,7 +152,7 @@ function OptionsChainTableImpl({ chain }: Props) {
             onClick={() => setShowAllExpiries((v) => !v)}
             className="text-xs px-2 py-0.5 rounded border border-gray-600 text-gray-400 hover:border-gray-400 hover:text-gray-200"
           >
-            {showAllExpiries ? 'Show less' : `+${chain.expirationDates.length - MAX_VISIBLE_EXPIRIES} more`}
+            {showAllExpiries ? 'Show less' : `Show ${chain.expirationDates.length - MAX_VISIBLE_EXPIRIES} more`}
           </button>
         )}
       </div>

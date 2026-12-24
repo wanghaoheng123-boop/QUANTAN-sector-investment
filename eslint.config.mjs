@@ -34,9 +34,14 @@ const YAHOO_CLIENT_NEEDS_LIMIT = {
   message: 'Build Yahoo clients as new YahooFinance(yahooOptions), with yahooOptions from @/lib/data/yahooOptions: it ends requests that Yahoo never answers.',
 }
 
-// Q-226: `v >= 0 ? '+' : ''` before toFixed prints "+-0.00" and "-0.00", and an ASCII hyphen for a minus.
+// Q-226: a sign written beside a number prints "+-0.00", "-0.00" and a hyphen for a minus.
 const SIGN_HAS_ONE_HOME = {
-  selector: "ConditionalExpression[consequent.value='+'][alternate.value='']",
+  selector: [
+    'ConditionalExpression:matches([consequent.value=/^[+−-]$/], [alternate.value=/^[+−-]$/])',
+    'LogicalExpression[right.value=/^[+−-]$/]',
+    'TemplateLiteral > TemplateElement.quasis:first-child[value.raw=/^[+−-]$/]',
+    'JSXText[value=/(^|\\s)[+−-]$/]',
+  ].join(', '),
   message: 'Use formatSignedPercent (0.05), formatSignedPoints (5), formatSignedNumber or formatSignedCurrency from @/lib/format: they own the sign, also of zero.',
 }
 
