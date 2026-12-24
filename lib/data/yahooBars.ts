@@ -121,8 +121,9 @@ export interface PeriodCandle extends DailyCandle {
  *
  * Measured on 29 symbols, 2026-12-23: the newest day comes as a row of its own, stamped
  * with the last trade, and the row of its week or month stops at the session before. Once
- * Yahoo has settled that day it is in both rows. Then both have the same close, and only then
- * (50 of 50 symbols, 2026-12-24), so its volume is not added again.
+ * Yahoo has settled that day it is in both rows, and its volume must not be added again. Two
+ * things show it: the day is over at the exchange, and both rows have the same close. The
+ * close alone is not enough: a share can close where it did the day before (Sony, 2026-12-24).
  *
  * Limit: after the US open Yahoo can empty the row of the session before for hours (seen on
  * 2026-12-23, not on the 24th), and the running week and month then lack that session too.
@@ -133,17 +134,20 @@ export function periodCandles(
   rows: ReadonlyArray<YahooChartRow>,
   meta: ChartMeta | undefined,
   interval: keyof typeof PERIOD_START,
+  now = Date.now(),
 ): PeriodCandle[] {
+  const dayOf = dayNamer(meta)
+  const today = dayOf(new Date(now))
   const lastTrade = parseQuoteTime(meta?.regularMarketTime)
   const periods = new Map<string, PeriodCandle>()
-  for (const { row, day: ownDay } of withDays(rows, dayNamer(meta))) {
+  for (const { row, day: ownDay } of withDays(rows, dayOf)) {
     const day = ROUND_THE_CLOCK.has(meta?.instrumentType) ? mondayForSunday(ownDay) : ownDay
     const time = PERIOD_START[interval](day)
     // A mutual fund has no row of the newest day: its last row is the period's.
     const isNewestDay = new Date(row.date).toISOString() === lastTrade
     const bar = isNewestDay ? newestBar(row, time) : periodBar(row, time)
     const sofar = periods.get(time)
-    const isIn = bar && sofar && sofar.close === bar.close && sofar.high >= bar.high && sofar.low <= bar.low && sofar.volume >= bar.volume
+    const isIn = bar && sofar && ownDay < today && sofar.close === bar.close && sofar.high >= bar.high && sofar.low <= bar.low && sofar.volume >= bar.volume
     if (bar && sofar) periods.set(time, {
       ...bar,
       open: sofar.open,
