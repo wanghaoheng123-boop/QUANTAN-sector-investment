@@ -197,10 +197,10 @@ function formatInZone(ts: number, timeZone: string | null | undefined, now: numb
   }
 }
 
-/** The text beside a price: its age, judged by the market it trades on (Q-198). */
+/** The text beside a price: its age, judged by the market it trades on (Q-198). Whether it is live is for the pill to say (Q-226). */
 export function formatQuoteAge(quote: Partial<QuoteMarket> & { quoteTime?: string | null }, now?: number): string {
   const { quoteTime, marketOpen, calendar, timeZone } = quote
-  return formatFreshness(quoteTime, { stamp: 'vendor', marketOpen, calendar, timeZone, now })
+  return formatFreshness(quoteTime, { marketOpen, calendar, timeZone, now })
 }
 
 /**

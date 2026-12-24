@@ -133,6 +133,8 @@ describe.each([
     const tick = (over: object) => act(() => { streamFor(ticker).emit('quote', { ...quote, timestamp: delayed, ...over }) })
     tick({ marketOpen: true, quoteTime: new Date().toISOString() })
     await waitFor(() => expect(screen.getByText('LIVE')).toBeInTheDocument())
+    // Said once; the text beside the pill is the age (Q-226).
+    expect(screen.getByText('LIVE').parentElement).toHaveTextContent(/^LIVE ?just now$/)
     tick({ marketOpen: false, quoteTime: '2026-12-22T06:30:00Z' })
     await waitFor(() => expect(screen.getByText('CLOSED')).toBeInTheDocument())
     // The year shows once it is not the current one.

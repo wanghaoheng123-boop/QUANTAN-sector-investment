@@ -87,7 +87,7 @@ describe('formatQuoteAge — judged by the security\'s own market (Q-198)', () =
 
   it.each([
     ['open, delayed by its exchange', { ...TOKYO, marketOpen: true, quoteTime: '2026-12-23T04:15:00Z' }, '15m 00s ago'],
-    ['open, just traded', { ...TOKYO, marketOpen: true, quoteTime: '2026-12-23T04:29:55Z' }, 'live'],
+    ['open, just traded', { ...TOKYO, marketOpen: true, quoteTime: '2026-12-23T04:29:55Z' }, 'just now'],
     ['closed abroad: the day and time there, never "at close"', { ...LONDON, marketOpen: false, quoteTime: '2026-12-22T16:48:00Z' }, 'last trade Dec 22, 16:48 GMT'],
     ['closed abroad, already the next day there', { ...TOKYO, marketOpen: false, quoteTime: '2026-12-22T15:30:00Z' }, 'last trade Dec 23, 00:30 GMT+9'],
     ['not known to be open or closed', { ...TOKYO, marketOpen: null, quoteTime: '2026-12-23T04:15:00Z' }, 'last trade Dec 23, 13:15 GMT+9'],
