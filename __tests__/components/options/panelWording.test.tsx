@@ -60,7 +60,7 @@ const SURFACES: [string, ReactElement, string[]][] = [
   ['FlowScanner (delay unknown)', <FlowScanner key="fn" items={unusualFlow([mk('C1', 3000, 100)], [])} delayedMinutes={null} />,
     ['delay is not stated']],
   ['GexChart (level)', <GexChart key="g1" gex={gex(OI_C)} spot={SPOT} />,
-    ['front expiry only', 'dealers are long calls and short puts', 'zero-gamma flip is the spot', 'modelled dealer long gamma']],
+    ['expiry chosen above only', 'dealers are long calls and short puts', 'zero-gamma flip is the spot', 'modelled dealer long gamma']],
   ['GexChart (no crossing)', <GexChart key="g2" gex={gex(OI_CALLS_ONLY)} spot={SPOT} />, ['no crossing within ±15%']],
   ['GexChart (inconsistent)', <GexChart key="g3" gex={gex(OI_C, { ...PRICING, dividendYield: 0.05 })} spot={SPOT} />,
     ['not computed: pricing inputs']],

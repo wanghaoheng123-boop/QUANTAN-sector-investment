@@ -33,7 +33,7 @@ describe.each(cases)('MaxPainGauge — max pain %s', (_name, mp) => {
   it('states the definition, the scope and the open-interest timing', () => {
     const t = text(html)
     expect(t).toContain('the strike that minimises the total open-interest-weighted payout to option holders at expiry')
-    expect(t).toContain('front expiry only')
+    expect(t).toContain('expiry chosen above only')
     expect(t).toContain("open interest as of the vendor's last update")
   })
 

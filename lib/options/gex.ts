@@ -1,6 +1,6 @@
 /**
  * Gamma Exposure (GEX) — a MODELLED estimate of option dealers' gamma, per
- * strike and in total, for ONE expiry (the route loads the front expiry only).
+ * strike and in total, for ONE expiry (the one the route was asked for, or the front one).
  *
  * Dealer-positioning assumption (Q-165 — the previous text stated it backwards):
  * ─────────────────────────────────────────────────────────────────────────────

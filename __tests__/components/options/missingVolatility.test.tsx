@@ -18,7 +18,7 @@ const __SYNTHETIC__contract = (iv: number | null): EnrichedContract => {
   }
 }
 const table = (call: number | null, put: number | null) => render(
-  <OptionsChainTable chain={{
+  <OptionsChainTable onExpiry={() => {}} loading={null} error={null} chain={{
     ticker: 'X', underlyingPrice: 200, expirationDates: [expiry], currentExpiry: new Date('2026-12-24T00:00:00Z'),
     calls: [__SYNTHETIC__contract(call)], puts: [__SYNTHETIC__contract(put)],
   }} />,
