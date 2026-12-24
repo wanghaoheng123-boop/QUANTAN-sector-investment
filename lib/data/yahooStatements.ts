@@ -65,7 +65,7 @@ export async function fetchAnnualStatements(symbol: string): Promise<AnnualState
       }
     }
   }
-  return [...rows.values()].sort((a, b) => b.endDate.localeCompare(a.endDate))
+  return [...rows].sort(([a], [b]) => (a < b ? 1 : -1)).map(([, row]) => row)
 }
 
 /** How far Yahoo's two revenues of one year may differ before we show neither. */

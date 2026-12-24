@@ -39,7 +39,7 @@ describe('fetchAnnualStatements', () => {
       annualNetIncome: [point('2024-12-31', 5), point('2025-12-31', 7)],
     }))
     expect((await load()).map((r) => [r.endDate, r.currency, r.totalAssets, r.netIncome])).toEqual([
-      ['2025-12-31', 'USD', 120, 7], ['2024-12-31', 'TRY', 9000, null], ['2024-12-31', 'USD', null, 5],
+      ['2025-12-31', 'USD', 120, 7], ['2024-12-31', 'USD', null, 5], ['2024-12-31', 'TRY', 9000, null],
     ])
   })
   it('skips a value that is no number, a missing date and a missing currency, and keeps the rest', async () => {
