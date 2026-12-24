@@ -90,6 +90,18 @@ describe('the gamma panel', () => {
     expect(container.textContent).toContain("— (not searched: away from today's price less than 95% of the exposure is measured)")
   })
 
+  it('the total carries its sign: + for calls, − for puts (Q-226)', () => {
+    const millions = [{ ...__SYNTHETIC__contract(0.25), gamma: 0.02, openInterest: 50_000 }]
+    const total = (calls: typeof millions, puts: typeof millions) => {
+      const { container, unmount } = render(<GexChart gex={computeGex(calls, puts, 200, PRICING)} spot={200} />)
+      const text = container.textContent ?? ''
+      unmount()
+      return text
+    }
+    expect(total(millions, [])).toMatch(/Total GEX:\D*\+[\d.]+M/)
+    expect(total([], millions)).toMatch(/Total GEX:\D*−[\d.]+M/)
+  })
+
   it('strikes that cancel out are a chart with a total of zero', () => {
     const at = (strike: number) => ({ ...__SYNTHETIC__contract(0.25), strike, gamma: 0.02 })
     const { container } = render(<GexChart gex={computeGex([at(200)], [at(210)], 200, PRICING)} spot={200} />)
