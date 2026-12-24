@@ -6,6 +6,28 @@ import { apiUrl } from '@/lib/apiBase'
 import { isBtcInterval, loadBtcBars } from '@/lib/btcBars'
 import { normalizeBtcCandles } from '@/lib/normalizeBtcCandles'
 
+/** Our server gives an exchange 8 s and then asks the next one. Whoever takes longer than this is passed over. */
+const ANSWER_WAIT_MS = 12_000
+
+class NoAnswer extends Error {}
+
+/** Runs `ask` with a signal that ends with `signal`, or with NoAnswer when the wait is over. */
+async function answered<T>(signal: AbortSignal, ask: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const wait = new AbortController()
+  const stop = () => wait.abort()
+  if (signal.aborted) stop()
+  signal.addEventListener('abort', stop)
+  const timer = setTimeout(stop, ANSWER_WAIT_MS)
+  try {
+    return await ask(wait.signal)
+  } catch (err) {
+    throw wait.signal.aborted && !signal.aborted ? new NoAnswer(`no answer in ${ANSWER_WAIT_MS / 1000} s`) : err
+  } finally {
+    clearTimeout(timer)
+    signal.removeEventListener('abort', stop)
+  }
+}
+
 export function useBtcCandles() {
   const [candles, setCandles] = useState<BtcCandle[]>([])
   const [loading, setLoading] = useState(true)
@@ -53,12 +75,10 @@ export function useBtcCandles() {
         if (ac.signal.aborted) return
         if (attempt > 0) await new Promise((r) => setTimeout(r, 350 * attempt))
         try {
-          const r = await fetch(url, {
-            signal: ac.signal,
-            cache: 'no-store',
-            headers: { Accept: 'application/json' },
+          const [r, payload] = await answered(ac.signal, async (signal) => {
+            const res = await fetch(url, { signal, cache: 'no-store', headers: { Accept: 'application/json' } })
+            return [res, await parsePayload(res)] as const
           })
-          const payload = await parsePayload(r)
           if (isBadPayload(payload)) {
             lastErr = new Error(payload.msg)
             continue
@@ -107,22 +127,26 @@ export function useBtcCandles() {
           }
           return
         } catch (err) {
-          if (err instanceof Error && err.name === 'AbortError') return
+          if (ac.signal.aborted) return
+          if (err instanceof NoAnswer) {
+            lastErr = new Error('Our server did not answer.')
+            break
+          }
           lastErr = err instanceof Error ? err : new Error(String(err))
         }
       }
       if (reqId !== candlesRequestIdRef.current || ac.signal.aborted) return
       if (isBtcInterval(interval)) {
-        const direct = await loadBtcBars(interval, 500, async (exchangeUrl) => {
-          const r = await fetch(exchangeUrl, { signal: ac.signal, cache: 'no-store' })
+        const direct = await loadBtcBars(interval, 500, (exchangeUrl) => answered(ac.signal, async (signal) => {
+          const r = await fetch(exchangeUrl, { signal, cache: 'no-store' })
           if (!r.ok) throw new Error(`HTTP ${r.status}`)
           return r.json()
-        })
+        }))
         if (reqId !== candlesRequestIdRef.current || ac.signal.aborted) return
         if (direct) {
           candleCacheRef.current.set(interval, direct.candles)
           setCandles(direct.candles)
-          setRestFallbackNote(`Our server did not answer. These bars come directly from ${direct.source}.`)
+          setRestFallbackNote(`Our server could not supply the bars. These come directly from ${direct.source}.`)
           setFetchError(null)
           return
         }
