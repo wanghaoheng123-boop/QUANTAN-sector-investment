@@ -36,7 +36,7 @@ const NULL_REASON: Record<ZeroGammaNullReason, string> = {
   no_crossing_in_range: `no crossing within ±${RANGE_PCT}%`,
   range_not_covered: `no crossing where at least ${COVERAGE_PCT}% of the exposure is measured`,
   inputs_inconsistent: 'not computed: pricing inputs do not reproduce the chain\u2019s gammas',
-  no_gamma: 'no gamma in this expiry',
+  no_gamma: 'no exposure at any strike',
   low_coverage: 'too little of the exposure is measured',
   invalid_spot: 'spot unavailable',
 }
@@ -54,7 +54,7 @@ export default function GexChart({ gex, spot }: Props) {
   const range = gex.zeroGammaRange
   const flipReason = flip != null ? null
     : gex.zeroGammaReason === 'range_not_covered' && range
-      ? `no crossing between $${range.lo.toFixed(2)} and $${range.hi.toFixed(2)}; beyond that less than ${COVERAGE_PCT}% of the exposure is measured`
+      ? `no crossing between $${range.lo.toFixed(2)} and $${range.hi.toFixed(2)}, searched up to ±${RANGE_PCT}% as long as ${COVERAGE_PCT}% of the exposure is measured`
       : (gex.zeroGammaReason != null ? NULL_REASON[gex.zeroGammaReason] : undefined) ?? 'not computed'
   // Say why there is nothing to show, instead of an empty chart that looks like one still loading.
   if (totalGex === null || strikeGex.every((s) => s.gex === 0)) {
@@ -65,7 +65,7 @@ export default function GexChart({ gex, spot }: Props) {
             totalGex === null ? `${percent ? 'only ' : ''}${share} of it can be measured, and below ${COVERAGE_PCT}% the total can be far off`
               : gex.zeroGammaReason === 'invalid_spot' ? 'the price of the underlying is missing'
                 : coverage == null ? 'this expiry has no open interest'
-                  : 'the gamma of every contract in this expiry is zero'
+                  : 'it is zero at every strike of this expiry'
           }.
         </p>
         {totalGex === null && (

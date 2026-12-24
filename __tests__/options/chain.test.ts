@@ -141,7 +141,7 @@ describe('fetchOptionsChain', () => {
     const expiry = Date.now() + oneYearMs * 0.25
     optionsMock.mockResolvedValue(
       makeRawChain({
-        spot: 100,
+        spot: 100.01,
         expirationMs: expiry,
         puts: [
           {

@@ -28,7 +28,7 @@ export interface CallOrPut {
   expiration: Date
   lastTradeDate: Date
   /** For the time really left. null when Yahoo has none that comes from a bid and an ask, or one outside MIN_IV to MAX_IV.
-   *  In a chain it is the one of the contract of this strike that is out of the money. */
+   *  In a chain the call and the put of a strike share one, and have none when the one out of the money has none. */
   impliedVolatility: number | null
   inTheMoney: boolean
 }
@@ -114,7 +114,11 @@ function impliedVolatilityOf(raw: Record<string, unknown>): number | null {
  * really left is Yahoo's times the root of Yahoo's time over ours: twice as high with six hours to go.
  */
 function forTimeLeft(iv: number, expiry: Date, now: number, years: number): number {
-  return iv * Math.sqrt((calendarDaysUntil(expiry, new Date(now)) + 1) / 365 / years)
+  return iv * Math.sqrt(yahooYears(expiry, now) / years)
+}
+
+function yahooYears(expiry: Date, now: number): number {
+  return (calendarDaysUntil(expiry, new Date(now)) + 1) / 365
 }
 
 function normaliseContract(raw: Record<string, unknown>): CallOrPut {
@@ -262,15 +266,26 @@ export async function fetchOptionsChain(
   const q = Number.isFinite(dividendYield) && dividendYield >= 0 && dividendYield <= 0.20
     ? dividendYield : 0
 
-  // A call and a put of one strike have one volatility (put-call parity: Hull 2017, ch. 20), and the
-  // one out of the money shows it best. The other's price is mostly intrinsic value, set against a
-  // share price that is 15 minutes newer. Measured on 2026-12-24, 22 tickers on their expiry day: the
-  // gammas are 7% off with one volatility a strike, and 16% with each contract's own.
+  // A call and a put of one strike have one volatility (put-call parity: Hull 2017, ch. 20). Yahoo gives
+  // two, because it sets quotes that are 15 minutes old against a newer share price, and leaves out
+  // interest and dividends. That moves the volatility of the call by -(delta of the call) and that of
+  // the put by +(1 - delta of the call), both over vega. So each one is weighted with the size of the
+  // delta of the other, and the error cancels to first order. Far from the price that leaves the
+  // contract out of the money, whose quote is the one that says something about volatility: without
+  // it there is none.
   const calls = (block.calls ?? []).map(normaliseContract)
   const puts = (block.puts ?? []).map(normaliseContract)
-  const outOfTheMoney = [...puts.filter((p) => p.strike < spot), ...calls.filter((c) => c.strike >= spot)]
-  const volatility = new Map(outOfTheMoney.map((c) => [c.strike, c.impliedVolatility]))
-  const shared = (c: CallOrPut): CallOrPut => ({ ...c, impliedVolatility: volatility.has(c.strike) ? volatility.get(c.strike)! : c.impliedVolatility })
+  const ofCall = new Map(calls.map((c) => [c.strike, c.impliedVolatility]))
+  const ofPut = new Map(puts.map((p) => [p.strike, p.impliedVolatility]))
+  const volatility = (strike: number, expiry: Date): number | null => {
+    const call = ofCall.get(strike) ?? null
+    const put = ofPut.get(strike) ?? null
+    const outOfTheMoney = strike < spot ? put : call
+    if (outOfTheMoney === null || call === null || put === null) return outOfTheMoney
+    const delta = greeks(spot, strike, yahooYears(expiry, today), 0, outOfTheMoney, 'call').delta
+    return (1 - delta) * call + delta * put
+  }
+  const shared = (c: CallOrPut): CallOrPut => ({ ...c, impliedVolatility: volatility(c.strike, c.expiration) })
 
   return {
     ticker: String(raw.underlyingSymbol ?? symbol),

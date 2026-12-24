@@ -455,8 +455,8 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
   },
   iv: {
     label: 'Implied Volatility (IV)',
-    definition: 'The annualised volatility that, put into an option-pricing model, reproduces the option\'s quoted price in the time left until the close of its expiry day. Each strike and expiry has its own; the call and the put of a strike share the one of the contract that is out of the money.',
-    range: 'Annualised percentage. Varies widely by underlying, strike and expiry. Shown as "—" when that contract has no bid and ask to take it from, or when the vendor\'s figure is below 0.1% or above 500%.',
+    definition: 'The annualised volatility that, put into an option-pricing model, reproduces the option\'s quoted price in the time left until the close of its expiry day. The figures are the vendor\'s, solved without interest or dividends. The call and the put of a strike share one: the mean of the two, in which the contract that is out of the money counts more the further the strike is from the price.',
+    range: 'Annualised percentage. Varies widely by underlying, strike and expiry. Shown as "—" when the out-of-the-money contract of the strike has no bid and ask to take it from, or when the vendor\'s figure is below 0.1% or above 500%.',
     howToUse: 'The market\'s price of volatility, not a forecast this platform has validated. The platform computes no IV rank or percentile, so there is no history here to say whether a given IV is high or low for this name. Quotes are delayed by at least 15 minutes at the vendor, the response can come from a cache up to 15 minutes older, and the panel loads once and does not refresh while you stay on the page, so the figures can be older still.',
   },
   delta: {
