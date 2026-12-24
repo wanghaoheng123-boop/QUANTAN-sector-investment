@@ -2770,3 +2770,11 @@ and others with 60% and a total within 2%. The weight has to be the quantity tha
 - The third review found that one failed update before the bell could leave the landing page on LIVE for almost four minutes after the close. Fixed in #300.
 - Yahoo's option volatilities were first recorded as wrong in general. An expiry a month out agrees with a separate calculation to about 6%: the fault belongs to expiry day (Q-224, now P2).
 - The rule behind #287 was checked against five-minute prices: a row without a close has its own day's open, high and low.
+
+## 2026-12-24, a US half day: the cause I had recorded was wrong
+
+- Q-224 said that old option quotes were why Yahoo's volatilities do not fit on expiry day. The main cause is that Yahoo counts whole days, today included. My own log of the day before already showed a constant 23.7 hours for an option with six hours to live. I had opened that log with another question. Lesson: before building on a cause, ask what else each saved measurement says about it.
+- With that corrected and one volatility per strike, the error of the exposure total on expiry day fell from 26% of the gross to 2%.
+- 12 of 19 zero-gamma levels of the version before were more than 1% off, although the panel said that 95% or more was measured. The share was true at today's price and not at the level. A quality figure holds for the point where it was measured.
+- Yahoo did not empty yesterday's row today. Two days are needed before a text may say "every day".
+- The closes that #287 completes are the ones Yahoo published later.

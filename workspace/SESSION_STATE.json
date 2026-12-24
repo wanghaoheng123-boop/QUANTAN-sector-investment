@@ -1342,6 +1342,22 @@
         "Q-224: measurements after the close decide whether anything is built"
       ],
       "withdrawn": "A first fix of Q-223 filled the missing day with a row that held the figures of the running day. Never pushed. The fixtures had repeated the wrong assumption; a range check on live data exposed it."
+    },
+    "update_2026_12_24": {
+      "done": [
+        "Q-166 and Q-224 finished: volatility for the time really left, one volatility per strike, zero-gamma level only where 95% is measured",
+        "Q-207 finished on top of it",
+        "Q-200: three review findings fixed",
+        "Q-223: the text no longer says that it happens every day",
+        "#287: closes confirmed against Yahoo's published rows"
+      ],
+      "combined_branch": "integration/2026-12-23 at 756e9b0 holds #300, #301, Q-166 and Q-207 too: 4,421 tests, types, lint and build pass",
+      "open": [
+        "independent review of today's changes",
+        "which midnight Yahoo's day count uses",
+        "the user's decision on the score labels of #283 (Q-083)"
+      ],
+      "next_free_id": "Q-228"
     }
   }
 }
