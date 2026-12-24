@@ -4,7 +4,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import { fmtB, fmtPct } from '@/components/stock/quantlab/formatters'
 import { Metric, PriceRail } from '@/components/stock/quantlab/ui'
 import type { QuantLabPayload } from '@/components/stock/quantlab/types'
-import { formatCurrency } from '@/lib/format'
+import { formatCurrency, formatSignedPoints } from '@/lib/format'
 
 export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantLabPayload; summaryOpen: boolean; setSummaryOpen: (v: boolean | ((p: boolean) => boolean)) => void }) {
   return (
@@ -100,7 +100,7 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
                 <div>
                   <div className="text-slate-400 uppercase tracking-wider text-[10px]">Surprise %</div>
                   <div className="font-mono text-slate-200 mt-1">
-                    {data.earnings.lastSurprisePct != null ? `${data.earnings.lastSurprisePct.toFixed(1)}%` : '—'}
+                    {formatSignedPoints(data.earnings.lastSurprisePct, 1)}
                   </div>
                 </div>
               </div>

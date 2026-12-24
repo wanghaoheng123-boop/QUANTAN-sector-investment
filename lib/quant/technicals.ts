@@ -150,7 +150,7 @@ export function formatSlopePct(slopePct: number, vsThreshold = true): string {
   for (let dp = 3; vsThreshold && dp <= SLOPE_MAX_DECIMALS && Number(text) === edge && Math.abs(slopePct) !== MA200_RISING_THRESHOLD; dp++) {
     text = magnitude.toFixed(dp)
   }
-  return `${pct > 0 ? '+' : pct < 0 ? '-' : ''}${text}%`
+  return `${Number(text) === 0 ? '' : pct > 0 ? '+' : '−'}${text}%`
 }
 
 /**

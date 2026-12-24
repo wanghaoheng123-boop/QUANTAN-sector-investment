@@ -33,8 +33,8 @@ describe('BtcQuantLab — funding is described, not colour-coded', () => {
   afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
   it.each([
-    ['crowded shorts (BULLISH lean)', -0.001, 'BULLISH', '-0.1000%'],
-    ['crowded longs (BEARISH lean)', 0.001, 'BEARISH', '0.1000%'],
+    ['crowded shorts (BULLISH lean)', -0.001, 'BULLISH', '−0.1000%'],
+    ['crowded longs (BEARISH lean)', 0.001, 'BEARISH', '+0.1000%'],
   ])('%s: the word is unchanged and neither funding cell carries a valence colour', async (_name, rate, word, shown) => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(metrics(rate))))
     render(<BtcQuantLab candles={__SYNTHETIC__CANDLES} />)

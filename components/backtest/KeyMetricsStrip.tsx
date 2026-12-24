@@ -245,12 +245,8 @@ export function KeyMetricsStrip({ portfolio, instrumentCount, selectionMatchedNo
       <BacktestMetricCard
         label="Max Drawdown"
         metricKey="maxDrawdown"
-        // `Math.abs` is defensive — `lib/backtest/engine.ts` currently
-        // stores `maxPortfolioDd` as a positive magnitude, so the hard-
-        // coded `-` prefix produces the right output today. If the engine
-        // ever switches to signed-drawdown convention, the cell would
-        // otherwise render `--25.0%`. Math.abs makes us convention-agnostic.
-        value={`-${(Math.abs(maxPortfolioDd) * 100).toFixed(1)}%`}
+        // The engine stores the drawdown as a positive size; it is shown as a loss.
+        value={formatSignedPercent(-Math.abs(maxPortfolioDd), 1)}
         sub="Peak-to-trough of all capital, idle cash included"
         color="text-red-400"
       />

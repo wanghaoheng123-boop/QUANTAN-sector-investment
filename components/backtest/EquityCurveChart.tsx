@@ -151,7 +151,7 @@ export default function EquityCurveChart({ instruments, initialCapital }: Props)
     ? 'Equity curve chart — no data'
     : `Equity curve chart — ${instruments.length} instruments, ` +
       `${winningInstruments} positive total return, ` +
-      `mean total return ${(totalReturn * 100).toFixed(1)}%.`
+      `mean total return ${formatSignedPercent(totalReturn, 1)}.`
 
   return (
     <div

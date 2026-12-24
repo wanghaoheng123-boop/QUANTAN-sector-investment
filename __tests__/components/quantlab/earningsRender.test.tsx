@@ -19,7 +19,7 @@ function text(isEarningsDateEstimate: boolean) {
 
 describe('the earnings box of the Summary tab', () => {
   it('shows the newest reported quarter and the next date, and says when Yahoo estimates that date', () => {
-    expect(text(true)).toMatch(/Next earnings2999-01-28 \(estimate\)Last quarter \(ended\)2026-09-30EPS act \/ est1\.30 \/ 1\.00Surprise %30\.0%/)
+    expect(text(true)).toMatch(/Next earnings2999-01-28 \(estimate\)Last quarter \(ended\)2026-09-30EPS act \/ est1\.30 \/ 1\.00Surprise %\+30\.0%/)
     expect(text(false)).toContain('Next earnings2999-01-28Last quarter')
   })
 })

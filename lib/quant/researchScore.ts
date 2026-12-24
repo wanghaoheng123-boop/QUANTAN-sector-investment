@@ -28,6 +28,8 @@
  * reduced for them.
  */
 
+import { formatSignedPercent } from '@/lib/format'
+
 export interface ResearchScoreInput {
   trailingPE: number | null
   forwardPE: number | null
@@ -354,9 +356,9 @@ function rsScore(excess: number | null): PillarScore {
   const s = 50 + ann * 120
   const detail =
     ann > 0.05
-      ? `Higher return than SPY in window (+${(ann * 100).toFixed(1)}%).`
+      ? `Higher return than SPY in window (${formatSignedPercent(ann, 1)}).`
       : ann < -0.05
-        ? `Lower return than SPY in window (${(ann * 100).toFixed(1)}%).`
+        ? `Lower return than SPY in window (${formatSignedPercent(ann, 1)}).`
         : 'In line with SPY.'
   return { name, weight, score: clamp01(s), state: 'observed', detail }
 }

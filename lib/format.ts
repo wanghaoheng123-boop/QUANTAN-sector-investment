@@ -42,8 +42,7 @@ export function formatSignedCurrency(value: number | null | undefined, digits = 
 }
 
 export function formatPercent(value: number | null | undefined, digits = 2): string {
-  if (value == null || !Number.isFinite(value)) return '—'
-  return `${(value * 100).toFixed(digits)}%`
+  return formatSignedPercent(value, digits).replace('+', '')
 }
 
 /** The sign, the rounding and the missing value of `formatSignedPercent`, without the percent sign. */

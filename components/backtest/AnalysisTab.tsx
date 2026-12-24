@@ -11,6 +11,7 @@
  * is a pure move — body identical, only imports differ.
  */
 
+import { formatSignedPercent } from '@/lib/format'
 import type { BacktestResult, ExcludedMember } from '@/lib/backtest/engine'
 import {
   SHARPE_DIFF_LABEL, formatHeadlineSharpe, formatProfitFactor, formatSharpeDiff, headlineSharpeTitle, pairedSharpe,
@@ -134,10 +135,10 @@ export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }
                     </div>
                   </td>
                   <td className={`px-4 py-3 font-mono font-bold ${row.annReturn >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                    {(row.annReturn * 100).toFixed(1)}%
+                    {formatSignedPercent(row.annReturn, 1)}
                   </td>
                   <td className={`px-4 py-3 font-mono ${row.totalReturn >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                    {(row.totalReturn * 100).toFixed(1)}%
+                    {formatSignedPercent(row.totalReturn, 1)}
                   </td>
                   <td className="px-4 py-3 font-mono text-slate-400">{row.avgTrades}</td>
                   <td className="px-4 py-3 font-mono text-cyan-400">
@@ -186,10 +187,10 @@ export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }
                         </span>
                       </td>
                       <td className={`px-3 py-2 font-mono font-bold ${r.annualizedReturn >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                        {(r.annualizedReturn * 100).toFixed(1)}%
+                        {formatSignedPercent(r.annualizedReturn, 1)}
                       </td>
                       <td className="px-3 py-2 font-mono text-red-400">
-                        -{(Math.abs(r.maxDrawdown) * 100).toFixed(1)}%
+                        {formatSignedPercent(-Math.abs(r.maxDrawdown), 1)}
                       </td>
                       {/*
                         I1/I2 (Q110-Q4, 2026-09-05) — a missing risk metric must
@@ -244,10 +245,10 @@ export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }
                         {formatProfitFactor(r.profitFactor)}
                       </td>
                       <td className={`px-3 py-2 font-mono ${r.bnhReturn >= 0 ? 'text-slate-300' : 'text-red-300'}`}>
-                        {(r.bnhReturn * 100).toFixed(1)}%
+                        {formatSignedPercent(r.bnhReturn, 1)}
                       </td>
                       <td className={`px-3 py-2 font-mono font-bold ${r.excessReturn >= 0 ? 'text-cyan-400' : 'text-orange-400'}`}>
-                        {(r.excessReturn * 100).toFixed(1)}%
+                        {formatSignedPercent(r.excessReturn, 1)}
                       </td>
                     </tr>
                   )

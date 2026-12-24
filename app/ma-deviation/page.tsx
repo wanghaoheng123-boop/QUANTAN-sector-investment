@@ -497,7 +497,7 @@ export default function MADeviationPage() {
                               style={{ width: `${width * 2}%`, backgroundColor: `${color}cc` }}
                             >
                               <span className="text-[9px] font-mono text-white/90 font-bold">
-                                {dev.toFixed(1)}%
+                                {formatSignedPoints(dev, 1)}
                               </span>
                             </div>
                           )}
@@ -512,7 +512,7 @@ export default function MADeviationPage() {
                               style={{ width: `${width * 2}%`, backgroundColor: `${color}cc` }}
                             >
                               <span className="text-[9px] font-mono text-white/90 font-bold">
-                                +{dev.toFixed(1)}%
+                                {formatSignedPoints(dev, 1)}
                               </span>
                             </div>
                           )}
@@ -527,7 +527,7 @@ export default function MADeviationPage() {
             <div className="flex items-center mt-3 text-[9px] text-slate-400 font-mono">
               <div className="w-20 shrink-0" />
               <div className="flex-1 flex justify-between">
-                <span>-35%</span><span>-20%</span><span>-10%</span>
+                <span>−35%</span><span>−20%</span><span>−10%</span>
               </div>
               <div className="w-0.5 shrink-0 text-center">0</div>
               <div className="flex-1 flex justify-between">

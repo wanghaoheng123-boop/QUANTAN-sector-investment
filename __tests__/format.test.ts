@@ -9,6 +9,7 @@ import {
   formatSignedPercent,
   formatSignedCurrency,
 } from '@/lib/format'
+import { formatSlopePct } from '@/lib/quant/technicals'
 
 /**
  * Phase 13 S2 cross-cutting Pattern 3 audit — SSOT safe-numeric helpers.
@@ -82,6 +83,11 @@ describe('formatSignedNumber', () => {
     expect(formatSignedNumber(5)).toBe('+5.00')
     expect(formatSignedNumber(-5)).toBe('−5.00')
     expect(formatSignedNumber(0)).toBe('0.00')
+  })
+
+  it('formatPercent and formatSlopePct write the same minus and no signed zero', () => {
+    expect([formatPercent(-0.05), formatPercent(-0.00001), formatPercent(0.05)]).toEqual(['−5.00%', '0.00%', '5.00%'])
+    expect([formatSlopePct(-0.0038, false), formatSlopePct(-0.00001, false), formatSlopePct(0.0038, false)]).toEqual(['−0.38%', '0.00%', '+0.38%'])
   })
 
   it('a loss too small to show is 0.00, not -0.00', () => {

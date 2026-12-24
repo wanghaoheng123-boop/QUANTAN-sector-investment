@@ -1,7 +1,7 @@
 'use client'
 
 import { LocalTime } from '@/components/LocalTime'
-import { formatLocalTime, formatSignedPoints } from '@/lib/format'
+import { formatLocalTime, formatSignedPercent, formatSignedPoints } from '@/lib/format'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
 import {
@@ -236,7 +236,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
     },
     {
       label: 'Funding Rate',
-      value: metrics?.fundingRate != null ? `${(metrics.fundingRate * 100).toFixed(4)}%` : 'N/A',
+      value: formatSignedPercent(metrics?.fundingRate, 4),
       signal: fundingInfo?.signal ?? 'N/A',
       // Q153-R2-1: funding's BULLISH/BEARISH is a CONTRARIAN lean (crowded shorts
       // read BULLISH — lib/crypto.ts interpretFundingRate), the same shape as an
@@ -329,7 +329,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <MetricCard
               label="Funding Rate (8h)"
-              value={metrics?.fundingRate != null ? `${(metrics.fundingRate * 100).toFixed(4)}%` : '—'}
+              value={formatSignedPercent(metrics?.fundingRate, 4)}
               sub={metrics?.nextFundingTime ? <>Next: <LocalTime value={metrics.nextFundingTime} /></> : undefined}
               color={fundingInfo == null ? 'text-slate-400' : 'text-slate-300'}
             />
