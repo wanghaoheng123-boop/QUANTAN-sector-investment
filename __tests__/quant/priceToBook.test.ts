@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { readPriceToBook } from '@/lib/quant/priceToBook'
 
 // P/E 20 × ROE 0.25 = 5.
-const row = { quoteType: 'EQUITY', priceToBook: 5, trailingPE: 20, returnOnEquity: 0.25, sameCurrency: true }
+const row = { quoteType: 'EQUITY', marketCap: 9e9, priceToBook: 5, trailingPE: 20, returnOnEquity: 0.25, sameCurrency: true }
 
 describe('readPriceToBook', () => {
   it.each([[5, true], [10, true], [10.1, false], [2.5, true], [2.4, false], [250, false], [0, false]])('%s against an expected 5: shown %s', (priceToBook, shown) => {
@@ -22,6 +22,12 @@ describe('readPriceToBook', () => {
     })
   it.each(['ETF', 'MUTUALFUND', 'CRYPTOCURRENCY', undefined])('%s has none', (quoteType) => {
     expect(readPriceToBook({ ...row, quoteType }).value).toBeNull()
+  })
+  // A preferred share: its price stands on both sides of the check, so the common share's book value passes it.
+  it('without a market value there is none, even where the check would pass', () => {
+    for (const patch of [{}, { returnOnEquity: null }, { sameCurrency: false }]) {
+      expect(readPriceToBook({ ...row, ...patch, marketCap: null })).toEqual({ value: null, unavailable: expect.stringMatching(/no market value.*preferred share/), misfit: true })
+    }
   })
   it('a negative book value gives no P/B, and says so', () => {
     for (const patch of [{}, { returnOnEquity: null }]) {
