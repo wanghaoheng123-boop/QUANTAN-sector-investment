@@ -87,8 +87,8 @@ const mondayForSunday = (day: string) =>
   new Date(day).getUTCDay() === 0 ? new Date(Date.parse(day) + 86_400_000).toISOString().slice(0, 10) : day
 
 /**
- * The row of the newest day. Its open, high and low can be wrong (zero, or a range without
- * its own close: 8 of 127 symbols on 2026-12-24). Then only its close counts, and its
+ * The row of the newest day. Its open, high and low can be wrong: zero, or a range without
+ * its own close (seen on 8 symbols on 2026-12-24). Then only its close counts, and its
  * volume, which was the quote's own on the rows checked.
  */
 function newestBar(row: YahooChartRow, time: string): DailyCandle | null {
@@ -111,9 +111,10 @@ export interface PeriodCandle extends DailyCandle {
  * Yahoo has settled that day (1 of the 29) it is in both rows and its volume counts twice;
  * nothing in the answer tells the two cases apart.
  *
- * Limit: for some hours after the US open Yahoo empties the row of the session before, and
- * the running week and month lack that session too. Do not ask for it on its own: with a
- * `period2` before today Yahoo sends today's figures under that session's date.
+ * Limit: after the US open Yahoo can empty the row of the session before for hours (seen on
+ * 2026-12-23, not on the 24th), and the running week and month then lack that session too.
+ * Do not ask for it on its own: with a `period2` before today Yahoo sends today's figures
+ * under that session's date.
  */
 export function periodCandles(
   rows: ReadonlyArray<YahooChartRow>,
