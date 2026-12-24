@@ -34,7 +34,7 @@ function series(n: number, rate = 0.0015) {
 const RICH = {
   summaryProfile: { longName: 'X Corp', sector: 'Technology', industry: 'Software' },
   financialData: { freeCashflow: 8e9, targetMeanPrice: 180, returnOnEquity: 0.2, profitMargins: 0.2, debtToEquity: 50 },
-  defaultKeyStatistics: { sharesOutstanding: 1e9, forwardEps: 8, forwardPE: 20, trailingPE: 22 },
+  defaultKeyStatistics: { sharesOutstanding: 1e9, forwardEps: 8, forwardPE: 20 },
 }
 
 function build(summary: Record<string, unknown>, closes: number[], withHistory = true): QuantLabPayload {
@@ -94,7 +94,7 @@ describe('Q-162 — the Summary tab renders a missing total as "—" with its re
   it('A3: a negative P/E renders its own state, never "unavailable", and the rest still blends', () => {
     const neg = {
       ...RICH,
-      defaultKeyStatistics: { ...RICH.defaultKeyStatistics, forwardEps: -1, forwardPE: -8, trailingPE: -5 },
+      defaultKeyStatistics: { ...RICH.defaultKeyStatistics, forwardEps: -1, forwardPE: -8 },
     }
     const data = build(neg, series(320).closes)
     const card = scoreCard(render(data))

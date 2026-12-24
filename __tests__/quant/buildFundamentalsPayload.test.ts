@@ -39,6 +39,9 @@ function series(bars: number, rate = 0.0015) {
   return { closes, dates, ohlc }
 }
 
+/** Q-238: both P/Es come from the quote. */
+const QUOTE_ROW = { quoteType: 'EQUITY', trailingPE: 25, forwardPE: 20 }
+
 const richQuoteSummary = {
   summaryProfile: {
     longName: 'Acme Corp',
@@ -69,8 +72,7 @@ const richQuoteSummary = {
   defaultKeyStatistics: {
     sharesOutstanding: 1_000_000_000,
     forwardEps: 8,
-    trailingPE: 25,
-    forwardPE: 20,
+    forwardPE: 21,
     pegRatio: 1.8,
     priceToBook: 10,
     beta: 1.1,
@@ -89,7 +91,7 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
   const spy = series(320, 0.0008)
   const payload = buildFundamentalsPayload(
     'ACME', richQuoteSummary, closes, dates, ohlc, spy.closes, spy.dates, 150, Q, undefined, { running: false, endsWithNewYork: true },
-    { quoteType: 'EQUITY', forwardPE: 20 },
+    QUOTE_ROW,
   )
 
   it('assembles narrative / market / health from the Yahoo modules', () => {
@@ -391,17 +393,16 @@ describe('buildFundamentalsPayload — BRANCH fixture (fallback chains)', () => 
     expect(p.dcf.scenarios.base).not.toBeNull()
   })
 
-  it('forward heuristic: forwardPE → trailingPE → 18 fallback', () => {
-    const base = { financialData: { currentPrice: 100 } }
-    const viaTrailing = buildFundamentalsPayload('X', {
-      ...base, defaultKeyStatistics: { forwardEps: 5, trailingPE: 22 },
-    }, closes, dates, ohlc, [], [], 100, Q)
-    expect(viaTrailing.anchors.forwardEarningsHeuristic).toBe(110)
-
-    const viaDefault = buildFundamentalsPayload('X', {
-      ...base, defaultKeyStatistics: { forwardEps: 5 },
-    }, closes, dates, ohlc, [], [], 100, Q)
-    expect(viaDefault.anchors.forwardEarningsHeuristic).toBe(90) // 5 × 18
+  // Q-238: it used 18 when Yahoo's statistics had no forward P/E, up to three times the price.
+  it.each([
+    ['the forward P/E', { forwardPE: 20, trailingPE: 22 }, 100],
+    ['the trailing one without it', { trailingPE: 22 }, 110],
+    ['neither: no figure, not one on an invented P/E', {}, null],
+    ['a negative one: no figure', { forwardPE: -4 }, null],
+  ])('forward heuristic uses the P/E on show: %s', (_which, pe, expected) => {
+    const p = buildFundamentalsPayload('X', { financialData: { currentPrice: 100 }, defaultKeyStatistics: { forwardEps: 5, forwardPE: 99 } },
+      closes, dates, ohlc, [], [], 100, Q, undefined, undefined, { quoteType: 'EQUITY', ...pe })
+    expect(p.anchors.forwardEarningsHeuristic).toBe(expected)
   })
 
   it('price falls back to financialData.currentPrice when no live price', () => {
@@ -417,7 +418,7 @@ describe('Q-086: an FCF DCF is refused where it does not apply', () => {
   const spy = series(320, 0.0008)
   const build = (industry: string) => buildFundamentalsPayload(
     'BANK', { ...richQuoteSummary, summaryProfile: { ...(richQuoteSummary.summaryProfile as object), industry } },
-    closes, dates, ohlc, spy.closes, spy.dates, 150, Q,
+    closes, dates, ohlc, spy.closes, spy.dates, 150, Q, undefined, undefined, QUOTE_ROW,
   )
 
   it.each(['Banks - Diversified', 'Banks - Regional', 'Insurance - Diversified', 'Capital Markets'])('%s: no scenario, and the reason', (industry) => {
@@ -444,7 +445,7 @@ describe('Q-086: an FCF DCF is refused where it does not apply', () => {
   it('Insurance Brokers and exchanges are fee businesses and keep their DCF', () => {
     for (const industry of ['Insurance Brokers', 'Financial Data & Stock Exchanges']) {
       const p = buildFundamentalsPayload('X', { ...richQuoteSummary, summaryProfile: { sector: 'Financial Services', industry } },
-        closes, dates, ohlc, spy.closes, spy.dates, 150, Q)
+        closes, dates, ohlc, spy.closes, spy.dates, 150, Q, undefined, undefined, QUOTE_ROW)
       expect(p.dcf.notApplicable, industry).toBeNull()
       expect(p.dcf.scenarios.base, industry).not.toBeNull()
     }
@@ -456,7 +457,7 @@ describe('Q-086 accountant B2: the refusal fails CLOSED on missing classificatio
   const spy = series(320, 0.0008)
   const run = (over: Record<string, unknown>) => {
     const { summaryProfile: _sp, ...rest } = richQuoteSummary as Record<string, unknown>
-    return buildFundamentalsPayload('X', { ...rest, ...over }, closes, dates, ohlc, spy.closes, spy.dates, 150, Q)
+    return buildFundamentalsPayload('X', { ...rest, ...over }, closes, dates, ohlc, spy.closes, spy.dates, 150, Q, undefined, undefined, QUOTE_ROW)
   }
 
   it('no profile at all: refused, with the reason', () => {
@@ -495,7 +496,7 @@ describe('Q-086 accountant B1 + B5: a refused name gets no bands, signal or band
   const spy = series(320, 0.0008)
   const build = (industry: string, sector = 'Technology') => buildFundamentalsPayload(
     'X', { ...richQuoteSummary, summaryProfile: { ...(richQuoteSummary.summaryProfile as object), sector, industry } },
-    closes, dates, ohlc, spy.closes, spy.dates, 150, Q,
+    closes, dates, ohlc, spy.closes, spy.dates, 150, Q, undefined, undefined, QUOTE_ROW,
   )
 
   it('the same company, refused, draws no buy/sell zones from the remaining anchors', () => {
@@ -523,7 +524,7 @@ describe('Q-086 accountant B1 + B5: a refused name gets no bands, signal or band
   it('a missing input (not a refusal) still draws bands, and the methodology names only the anchors used', () => {
     const { defaultKeyStatistics, ...rest } = richQuoteSummary as Record<string, unknown>
     const p = buildFundamentalsPayload('X', { ...rest, defaultKeyStatistics: { ...(defaultKeyStatistics as object), sharesOutstanding: undefined } },
-      closes, dates, ohlc, spy.closes, spy.dates, 150, Q)
+      closes, dates, ohlc, spy.closes, spy.dates, 150, Q, undefined, undefined, QUOTE_ROW)
     expect(p.dcf.unavailable).toMatch(/no shares outstanding/)
     expect(p.dcf.notApplicable).toBeNull()
     expect(p.bands?.methodology).toMatch(/median of 2 anchor\(s\) \(analyst mean target, forward EPS × P\/E heuristic\)/)
@@ -535,7 +536,7 @@ describe('Q-086 accountant S1/S2/S4/S7: scenarios say what they computed', () =>
   const { closes, dates, ohlc } = series(320)
   const spy = series(320, 0.0008)
   const build = (q: Partial<FundamentalsQuery>, over: Record<string, unknown> = {}) =>
-    buildFundamentalsPayload('X', { ...richQuoteSummary, ...over }, closes, dates, ohlc, spy.closes, spy.dates, 150, { ...Q, ...q })
+    buildFundamentalsPayload('X', { ...richQuoteSummary, ...over }, closes, dates, ohlc, spy.closes, spy.dates, 150, { ...Q, ...q }, undefined, undefined, QUOTE_ROW)
 
   it('the bull rate is never above base and no longer pinned at an absolute 6%', () => {
     // 4.0%: the base spread itself is under MIN_RATE_SPREAD, so that DCF is refused outright.
@@ -584,7 +585,7 @@ describe('Q-086 accountant S1/S2/S4/S7: scenarios say what they computed', () =>
       ...rest,
       financialData: { ...(financialData as object), freeCashflow: undefined },
       cashflowStatementHistory: { cashflowStatements: [{ totalCashFromOperatingActivities: 1e9, capitalExpenditures: -3e9 }] },
-    }, closes, dates, ohlc, spy.closes, spy.dates, 150, Q)
+    }, closes, dates, ohlc, spy.closes, spy.dates, 150, Q, undefined, undefined, QUOTE_ROW)
     expect(p.dcf.inputs.fcf0).toBeNull()
     expect(p.dcf.unavailable).toMatch(/no positive free cash flow/)
   })
@@ -600,7 +601,7 @@ describe('Q-086 accountant re-gate (N1, N2, N3a, N5, N8)', () => {
   const { closes, dates, ohlc } = series(320)
   const spy = series(320, 0.0008)
   const build = (q: Partial<FundamentalsQuery> = {}, over: Record<string, unknown> = {}, quoteCurrency?: string | null) =>
-    buildFundamentalsPayload('X', { ...richQuoteSummary, ...over }, closes, dates, ohlc, spy.closes, spy.dates, 150, { ...Q, ...q }, quoteCurrency)
+    buildFundamentalsPayload('X', { ...richQuoteSummary, ...over }, closes, dates, ohlc, spy.closes, spy.dates, 150, { ...Q, ...q }, quoteCurrency, undefined, QUOTE_ROW)
 
   it('N5: an exact 2pp spread runs on every slider cell, and 1.5pp is refused', () => {
     for (const [wacc, tg] of [[0.06, 0.04], [0.055, 0.035], [0.045, 0.025], [0.05, 0.03], [0.065, 0.045], [0.07, 0.05]]) {
@@ -662,7 +663,7 @@ describe('Q-086 accountant re-gate (N1, N2, N3a, N5, N8)', () => {
 // sized on it; the methodology line printed "~22.0%".
 describe('Q-162 DV-10b: no measured volatility → the bands are refused, never sized on 0.22', () => {
   const spy = series(320, 0.0008)
-  const failedChart = buildFundamentalsPayload('X', richQuoteSummary, [], [], [], spy.closes, spy.dates, 150, Q)
+  const failedChart = buildFundamentalsPayload('X', richQuoteSummary, [], [], [], spy.closes, spy.dates, 150, Q, undefined, undefined, QUOTE_ROW)
 
   it('A6: a failed chart fetch reports volatility as null with a reason (was 0.22)', () => {
     expect(failedChart.volatility.annualized).toBeNull()
@@ -697,8 +698,8 @@ describe('Q-162 DV-10b: no measured volatility → the bands are refused, never 
   // pins only the boundary, and fairValueMid does not depend on volatility.
   it('A6: the boundary — 7 usable closes refuse the bands, 8 draw them', () => {
     const s = series(8)
-    const seven = buildFundamentalsPayload('X', richQuoteSummary, s.closes.slice(0, 7), s.dates.slice(0, 7), s.ohlc.slice(0, 7), [], [], 150, Q)
-    const eight = buildFundamentalsPayload('X', richQuoteSummary, s.closes, s.dates, s.ohlc, [], [], 150, Q)
+    const seven = buildFundamentalsPayload('X', richQuoteSummary, s.closes.slice(0, 7), s.dates.slice(0, 7), s.ohlc.slice(0, 7), [], [], 150, Q, undefined, undefined, QUOTE_ROW)
+    const eight = buildFundamentalsPayload('X', richQuoteSummary, s.closes, s.dates, s.ohlc, [], [], 150, Q, undefined, undefined, QUOTE_ROW)
     expect(seven.volatility.annualized).toBeNull()
     expect(seven.volatility.unavailableReason).toMatch(/^Volatility could not be measured: 7 usable daily closes/)
     expect(seven.bands).toBeNull()
@@ -726,7 +727,7 @@ function liveVolSeries(bars: number) {
 describe('Q-162 accountant gate: a volatility that is not a finite positive measurement never sizes a band', () => {
   const withCloses = (closes: number[]) => buildFundamentalsPayload(
     'X', richQuoteSummary, closes, closes.map((_, i) => new Date(Date.UTC(2024, 0, 1) + i * 86400_000).toISOString().slice(0, 10)),
-    closes.map((c) => ({ open: c, high: c, low: c, close: c })), [], [], 150, Q,
+    closes.map((c) => ({ open: c, high: c, low: c, close: c })), [], [], 150, Q, undefined, undefined, QUOTE_ROW,
   )
 
   it.each([
@@ -758,7 +759,7 @@ describe('Q-162 accountant gate: a volatility that is not a finite positive meas
     // is 0.0449, so ANY vol in [0, 0.05] — a wrong 0 included — reproduces it.
     // Here 0.05 < vol and 0.6 × vol < 0.12, so both margins move with vol.
     const s = liveVolSeries(320)
-    const p = buildFundamentalsPayload('X', richQuoteSummary, s.closes, s.dates, s.ohlc, [], [], 150, Q)
+    const p = buildFundamentalsPayload('X', richQuoteSummary, s.closes, s.dates, s.ohlc, [], [], 150, Q, undefined, undefined, QUOTE_ROW)
     const vol = p.volatility.annualized as number
     expect(vol).toBe(0.1460239063591944) // captured on 8437c2d, before the gate
     expect(vol).toBeGreaterThan(0.05)

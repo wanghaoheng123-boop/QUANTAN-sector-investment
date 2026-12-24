@@ -34,7 +34,7 @@ function payload(sector: string, industry: string): QuantLabPayload {
     summaryProfile: { longName: 'X Corp', sector, industry },
     financialData: { freeCashflow: 8e9, targetMeanPrice: 180 },
     defaultKeyStatistics: { sharesOutstanding: 1e9, forwardEps: 8, forwardPE: 20 },
-  }, closes, dates, ohlc, closes, dates, 150, Q) as unknown as QuantLabPayload
+  }, closes, dates, ohlc, closes, dates, 150, Q, undefined, undefined, { quoteType: 'EQUITY', forwardPE: 20 }) as unknown as QuantLabPayload
 }
 
 const noop = () => {}

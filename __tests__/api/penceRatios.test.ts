@@ -44,7 +44,7 @@ describe('a share quoted in pence', () => {
     quoteMock.mockResolvedValue({ ...quote, currency: 'USD' })
     expect((await get()).anchors.forwardEarningsHeuristic).toBeNull()
     quoteMock.mockResolvedValue({ ...quote, currency: 'GBP' })
-    expect((await get()).anchors.forwardEarningsHeuristic).toBe(500)
+    expect((await get()).anchors.forwardEarningsHeuristic).toBe(5)
   })
   it('without a quote shows no ratio, not the wrong one', async () => {
     quoteMock.mockRejectedValue(new Error('down'))
@@ -54,10 +54,10 @@ describe('a share quoted in pence', () => {
     quoteMock.mockResolvedValue({ ...quote, currency: 'ILA' })
     quoteSummaryMock.mockResolvedValue(summary('USD'))
     const body = await get()
-    expect(body.market.forwardPE).toBeNull()
+    expect(body.market).toMatchObject({ forwardPE: null, trailingPE: null })
     expect(body.researchScore.pillars[0].state).not.toBe('observed')
     quoteSummaryMock.mockResolvedValue(summary('ILS'))
-    expect((await get()).market.forwardPE).toBe(10)
+    expect((await get()).market).toMatchObject({ forwardPE: 10, trailingPE: quote.trailingPE })
   })
   it('pence and pounds are one currency; pounds and dollars are not', async () => {
     quoteMock.mockResolvedValue({ ...quote, trailingPE: undefined })
