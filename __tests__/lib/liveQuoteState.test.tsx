@@ -161,10 +161,10 @@ describe('what the shared components render', () => {
       expect(html).toContain('— (no change data)')
       expect(html).not.toContain('%')
     }
-    expect(renderToStaticMarkup(<QuoteChangeLine change={1.23} changePct={0.5} />)).toMatch(/▲<\/span> \+1\.23 \(0\.50%\)/)
-    expect(renderToStaticMarkup(<QuoteChangeLine change={-2} changePct={-1.25} />)).toMatch(/▼<\/span> -2\.00 \(1\.25%\)/)
+    expect(renderToStaticMarkup(<QuoteChangeLine change={1.23} changePct={0.5} />)).toMatch(/▲<\/span> \+1\.23 \(\+0\.50%\)/)
+    expect(renderToStaticMarkup(<QuoteChangeLine change={-2} changePct={-1.25} />)).toMatch(/▼<\/span> −2\.00 \(−1\.25%\)/)
     // A percent without an absolute change shows the percent and "—" for the change.
-    expect(renderToStaticMarkup(<QuoteChangeLine change={null} changePct={0.5} />)).toContain('— (0.50%)')
+    expect(renderToStaticMarkup(<QuoteChangeLine change={null} changePct={0.5} />)).toContain('— (+0.50%)')
   })
 
   it('QuoteUnavailable states the reason in a status region', () => {

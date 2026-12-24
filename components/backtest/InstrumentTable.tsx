@@ -5,7 +5,7 @@ import type { BacktestResult } from '@/lib/backtest/engine'
 import { isUntradeable } from '@/lib/backtest/resultFlags'
 import { MetricTooltip } from '@/components/MetricTooltip'
 import { SortableTh, type SortDirection } from '@/components/ui/SortableTh'
-import { UI_LOCALE } from '@/lib/format'
+import { formatPercent, formatSignedPercent, UI_LOCALE } from '@/lib/format'
 import {
   SHARPE_DIFF_LABEL, formatHeadlineSharpe, formatSharpeDiff, headlineSharpeTitle, pairedSharpe, riskFreeNote, sharpeDiffTitle,
 } from '@/lib/backtest/formatMetrics'
@@ -18,8 +18,7 @@ interface Props {
 type SortKey = 'ticker' | 'sector' | 'totalReturn' | 'annualizedReturn' | 'sharpeRatio' | 'comparatorSharpe' | 'sharpeDiff' | 'avgGrossExposure' | 'maxDrawdown' | 'winRate' | 'totalTrades' | 'excessReturn'
 
 function fmtPct(v: number, sign = true): string {
-  const s = sign && v >= 0 ? '+' : ''
-  return `${s}${(v * 100).toFixed(2)}%`
+  return sign ? formatSignedPercent(v) : formatPercent(v)
 }
 
 function fmtRatio(v: number | null | undefined): string {

@@ -327,9 +327,7 @@ export async function buildSectorBrief(
   if (priceVsHighPct !== null) {
     signals.push({
       key: '52W Range Position',
-      value: priceVsHighPct >= -5
-        ? `${priceVsHighPct.toFixed(1)}% from high — near overbought zone`
-        : `${priceVsHighPct.toFixed(1)}% below 52W high`,
+      value: priceVsHighPct > -0.05 ? 'at its 52-week high' : `${Math.abs(priceVsHighPct).toFixed(1)}% below its 52-week high`,
       impact: priceVsHighPct >= -10 ? 'positive' : 'neutral',
     })
   }

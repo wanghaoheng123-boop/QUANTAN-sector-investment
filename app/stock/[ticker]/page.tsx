@@ -54,7 +54,7 @@ import { PanelSpinner } from '@/components/PanelSpinner'
 import type { EnrichedChain } from '@/lib/options/chain'
 import type { GexResult } from '@/lib/options/gex'
 import type { UnusualFlowItem } from '@/lib/options/flow'
-import { formatCompactNumber, formatPrice, formatQuoteAge } from '@/lib/format'
+import { formatCompactNumber, formatPrice, formatQuoteAge, formatSignedPoints } from '@/lib/format'
 import { displayTicker } from '@/lib/tickerNormalize'
 
 type VisKey = ChartEmaKey | 'vwap' | 'bollingerBands' | 'fibonacci' | 'volSma'
@@ -690,7 +690,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                     <span className="text-sm text-slate-400">1d change</span>
                     {quote && quote.changePct != null ? (
                       <span className={`text-sm font-mono font-medium ${quote.changePct >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                        {quote.changePct >= 0 ? '+' : ''}{quote.changePct.toFixed(2)}%
+                        {formatSignedPoints(quote.changePct)}
                       </span>
                     ) : <span className="text-sm text-slate-400">—</span>}
                   </div>

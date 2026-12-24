@@ -1,6 +1,6 @@
 'use client'
 
-import { UI_LOCALE } from '@/lib/format'
+import { UI_LOCALE, formatSignedPoints } from '@/lib/format'
 import { LocalTime } from '@/components/LocalTime'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
@@ -159,7 +159,7 @@ export default function CommoditiesPage() {
                     <td
                       className={`px-4 py-3 text-right font-mono ${pct != null ? (up ? 'text-emerald-400' : 'text-red-400') : 'text-slate-400'}`}
                     >
-                      {pct != null ? `${up ? '+' : ''}${pct.toFixed(2)}%` : '—'}
+                      {formatSignedPoints(pct)}
                     </td>
                     <td className="px-4 py-3 text-right font-mono text-slate-400 hidden sm:table-cell">
                       {q && q.volume ? `${(q.volume / 1e6).toFixed(2)}M` : '—'}

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import type { BacktestResult } from '@/lib/backtest/engine'
+import { formatSignedPercent } from '@/lib/format'
 
 interface Props {
   instruments: BacktestResult[]
@@ -118,7 +119,7 @@ export default function EquityCurveChart({ instruments, initialCapital }: Props)
       for (let idx = 0; idx < instruments.length; idx++) {
         const inst = instruments[idx]
         const color = colors[idx % colors.length]
-        const label = `${inst.ticker} (${inst.totalReturn >= 0 ? '+' : ''}${(inst.totalReturn * 100).toFixed(1)}%)`
+        const label = `${inst.ticker} (${formatSignedPercent(inst.totalReturn, 1)})`
         const x = PAD.left + (idx < 4 ? idx * 130 : (idx - 4) * 130)
         const y = H - 8
         ctx.fillStyle = color

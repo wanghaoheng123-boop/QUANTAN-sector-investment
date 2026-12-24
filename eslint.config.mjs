@@ -34,6 +34,12 @@ const YAHOO_CLIENT_NEEDS_LIMIT = {
   message: 'Build Yahoo clients as new YahooFinance(yahooOptions), with yahooOptions from @/lib/data/yahooOptions: it ends requests that Yahoo never answers.',
 }
 
+// Q-226: `v >= 0 ? '+' : ''` before toFixed prints "+-0.00" and "-0.00", and an ASCII hyphen for a minus.
+const SIGN_HAS_ONE_HOME = {
+  selector: "ConditionalExpression[consequent.value='+'][alternate.value='']",
+  message: 'Use formatSignedPercent (0.05), formatSignedPoints (5), formatSignedNumber or formatSignedCurrency from @/lib/format: they own the sign, also of zero.',
+}
+
 const config = [
   {
     ignores: [
@@ -61,7 +67,7 @@ const config = [
   },
   {
     files: ['app/**', 'components/**', 'hooks/**', 'lib/**'],
-    rules: { 'no-restricted-syntax': ['error', YAHOO_CLIENT_NEEDS_LIMIT] },
+    rules: { 'no-restricted-syntax': ['error', YAHOO_CLIENT_NEEDS_LIMIT, SIGN_HAS_ONE_HOME] },
   },
   {
     files: ['app/**', 'components/**', 'hooks/**', 'lib/**'],
@@ -69,7 +75,7 @@ const config = [
     ignores: ['lib/data/yahooQuotes.ts', ...YAHOO_NOT_MOVED_YET.map((f) => f.replace(/[[\]]/g, '\\$&'))],
     rules: {
       'no-restricted-imports': ['error', { patterns: [{ group: ['yahoo-finance2', 'yahoo-finance2/*'], message: USE_YAHOO_ENTRY_POINT }] }],
-      'no-restricted-syntax': ['error', YAHOO_CLIENT_NEEDS_LIMIT, { selector: 'ImportExpression[source.value=/^yahoo-finance2/]', message: USE_YAHOO_ENTRY_POINT }],
+      'no-restricted-syntax': ['error', YAHOO_CLIENT_NEEDS_LIMIT, SIGN_HAS_ONE_HOME, { selector: 'ImportExpression[source.value=/^yahoo-finance2/]', message: USE_YAHOO_ENTRY_POINT }],
     },
   },
 ]

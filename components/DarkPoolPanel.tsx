@@ -4,7 +4,7 @@ import { LocalTime } from '@/components/LocalTime'
 import { DarkPoolPrint } from '@/lib/sectors'
 import type { DarkPoolAnalysis } from '@/lib/darkpool'
 import { unwrapSynthetic, type Synthetic } from '@/lib/synthetic'
-import { formatQuoteAge } from '@/lib/format'
+import { formatQuoteAge, formatSignedPoints } from '@/lib/format'
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
@@ -198,8 +198,7 @@ export default function DarkPoolPanel({
                     apiData.quote.changePct >= 0 ? 'text-green-400' : 'text-red-400'
                   }
                 >
-                  {apiData.quote.changePct >= 0 ? '+' : ''}
-                  {apiData.quote.changePct.toFixed(2)}%
+                  {formatSignedPoints(apiData.quote.changePct)}
                 </span>
               )}
               {apiData.quote.quoteTime && (
@@ -310,8 +309,7 @@ export default function DarkPoolPanel({
                       print.premium > 0 ? 'text-green-400' : 'text-red-400'
                     }`}
                   >
-                    {print.premium > 0 ? '+' : ''}
-                    {(print.premium).toFixed(2)}%
+                    {formatSignedPoints(print.premium)}
                   </td>
                   <td className="px-3 py-2.5 text-center">
                     <span

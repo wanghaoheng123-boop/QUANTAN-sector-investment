@@ -4,6 +4,7 @@ import {
   formatCurrency,
   formatPercent,
   formatSignedNumber,
+  formatSignedPoints,
   formatCompactNumber,
   formatSignedPercent,
   formatSignedCurrency,
@@ -70,12 +71,6 @@ describe('formatPercent', () => {
     expect(formatPercent(0.123)).toBe('12.30%')
   })
 
-  it('signed=true adds + for positive only', () => {
-    expect(formatPercent(0.05, 2, true)).toBe('+5.00%')
-    expect(formatPercent(-0.05, 2, true)).toBe('-5.00%')
-    expect(formatPercent(0, 2, true)).toBe('0.00%')
-  })
-
   it('returns "—" for non-finite', () => {
     expect(formatPercent(NaN)).toBe('—')
     expect(formatPercent(Infinity)).toBe('—')
@@ -85,8 +80,17 @@ describe('formatPercent', () => {
 describe('formatSignedNumber', () => {
   it('adds + prefix for positive', () => {
     expect(formatSignedNumber(5)).toBe('+5.00')
-    expect(formatSignedNumber(-5)).toBe('-5.00')
+    expect(formatSignedNumber(-5)).toBe('−5.00')
     expect(formatSignedNumber(0)).toBe('0.00')
+  })
+
+  it('a loss too small to show is 0.00, not -0.00', () => {
+    expect([formatSignedNumber(-0.004), formatSignedPoints(-0.004), formatSignedPoints(-0.005, 3)]).toEqual(['0.00', '0.00%', '−0.005%'])
+  })
+
+  it('formatSignedPoints takes a figure that already is a percentage', () => {
+    expect([formatSignedPoints(1.5), formatSignedPoints(-1.25), formatSignedPoints(12, 0), formatSignedPoints(null), formatSignedPoints(NaN)])
+      .toEqual(['+1.50%', '−1.25%', '+12%', '—', '—'])
   })
 
   it('returns "—" for non-finite', () => {

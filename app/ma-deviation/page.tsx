@@ -1,7 +1,7 @@
 'use client'
 
 import { formatSlopePct, slopeState, slopeText } from '@/lib/quant/technicals'
-import { UI_LOCALE } from '@/lib/format'
+import { UI_LOCALE, formatSignedPoints } from '@/lib/format'
 import { LocalTime } from '@/components/LocalTime'
 import { useState, useEffect } from 'react'
 import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
@@ -398,7 +398,7 @@ export default function MADeviationPage() {
                   {/* Deviation % */}
                   <div className="flex flex-col gap-0.5">
                     <span className="text-sm font-bold font-mono text-slate-200">
-                      {devPct != null ? `${devPct >= 0 ? '+' : ''}${devPct.toFixed(1)}%` : '—'}
+                      {formatSignedPoints(devPct, 1)}
                     </span>
                     {devPct != null && (
                       <DeviationBar pct={devPct} color={NEUTRAL} />
@@ -438,7 +438,7 @@ export default function MADeviationPage() {
                           { label: 'Price', value: row.price != null ? `$${row.price.toFixed(2)}` : '—' },
                           { label: '200MA', value: row.sma200 != null ? `$${row.sma200.toFixed(2)}` : '—' },
                           { label: '50MA', value: row.sma50 != null ? `$${row.sma50.toFixed(2)}` : '—' },
-                          { label: 'Deviation', value: devPct != null ? `${devPct >= 0 ? '+' : ''}${devPct.toFixed(2)}%` : '—' },
+                          { label: 'Deviation', value: formatSignedPoints(devPct) },
                           { label: 'RSI(14)', value: row.rsi14 != null ? row.rsi14.toFixed(1) : '—' },
                           { label: 'Trading Days', value: String(row.tradingDays) },
                           { label: '200MA change (20d)', value: regime.slopePct != null

@@ -435,7 +435,7 @@ describe('KLineChart legend change % (UX-8)', () => {
     const { getByText } = await mountChart(flags(), GAP_DOWN_CANDLES)
 
     // −5.00 %, not the +5.56 % candle body the old formula produced.
-    const chg = getByText('-5.00%')
+    const chg = getByText('−5.00%')
     expect(chg).toBeInTheDocument()
     expect(chg.className).toContain('text-red-400')
     // The glyph reads from the same basis as the number it colours.

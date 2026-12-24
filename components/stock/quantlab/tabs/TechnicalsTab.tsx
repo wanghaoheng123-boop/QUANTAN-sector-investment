@@ -5,6 +5,7 @@ import { halfKelly } from '@/lib/quant/kelly'
 import { fmtB, fmtPct } from '@/components/stock/quantlab/formatters'
 import type { QuantLabAdvMetrics } from '@/components/stock/quantlab/hooks/useQuantLabFundamentals'
 import type { QuantLabPayload } from '@/components/stock/quantlab/types'
+import { formatSignedPoints } from '@/lib/format'
 
 export function TechnicalsTab({
   data,
@@ -83,7 +84,7 @@ export function TechnicalsTab({
                     ? `200DMA: $${data.technicals.sma200.toFixed(2)}`
                     : ''}
                   {data.ma200Regime.deviationPct != null
-                    ? ` · Deviation: ${data.ma200Regime.deviationPct >= 0 ? '+' : ''}${data.ma200Regime.deviationPct.toFixed(1)}%`
+                    ? ` · Deviation: ${formatSignedPoints(data.ma200Regime.deviationPct, 1)}`
                     : ''}
                 </div>
                 <p className="text-xs text-slate-400 mt-2 leading-relaxed">

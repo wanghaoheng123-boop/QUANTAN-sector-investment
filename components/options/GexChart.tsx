@@ -106,7 +106,7 @@ export default function GexChart({ gex, spot }: Props) {
           Total GEX:<MetricTooltip metricKey="gex" compact />
         </span>
         <span className={totalGex >= 0 ? 'text-emerald-400' : 'text-red-400'}>
-          {totalGex >= 0 ? '+' : ''}{fmtGex(totalGex)}
+          {totalGex > 0 && '+'}{fmtGex(totalGex)}
         </span>
         {/* Q-165 (DV-3): the zero-gamma level — the spot at which modelled
             dealer gamma, RE-EVALUATED at that spot, changes sign — or "—" with

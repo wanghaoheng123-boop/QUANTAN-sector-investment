@@ -12,7 +12,7 @@
  * is a pure move — body identical, only imports differ.
  */
 
-import { formatLocalTime, UI_LOCALE } from '@/lib/format'
+import { formatLocalTime, UI_LOCALE, formatSignedPoints, formatSignedPercent } from '@/lib/format'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
 import { MetricTooltip } from '@/components/MetricTooltip'
@@ -444,7 +444,7 @@ export function LiveSignalsPanel() {
                     {price != null ? `$${price.toLocaleString('en-US', { maximumFractionDigits: 0 })}` : '—'}
                   </td>
                   <td className={`px-3 py-2 font-mono font-medium ${changePctColor}`}>
-                    {changePct != null ? `${changePct >= 0 ? '+' : ''}${changePct.toFixed(2)}%` : '—'}
+                    {formatSignedPoints(changePct)}
                   </td>
                   <td className="px-3 py-2">
                     <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium" style={{ color: zoneColor, backgroundColor: zoneColor + '20' }}>
@@ -468,10 +468,10 @@ export function LiveSignalsPanel() {
                     {atrPct != null ? `${atrPct.toFixed(2)}%` : '—'}
                   </td>
                   <td className={`px-3 py-2 font-mono font-medium ${deviationColor}`}>
-                    {deviationPct != null ? `${deviationPct >= 0 ? '+' : ''}${deviationPct.toFixed(1)}%` : '—'}
+                    {formatSignedPoints(deviationPct, 1)}
                   </td>
                   <td className={`px-3 py-2 font-mono ${slopeColor}`}>
-                    {slopePct != null ? `${slopePct >= 0 ? '+' : ''}${(slopePct * 100).toFixed(4)}%` : '—'}
+                    {formatSignedPercent(slopePct, 4)}
                   </td>
                   <td className="px-3 py-2 font-mono text-slate-400">
                     {positionSizeLabel(action, kellyFraction, price)}

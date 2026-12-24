@@ -4,6 +4,7 @@ import { LocalTime } from '@/components/LocalTime'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { SECTORS } from '@/lib/sectors'
+import { formatSignedPoints } from '@/lib/format'
 
 interface Quote {
   ticker: string
@@ -106,7 +107,6 @@ export default function HeatmapPage() {
             const quote = sector.quote
             // Q-145: no quote, or no change, is missing — neutral tile and "—".
             const pct = quote?.changePct ?? null
-            const isUp = pct != null && pct >= 0
             const bgColor = pct != null ? getHeatmapColor(pct) : 'bg-slate-800'
 
             return (
@@ -131,7 +131,7 @@ export default function HeatmapPage() {
                           {sector.name}
                         </div>
                         <div className="text-2xl font-bold text-white tracking-tight drop-shadow-md">
-                          {pct != null ? `${isUp ? '+' : ''}${pct.toFixed(2)}%` : '—'}
+                          {formatSignedPoints(pct)}
                         </div>
                       </>
                     )}

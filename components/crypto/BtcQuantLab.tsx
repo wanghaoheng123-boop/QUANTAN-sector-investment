@@ -1,7 +1,7 @@
 'use client'
 
 import { LocalTime } from '@/components/LocalTime'
-import { formatLocalTime } from '@/lib/format'
+import { formatLocalTime, formatSignedPoints } from '@/lib/format'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
 import {
@@ -256,7 +256,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
     },
     {
       label: '200MA Deviation',
-      value: regime.deviationPct != null ? `${regime.deviationPct > 0 ? '+' : ''}${regime.deviationPct.toFixed(1)}%` : '—',
+      value: formatSignedPoints(regime.deviationPct, 1),
       // Red-team R2-241-1/-3: the zones are defined for daily candles; on any
       // other bars they are not shown at all. Q153-C1/C6: the side of the
       // average, not a class label, in one neutral colour.
@@ -422,7 +422,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
                 </div>
                 <div className="text-xs text-slate-400 mt-0.5">
                   {ma200 != null ? `${daily ? '200DMA' : '200-bar MA'}: $${ma200.toLocaleString('en-US', { maximumFractionDigits: 0 })}` : ''}
-                  {regime.deviationPct != null ? ` · Deviation: ${regime.deviationPct > 0 ? '+' : ''}${regime.deviationPct.toFixed(1)}%` : ''}
+                  {regime.deviationPct != null ? ` · Deviation: ${formatSignedPoints(regime.deviationPct, 1)}` : ''}
                   {regime.slopePct != null && (
                     // Q153-C11: three states with the classifier's threshold
                     // (lib/quant/technicals.ts slopeText) — on DAILY bars only.

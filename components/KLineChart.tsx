@@ -13,7 +13,7 @@ import {
 } from '@/lib/quant/indicators'
 import { useKLineChart } from '@/hooks/useKLineChart'
 import { assertNotSynthetic } from '@/lib/synthetic'
-import { formatPrice } from '@/lib/format'
+import { formatPrice, formatSignedPoints } from '@/lib/format'
 
 const TIMEFRAMES = ['1D', '1W', '1M', '3M', '6M', '1Y', 'ALL'] as const
 type Timeframe = typeof TIMEFRAMES[number]
@@ -319,7 +319,6 @@ export default function KLineChart({
   const chgPctNum = legendChangePct(sortedCandlesPreview)
   const isUp = chgPctNum == null ? true : chgPctNum >= 0
   const priceStr = latestCandle ? formatPrice(latestCandle.close, currency) : ''
-  const chgPct = chgPctNum == null ? '0.00' : chgPctNum.toFixed(2)
   const volStr = latestCandle ? formatLegendVolume(latestCandle.volume) : ''
   const rangeStr = latestCandle
     ? `H ${formatPrice(latestCandle.high, currency, 0)} L ${formatPrice(latestCandle.low, currency, 0)}`
@@ -384,7 +383,7 @@ export default function KLineChart({
               every page suppresses. It now renders in the always-present legend
               below, so it must NOT be duplicated here. */}
           <div className="text-[10px] font-mono text-slate-400">
-            {priceStr} {isUp ? '+' : ''}{chgPct}%
+            {priceStr} {formatSignedPoints(chgPctNum)}
           </div>
         </div>
       </div>
@@ -425,7 +424,7 @@ export default function KLineChart({
               {isUp ? '▲' : '▼'} {priceStr}
             </span>
             <span className={`text-xs font-mono ${isUp ? 'text-green-400/80' : 'text-red-400/80'}`}>
-              {isUp ? '+' : ''}{chgPct}%
+              {formatSignedPoints(chgPctNum)}
             </span>
             {latestName && (
               <span className="text-[10px] font-mono text-slate-400">

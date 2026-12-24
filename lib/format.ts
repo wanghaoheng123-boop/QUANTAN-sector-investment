@@ -41,16 +41,21 @@ export function formatSignedCurrency(value: number | null | undefined, digits = 
   return `${r === 0 ? '' : r < 0 ? '−' : '+'}$${body}`
 }
 
-export function formatPercent(value: number | null | undefined, digits = 2, signed = false): string {
+export function formatPercent(value: number | null | undefined, digits = 2): string {
   if (value == null || !Number.isFinite(value)) return '—'
-  const sign = signed && value > 0 ? '+' : ''
-  return `${sign}${(value * 100).toFixed(digits)}%`
+  return `${(value * 100).toFixed(digits)}%`
 }
 
+/** The sign, the rounding and the missing value of `formatSignedPercent`, without the percent sign. */
 export function formatSignedNumber(value: number | null | undefined, digits = 2): string {
   if (value == null || !Number.isFinite(value)) return '—'
-  const sign = value > 0 ? '+' : ''
-  return `${sign}${value.toFixed(digits)}`
+  const magnitude = new Intl.NumberFormat(UI_LOCALE, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(Math.abs(value))
+  // Every digit shown is zero → neutral, whatever the raw sign was.
+  if (!/[1-9]/.test(magnitude)) return magnitude
+  return `${value < 0 ? '−' : '+'}${magnitude}`
 }
 
 /**
@@ -77,18 +82,14 @@ export function formatSignedNumber(value: number | null | undefined, digits = 2)
  * Digits are grouped in UI_LOCALE (en-US), so 12.345 -> "+1,234.50%".
  */
 export function formatSignedPercent(value: number | null | undefined, digits = 2): string {
-  if (value == null || !Number.isFinite(value)) return '—'
-  // A finite fraction can still overflow when scaled (1e307 * 100 = Infinity),
-  // which Intl prints as an unsigned "∞".
-  const pct = value * 100
-  if (!Number.isFinite(pct)) return '—'
-  const magnitude = new Intl.NumberFormat(UI_LOCALE, {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  }).format(Math.abs(pct))
-  // Every digit shown is zero → neutral, whatever the raw sign was.
-  if (!/[1-9]/.test(magnitude)) return `${magnitude}%`
-  return `${value < 0 ? '−' : '+'}${magnitude}%`
+  // A finite fraction can still overflow when scaled: 1e307 * 100 = Infinity.
+  return formatSignedPoints(value == null ? null : value * 100, digits)
+}
+
+/** `formatSignedPercent` for a figure that already counts in percent, like Yahoo's: 5 -> "+5.00%". */
+export function formatSignedPoints(points: number | null | undefined, digits = 2): string {
+  const text = formatSignedNumber(points, digits)
+  return text === '—' ? text : `${text}%`
 }
 
 export function formatCompactNumber(value: number | null | undefined, digits = 1): string {

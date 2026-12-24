@@ -75,7 +75,7 @@ describe('/stock/[ticker]', () => {
     const financials = SECTORS.find((s) => s.slug === 'financials')!
     // The header tint is the sector colour; without a sector it is the default blue.
     expect(screen.getAllByText('BRK.B')[0].getAttribute('style')).toContain(rgb(financials.color))
-    await waitFor(() => expect(document.body.textContent).toContain('(1.01%)'))
+    await waitFor(() => expect(document.body.textContent).toContain('(+1.01%)'))
   })
 
   it.each([['BRK.B', 'BRK-B'], ['BRK-B', 'BRK.B']])('/stock/%s shows an entry saved as %s, and removes it', async (ticker, savedAs) => {
@@ -104,7 +104,7 @@ describe('/stock/[ticker]', () => {
       expect(heading()).toBe(expected)
       expect(fetched).toContain(`/api/prices?tickers=${encodeURIComponent(expected)}`)
       expect(SilentEventSource.urls).toEqual([`/api/stream/${encodeURIComponent(expected)}`])
-      await waitFor(() => expect(document.body.textContent).toContain('(1.01%)'))
+      await waitFor(() => expect(document.body.textContent).toContain('(+1.01%)'))
       await waitFor(() => expect(star()).toBeEnabled())
       fireEvent.click(star())
       expect(saved()).toEqual([expected])

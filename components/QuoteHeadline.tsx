@@ -7,7 +7,7 @@
  * suite green. One component, rendered by both and tested directly.
  */
 import { sessionState } from '@/lib/data/freshness'
-import { formatSignedNumber } from '@/lib/format'
+import { formatSignedNumber, formatSignedPoints } from '@/lib/format'
 
 export function QuoteChangeLine({ change, changePct }: { change: number | null; changePct: number | null }) {
   if (changePct == null || !Number.isFinite(changePct)) {
@@ -16,7 +16,7 @@ export function QuoteChangeLine({ change, changePct }: { change: number | null; 
   const up = changePct >= 0
   return (
     <div className={`text-sm font-mono ${up ? 'text-green-400' : 'text-red-400'}`}>
-      <span aria-hidden="true">{up ? '▲' : '▼'}</span> {formatSignedNumber(change)} ({Math.abs(changePct).toFixed(2)}%)
+      <span aria-hidden="true">{up ? '▲' : '▼'}</span> {formatSignedNumber(change)} ({formatSignedPoints(changePct)})
     </div>
   )
 }
