@@ -72,7 +72,7 @@ interface QuoteEvent {
   change: number | null
   changePct: number | null
   volume?: number
-  /** Yahoo's word on this symbol's market; null when it says nothing. Our clock knows no holidays. */
+  /** Yahoo's word on this symbol's market; null when it says nothing. */
   marketOpen: boolean | null
   timestamp: string
   /**
@@ -216,7 +216,7 @@ export async function GET(req: Request): Promise<Response> {
 
       // ONE aggregated market_state for the whole subscription, emitted once up
       // front and then only on transition. Open needs both: the clock, because no batch comes
-      // after the close, and Yahoo, because the clock knows no holidays or half days.
+      // after the close, and Yahoo, for a halt or a closure our calendar does not list.
       let reported: boolean | null = null
       function emitState(): boolean {
         const open = isMarketOpen() && yahooOpen !== false

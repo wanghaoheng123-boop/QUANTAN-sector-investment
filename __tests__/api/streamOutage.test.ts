@@ -151,9 +151,12 @@ it('at the closing bell it says closed by the clock, because it asks no more', a
   expect(market).toEqual(['quote true', 'stream true', 'stream false'])
 })
 
-it('a failed update before the bell and an old state after it cannot say open again', async () => {
+it.each([
+  ['the bell', '2026-12-23T20:59:20Z'],
+  ['the early bell of a half day', '2026-12-24T17:59:20Z'],
+])('a failed update before %s and an old state after it cannot say open again', async (_, before) => {
   quoteMock.mockImplementation(inState('REGULAR'))
-  await connect('2026-12-23T20:59:20Z')
+  await connect(before)
   quoteMock.mockImplementation(failure)
   await vi.advanceTimersByTimeAsync(30_000)
   quoteMock.mockImplementation(inState('REGULAR'))
