@@ -369,5 +369,15 @@ describe('fetchOptionsChain', () => {
       expect(chain.calls[0]).toMatchObject(greeks(100, 100, T, rate, iv, 'call', q))
       expect(chain.puts[0]).toMatchObject(greeks(100, 100, T, rate, iv, 'put', q))
     })
+
+    it('the exposure in the answer of the route is computed with the same yield', async () => {
+      const rows = [90, 100, 110].map((strike) => ({ strike, bid: 4.9, ask: 5.1, openInterest: 100, impliedVolatility: 0.25, expiration }))
+      const raw = makeRawChain({ spot: 100, expirationMs: expiration.getTime(), calls: rows, puts: rows.slice(0, 2) })
+      optionsMock.mockResolvedValue({ ...raw, quote: { ...raw.quote, dividendYield: 8 } })
+      const { GET } = await import('@/app/api/options/[ticker]/route')
+      const { gex } = await (await GET(new Request('http://localhost/api/options/X'), { params: Promise.resolve({ ticker: 'X' }) })).json()
+      expect(gex.coverage).toBe(1)
+      expect(gex.zeroGammaReason).not.toBe('inputs_inconsistent')
+    })
   })
 })
