@@ -93,7 +93,7 @@ describe('/api/darkpool — a fetch failure is not explained as a coverage gap',
     expect(body.degraded).toBe(true)
     expect(body.statusNote).toBe('The market-data feed failed for this ticker; try again shortly.')
     expect(body.statusNote).not.toMatch(/security type|ETF, ADR, or OTC/)
-    expect(body.quote).toEqual({ price: null, change: null, changePct: null, quoteTime: null, marketOpen: null, calendar: 'unknown', timeZone: null })
+    expect(body.quote).toEqual({ price: null, currency: null, change: null, changePct: null, quoteTime: null, marketOpen: null, calendar: 'unknown', timeZone: null })
   })
 
   it('genuinely no data (calls succeed, nothing reported) keeps the coverage note and is not degraded', async () => {
@@ -232,7 +232,7 @@ describe('/api/darkpool — a fetch failure is not explained as a coverage gap',
     expect(res.status).toBe(200)
     expect(body.statusNote).toBe(NO_QUOTE)
     expect(body.degraded).toBeUndefined()
-    expect(body.quote).toEqual({ price: null, change: null, changePct: null, quoteTime: null, marketOpen: null, calendar: 'unknown', timeZone: null })
+    expect(body.quote).toEqual({ price: null, currency: null, change: null, changePct: null, quoteTime: null, marketOpen: null, calendar: 'unknown', timeZone: null })
   })
 
   // Q149-R2-4d: an empty quote is also what a transient upstream gap looks like,
@@ -247,6 +247,15 @@ describe('/api/darkpool — a fetch failure is not explained as a coverage gap',
     quoteMock.mockResolvedValue({ quoteType: 'ETF', regularMarketPrice: 300, regularMarketChange: 1 })
     summaryMock.mockResolvedValue({ defaultKeyStatistics: {} })
     expect((await darkpool('XLK')).res.headers.get('cache-control')).toBe(HEALTHY_CACHE_CONTROL)
+  })
+
+  // Q-233: the panel put "$" before every price.
+  it('the price comes with its unit; an index has none', async () => {
+    summaryMock.mockResolvedValue({ defaultKeyStatistics: {} })
+    quoteMock.mockResolvedValue({ quoteType: 'EQUITY', regularMarketPrice: 300, currency: 'GBp' })
+    expect((await darkpool('ABCD.L')).body.quote).toMatchObject({ price: 300, currency: 'GBp' })
+    quoteMock.mockResolvedValue({ quoteType: 'INDEX', regularMarketPrice: 300, currency: 'USD' })
+    expect((await darkpool('^ABCD')).body.quote).toMatchObject({ price: 300, currency: null })
   })
 
   // Q149-R2-4c: no quote, but the key statistics carry figures. "Has no quote"

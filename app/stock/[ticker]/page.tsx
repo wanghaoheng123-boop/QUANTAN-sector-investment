@@ -42,7 +42,8 @@ const FlowScanner = dynamic(() => import('@/components/options/FlowScanner'), {
   loading: () => <PanelSpinner label="options flow" />,
 })
 import { generateDarkPoolPrints } from '@/lib/mockData'
-import { markSynthetic, unwrapSynthetic, assertNotSynthetic, type Synthetic } from '@/lib/synthetic'
+import SimulatedDarkPoolSummary from '@/components/SimulatedDarkPoolSummary'
+import { markSynthetic, assertNotSynthetic, type Synthetic } from '@/lib/synthetic'
 import { DarkPoolPrint, SECTORS } from '@/lib/sectors'
 import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
 import { parseDelayedMinutes } from '@/lib/data/freshness'
@@ -54,7 +55,7 @@ import { PanelSpinner } from '@/components/PanelSpinner'
 import type { EnrichedChain } from '@/lib/options/chain'
 import type { GexResult } from '@/lib/options/gex'
 import type { UnusualFlowItem } from '@/lib/options/flow'
-import { formatCompactNumber, formatPrice, formatQuoteAge, formatSignedPoints } from '@/lib/format'
+import { formatPrice, formatQuoteAge, formatSignedPoints } from '@/lib/format'
 import { displayTicker } from '@/lib/tickerNormalize'
 
 type VisKey = ChartEmaKey | 'vwap' | 'bollingerBands' | 'fibonacci' | 'volSma'
@@ -312,7 +313,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
       })
       .then(data => {
         if (cancelled) return
-        if (data.calls) {
+        if (data.expirationDates?.length) {
           setOptionsChain({
             ticker: data.symbol,
             underlyingPrice: data.underlyingPrice,
@@ -343,14 +344,6 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
   // indices (`length - 15 - i*10`) — the timestamps were not even a claim
   // about when anything happened. Both are removed; <NewsFeed ticker> below
   // renders live Yahoo items from /api/news/ticker/[ticker] instead.
-
-
-  // The aggregate tiles below read the synthetic prints directly, so they
-  // unwrap explicitly and name themselves. Q-089 tracks whether this
-  // surface should exist; while it does, the tiles carry NO disclosure
-  // today (unlike the table and gauge) — see that ticket.
-  const darkPoolPrintRows = unwrapSynthetic(darkPoolPrints, 'StockPage.darkPoolAggregateTiles')
-
 
   return (
     <div className="min-h-screen">
@@ -700,32 +693,13 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                 </div>
               </div>
 
-              {darkPoolPrintRows.length > 0 && (
-                <div>
-                  <h3 className="text-xs font-medium text-slate-400 uppercase tracking-widest mb-3">Dark Pool Summary</h3>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="bg-slate-900/60 rounded-xl p-3.5 border border-slate-800">
-                      <div className="text-xs text-slate-400 mb-1">Total Block Vol</div>
-                      <div className="text-lg font-bold text-white font-mono">
-                        {formatCompactNumber(darkPoolPrintRows.reduce((s, p) => s + p.size, 0))}
-                      </div>
-                    </div>
-                    <div className="bg-slate-900/60 rounded-xl p-3.5 border border-slate-800">
-                      <div className="text-xs text-slate-400 mb-1">Bullish Prints</div>
-                      <div className="text-lg font-bold text-green-400 font-mono">
-                        {darkPoolPrintRows.filter(p => p.sentiment === 'BULLISH').length}
-                        <span className="text-slate-400 text-sm font-normal">/{darkPoolPrintRows.length}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
+              <SimulatedDarkPoolSummary prints={darkPoolPrints} />
 
               <div className="bg-blue-500/10 border border-blue-500/20 rounded-2xl p-5 relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none" />
-                <h3 className="text-sm font-bold text-white mb-2 relative z-10">Real-Time Data Feed Status</h3>
+                <h3 className="text-sm font-bold text-white mb-2 relative z-10">How often this page updates</h3>
                 <p className="text-xs text-slate-400 leading-relaxed relative z-10">
-                  Intraday charts auto-refresh every 60s. Quotes update every 15s. All data from Yahoo Finance.
+                  While the market is open, the price refreshes every 15 seconds. Charts up to 1W reload every 30 to 60 seconds. Prices, charts, fundamentals, options and news come from Yahoo Finance; the dark pool prints are simulated.
                 </p>
               </div>
             </div>

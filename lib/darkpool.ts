@@ -53,6 +53,8 @@ export interface DarkPoolMetric {
  */
 export interface PricePoint extends QuoteMarket {
   price: number | null
+  /** The unit of `price`, see `priceUnit`. */
+  currency: string | null
   change: number | null
   changePct: number | null
   quoteTime: string | null
