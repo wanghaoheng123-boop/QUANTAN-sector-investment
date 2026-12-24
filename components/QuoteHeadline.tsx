@@ -7,16 +7,18 @@
  * suite green. One component, rendered by both and tested directly.
  */
 import { sessionState } from '@/lib/data/freshness'
-import { formatSignedNumber, formatSignedPoints } from '@/lib/format'
+import { formatSignedNumber, formatSignedPoints, priceDigits } from '@/lib/format'
 
 export function QuoteChangeLine({ change, changePct }: { change: number | null; changePct: number | null }) {
   if (changePct == null || !Number.isFinite(changePct)) {
     return <div className="text-sm font-mono text-slate-400">— (no change data)</div>
   }
   const up = changePct >= 0
+  // Two decimals; two figures for a change that would round to 0.00.
+  const digits = change && Math.abs(change) < 0.005 ? priceDigits(change) - 2 : 2
   return (
     <div className={`text-sm font-mono ${up ? 'text-green-400' : 'text-red-400'}`}>
-      <span aria-hidden="true">{up ? '▲' : '▼'}</span> {formatSignedNumber(change, change && Math.abs(change) < 0.005 ? 4 : 2)} ({formatSignedPoints(changePct)})
+      <span aria-hidden="true">{up ? '▲' : '▼'}</span> {formatSignedNumber(change, digits)} ({formatSignedPoints(changePct)})
     </div>
   )
 }
