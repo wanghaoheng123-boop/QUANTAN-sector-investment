@@ -102,6 +102,15 @@ function newestBar(row: YahooChartRow, time: string): DailyCandle | null {
   return withClose(sound ? row : { ...row, open: close, high: close, low: close }, close, time)
 }
 
+/** The row of a week or month. A zero in it is no price, and a range holds its own open and close. */
+function periodBar(row: YahooChartRow, time: string): DailyCandle | null {
+  const bar = withClose(row, row.close, time)
+  if (!bar || bar.close === 0) return null
+  const open = bar.open || bar.close
+  const range = [open, bar.close, bar.high || open, bar.low || open]
+  return { ...bar, open, high: Math.max(...range), low: Math.min(...range) }
+}
+
 export interface PeriodCandle extends DailyCandle {
   /** The one day this bar holds, while Yahoo has no prices for the rest of its week or month. */
   day?: string
@@ -112,8 +121,8 @@ export interface PeriodCandle extends DailyCandle {
  *
  * Measured on 29 symbols, 2026-12-23: the newest day comes as a row of its own, stamped
  * with the last trade, and the row of its week or month stops at the session before. Once
- * Yahoo has settled that day (1 of the 29) it is in both rows and its volume counts twice;
- * nothing in the answer tells the two cases apart.
+ * Yahoo has settled that day it is in both rows. Then both have the same close, and only then
+ * (50 of 50 symbols, 2026-12-24), so its volume is not added again.
  *
  * Limit: after the US open Yahoo can empty the row of the session before for hours (seen on
  * 2026-12-23, not on the 24th), and the running week and month then lack that session too.
@@ -132,14 +141,15 @@ export function periodCandles(
     const time = PERIOD_START[interval](day)
     // A mutual fund has no row of the newest day: its last row is the period's.
     const isNewestDay = new Date(row.date).toISOString() === lastTrade
-    const bar = isNewestDay ? newestBar(row, time) : withClose(row, row.close, time)
+    const bar = isNewestDay ? newestBar(row, time) : periodBar(row, time)
     const sofar = periods.get(time)
+    const isIn = bar && sofar && sofar.close === bar.close && sofar.high >= bar.high && sofar.low <= bar.low && sofar.volume >= bar.volume
     if (bar && sofar) periods.set(time, {
       ...bar,
       open: sofar.open,
       high: Math.max(sofar.high, bar.high),
       low: Math.min(sofar.low, bar.low),
-      volume: sofar.volume + bar.volume,
+      volume: isIn ? sofar.volume : sofar.volume + bar.volume,
     })
     else if (bar) periods.set(time, isNewestDay ? { ...bar, high: Math.max(bar.open, bar.high), low: Math.min(bar.open, bar.low), day } : bar)
   }

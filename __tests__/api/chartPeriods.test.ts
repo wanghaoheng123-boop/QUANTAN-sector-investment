@@ -134,6 +134,45 @@ it('the high and the low of the period stay when the newest day is inside them',
   expect(candles).toEqual([{ time: '2026-12-21', open: 105, high: 120, low: 95, close: 103, volume: 27 }])
 })
 
+describe('a newest day that Yahoo has settled is in the row of its period too', () => {
+  const newest = row(TRADE, 108, 115, 99, 103, 7)
+  it.each([
+    ['its volume counts once', row('2026-12-21T05:00Z', 105, 115, 99, 103, 27), 27],
+    ['also when it is the first day of the period', row('2026-12-21T05:00Z', 108, 115, 99, 103, 7), 7],
+    ['another close: not in yet', row('2026-12-21T05:00Z', 105, 115, 99, 103.01, 20), 27],
+    ['the same close by chance, its high not reached: not in yet', row('2026-12-21T05:00Z', 105, 114, 99, 103, 20), 27],
+    ['nor its low', row('2026-12-21T05:00Z', 105, 115, 100, 103, 20), 27],
+    ['nor its volume', row('2026-12-21T05:00Z', 105, 115, 99, 103, 6), 13],
+  ])('%s', async (_name, period, volume) => {
+    const { candles } = await get('2Y', 'America/New_York', [period, newest])
+    expect(candles).toHaveLength(1)
+    expect(candles[0]).toMatchObject({ high: 115, low: 99, close: 103, volume })
+  })
+})
+
+it.each([
+  ['no high and no low', [100, 0, 0, 105], [100, 105, 100, 105]],
+  ['no open', [0, 110, 90, 105], [105, 110, 90, 105]],
+  ['a close above its high', [100, 104, 90, 105], [100, 105, 90, 105]],
+  ['an open below its low', [89, 110, 90, 105], [89, 110, 89, 105]],
+])('a finished period with %s still holds its open and close', async (_name, [open, high, low, close], shown) => {
+  const { candles } = await get('ALL', 'America/New_York', [row('2025-05-01T04:00Z', open, high, low, close, 50)], 'MUTUALFUND')
+  expect([candles[0].open, candles[0].high, candles[0].low, candles[0].close]).toEqual(shown)
+})
+
+it('a finished period that closes at zero has no price', async () => {
+  const { candles } = await get('ALL', 'America/New_York', [row('2025-05-01T04:00Z', 100, 110, 90, 0, 50), row('2025-06-01T04:00Z', 100, 110, 90, 105, 50)])
+  expect(candles.map((c: { time: string }) => c.time)).toEqual(['2025-06-01'])
+})
+
+it.each(['2026-12-21T00:30Z', '2026-12-24T16:00Z', '2026-12-27T23:30Z'])('weekly bars are asked for from a Monday on, so that the first is a whole week (%s)', async (now) => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) })
+  try {
+    await get('2Y', 'America/New_York', __SYNTHETIC__rows('2026-12-14T05:00Z', '2026-12-21T05:00Z'))
+  } finally { vi.useRealTimers() }
+  expect(chartMock.mock.calls[0][1].period1.toISOString()).toBe('2024-12-' + (now.includes('-21') ? '16' : '23') + 'T00:00:00.000Z')
+})
+
 it('a row without prices or without a date changes nothing', async () => {
   const { candles } = await get('2Y', 'America/New_York', [...__SYNTHETIC__rows('2026-12-14T05:00Z', '2026-12-21T05:00Z'), row(TRADE, 1, 999, 1, null, 9), row('not a date', 1, 999, 1, 1, 9)])
   expect(candles[1]).toEqual({ time: '2026-12-21', ...NEWEST })

@@ -201,6 +201,12 @@ export async function GET(
         break
     }
 
+    if (interval === '1wk') {
+      // Yahoo cuts the first week off at the day asked for: ask from its Monday on.
+      period1.setUTCDate(period1.getUTCDate() - ((period1.getUTCDay() + 6) % 7))
+      period1.setUTCHours(0, 0, 0, 0)
+    }
+
     const result = await withRetry(
       () => yahooFinance.chart(ticker, { period1, interval }),
       { attempts: 2, timeoutMs: 7000, retryLabel: `chart ${ticker}` },
