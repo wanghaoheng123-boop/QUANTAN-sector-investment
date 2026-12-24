@@ -38,11 +38,15 @@ function payload(sector: string, industry: string): QuantLabPayload {
 }
 
 const noop = () => {}
-const valuation = (data: QuantLabPayload) => renderToStaticMarkup(
-  <ValuationTab data={data} wacc={0.09} setWacc={noop} tg={0.025} setTg={noop} gBear={0.02} setGBear={noop}
+const valuation = (data: QuantLabPayload, bear = 0.02) => renderToStaticMarkup(
+  <ValuationTab data={data} wacc={0.09} setWacc={noop} tg={0.025} setTg={noop} gBear={bear} setGBear={noop}
     gBase={0.06} setGBase={noop} gBull={0.1} setGBull={noop} buildQuery={() => ''} fetchPayload={async () => {}} />,
 )
 const summary = (data: QuantLabPayload) => renderToStaticMarkup(<SummaryTab data={data} summaryOpen={false} setSummaryOpen={noop} />)
+
+it('a falling cash flow has a minus sign, not a hyphen (Q-226)', () => {
+  expect(valuation(payload('Technology', 'Software'), -0.05)).toContain('−5.0%')
+})
 
 describe('DCF refusal reaches the screen', () => {
   it('Valuation says why there is no DCF, and shows no scenario value', () => {

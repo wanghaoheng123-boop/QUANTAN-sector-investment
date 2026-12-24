@@ -1,10 +1,11 @@
 'use client'
 
 import { pricePrinter } from '@/components/stock/quantlab/formatters'
+import { formatPercent } from '@/lib/format'
 import { Slider } from '@/components/stock/quantlab/ui'
 import type { DcfScenario, QuantLabPayload } from '@/components/stock/quantlab/types'
 
-const pct1 = (v: number) => `${(v * 100).toFixed(1)}%`
+const pct1 = (v: number) => formatPercent(v, 1)
 
 /** Share of the value that comes from the terminal value (accountant S2: report it every time). */
 function terminalShare(s: DcfScenario | null): string {
@@ -50,11 +51,11 @@ export function ValuationTab({
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              <Slider label="Discount rate (cost of equity; one default for every company)" value={wacc} min={0.04} max={0.16} step={0.005} onChange={setWacc} fmt={(v) => `${(v * 100).toFixed(1)}%`} />
-              <Slider label="Terminal growth" value={tg} min={0} max={0.045} step={0.005} onChange={setTg} fmt={(v) => `${(v * 100).toFixed(1)}%`} />
-              <Slider label="FCF growth bear" value={gBear} min={-0.05} max={0.12} step={0.005} onChange={setGBear} fmt={(v) => `${(v * 100).toFixed(1)}%`} />
-              <Slider label="FCF growth base" value={gBase} min={-0.05} max={0.15} step={0.005} onChange={setGBase} fmt={(v) => `${(v * 100).toFixed(1)}%`} />
-              <Slider label="FCF growth bull" value={gBull} min={0} max={0.22} step={0.005} onChange={setGBull} fmt={(v) => `${(v * 100).toFixed(1)}%`} />
+              <Slider label="Discount rate (cost of equity; one default for every company)" value={wacc} min={0.04} max={0.16} step={0.005} onChange={setWacc} fmt={pct1} />
+              <Slider label="Terminal growth" value={tg} min={0} max={0.045} step={0.005} onChange={setTg} fmt={pct1} />
+              <Slider label="FCF growth bear" value={gBear} min={-0.05} max={0.12} step={0.005} onChange={setGBear} fmt={pct1} />
+              <Slider label="FCF growth base" value={gBase} min={-0.05} max={0.15} step={0.005} onChange={setGBase} fmt={pct1} />
+              <Slider label="FCF growth bull" value={gBull} min={0} max={0.22} step={0.005} onChange={setGBull} fmt={pct1} />
             </div>
 
             <button
