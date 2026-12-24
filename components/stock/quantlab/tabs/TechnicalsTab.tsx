@@ -177,6 +177,7 @@ export function TechnicalsTab({
                   <div>Aligned days: {data.relative.alignedSessions}</div>
                 </div>
                 {data.relative.correlationUnavailable && <p className="mt-2 text-[10px] text-slate-400">{data.relative.correlationUnavailable}</p>}
+                {data.relative.currencyNote && <p className="mt-2 text-[10px] text-slate-400">{data.relative.currencyNote}</p>}
               </div>
             )}
 

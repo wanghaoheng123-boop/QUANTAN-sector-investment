@@ -90,6 +90,8 @@ export type QuantLabPayload = {
     correlationUnavailable: string | null
     excessReturn20dVsSpy: number | null
     excessReturn60dVsSpy: number | null
+    /** Set when the price is not in US dollars. */
+    currencyNote?: string | null
     alignedSessions: number
   }
   researchScore?: {

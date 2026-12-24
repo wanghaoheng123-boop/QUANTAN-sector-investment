@@ -17,7 +17,7 @@ import {
   type MA200Regime,
 } from './technicals'
 import type { DayTiming } from '@/lib/data/yahooBars'
-import { alignCloses, logReturns, correlation, excessReturn, whyNoSpyFigures, flatPrice } from './relativeStrength'
+import { alignCloses, logReturns, correlation, excessReturn, whyNoSpyFigures, flatPrice, currencyGap } from './relativeStrength'
 import { bandPosition, computeResearchScore } from './researchScore'
 import { classicPivots } from './pivots'
 import { parseEarningsSnapshot } from './earningsParse'
@@ -461,6 +461,7 @@ export function buildFundamentalsPayload(
     aligned.a.length > 25 ? excessReturn(aligned.a, aligned.b, 20) : null
   const excess60 =
     aligned.a.length > 65 ? excessReturn(aligned.a, aligned.b, 60) : null
+  const currencyNote = excess20 === null ? null : currencyGap(quoteCurrency)
 
   const bPos =
     price != null && bands?.fairValueMid != null
@@ -477,6 +478,7 @@ export function buildFundamentalsPayload(
     trendScore,
     pctB: bb.pctB,
     excessVsSpy60d: excess60,
+    excessNote: currencyNote,
     bandPosition: bPos,
   })
 
@@ -593,6 +595,7 @@ export function buildFundamentalsPayload(
       correlationUnavailable,
       excessReturn20dVsSpy: excess20,
       excessReturn60dVsSpy: excess60,
+      currencyNote,
       alignedSessions: aligned.a.length,
     },
     researchScore,

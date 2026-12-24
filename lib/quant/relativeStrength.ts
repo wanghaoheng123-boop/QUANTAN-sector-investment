@@ -1,3 +1,4 @@
+import { currencyOf } from '@/lib/format'
 import { pearsonCorrelation } from './correlation'
 
 /** Why a stock whose day ends at another time than SPY's has no beta or correlation to it (Q-203). */
@@ -19,6 +20,19 @@ export function whyNoSpyFigures(days: { own: number; spy: number }, sharedReturn
   return sharedReturns < MIN_SHARED_RETURNS
     ? `No beta or correlation to SPY: they need at least ${MIN_SHARED_RETURNS} shared daily returns, and there are ${sharedReturns}.`
     : null
+}
+
+/**
+ * What every comparison with SPY leaves out when the price is not in US dollars; null when
+ * nothing (Q-208). Measured on eight companies listed both ways, three years: the 60-day
+ * figure differs by 1.6 to 3.6 points (median) and has the other sign in 3% to 12% of windows.
+ */
+export function currencyGap(priceUnit: string | null | undefined): string | null {
+  const currency = currencyOf(priceUnit)
+  if (currency === 'USD') return null
+  return currency
+    ? `Quoted in ${currency}, SPY in US dollars; the change of the exchange rate is left out.`
+    : 'Yahoo did not say which currency this price is in. If it is not US dollars, the change of the exchange rate is left out.'
 }
 
 /** Align two close series by trading day key (YYYY-MM-DD). */

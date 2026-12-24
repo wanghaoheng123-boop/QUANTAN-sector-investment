@@ -43,6 +43,8 @@ export interface ResearchScoreInput {
   pctB: number | null
   /** vs SPY 60d excess return */
   excessVsSpy60d: number | null
+  /** What that figure leaves out, as a sentence. */
+  excessNote?: string | null
   /** 0 = deep buy zone, 0.5 neutral, 1 = above sell zone heuristic */
   bandPosition: number | null
 }
@@ -346,7 +348,7 @@ function momentumScore(
   }
 }
 
-function rsScore(excess: number | null): PillarScore {
+function rsScore(excess: number | null, note?: string | null): PillarScore {
   const name = 'Relative strength (vs SPY)'
   const weight = PILLAR_WEIGHT_PCT[3] / 100
   if (!present(excess)) {
@@ -360,7 +362,7 @@ function rsScore(excess: number | null): PillarScore {
       : ann < -0.05
         ? `Lower return than SPY in window (${formatSignedPercent(ann, 1)}).`
         : 'In line with SPY.'
-  return { name, weight, score: clamp01(s), state: 'observed', detail }
+  return { name, weight, score: clamp01(s), state: 'observed', detail: note ? `${detail} ${note}` : detail }
 }
 
 function valuationBandScore(pos: number | null): PillarScore {
@@ -403,7 +405,7 @@ export function computeResearchScore(i: ResearchScoreInput): ResearchScoreResult
     valuePillar(i.forwardPE, i.trailingPE),
     qualityScore(i.debtToEquity, i.returnOnEquity, i.profitMargin),
     momentumScore(i.rsi14, i.trendScore, i.pctB),
-    rsScore(i.excessVsSpy60d),
+    rsScore(i.excessVsSpy60d, i.excessNote),
     valuationBandScore(i.bandPosition),
   ]
   const weights =
