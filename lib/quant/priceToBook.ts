@@ -26,18 +26,19 @@ export interface PriceToBookInputs {
   sameCurrency: boolean
 }
 
-export function readPriceToBook(i: PriceToBookInputs): { value: number | null; unavailable: string | null } {
-  const no = (unavailable: string | null) => ({ value: null, unavailable })
+/** `misfit`: the check was made and failed, so Yahoo's per-share figures belong to another share or currency. */
+export function readPriceToBook(i: PriceToBookInputs): { value: number | null; unavailable: string | null; misfit: boolean } {
+  const no = (unavailable: string | null, misfit = false) => ({ value: null, unavailable, misfit })
   if (i.priceToBook === null) return no(null)
   if (i.quoteType !== 'EQUITY') return no('No P/B: it describes one company, and this is not one.')
   if (i.priceToBook < 0) return no('No P/B: the book value is negative.')
   if (i.trailingPE === null || i.returnOnEquity === null || i.trailingPE <= 0 || i.returnOnEquity <= 0) {
     return i.sameCurrency
-      ? { value: i.priceToBook, unavailable: null }
+      ? { value: i.priceToBook, unavailable: null, misfit: false }
       : no("No P/B: the company reports in another currency than its price, and without a profit Yahoo's figure cannot be checked.")
   }
   const factor = i.priceToBook / (i.trailingPE * i.returnOnEquity)
   return factor <= MAX_FACTOR && factor >= 1 / MAX_FACTOR
-    ? { value: i.priceToBook, unavailable: null }
-    : no("No P/B: Yahoo's figure does not fit its own P/E and return on equity. Often the book value is in another currency or belongs to another share class.")
+    ? { value: i.priceToBook, unavailable: null, misfit: false }
+    : no("No P/B: Yahoo's figure does not fit its own P/E and return on equity. Often the book value is in another currency or belongs to another share class.", true)
 }

@@ -412,13 +412,18 @@ export function buildFundamentalsPayload(
     website: profile?.website as string | undefined,
   }
 
+  const sameCurrency = reportingCurrency !== null && currencyOf(quoteCurrency) === reportingCurrency
   const priceToBook = readPriceToBook({
     quoteType: quoteRow?.quoteType,
     priceToBook: num(quoteRow?.priceToBook),
     trailingPE: num(quoteRow?.trailingPE),
     returnOnEquity: health.returnOnEquity,
-    sameCurrency: reportingCurrency !== null && currencyOf(quoteCurrency) === reportingCurrency,
+    sameCurrency,
   })
+  // Yahoo adds debt to market value without converting: up to 76 times the figure of the home
+  // listing (25 companies, 2026-12-24).
+  const enterpriseValue = num(keyStats?.enterpriseValue)
+  const evUsable = sameCurrency && !priceToBook.misfit
 
   const market = {
     trailingPE: trailingPe,
@@ -426,7 +431,7 @@ export function buildFundamentalsPayload(
     peg: num(keyStats?.pegRatio),
     priceToBook: priceToBook.value,
     beta: num(keyStats?.beta),
-    enterpriseValue: num(keyStats?.enterpriseValue),
+    enterpriseValue: evUsable ? enterpriseValue : null,
     bookValue: num(keyStats?.bookValue),
     targetMeanPrice: targetMean,
     targetHigh: num(financialData?.targetHighPrice),
@@ -618,7 +623,13 @@ export function buildFundamentalsPayload(
     earnings,
     pivots,
     pivotsUnavailable,
-    priceToBookUnavailable: priceToBook.unavailable,
+    /** Why a figure in `market` is missing although Yahoo sent one. */
+    marketGaps: [
+      priceToBook.unavailable,
+      enterpriseValue !== null && !evUsable
+        ? "No enterprise value: Yahoo's debt and market value for this share are in different currencies or count different shares."
+        : null,
+    ].filter((gap): gap is string => gap !== null),
     ma200Regime: ma200RegimeVal,
     range52w: {
       high: high52w,
