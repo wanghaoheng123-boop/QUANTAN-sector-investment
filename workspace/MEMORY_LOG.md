@@ -2778,3 +2778,17 @@ and others with 60% and a total within 2%. The weight has to be the quantity tha
 - 12 of 19 zero-gamma levels of the version before were more than 1% off, although the panel said that 95% or more was measured. The share was true at today's price and not at the level. A quality figure holds for the point where it was measured.
 - Yahoo did not empty yesterday's row today. Two days are needed before a text may say "every day".
 - The closes that #287 completes are the ones Yahoo published later.
+
+## 2026-12-24, evening: the reviewer's own rule failed on Sony
+
+Two independent reviewers looked at the option panel and the charts. Both accepted, with
+17 findings between them; the ones that change something for the user are fixed, test first.
+
+- **A suggested fix is a claim too.** The reviewer had checked "same close means already
+  counted" on 50 of 50 symbols. The first live run of my version of it failed on Sony, which
+  closed at the same price two days running. My next rule (the day is over at the exchange)
+  failed twenty minutes later, on the same share. What holds is time: 18 hours.
+- **My accuracy figure was too kind.** "About 2%" came from a reference that shares Yahoo's
+  simplifications. A stricter one gives 4 to 5% before the last fix. The PR text states both.
+- **A chart range had never worked.** 3m asked for 10 days where Yahoo allows 8. No test let
+  the vendor refuse. The new one does, for seven ranges (Q-228, #302).

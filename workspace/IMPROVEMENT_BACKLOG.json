@@ -3734,7 +3734,8 @@
     "progress_2026_12_23": "First slice, branch fix/q166-option-expiry-instant, reviewed (quant-validator, accept with fixes); all 7 findings fixed in cfb159a and 15b3c20. Now also after #265, whose panel it extends. The gamma exposure says from what share of the open interest it is made, and below 50% it is withheld. Why 50%: 33 tickers before the open on 2026-12-23; above it the contracts left out change the summed absolute exposure by at most 14%, below it by up to 97%. 2,989 tests. Open: the same measurement in market hours, and which time to expiry Yahoo uses.",
     "notes_2026_12_23_review": "Second review: open interest was the wrong weight for a partial total. Before the open 28% of GLD's open interest carried 76% of the estimated exposure and the shown total had the wrong sign, while MSFT had 74% and 97%. The rule now goes by the share of the exposure, the missing part estimated from the nearest strike (90b0d8b).",
     "notes_2026_12_23_review3": "Third review (quant-validator, 82 live chains at 14:55 and 15:12 UTC), OPEN, fix before a draft. (1) HIGH: the covered share is measured at today's price, but the zero-gamma level lies at another price. XLE: 98% at the price, 0.2% at the level; 10 of 14 and 6 of 14 levels shown had less than 95% there. Require the same share at the level, else no level, with its own reason. (2) MEDIUM: the panel blames missing bids and asks; during trading 87 to 92% of QQQ's missing exposure has both, and the cause is the 15-minute lag of option quotes (Q-224). (3) MEDIUM: the estimate takes the volatility of the in-the-money contract at the same strike, which is inflated, so sound totals are withheld (DIA, KO): use the nearest out-of-the-money contract, capped by the contract's own ask. (4) LOW: contracts without open interest are skipped as neighbours; the glossary promises a dash where the panel shows nothing; a share of the gross says nothing about the sign of the net. #297 contains this version, with the false assurance.",
-    "notes_2026_12_24": "Findings of the third review fixed (07e2ded, 3,004 tests, 22 more faults planted: 21 caught, the last is a comparison at exactly 95%). (1) The covered share held only at today's price. On 2026-12-24 12 of 19 zero-gamma levels of the earlier version stood more than 1% away from any true one, on expiry day. The search now goes only as far as 95% is measured, and the panel names that range. (2) and (3) see Q-224. (4) The neighbour of a blank contract counts also when nobody holds it. Live after the fix: expiry day 15 of 30 totals and no level shown; four days out 23 totals and 12 levels, median 0.05% of the price from the true level, worst 0.43%; seven days out 24 and 18. No level further than 1% from a true one."
+    "notes_2026_12_24": "Findings of the third review fixed (07e2ded, 3,004 tests, 22 more faults planted: 21 caught, the last is a comparison at exactly 95%). (1) The covered share held only at today's price. On 2026-12-24 12 of 19 zero-gamma levels of the earlier version stood more than 1% away from any true one, on expiry day. The search now goes only as far as 95% is measured, and the panel names that range. (2) and (3) see Q-224. (4) The neighbour of a blank contract counts also when nobody holds it. Live after the fix: expiry day 15 of 30 totals and no level shown; four days out 23 totals and 12 levels, median 0.05% of the price from the true level, worst 0.43%; seven days out 24 and 18. No level further than 1% from a true one.",
+    "notes_2026_12_24_review4": "Fourth, independent review: accepted with limits, eight findings, all fixed but one that needs no change. (1) MEDIUM: near the price the volatility of a strike hung on one contract alone, and on expiry day the total jumped by a median of 12 to 19% when the price crossed a strike. Yahoo sets quotes 15 minutes old against a newer share price; that moves the two volatilities of a strike in opposite directions. Each is now weighted with the delta of the other: the error cancels to first order. Live 16:25 UTC, 30 tickers: gamma error on expiry day 6.8% now, 19.7% with the rule before (better in 17 of 18), and the totals 1.6% (median, worst 8%). (2) A strike whose out-of-the-money contract is not listed has no volatility, like one without a quote. (3) Three sentences of the panel and one of the glossary were not true in every state. (4) Calls and puts that cancel at every strike gave a level out of rounding noise. CORRECTION: the 'about 2%' of the third review's note comes from a reference of our own that shares Yahoo's simplifications (European options, no early exercise). The reviewer's stricter reference gives larger errors: gamma 11 to 13% and totals 4 to 5% (median) on expiry day before this fix. Second independent review of the final code: accepted. The wording of the volatility entry was corrected twice more (figures are rescaled; a mean only where both figures are usable), and the panel says when nothing could be searched. Limits it measured: where Yahoo sends its floor for the contract in the money the errors do not cancel (5 of 43 strikes on an expiry day); 3 of 41 expiries are slightly worse than with one contract, cause unknown."
   },
   {
     "id": "Q-167",
@@ -3808,7 +3809,8 @@
     "status": "partial",
     "owner_role": "Implementer",
     "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites.",
-    "notes_2026_12_06": "Draft PR #271 (head 8d2e563; base 5c273fc = #269 + #256). Red-team on c9f14be: R3/R4/R5/R8/R9 fixed in 8d2e563, each mutated back and killed (5/5); R4 taken as recommended (one Wilson interval on n_eff at CLAIM_Z=3, computed in the component, payload unchanged). Full suite 210 files / 3089 tests, typecheck, lint green. Merge after #261 (R1) and rewrite #261's winRate 'not measured at the 60-bar hold' clause in the merge (R2). R6 owner-gated (Q-083); R7, R10-R12 open in the ledger."
+    "notes_2026_12_06": "Draft PR #271 (head 8d2e563; base 5c273fc = #269 + #256). Red-team on c9f14be: R3/R4/R5/R8/R9 fixed in 8d2e563, each mutated back and killed (5/5); R4 taken as recommended (one Wilson interval on n_eff at CLAIM_Z=3, computed in the component, payload unchanged). Full suite 210 files / 3089 tests, typecheck, lint green. Merge after #261 (R1) and rewrite #261's winRate 'not measured at the 60-bar hold' clause in the merge (R2). R6 owner-gated (Q-083); R7, R10-R12 open in the ledger.",
+    "notes_2026_12_24": "A test of the backtest badge waited for the badge's next tick and had one second for it: 1,008 to 1,011 ms, one failure in a full run. Fixed on #271 (a4aac26)."
   },
   {
     "id": "Q-169",
@@ -4599,7 +4601,8 @@
     "notes_2026_12_23": "Measured 2026-12-23 on AAPL, XLK, VOD.L and BTC-USD: after the row of the current week or month, Yahoo adds a row at the last trade time, and its high and low are not always inside the period's row. Found while building Q-197. Also measured 2026-12-23: Yahoo stamps these bars at local midnight, and the route labels them in UTC. Weekly bars of BHP.AX, AIR.NZ and 7203.T are labelled Sunday instead of Monday, monthly bars with the last day of the month before. Since Q-197 the 1Y chart uses the exchange's date, so 1Y and 2Y disagree there. (Finding A4 of the Q-197 review.)",
     "notes_2026_12_23_build": "Built on fix/q200-weekly-bars (on top of integration/2026-12-23). Measured on 29 symbols: the newest day is a row of its own; the period's row stops the day before (24 of 29 by volume exactly). Known: Yahoo has no monthly row for futures when a month starts on a Sunday (44 gaps in ES=F, GC=F, CL=F).",
     "notes_2026_12_23_review3": "Third review, OPEN, fix before a draft: (1) MEDIUM the newest row can carry a wrong high or low (LE=F, CIBN, FRMO, BFYW, ^W5000), and the merge takes it over into a correct week or month: when that row closes outside its own range or has a zero price, take only its close; (2) MEDIUM after the US open the running week and month lack yesterday's session (Q-223): correct the comment, state the limit; (3) LOW a future's Sunday evening goes into the week before; a month without a row of its own is named as a month although it holds one day.",
-    "notes_2026_12_24": "The three findings of the third review are fixed on fix/q200-weekly-bars (4d6e802, 4,463 tests, 13 faults planted, 13 caught). Live 15:41 UTC, 16 symbols: every weekly and monthly newest bar is sound. lastTradeDay is gone from the answer of the chart route: nothing read it any more. Limits: a futures trade on the last weekday evening of a month stays in the old month until 00:00 UTC; Yahoo has no futures row for a month that starts on a Sunday."
+    "notes_2026_12_24": "The three findings of the third review are fixed on fix/q200-weekly-bars (4d6e802, 4,463 tests, 13 faults planted, 13 caught). Live 15:41 UTC, 16 symbols: every weekly and monthly newest bar is sound. lastTradeDay is gone from the answer of the chart route: nothing read it any more. Limits: a futures trade on the last weekday evening of a month stays in the old month until 00:00 UTC; Yahoo has no futures row for a month that starts on a Sunday.",
+    "notes_2026_12_24_review4": "Fourth, independent review, all fixed (a507d5e): the volume of the newest day counted twice once Yahoo had settled it (10 of 22 symbols, 1.28 to 1.49 times too high); index funds have two monthly rows with a high and a low of zero; the first weekly bar began in the middle of its week. The reviewer's test for a settled day (both rows have the same close, 50 of 50) fails live: Sony closed on the 24th exactly where it closed on the 23rd. The rule now also wants 18 hours since the last trade: on 28 symbols no day was settled after 13 hours and all were after 23. A watcher measures the moment (settle.log). Live: for 22 symbols of 13 countries the first and the newest weekly volume equal the sum of Yahoo's daily volumes."
   },
   {
     "id": "Q-201",
@@ -4817,7 +4820,8 @@
     "progress_2026_12_23_b": "Reviewed (red-team, accept with fixes), 11 findings: 8 fixed in 9af59cc, 2 older ones moved to Q-188 and Q-204, 1 was a wrong sentence in the claims, not in the code. An answer without a price now counts as a miss; in a closed market the wait grows by one tick per miss (5 requests per connection, it was 18); the reason is text on the page. 3,188 tests, 21 of 21 faults caught. Open: the check in market hours.",
     "notes_2026_12_23_review": "Second review: the page went by our clock only, so a holiday or an early close Yahoo knows read as open. Now open needs our clock AND Yahoo's marketState; an outage over the bell is not carried into the session (daf0d53).",
     "notes_2026_12_23_open": "Draft #300. Watched in the built app at the US open: closed until the bell, LIVE 41 s after it; Yahoo cut off for 103 s: DEGRADED after 22 s with the reason, LIVE 10 s after it was back.",
-    "notes_2026_12_23_review3": "Third review: one failed update just before the closing bell, then an answer with the old state, left the page on LIVE for almost four minutes after the close. Fixed in #300 (e9656eb): a quote on this stream cannot say open once the clock says closed. 2 faults planted, 2 caught. To check in the combined branch: the same on a half day, which needs the calendar of #291."
+    "notes_2026_12_23_review3": "Third review: one failed update just before the closing bell, then an answer with the old state, left the page on LIVE for almost four minutes after the close. Fixed in #300 (e9656eb): a quote on this stream cannot say open once the clock says closed. 2 faults planted, 2 caught. To check in the combined branch: the same on a half day, which needs the calendar of #291.",
+    "notes_2026_12_24": "The stream of a stock page followed Yahoo's word only. For a day it also asked our own New York clock, for the minutes after an early close; that closed ^VIX and the Treasury yields, which trade before New York opens (second independent review). Taken back in 1b435ff (#300): Yahoo's word stands, a test holds it. Open: how long Yahoo goes on saying REGULAR after a close."
   },
   {
     "id": "Q-210",
@@ -5125,7 +5129,8 @@
     "notes_2026_12_23_correction": "CORRECTION. An earlier text of this row said that a request ending before today still returns the open, high, low and volume of 22 December. FALSE: that row holds TODAY's figures under yesterday's date. On 6 of 6 symbols open, high, low and volume equal today's row exactly, and differ from the 5-minute bars of 22 December by up to 1.3%. A fix built on it (local branch, never pushed) would have drawn an invented candle: 13 of 30 charts got one, with 3,227 tests green, because the fixtures repeated the wrong assumption. The check that a close must lie inside the day's range refused 7 others, and that is how it was found. No other form of the daily request has the day (8 tried on 2 hosts). 5-minute bars rebuild a finished day's high and low to a median of 0.0 bp (p90 0.8, one outlier of 286) over 120 days, but only 74% of its volume. So: say that the day is missing, or rebuild it and mark it as rebuilt; never pass it off as Yahoo's row.",
     "notes_2026_12_23_reach": "Who else asks for days that end before today: nothing under app, lib or scripts sets period2 (searched on main and on the combined branch), so neither the site nor a data job is affected. quant_framework/data_engine.py get_daily() ends today by default: called during US trading its last row can hold today's open, high and low under yesterday's date. Used by two offline research tools; nothing is stored.",
     "notes_2026_12_23_build": "Draft #301: the chart names the missing day, from Yahoo's own rows; nothing is filled in. Also fixes a fault of #287: a fund's chart named today as missing, because Yahoo stamps the price of the evening before again in the morning. Live at 15:16 UTC with the market open: 22 of 22 affected symbols name 22 December, 9 of 9 complete ones name none. Open: the same note on the moving-average board, the sector ranking and the Quant Lab; no independent review yet.",
-    "notes_2026_12_24": "On 2026-12-23 the row stayed empty from the open until after 22:00 UTC and was full again before the next open. On 2026-12-24 it did not happen at all: at 15:35 UTC the row of 23 December was complete for 30 of 30 symbols, and the chart names no missing day. So it is not a daily rule of Yahoo's."
+    "notes_2026_12_24": "On 2026-12-23 the row stayed empty from the open until after 22:00 UTC and was full again before the next open. On 2026-12-24 it did not happen at all: at 15:35 UTC the row of 23 December was complete for 30 of 30 symbols, and the chart names no missing day. So it is not a daily rule of Yahoo's.",
+    "notes_2026_12_24_review4": "Fourth, independent review: the chart would have named Sundays for the dollar index and US holidays for ^VIX and ^W5000, because Yahoo sends empty rows for days without a session. It now names only a day on which New York had one (the site's own calendar), any day for a cryptocurrency, none for futures and currencies. The holidays come with #291."
   },
   {
     "id": "Q-224",
@@ -5173,14 +5178,15 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_24": "Measured 2026-12-24 15:42 UTC: BRK-A, KC=F and SB=F of 20 symbols that answered. Yahoo's newest row mixes prices of different moments. The weekly and monthly bars handle it since Q-200 (only the close counts); the daily chart draws the row as it comes. The third criterion comes from reading the code, it was not observed."
+    "notes_2026_12_24": "Measured 2026-12-24 15:42 UTC: BRK-A, KC=F and SB=F of 20 symbols that answered. Yahoo's newest row mixes prices of different moments. The weekly and monthly bars handle it since Q-200 (only the close counts); the daily chart draws the row as it comes. The third criterion comes from reading the code, it was not observed.",
+    "notes_2026_12_24_decided": "Second criterion answered, 15:45 UTC with 5-minute bars: the price is right. The open belongs to another moment (for KC=F the whole range). 4 of 30 symbols: KC=F, SB=F, OJ=F, SEB; BRK-A earlier."
   },
   {
     "id": "Q-226",
     "title": "Small wording faults around minus signs and the live badge",
     "domain": "UI",
     "priority": "P3",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "app/stock/[ticker]/page.tsx",
@@ -5197,7 +5203,8 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_24": "Seen in the running app on 2026-12-23 and 24 while other changes were checked."
+    "notes_2026_12_24": "Seen in the running app on 2026-12-23 and 24 while other changes were checked.",
+    "notes_2026_12_24_done": "#306. All signed percentages, money figures and the option exposure take their sign from lib/format; a lint rule refuses a bare sign beside a number. The first version was rejected by an independent review: signs left in eight places, a rule that caught one spelling of eight. Fixed, with 20 planted faults. The desk page changes in one line, in the table the unpublished redesign (Q-160) touches too."
   },
   {
     "id": "Q-227",
@@ -5220,5 +5227,26 @@
       "npm run test"
     ],
     "notes_2026_12_24": "Yahoo's figure rests on whole days, a rate of 0 and the share price instead of the forward (Q-224). The rescaling removes the first. With our own figure none of the three would matter. The scripts of 2026-12-24 already do it in ten lines; what is missing is the rule for wide or one-sided quotes."
+  },
+  {
+    "id": "Q-228",
+    "title": "The 3m chart always ends in an error",
+    "domain": "Data/Charts",
+    "priority": "P2",
+    "status": "in_progress",
+    "owner_role": "Implementer",
+    "files": [
+      "app/api/chart/[ticker]/route.ts"
+    ],
+    "acceptance_criteria": [
+      "3m shows bars with live data",
+      "A test fails when a range asks Yahoo for more than 8 days of one-minute bars"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_24": "Older than all open drafts and live today: the route asked for 10 days, Yahoo allows 8 per request. Now 7 days (#302, 6939697). Live on a built server: 1,100 bars for KO."
   }
 ]

@@ -1,0 +1,52 @@
+# Spec: optimisation programme
+
+What the owner asked for, what counts as done, and what must not happen. Every later
+instruction of the owner is added under "Instructions, in order". Progress is in
+`progress.md` beside this file; the work queue stays `workspace/IMPROVEMENT_BACKLOG.json`.
+
+## Goal
+
+1. Better interface, better quant and risk analysis: finish every task of the programme and
+   fix the faults found on the way.
+2. A codebase where good code is the easy path and common mistakes are caught automatically.
+   Current behaviour stays the same unless the owner approves a change.
+
+## Done, as statements that can be proven false
+
+- **#297 is ready to merge** when all of these hold on its newest commit: every test, types,
+  lint and the production build pass; all GitHub checks are green; the benchmark prints the
+  same figures as `main`; no finding of an independent review that shows a user something
+  false is open; the built app was looked at with live data.
+- **A package is done** when a test failed before the change and passes after it, planted
+  faults are caught, an independent reviewer has tried to break it, and its draft PR states
+  what was measured, when, and what is not covered.
+- **The programme is done** when no row Q-161 to Q-228 is open that does not wait for the
+  owner or for a merge.
+
+## Limits
+
+- Never merge or deploy. Merging to `main` deploys to production. Draft PRs only.
+- Never delete data, force-push, message anyone, or change repository settings.
+- Never edit `.env` files or enter credentials.
+- The repository is public: no vendor prices, no private paths or addresses. Ratios are fine.
+- No buy or sell words, grades or claims of skill in the interface.
+- The desk redesign (Q-160) in the root checkout is the owner's own work.
+
+## Instructions, in order
+
+| Date | Instruction |
+|---|---|
+| 2026-11-16 | Optimise the interface, quant and risk analysis with specialised agents and a coordinator. |
+| 2026-11 | Continue until all tasks are finished; wait when the usage limit is reached; look for bugs. |
+| 2026-12 | Adopt the reviewed CAT volume. Push finished work as draft PRs. |
+| 2026-12-23 | Codebase quality in three phases: audit, one approved item at a time, proof. Item 1 approved, then the checked entry point for Yahoo data, starting with prices and the streams. Items 3 to 5 are not approved yet. |
+| 2026-12-24 | Working method: restate the goal and the smallest change; keep `spec.md` and `progress.md`; settle questions by running something; fix root causes; after two failed attempts test the assumption they share; mark results VERIFIED, NOT VERIFIED or INCONCLUSIVE; a separate agent checks the result against this file. |
+
+The task, context and limits of the text of 2026-12-24 were left blank. It is therefore applied
+to the work in progress.
+
+## Waiting for the owner
+
+- #283: remove the fair value, zone labels and band score, or keep them under new names with
+  their limits shown (Q-083).
+- Audit items 3 (one refresh hook), 4 (one copy of each formula) and 5 (dead code, free guards).

@@ -1358,6 +1358,20 @@
         "the user's decision on the score labels of #283 (Q-083)"
       ],
       "next_free_id": "Q-228"
+    },
+    "update_2026_12_24_evening": {
+      "done": [
+        "#297 holds 38 changes (aea0179): 4,443 tests, benchmark equal to main",
+        "Drafts opened: #302 Q-228, #303 Q-166, #304 Q-207, #305 Q-200, #306 Q-226",
+        "Second independent review: corrections accepted, first version of Q-226 rejected and then fixed",
+        "spec.md and progress.md added to the programme folder"
+      ],
+      "combined_branch": "integration/2026-12-23 at aea0179 (#297)",
+      "open": [
+        "Early close of 24 December 18:00 UTC and midnight logs to be read",
+        "Owner: merge #297 once it says ready; decide #283 (Q-083)"
+      ],
+      "next_free_id": "Q-229"
     }
   }
 }
