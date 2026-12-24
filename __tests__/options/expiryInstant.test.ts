@@ -140,6 +140,25 @@ describe('when the answer for the next expiry is of no use', () => {
   })
 })
 
+it('a call and a put of one strike share the volatility of the one that is out of the money', async () => {
+  vi.setSystemTime(new Date('2026-12-18T15:00:00Z'))
+  const rows = (...ivs: [strike: number, iv: number, bid?: number][]) => ivs.map(([strike, iv, bid = 1.9]) => contract('2026-12-18', { strike, bid, impliedVolatility: iv }))
+  optionsMock.mockResolvedValue({
+    quote: { regularMarketPrice: 200 }, expirationDates: [day('2026-12-18')],
+    options: [{
+      expirationDate: day('2026-12-18'),
+      calls: rows([180, 0.9], [190, 0.9], [195, 0.9], [200, 0.1], [210, 0.2]),
+      puts: rows([190, 0.3], [195, 0.4, 0], [200, 0.9], [210, 0.9], [220, 0.5]),
+    }],
+  })
+  const { calls, puts } = await fetchOptionsChain('X')
+  const twice = (iv: number) => expect.closeTo(iv * 2, 12) // a full day for Yahoo, six hours for us
+  expect(calls.map((c) => c.impliedVolatility)).toEqual([twice(0.9), twice(0.3), null, twice(0.1), twice(0.2)])
+  expect(puts.map((c) => c.impliedVolatility)).toEqual([twice(0.3), null, twice(0.1), twice(0.2), twice(0.5)])
+  expect(calls[1].gamma).toBeCloseTo(puts[0].gamma!, 12)
+  expect(calls[2].gamma).toBeNull()
+})
+
 describe('a contract without a usable implied volatility', () => {
   const NONE = { impliedVolatility: null, delta: null, gamma: null, theta: null, vega: null, rho: null }
   it.each([

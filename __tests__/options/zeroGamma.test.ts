@@ -14,14 +14,16 @@
  * per-strike bars).
  */
 import { describe, it, expect } from 'vitest'
+import { greeks } from '@/lib/options/greeks'
 import {
+  MIN_COVERAGE,
   computeGex,
   dealerGammaAt,
   zeroCrossings,
   ZERO_GAMMA_RANGE_FRACTION,
 } from '@/lib/options/gex'
 import {
-  AS_OF_MS, IV, OI_A, OI_B, OI_C, OI_CALLS_ONLY, PRICING, SPOT,
+  AS_OF_MS, IV, OI_A, OI_B, OI_C, OI_CALLS_ONLY, PRICING, R, SPOT, T_YEARS,
   chain, contract,
 } from './gexScenarios'
 
@@ -180,6 +182,43 @@ describe('zero-gamma level — range, multiple crossings, selection', () => {
     expect(r.zeroGammaLevel).toBe(hi)
     // Between the two crossings dealer gamma is negative.
     expect(dealerGammaAt(calls, puts, (lo + hi) / 2, PRICING)).toBeLessThan(0)
+  })
+
+  describe('only as far as MIN_COVERAGE of the exposure is measured there', () => {
+    /** Scenario C, with a put strike whose volatility is missing. */
+    const without = (strike: number, openInterest: number) => {
+      const { calls, puts } = chain(OI_C)
+      return computeGex(calls, puts.map((p) => (p.strike === strike ? { ...p, openInterest, impliedVolatility: null, gamma: null } : p)), SPOT, PRICING)
+    }
+
+    it('nearly all is measured at the price and little of it at the level: no level, and the reason', () => {
+      const r = without(110, 900)
+      expect(r.coverage).toBeGreaterThan(MIN_COVERAGE)
+      expect(r.totalGex).not.toBeNull()
+      expect(r).toMatchObject({ zeroGammaLevel: null, zeroGammaLevels: [], zeroGammaReason: 'range_not_covered' })
+      expect(r.zeroGammaRange!.lo).toBeCloseTo(85, 9)
+      expect(r.zeroGammaRange!.hi).toBeGreaterThan(SPOT)
+      expect(r.zeroGammaRange!.hi).toBeLessThan(103.25)
+    })
+
+    it('what is missing far from the level does not hide it', () => {
+      const r = without(82.5, 900)
+      expect(r.zeroGammaRange!.lo).toBeGreaterThan(85)
+      expect(r.zeroGammaRange!.hi).toBeCloseTo(115, 9)
+      expect(r.zeroGammaLevel).toBeCloseTo(computeGex(chain(OI_C).calls, chain(OI_C).puts, SPOT, PRICING).zeroGammaLevel!, 1)
+    })
+
+    it('the range ends where the share falls below the limit', () => {
+      const { calls, puts } = chain(OI_C)
+      const share = (at: number) => {
+        const g = (c: typeof calls[0], side: 'call' | 'put') => c.openInterest! * greeks(at, c.strike, T_YEARS, R, IV, side, 0).gamma
+        const rest = calls.reduce((s, c) => s + g(c, 'call'), 0) + puts.reduce((s, c) => s + (c.strike === 110 ? 0 : g(c, 'put')), 0)
+        return rest / (rest + 900 * greeks(at, 110, T_YEARS, R, IV, 'put', 0).gamma)
+      }
+      const { hi } = without(110, 900).zeroGammaRange!
+      expect(share(hi)).toBeGreaterThanOrEqual(MIN_COVERAGE)
+      expect(share(hi + SPOT * 0.00125)).toBeLessThan(MIN_COVERAGE)
+    })
   })
 
   it('IV is held per contract as S′ moves (sticky strike): a different IV moves the level', () => {
