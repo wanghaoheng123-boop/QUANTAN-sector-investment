@@ -345,7 +345,7 @@ describe('Q-164 — calibration: glossary text matches the code it describes', (
     expect(t).toMatch(/recomputed at that price/)
     expect(t).toMatch(/nearest the current price/)
     expect(t).toMatch(/implied volatility, time to expiry and open interest held fixed/)
-    expect(t).toMatch(/front expiry/)
+    expect(t).toMatch(/only the chosen expiry/)
     expect(t).toMatch(/"—"/)
     expect(t).toMatch(/inconsistent/)
     expect(t).not.toMatch(/the panel shows the first/)
@@ -377,14 +377,14 @@ describe('Q-164 — calibration: glossary text matches the code it describes', (
     expect(cache).not.toBeNull()
     const cachedMin = (Number(cache![1]) + Number(cache![2])) / 60
     // Red-team re-gate: the CDN bound is not the page's bound. The stock page
-    // loads the chain once and never refetches, so the copy must say the
+    // loads an expiry when it is chosen and never by itself, so the copy must say the
     // panel can be older still — never imply a ~30-minute ceiling.
     const page = read('app/stock/[ticker]/page.tsx')
-    expect(page).toMatch(/if \(optionsChain\) return/)
+    expect(page).toMatch(/if \(optionsChain && !wantedExpiry\) return/)
     for (const k of ['iv', 'volumeToOI']) {
       expect(text(k)).toContain(`delayed by at least ${delay} minutes`)
       expect(text(k)).toContain(`up to ${cachedMin} minutes older`)
-      expect(text(k)).toMatch(/loads once and does not refresh/)
+      expect(text(k)).toMatch(/loads an expiry when you choose it and does not refresh it by itself/)
       expect(text(k)).toMatch(/older still/)
       expect(text(k)).not.toMatch(/\d+-minute delayed/)
     }

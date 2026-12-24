@@ -109,6 +109,8 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
   const [optionsLoading, setOptionsLoading] = useState(false)
   /** Q-140 red-team B2: an outage is not "no options data". */
   const [optionsError, setOptionsError] = useState<string | null>(null)
+  /** The expiry a click asked for, until its answer is here (Q-237). An answer holds one expiry. */
+  const [wantedExpiry, setWantedExpiry] = useState<string | null>(null)
   // I1/I2 (Q-101): the options route has declared a 15-minute vendor delay
   // since Phase 13 and no component read it. This is that read.
   const [optionsDelayedMinutes, setOptionsDelayedMinutes] = useState<number | null>(null)
@@ -302,11 +304,11 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
   // previous ticker from overwriting state after the user navigates.
   useEffect(() => {
     if (activeTab !== 'options') return
-    if (optionsChain) return  // already loaded
+    if (optionsChain && !wantedExpiry) return  // already loaded
     let cancelled = false
     setOptionsLoading(true)
     setOptionsError(null)
-    fetch(`/api/options/${encodeURIComponent(ticker)}`)
+    fetch(`/api/options/${encodeURIComponent(ticker)}?date=${wantedExpiry ?? ''}`)
       .then(r => {
         if (!r.ok) throw new Error(r.status === 429 ? 'too many requests — try again shortly' : `server error ${r.status}`)
         return r.json()
@@ -327,16 +329,19 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
           setOptionsSentiment(data.sentiment ?? null)
           setOptionsDelayedMinutes(parseDelayedMinutes(data.dataProvenance))
         }
+        setWantedExpiry(null)
         setOptionsLoading(false)
       })
       .catch((err: unknown) => {
         if (cancelled) return
         console.warn('[stock/options] fetch failed', ticker, err)
-        setOptionsError(err instanceof Error ? err.message : 'network error')
+        const why = err instanceof Error ? err.message : 'network error'
+        setOptionsError(wantedExpiry ? `${wantedExpiry} failed to load (${why}).` : why)
+        setWantedExpiry(null)
         setOptionsLoading(false)
       })
     return () => { cancelled = true }
-  }, [ticker, activeTab, optionsChain])
+  }, [ticker, activeTab, optionsChain, wantedExpiry])
 
   // Q-088 (design invariant I3): `getNewsForSector()` returned fabricated
   // headlines about real, named issuers attributed to real publishers, and
@@ -524,7 +529,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                 <div role="tabpanel" id="panel-options" aria-labelledby="tab-options" className="space-y-6">
                   {/* Phase 14 wave 41 UX-F6: distinguishable loading state with a spinner
                       so users see "still working" vs the gray "no data" empty state. */}
-                  {optionsLoading && (
+                  {optionsLoading && !optionsChain && (
                     <div className="flex items-center justify-center gap-3 py-12 text-gray-400 text-sm">
                       <span
                         className="inline-block w-4 h-4 border-2 border-slate-500 border-t-cyan-400 rounded-full animate-spin"
@@ -572,7 +577,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                       <ChartErrorBoundary label="Options Chain" fallbackHeight={360}>
                         <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
                           <h3 className="text-sm font-semibold text-white mb-4">Options Chain</h3>
-                          <OptionsChainTable chain={optionsChain} />
+                          <OptionsChainTable chain={optionsChain} onExpiry={setWantedExpiry} loading={wantedExpiry} error={optionsError} />
                         </div>
                       </ChartErrorBoundary>
 

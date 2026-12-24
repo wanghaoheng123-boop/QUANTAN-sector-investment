@@ -55,8 +55,8 @@ describe('GexChart — the "Flip" readout is the zero-gamma level', () => {
 })
 
 describe('GexChart — scope and assumption are on the panel', () => {
-  it('states "front expiry only"', () => {
-    expect(render(OI_C).text).toContain('front expiry only')
+  it('states that it covers one expiry', () => {
+    expect(render(OI_C).text).toContain('expiry chosen above only')
   })
 
   // Red-team R3: an exact match of the rendered paragraph, not toContain of a
@@ -70,7 +70,7 @@ describe('GexChart — scope and assumption are on the panel', () => {
     div.innerHTML = renderToStaticMarkup(<GexChart gex={computeGex(calls, puts, SPOT, PRICING)} spot={SPOT} />)
     const paras = [...div.querySelectorAll('p')].map((p) => (p.textContent ?? '').replace(/\s+/g, ' ').trim())
     expect(paras).toEqual([
-      'GEX for the front expiry only. It assumes customers are net sellers of calls and net buyers of puts, ' +
+      'GEX for the expiry chosen above only. It assumes customers are net sellers of calls and net buyers of puts, ' +
       'so dealers are long calls and short puts; open interest as of the vendor\'s last update. ' +
       'Values are dollars of underlying delta per 1% move. The zero-gamma flip is the spot, within ±15% of ' +
       'today\'s and where at least 95% of the exposure is measured, at which this modelled gamma, recomputed at that spot with each contract\'s implied volatility ' +

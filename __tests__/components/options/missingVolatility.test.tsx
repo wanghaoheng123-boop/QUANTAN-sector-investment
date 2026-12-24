@@ -18,7 +18,7 @@ const __SYNTHETIC__contract = (iv: number | null): EnrichedContract => {
   }
 }
 const table = (call: number | null, put: number | null) => render(
-  <OptionsChainTable chain={{
+  <OptionsChainTable onExpiry={() => {}} loading={null} error={null} chain={{
     ticker: 'X', underlyingPrice: 200, expirationDates: [expiry], currentExpiry: new Date('2026-12-24T00:00:00Z'),
     calls: [__SYNTHETIC__contract(call)], puts: [__SYNTHETIC__contract(put)],
   }} />,
@@ -38,6 +38,14 @@ it('the table shows dashes, and how many contracts have no volatility', () => {
   cleanup()
   table(0.25, 0.25)
   expect(blank()).toBeUndefined()
+})
+
+it.each([[-0.001, '0.00'], [-0.412, '−0.41'], [0.412, '0.41']])('a delta of %s reads %s: a real minus sign, and none before zero', (delta, printed) => {
+  const put = { ...__SYNTHETIC__contract(0.25), delta }
+  const { container } = render(<OptionsChainTable onExpiry={() => {}} loading={null} error={null} chain={{
+    ticker: 'X', underlyingPrice: 200, expirationDates: [expiry], currentExpiry: new Date('2026-12-24T00:00:00Z'), calls: [], puts: [put],
+  }} />)
+  expect([...container.querySelectorAll('tbody td')].map((c) => c.textContent)).toContain(printed)
 })
 
 describe('the gamma panel', () => {

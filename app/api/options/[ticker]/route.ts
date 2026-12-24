@@ -30,8 +30,19 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
     )
   }
 
+  // Q-237: the vendor answers with one expiry at a time. Without `date`, the front one.
+  const date = new URL(req.url).searchParams.get('date')
+  const expiry = date ? new Date(`${date}T00:00:00Z`) : undefined
+  if (expiry && Number.isNaN(expiry.getTime())) {
+    return NextResponse.json({ error: 'Invalid expiry: use YYYY-MM-DD' }, { status: 400 })
+  }
+
   try {
-    const chain = await fetchOptionsChain(symbol)
+    const chain = await fetchOptionsChain(symbol, expiry)
+    // For a day without an expiry the vendor sends an empty chain, not an error.
+    if (expiry && !chain.expirationDates.some((d) => d.getTime() === expiry.getTime())) {
+      return NextResponse.json({ error: 'No options expire on that day' }, { status: 404 })
+    }
 
     const pcRatio = putCallRatio(chain.calls, chain.puts)
     // Phase 14 wave 41 F2: pass spot so tied minima resolve to the strike

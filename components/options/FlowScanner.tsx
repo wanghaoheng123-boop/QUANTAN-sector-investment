@@ -36,7 +36,7 @@ function screenNote(delayedMinutes: number | null): string {
     : "; the vendor's delay is not stated"
   return (
     `Contracts with volume at least ${UNUSUAL_VOLUME_MULTIPLIER}× open interest and at least ${MIN_UNUSUAL_VOLUME} contracts, ` +
-    `front expiry only. Volume is the latest session's total as of the vendor's update${delay}; open interest as of the ` +
+    `in the expiry chosen above only. Volume is the latest session's total as of the vendor's update${delay}; open interest as of the ` +
     "vendor's last update. The data carries no trade side, so it does not say whether contracts were bought or sold, or " +
     `opened or closed. Rows marked OI n/a came from the vendor without open interest, so the ${UNUSUAL_VOLUME_MULTIPLIER}× ` +
     'test could not be applied to them.'

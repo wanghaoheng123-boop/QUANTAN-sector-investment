@@ -25,7 +25,7 @@ function fmtGex(v: number): string {
  * shared wording decider (R3). Open interest does not say who holds which side; the sign of
  * every number here follows from this assumption, not from the data.
  */
-const SCOPE_NOTE = 'front expiry only'
+const SCOPE_NOTE = 'expiry chosen above only'
 const ASSUMPTION_NOTE =
   "assumes customers are net sellers of calls and net buyers of puts, so dealers are long calls and short puts; open interest as of the vendor's last update"
 
