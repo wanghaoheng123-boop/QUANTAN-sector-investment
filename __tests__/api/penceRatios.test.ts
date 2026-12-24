@@ -18,7 +18,7 @@ const summary = (financialCurrency: string) => ({
   financialData: { financialCurrency, returnOnEquity: 0.2 },
   defaultKeyStatistics: { forwardEps: 0.5, forwardPE: 1000, priceToBook: 200, enterpriseValue: 7e9 },
 })
-const quote = { __SYNTHETIC__: true, quoteType: 'EQUITY', regularMarketPrice: 500, currency: 'GBp', forwardPE: 10, trailingPE: 12, priceToBook: 2 }
+const quote = { __SYNTHETIC__: true, quoteType: 'EQUITY', marketCap: 9e9, regularMarketPrice: 500, currency: 'GBp', forwardPE: 10, trailingPE: 12, priceToBook: 2 }
 
 async function get() {
   const res = await GET(new NextRequest('http://localhost/api/fundamentals/X.L'), { params: Promise.resolve({ ticker: 'X.L' }) })
@@ -68,6 +68,15 @@ describe('a share quoted in pence', () => {
   it('a figure that does not fit P/E times return on equity is refused with the reason', async () => {
     quoteMock.mockResolvedValue({ ...quote, priceToBook: 30 })
     expect(await get()).toMatchObject({ market: { priceToBook: null }, marketGaps: expect.arrayContaining([expect.stringMatching(/does not fit its own P\/E/)]) })
+  })
+  it('a preferred share, for which Yahoo has no market value, gets neither P/B nor enterprise value', async () => {
+    quoteMock.mockResolvedValue({ ...quote, marketCap: undefined })
+    const body = await get()
+    expect(body.market).toMatchObject({ priceToBook: null, enterpriseValue: null })
+    expect(body.marketGaps).toEqual([expect.stringMatching(/^No P\/B: .*no market value/), expect.stringMatching(/^No enterprise value: .*no market value/)])
+    // Also when Yahoo sends no P/B to refuse.
+    quoteMock.mockResolvedValue({ ...quote, marketCap: undefined, priceToBook: undefined })
+    expect((await get()).market.enterpriseValue).toBeNull()
   })
   it('enterprise value: only when debt and market value are in one currency and count the same shares', async () => {
     const reason = expect.stringMatching(/^No enterprise value: /)

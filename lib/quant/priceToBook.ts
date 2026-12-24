@@ -19,6 +19,8 @@ const MAX_FACTOR = 2
 
 export interface PriceToBookInputs {
   quoteType?: unknown
+  /** Yahoo has one for each of 177 common shares and for one of 15 US preferred shares (2026-12-24). */
+  marketCap: number | null
   priceToBook: number | null
   trailingPE: number | null
   returnOnEquity: number | null
@@ -31,6 +33,10 @@ export function readPriceToBook(i: PriceToBookInputs): { value: number | null; u
   const no = (unavailable: string | null, misfit = false) => ({ value: null, unavailable, misfit })
   if (i.priceToBook === null) return no(null)
   if (i.quoteType !== 'EQUITY') return no('No P/B: it describes one company, and this is not one.')
+  // The price is on both sides of the check below, so it cannot see that the rest is another share's.
+  if (i.marketCap === null) {
+    return no("No P/B: Yahoo gives no market value for this security. It is probably a preferred share, and the book value is the common share's.", true)
+  }
   if (i.priceToBook < 0) return no('No P/B: the book value is negative.')
   if (i.trailingPE === null || i.returnOnEquity === null || i.trailingPE <= 0 || i.returnOnEquity <= 0) {
     return i.sameCurrency
