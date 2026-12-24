@@ -218,7 +218,7 @@ export function buildFundamentalsPayload(
   /** When the newest day of `closes` ends. Without it there are no pivots and no correlation. */
   timing?: DayTiming,
   /** The route's `quote()` row; null when that call failed. */
-  quoteRow?: { quoteType?: unknown; forwardPE?: unknown; trailingPE?: unknown; priceToBook?: unknown } | null,
+  quoteRow?: { quoteType?: unknown; marketCap?: unknown; forwardPE?: unknown; trailingPE?: unknown; priceToBook?: unknown } | null,
 ) {
   // Narrative text only. Classification (sector, industry) is read field by
   // field below, because the DCF refusal depends on it.
@@ -373,6 +373,7 @@ export function buildFundamentalsPayload(
   const sameCurrency = reportingCurrency !== null && currencyOf(quoteCurrency) === reportingCurrency
   const priceToBook = readPriceToBook({
     quoteType: quoteRow?.quoteType,
+    marketCap: num(quoteRow?.marketCap),
     priceToBook: num(quoteRow?.priceToBook),
     trailingPE: num(quoteRow?.trailingPE),
     returnOnEquity: health.returnOnEquity,
@@ -381,7 +382,8 @@ export function buildFundamentalsPayload(
   // Yahoo adds debt to market value without converting: up to 76 times the figure of the home
   // listing (25 companies, 2026-12-24).
   const enterpriseValue = num(keyStats?.enterpriseValue)
-  const evUsable = sameCurrency && !priceToBook.misfit
+  const noMarketValue = !!quoteRow && num(quoteRow.marketCap) === null
+  const evUsable = sameCurrency && !priceToBook.misfit && !noMarketValue
 
   const market = {
     trailingPE: trailingPe,
@@ -588,7 +590,9 @@ export function buildFundamentalsPayload(
     marketGaps: [
       priceToBook.unavailable,
       enterpriseValue !== null && !evUsable
-        ? "No enterprise value: Yahoo's debt and market value for this share are in different currencies or count different shares."
+        ? noMarketValue
+          ? 'No enterprise value: Yahoo gives no market value for this security.'
+          : "No enterprise value: Yahoo's debt and market value for this share are in different currencies or count different shares."
         : null,
     ].filter((gap): gap is string => gap !== null),
     ma200Regime: ma200RegimeVal,
