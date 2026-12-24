@@ -243,6 +243,7 @@ describe('stock page options tab — choosing an expiry (Q-237)', () => {
     await openTab((query) => query !== '?date=' ? new Promise((resolve) => { deliver = () => void ask(query).then(resolve) }) : ask(query))
     await choose(1)
     expect(screen.getByText(`Loading ${day(1)}…`)).toBeInTheDocument()
+    expect(screen.queryByText('Loading options chain…')).toBeNull()
     expect(strikes()).toContain('200')
     expect(pressed()).toEqual([day(0)])
     await act(async () => { deliver() })
