@@ -84,6 +84,18 @@ it('when the bars cannot be renewed, the Quant Lab says so', async () => {
   expect(rsi()).toBeLessThan(60)
 })
 
+it('nor into bars the browser fetched from Coinbase itself', async () => {
+  const today = Math.floor(Date.now() / 1000 / DAY) * DAY
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => String(url).includes('coinbase')
+    ? Response.json(Array.from({ length: 60 }, (_, i) => [today - i * DAY, 90, 900, 100, 101, 5]))
+    : Response.json({}, { status: 503 })))
+  render(<BtcPage />)
+  await settle()
+  expect(FakeSocket.open).toHaveLength(1)
+  await settle(3_000)
+  expect(FakeSocket.open).toHaveLength(0)
+})
+
 it('Kraken\'s stream is not mixed into bars from Coinbase, whose volumes are several times larger', async () => {
   source = 'Coinbase'
   await openQuantLab()
