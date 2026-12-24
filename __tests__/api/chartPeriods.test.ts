@@ -135,7 +135,7 @@ it('the high and the low of the period stay when the newest day is inside them',
 })
 
 describe('a newest day that Yahoo has settled is in the row of its period too', () => {
-  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T06:00Z') }) }) // past midnight in New York
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T13:00Z') }) }) // 18.5 hours after the last trade
   afterEach(() => { vi.useRealTimers() })
   const newest = row(TRADE, 108, 115, 99, 103, 7)
   it.each([
@@ -151,8 +151,8 @@ describe('a newest day that Yahoo has settled is in the row of its period too', 
     expect(candles[0]).toMatchObject({ high: 115, low: 99, close: 103, volume })
   })
 
-  it('not on the day itself: a share can close where it closed the day before', async () => {
-    vi.setSystemTime(new Date('2026-12-24T04:00Z')) // still the 23rd in New York
+  it('not within 18 hours: a share can close where it closed the day before', async () => {
+    vi.setSystemTime(new Date('2026-12-24T12:00Z'))
     const { candles } = await get('2Y', 'America/New_York', [row('2026-12-21T05:00Z', 105, 115, 99, 103, 27), newest])
     expect(candles[0]).toMatchObject({ close: 103, volume: 34 })
   })
