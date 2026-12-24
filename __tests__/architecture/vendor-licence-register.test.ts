@@ -268,7 +268,7 @@ describe('I8 — the import graph is reachable', () => {
   })
 
   it('attributes a browser-direct vendor to the PAGE that mounts it', () => {
-    // components/crypto/hooks/useBtcCandles.ts calls CoinGecko from the browser.
+    // components/crypto/hooks/useBtcPriceWs.ts calls CoinGecko from the browser.
     // Restricting surfaces to app/api/** would have been blind to it entirely.
     expect(surfaces.get('http-host|api.coingecko.com')).toContain('app/crypto/btc/page.tsx')
   })

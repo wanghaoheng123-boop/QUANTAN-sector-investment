@@ -97,3 +97,32 @@ describe('the BTC page passes the timeframe it loaded', () => {
     expect(src).toMatch(/<BtcQuantLab candles=\{candles\} interval=\{activeRange\} \/>/)
   })
 })
+
+describe('BtcQuantLab — few bars (Q-231: there are about 23 true monthly ones)', () => {
+  const months = (count: number) => __SYNTHETIC__CANDLES.slice(0, count)
+
+  it('shows what 23 months allow, and a dash where they do not', () => {
+    renderSignals('1M', months(23))
+    const text = document.body.textContent ?? ''
+    expect(text).not.toMatch(/NaN|undefined|Infinity/)
+    const tile = (label: string) => screen.getByText(label).parentElement!.textContent
+    expect(tile('RSI(14)')).toMatch(/^RSI\(14\)\d/)
+    expect(tile('MACD Histogram')).toBe('MACD Histogram—INSUFFICIENT DATA')
+    expect(tile('EMA 20 vs 50')).toBe('EMA 20 vs 50—INSUFFICIENT DATA')
+    expect(text).toContain('needs at least 200 monthly candles — only 23 are loaded')
+    expect(screen.getByRole('button', { name: 'Liquidations' })).toBeInTheDocument()
+  })
+
+  it('twenty are enough', () => {
+    renderSignals('1M', months(20))
+    expect(screen.getByText('RSI(14)')).toBeInTheDocument()
+  })
+
+  it.each([[19, 'The indicators need at least 20 bars; 19 monthly bars are loaded. The Chart tab has shorter timeframes with more bars.'],
+    [11, 'The indicators need at least 20 bars; 11 monthly bars are loaded. The Chart tab has shorter timeframes with more bars.'],
+    [0, 'No price bars are loaded yet.']])('%i bars: says how many there are and what helps', (count, words) => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('not mocked'))))
+    render(<BtcQuantLab candles={months(count)} interval="1M" />)
+    expect(document.body.textContent).toBe(words)
+  })
+})

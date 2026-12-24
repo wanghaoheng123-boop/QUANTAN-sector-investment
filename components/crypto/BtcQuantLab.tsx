@@ -265,10 +265,13 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
     },
   ]
 
-  if (candles.length < 30) {
+  // The longer indicators say themselves that they lack bars.
+  if (candles.length < 20) {
     return (
       <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-4 text-sm text-slate-400">
-        Not enough BTC history loaded yet. The indicators need at least 30 candles.
+        {candles.length === 0
+          ? 'No price bars are loaded yet.'
+          : `The indicators need at least 20 bars; ${candles.length} ${bars} bars are loaded. The Chart tab has shorter timeframes with more bars.`}
       </div>
     )
   }
