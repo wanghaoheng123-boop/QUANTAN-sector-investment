@@ -356,7 +356,7 @@ describe('fetchOptionsChain', () => {
       ['none paid', { dividendYield: 0 }, 0],
       ['no field', {}, 0],
       ['below zero', { dividendYield: -5 }, 0],
-      ['above 100%', { dividendYield: 101 }, 0],
+      ['just above 100%, no jump', { dividendYield: 101 }, 1],
       ['the other field alone, which is 0 or wrong for many funds', { trailingAnnualDividendYield: 0.03 }, 0],
     ])('%s', async (_name, fields, q) => {
       const row = { strike: 100, bid: 4.9, ask: 5.1, impliedVolatility: 0.25, expiration }
@@ -365,8 +365,9 @@ describe('fetchOptionsChain', () => {
       const chain = await fetchOptionsChain('X')
       expect(chain.dividendYield).toBe(q)
       const rate = getRiskFreeRateSync(T * 365)
-      expect(chain.calls[0]).toMatchObject(greeks(100, 100, T, rate, 0.25, 'call', q))
-      expect(chain.puts[0]).toMatchObject(greeks(100, 100, T, rate, 0.25, 'put', q))
+      const iv = 0.25 * Math.sqrt(362 / 365 / T) // Yahoo's: 361 days and today
+      expect(chain.calls[0]).toMatchObject(greeks(100, 100, T, rate, iv, 'call', q))
+      expect(chain.puts[0]).toMatchObject(greeks(100, 100, T, rate, iv, 'put', q))
     })
   })
 })

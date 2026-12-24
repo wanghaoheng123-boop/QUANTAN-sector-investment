@@ -353,11 +353,11 @@ describe('Q-164 — calibration: glossary text matches the code it describes', (
   })
 
   it('iv, delta, gex and gammaFlip say when there is no figure, with the limits the code uses (Q-166)', () => {
-    expect(text('iv')).toContain(`"—" when the contract has no bid and ask to take it from, or when the vendor's figure is below ${MIN_IV * 100}% or above ${MAX_IV * 100}%`)
+    expect(text('iv')).toContain(`"—" when that contract has no bid and ask to take it from, or when the vendor's figure is below ${MIN_IV * 100}% or above ${MAX_IV * 100}%`)
     expect(text('delta')).toContain('"—" when the contract has no usable implied volatility')
     expect(text('delta')).not.toMatch(/0\.00|placeholder/)
-    expect(text('gex')).toContain(`Below ${MIN_COVERAGE * 100}% there is no total`)
-    expect(text('gammaFlip')).toContain(`less than about ${MIN_COVERAGE * 100}% of the exposure`)
+    expect(text('gex')).toContain(`Below ${MIN_COVERAGE * 100}% the panel shows no figures`)
+    expect(text('gammaFlip')).toContain(`where at least ${MIN_COVERAGE * 100}% of the exposure is measured`)
   })
 
   it('volumeToOI states open interest 0 as FlowScanner renders it, not as a capped placeholder (Q-165)', () => {
@@ -435,7 +435,7 @@ describe('Q-164 — calibration: glossary text matches the code it describes', (
   it('delta defines q and is not a probability', () => {
     const m = getMetric('delta')!
     expect(m.definition).not.toMatch(/probability/i)
-    expect(m.definition).toMatch(/q is the vendor's dividend yield, or 0 when it gives none or one above 100%/)
+    expect(m.definition).toMatch(/q is the vendor's dividend yield, or 0 when it gives none\./)
     expect(m.howToUse).toMatch(/N\(d2\)/)
   })
 

@@ -50,6 +50,8 @@ export interface StrikeGex {
 export type ZeroGammaNullReason =
   /** Dealer gamma, re-evaluated over spot ±15%, never changes sign. */
   | 'no_crossing_in_range'
+  /** No sign change as far as MIN_COVERAGE is measured, which is less than spot ±15% (`zeroGammaRange`). */
+  | 'range_not_covered'
   /**
    * The pricing inputs do not reproduce the chain's own gammas at spot, so a
    * re-evaluation would mix two models (e.g. the chain's time-to-expiry
@@ -84,11 +86,11 @@ export interface GexResult {
   totalGex: number | null
   /**
    * Share (0..1) of the expiry's gross gamma exposure that is measured; null without open interest.
-   * The missing contracts are ESTIMATED, each with the volatility of the nearest strike that has one.
+   * At today's spot. The missing contracts are ESTIMATED, each with the volatility of the nearest strike that has one.
    */
   coverage: number | null
   /**
-   * The zero-gamma level: the hypothetical spot S′, within spot ±15%, at which
+   * The zero-gamma level: the hypothetical spot S′, within `zeroGammaRange`, at which
    * modelled dealer gamma RE-EVALUATED AT S′ changes sign. When there are
    * several, the one nearest today's spot. Null — never a placeholder number —
    * when there is none; `zeroGammaReason` says why.
@@ -98,11 +100,15 @@ export interface GexResult {
   zeroGammaLevels: number[]
   /** Why `zeroGammaLevel` is null; null when it is a number. */
   zeroGammaReason: ZeroGammaNullReason | null
-  /** The scanned range of hypothetical spots, or null when spot is invalid. */
+  /**
+   * The scanned range of hypothetical spots: ±15%, or less where MIN_COVERAGE is not measured. Which
+   * contracts matter depends on the spot: XLE had 98% measured at its price and 0.2% at its level
+   * (2026-12-23). Null when spot is invalid.
+   */
   zeroGammaRange: { lo: number; hi: number } | null
 }
 
-/** Below it there is no total and no zero-gamma level. */
+/** Below it at today's spot there is no total, and below it at another spot no zero-gamma level there. */
 export const MIN_COVERAGE = 0.95
 /** Contracts per listed US equity option. */
 const CONTRACT_MULTIPLIER = 100
@@ -119,6 +125,8 @@ export const ZERO_GAMMA_RANGE_FRACTION = 0.15
  * Two sign changes closer together than one step are not resolved.
  */
 const ZERO_GAMMA_GRID_STEPS = 240
+/** Steps from spot to either end of the range, to find how far MIN_COVERAGE is measured. */
+const COVERAGE_STEPS = ZERO_GAMMA_GRID_STEPS / 2
 /** Bisection stops when the bracket is narrower than this fraction of the range. */
 const BISECTION_TOL_FRACTION = 1e-6
 /** Hard stop: 60 halvings of any bracket exceed double precision. */
@@ -217,20 +225,23 @@ function expirationMs(e: unknown): number {
 }
 
 /**
- * The contracts that contribute to the per-strike bars — finite strike, open
- * interest > 0, finite stored gamma — with the time to expiry and rate the
- * chain priced them at.
+ * The contracts with a gamma (`legs`), with the time to expiry and rate the chain priced them at,
+ * and those without one that somebody holds (`gaps`), each with the volatility of the nearest leg.
  *
  * T mirrors `lib/options/chain.ts` enrichContract: ACT/365 from the as-of
  * instant to `expiration` (the close of the expiry day), floored at 0. If the
  * two ever differ, the consistency check in `computeGex` refuses the level.
  */
-function legsOf(calls: EnrichedContract[], puts: EnrichedContract[], pricing: GexPricingInputs): Leg[] {
+function legsOf(calls: EnrichedContract[], puts: EnrichedContract[], pricing: GexPricingInputs): { legs: Leg[]; gaps: Leg[] } {
   const legs: Leg[] = []
+  const blank: Pick<Leg, 'strike' | 'oi'>[] = []
   const add = (c: EnrichedContract, side: 'call' | 'put') => {
     const oi = c.openInterest ?? 0
-    if (!Number.isFinite(c.strike) || !Number.isFinite(oi) || oi <= 0) return
-    if (c.gamma === null || !Number.isFinite(c.gamma)) return
+    if (!Number.isFinite(c.strike) || !Number.isFinite(oi) || oi < 0) return
+    if (c.gamma === null || !Number.isFinite(c.gamma)) {
+      if (oi > 0) blank.push({ strike: c.strike, oi })
+      return
+    }
     if (c.impliedVolatility === null || !Number.isFinite(c.impliedVolatility)) return
     const exp = expirationMs(c.expiration)
     if (!Number.isFinite(exp)) return
@@ -248,18 +259,19 @@ function legsOf(calls: EnrichedContract[], puts: EnrichedContract[], pricing: Ge
   }
   for (const c of calls) add(c, 'call')
   for (const p of puts) add(p, 'put')
-  return legs
+  const gaps = !legs.length ? [] : blank.map(({ strike, oi }) => ({
+    ...legs.reduce((a, b) => (Math.abs(b.strike - strike) < Math.abs(a.strike - strike) ? b : a)), strike, oi,
+  }))
+  return { legs, gaps }
 }
 
 function legGammaAt(leg: Leg, sPrime: number, q: number): number {
   return greeks(sPrime, leg.strike, leg.tYears, leg.rate, leg.sigma, leg.side, q).gamma
 }
 
-/** The gamma a strike would have with the volatility of the nearest measured one; Infinity when none is. */
-function estimatedGamma(legs: Leg[], strike: number, spot: number, q: number): number {
-  if (!legs.length) return Infinity
-  const nearest = legs.reduce((a, b) => (Math.abs(b.strike - strike) < Math.abs(a.strike - strike) ? b : a))
-  return legGammaAt({ ...nearest, strike }, spot, q)
+/** Contracts × gamma at `sPrime`, whoever holds which side. */
+function grossGamma(legs: Leg[], sPrime: number, q: number): number {
+  return legs.reduce((g, leg) => g + leg.oi * legGammaAt(leg, sPrime, q), 0)
 }
 
 function netDealerGamma(legs: Leg[], sPrime: number, q: number): number {
@@ -288,7 +300,7 @@ export function dealerGammaAt(
   sPrime: number,
   pricing: GexPricingInputs,
 ): number {
-  return netDealerGamma(legsOf(calls, puts, pricing), sPrime, pricing.dividendYield)
+  return netDealerGamma(legsOf(calls, puts, pricing).legs, sPrime, pricing.dividendYield)
 }
 
 /**
@@ -296,7 +308,7 @@ export function dealerGammaAt(
  * expiry, and the zero-gamma level.
  *
  * Per-strike bars use the chain's stored gammas. The zero-gamma level RE-EVALUATES gamma at
- * each hypothetical spot S′ over spot ±15% (`dealerGammaAt`), finds every sign
+ * each hypothetical spot S′ over spot ±15%, or as far as enough is measured, finds every sign
  * change (`zeroCrossings`), and reports the one nearest spot. It is NOT the
  * strike at which the running sum of per-strike GEX changes sign — that
  * quantity (the pre-Q-165 "flip") depends on far out-of-the-money strikes and
@@ -323,11 +335,7 @@ export function computeGex(
 
   const dollarPer1Pct = CONTRACT_MULTIPLIER * spot * spot * ONE_PERCENT
   const byStrike = new Map<number, number>()
-  /** Gross exposure in contracts × gamma: what is measured, and an estimate of the rest. */
-  let measured = 0
-  let missing = 0
   let hasOpenInterest = false
-  const legs = legsOf(calls, puts, pricing)
   // F3.3: each contract with its own gamma, because skew gives calls and puts of one strike
   // different ones. Dealers long calls (+), short puts (−).
   const add = (c: EnrichedContract, sign: 1 | -1) => {
@@ -335,31 +343,36 @@ export function computeGex(
     if (!Number.isFinite(c.strike) || !Number.isFinite(oi)) return
     hasOpenInterest ||= oi > 0
     // A gamma can be missing (no quote) or not finite (near the Black-Scholes singularity).
-    if (c.gamma === null || !Number.isFinite(c.gamma)) {
-      if (oi > 0) missing += oi * estimatedGamma(legs, c.strike, spot, pricing.dividendYield)
-      return
-    }
-    measured += oi * Math.abs(c.gamma)
+    if (c.gamma === null || !Number.isFinite(c.gamma)) return
     byStrike.set(c.strike, (byStrike.get(c.strike) ?? 0) + sign * oi * c.gamma * dollarPer1Pct)
   }
   for (const c of calls) add(c, 1)
   for (const p of puts) add(p, -1)
   const strikeGex: StrikeGex[] = [...byStrike].map(([strike, gex]) => ({ strike, gex })).sort((a, b) => a.strike - b.strike)
 
-  const coverage = !hasOpenInterest ? null : missing === 0 ? 1 : measured / (measured + missing)
-  const totalGex = coverage !== null && coverage < MIN_COVERAGE ? null : strikeGex.reduce((s, x) => s + x.gex, 0)
-  const range = {
-    lo: spot - spot * ZERO_GAMMA_RANGE_FRACTION,
-    hi: spot + spot * ZERO_GAMMA_RANGE_FRACTION,
+  const q = pricing.dividendYield
+  const { legs, gaps } = legsOf(calls, puts, pricing)
+  const coverageAt = (sPrime: number): number => {
+    const missing = grossGamma(gaps, sPrime, q)
+    const measured = grossGamma(legs, sPrime, q)
+    return missing === 0 ? 1 : measured / (measured + missing)
   }
+  const coverage = !hasOpenInterest ? null : legs.length ? coverageAt(spot) : 0
+  const totalGex = coverage !== null && coverage < MIN_COVERAGE ? null : strikeGex.reduce((s, x) => s + x.gex, 0)
+  /** From spot towards one end of ±15%, as far as MIN_COVERAGE is measured. */
+  const coveredTo = (side: 1 | -1): number => {
+    const at = (step: number) => spot + side * spot * ZERO_GAMMA_RANGE_FRACTION * (step / COVERAGE_STEPS)
+    let step = 0
+    while (step < COVERAGE_STEPS && coverageAt(at(step + 1)) >= MIN_COVERAGE) step++
+    return at(step)
+  }
+  const range = { lo: coveredTo(-1), hi: coveredTo(1) }
   const base = { strikeGex, totalGex, coverage, zeroGammaRange: range }
   const refuse = (reason: ZeroGammaNullReason): GexResult => ({
     ...base, zeroGammaLevel: null, zeroGammaLevels: [], zeroGammaReason: reason,
   })
 
   if (totalGex === null) return refuse('low_coverage')
-
-  const q = pricing.dividendYield
 
   // Same model check: re-evaluated gamma at today's spot must reproduce each
   // contract's stored gamma, or the level would come from a different model
@@ -374,7 +387,10 @@ export function computeGex(
   if (!(mismatch <= CONSISTENCY_REL_TOL * gross)) return refuse('inputs_inconsistent')
 
   const levels = zeroCrossings((s) => netDealerGamma(legs, s, q), range.lo, range.hi)
-  if (levels.length === 0) return refuse('no_crossing_in_range')
+  if (levels.length === 0) {
+    const whole = 2 * spot * ZERO_GAMMA_RANGE_FRACTION
+    return refuse(range.hi - range.lo < whole * (1 - 0.5 / ZERO_GAMMA_GRID_STEPS) ? 'range_not_covered' : 'no_crossing_in_range')
+  }
 
   let nearest = levels[0]
   for (const x of levels) if (Math.abs(x - spot) < Math.abs(nearest - spot)) nearest = x

@@ -7,7 +7,7 @@ import YahooFinance from 'yahoo-finance2'
 import { greeks } from './greeks'
 import type { Greeks } from './greeks'
 import { withRetry } from '@/lib/api/reliability'
-import { sessionEndInstant } from '@/lib/api/marketHours'
+import { calendarDaysUntil, sessionEndInstant } from '@/lib/api/marketHours'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -27,7 +27,8 @@ export interface CallOrPut {
   /** The close of the expiry day in New York. */
   expiration: Date
   lastTradeDate: Date
-  /** null when Yahoo has none that comes from a bid and an ask, or one outside MIN_IV to MAX_IV. */
+  /** For the time really left. null when Yahoo has none that comes from a bid and an ask, or one outside MIN_IV to MAX_IV.
+   *  In a chain it is the one of the contract of this strike that is out of the money. */
   impliedVolatility: number | null
   inTheMoney: boolean
 }
@@ -106,14 +107,27 @@ function impliedVolatilityOf(raw: Record<string, unknown>): number | null {
 /**
  * Yahoo's dividend yield as a fraction (0.03 is 3%), 0 when it names none.
  *
- * `dividendYield` is in percent. Compared on 2026-12-23 with the dividends of the last 365 days,
- * it was close for ordinary shares and funds and rough for option-income funds, which can yield
- * more than 50%. `trailingAnnualDividendYield` was right for shares only: it was 0 for funds
- * that had paid 8% to 76%.
+ * `dividendYield` is in percent. Compared on 2026-12-23 with the dividends of the last 365 days, it
+ * was close for ordinary shares, receipts and funds, and far too low for some option-income funds
+ * (SPYI, QQQI, XDTE, QDTE, SVOL, QYLD). `trailingAnnualDividendYield` was 0 for these too, and wrong
+ * for receipts such as TSM and NVO. A yield above 100% counts as 100%.
  */
 function dividendYieldOf(quote: Record<string, unknown> | undefined): number {
   const y = Number(quote?.dividendYield) / 100
-  return y > 0 && y <= 1 ? y : 0
+  return y > 0 ? Math.min(y, 1) : 0
+}
+
+/**
+ * Yahoo counts the time to expiry in whole days, today included: an option that ends today has a
+ * full day left, all session long. Measured on 2026-12-23 and 24 with volatilities of our own, from
+ * the middle of bid and ask and the forward that put-call parity gives: 1.04, 4.86, 7.79 and 29.07
+ * days for expiries 0, 4, 7 and 29 days ahead, over 1,000 contracts.
+ *
+ * A price fixes the volatility times the root of the time, so the volatility for the time that is
+ * really left is Yahoo's times the root of Yahoo's time over ours: twice as high with six hours to go.
+ */
+function forTimeLeft(iv: number, expiry: Date, now: number, years: number): number {
+  return iv * Math.sqrt((calendarDaysUntil(expiry, new Date(now)) + 1) / 365 / years)
 }
 
 function normaliseContract(raw: Record<string, unknown>): CallOrPut {
@@ -163,7 +177,8 @@ function enrichContract(
   q: number,
 ): EnrichedContract {
   const T = Math.max(0, (contract.expiration.getTime() - today) / (365 * 24 * 60 * 60 * 1000))
-  const sigma = contract.impliedVolatility
+  const iv = contract.impliedVolatility
+  const sigma = iv !== null && T > 0 ? forTimeLeft(iv, contract.expiration, today, T) : iv
 
   // Q-052-NEW: tenor-matched risk-free rate. T is in years; convert to days
   // for the seriesId lookup (DGS3MO / DGS1 / DGS2 / DGS10). When the FRED
@@ -175,11 +190,11 @@ function enrichContract(
   // After its close a contract is worth its intrinsic value, whatever its volatility was:
   // greeks() gives a delta of 0 or ±1 there and zero for the rest (Hull 2017, p. 373).
   if (!(spot > 0 && contract.strike > 0 && (T === 0 || (T > 0 && sigma !== null)))) {
-    return { ...contract, delta: null, gamma: null, theta: null, vega: null, rho: null }
+    return { ...contract, impliedVolatility: sigma, delta: null, gamma: null, theta: null, vega: null, rho: null }
   }
   const g: Greeks = greeks(spot, contract.strike, T, RISK_FREE_RATE, sigma ?? 0, type, q)
 
-  return { ...contract, ...g }
+  return { ...contract, impliedVolatility: sigma, ...g }
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────
@@ -233,20 +248,30 @@ export async function fetchOptionsChain(
     if (later && held?.expirationDate != null && (held.calls?.length || held.puts?.length)) raw = later
   }
 
-  const block = blockOf(raw)
+  const block = blockOf(raw) ?? {}
   const quote = [raw, first].map((answer) => answer.quote as Record<string, unknown> | undefined)
     .find((q) => Number(q?.regularMarketPrice) > 0)
   const spot = Number(quote?.regularMarketPrice ?? 0)
   const q = dividendYieldOf(quote)
   const today = Date.now()
 
+  // A call and a put of one strike have one volatility (put-call parity: Hull 2017, ch. 20), and the
+  // one out of the money shows it best. The other's price is mostly intrinsic value, set against a
+  // share price that is 15 minutes newer. Measured on 2026-12-24, 22 tickers on their expiry day: the
+  // gammas are 7% off with one volatility a strike, and 16% with each contract's own.
+  const calls = (block.calls ?? []).map(normaliseContract)
+  const puts = (block.puts ?? []).map(normaliseContract)
+  const outOfTheMoney = [...puts.filter((p) => p.strike < spot), ...calls.filter((c) => c.strike >= spot)]
+  const volatility = new Map(outOfTheMoney.map((c) => [c.strike, c.impliedVolatility]))
+  const shared = (c: CallOrPut): CallOrPut => ({ ...c, impliedVolatility: volatility.has(c.strike) ? volatility.get(c.strike)! : c.impliedVolatility })
+
   return {
     ticker: String(raw.underlyingSymbol ?? symbol),
     underlyingPrice: spot,
     dividendYield: q,
     expirationDates,
-    currentExpiry: block?.expirationDate != null ? toDate(block.expirationDate) : null,
-    calls: (block?.calls ?? []).map((c) => enrichContract(normaliseContract(c), spot, today, 'call', q)),
-    puts: (block?.puts ?? []).map((p) => enrichContract(normaliseContract(p), spot, today, 'put', q)),
+    currentExpiry: block.expirationDate != null ? toDate(block.expirationDate) : null,
+    calls: calls.map((c) => enrichContract(shared(c), spot, today, 'call', q)),
+    puts: puts.map((p) => enrichContract(shared(p), spot, today, 'put', q)),
   }
 }

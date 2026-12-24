@@ -70,6 +70,11 @@ describe('computeGex', () => {
     expect(coverage).toBeCloseTo(measured / (measured + 0.1 * gammaAt(220, 0.5)), 12)
   })
 
+  it('the nearest strike counts also when nobody holds it', () => {
+    const { coverage } = computeGex([quoted(200, 100)], [quoted(230, 0, 0.5), quoted(220, 10, null)], 200, PRICING)
+    expect(coverage).toBeCloseTo(gammaAt(200) / (gammaAt(200) + 0.1 * gammaAt(220, 0.5)), 12)
+  })
+
   it('MIN_COVERAGE itself is enough', () => {
     const share = (missing: number) => computeGex([quoted(200, 1000 - missing), quoted(200, missing, null)], [], 200, PRICING).totalGex
     const most = Math.round(1000 * (1 - MIN_COVERAGE))
