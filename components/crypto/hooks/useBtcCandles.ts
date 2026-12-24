@@ -11,7 +11,7 @@ const ANSWER_WAIT_MS = 12_000
 
 class NoAnswer extends Error {}
 
-/** Runs `ask` with a signal that ends with `signal`, or with NoAnswer when the wait is over. */
+/** Runs `ask` with a signal that ends with `signal` or when the wait is over; either way the result is NoAnswer. */
 async function answered<T>(signal: AbortSignal, ask: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const wait = new AbortController()
   const stop = () => wait.abort()
@@ -21,7 +21,7 @@ async function answered<T>(signal: AbortSignal, ask: (signal: AbortSignal) => Pr
   try {
     return await ask(wait.signal)
   } catch (err) {
-    throw wait.signal.aborted && !signal.aborted ? new NoAnswer(`no answer in ${ANSWER_WAIT_MS / 1000} s`) : err
+    throw wait.signal.aborted ? new NoAnswer(`no answer in ${ANSWER_WAIT_MS / 1000} s`) : err
   } finally {
     clearTimeout(timer)
     signal.removeEventListener('abort', stop)
@@ -127,7 +127,6 @@ export function useBtcCandles() {
           }
           return
         } catch (err) {
-          if (ac.signal.aborted) return
           if (err instanceof NoAnswer) {
             lastErr = new Error('Our server did not answer.')
             break

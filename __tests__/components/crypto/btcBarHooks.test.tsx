@@ -178,13 +178,16 @@ describe('when our own server does not answer', () => {
       expect(result.current.loading).toBe(false)
     })
 
-    it('a change of timeframe ends the wait without a message', async () => {
-      answer = (_, init) => silent(init)
+    it('a change of timeframe cancels the request, without a message', async () => {
+      let first: AbortSignal | null | undefined
+      answer = (_, init) => { first ??= init!.signal; return silent(init) }
       const { result } = renderHook(usePage)
       act(() => result.current.show('1d'))
       await later(5_000)
       answer = async () => Response.json({ candles: hourly })
+      expect(first!.aborted).toBe(false)
       act(() => result.current.show('1h'))
+      expect(first!.aborted).toBe(true)
       await later(40_000)
       expect(result.current.candles).toEqual(hourly)
       expect(result.current.fetchError).toBeNull()
