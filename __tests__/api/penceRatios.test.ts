@@ -1,0 +1,72 @@
+/**
+ * Q-229 — through the real route: a price in pence next to earnings in pounds. Yahoo's
+ * defaultKeyStatistics divides the two as they are, so its ratios are 100 times too high;
+ * its quote has them right. Every number is invented.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { NextRequest } from 'next/server'
+
+const { quoteMock, quoteSummaryMock, chartMock } = vi.hoisted(() => ({ quoteMock: vi.fn(), quoteSummaryMock: vi.fn(), chartMock: vi.fn() }))
+vi.mock('yahoo-finance2', () => ({ default: class { quote = quoteMock; quoteSummary = quoteSummaryMock; chart = chartMock } }))
+vi.mock('@/lib/api/rateLimit', () => ({ applyRateLimit: vi.fn(() => null) }))
+
+import { GET } from '@/app/api/fundamentals/[ticker]/route'
+
+const summary = (financialCurrency: string) => ({
+  __SYNTHETIC__: true,
+  summaryProfile: { sector: 'Energy', industry: 'Oil' },
+  financialData: { financialCurrency, returnOnEquity: 0.2 },
+  defaultKeyStatistics: { forwardEps: 0.5, forwardPE: 1000, priceToBook: 200 },
+})
+const quote = { __SYNTHETIC__: true, quoteType: 'EQUITY', regularMarketPrice: 500, currency: 'GBp', forwardPE: 10, trailingPE: 12, priceToBook: 2 }
+
+async function get() {
+  const res = await GET(new NextRequest('http://localhost/api/fundamentals/X.L'), { params: Promise.resolve({ ticker: 'X.L' }) })
+  expect(res.status).toBe(200)
+  return res.json()
+}
+
+beforeEach(() => {
+  chartMock.mockResolvedValue({ __SYNTHETIC__: true, quotes: [], meta: { currency: 'GBp' } })
+  quoteSummaryMock.mockResolvedValue(summary('GBP'))
+  quoteMock.mockResolvedValue(quote)
+})
+
+describe('a share quoted in pence', () => {
+  it('has the ratios of the quote, and a score that does not call it expensive', async () => {
+    const body = await get()
+    expect(body.market).toMatchObject({ forwardPE: 10, priceToBook: 2 })
+    expect(body.priceToBookUnavailable).toBeNull()
+    expect(body.researchScore.pillars[0]).toMatchObject({ state: 'observed', detail: expect.not.stringMatching(/high multiple/i) })
+  })
+  it('has no value from earnings per share: they are in the reporting currency', async () => {
+    expect((await get()).anchors.forwardEarningsHeuristic).toBeNull()
+    quoteMock.mockResolvedValue({ ...quote, currency: 'USD' })
+    expect((await get()).anchors.forwardEarningsHeuristic).toBeNull()
+    quoteMock.mockResolvedValue({ ...quote, currency: 'GBP' })
+    expect((await get()).anchors.forwardEarningsHeuristic).toBe(500)
+  })
+  it('without a quote shows no ratio, not the wrong one', async () => {
+    quoteMock.mockRejectedValue(new Error('down'))
+    expect((await get()).market).toMatchObject({ forwardPE: null, priceToBook: null })
+  })
+  it('a price in Israeli agorot with a report in dollars has no forward P/E: Yahoo does not convert that one', async () => {
+    quoteMock.mockResolvedValue({ ...quote, currency: 'ILA' })
+    quoteSummaryMock.mockResolvedValue(summary('USD'))
+    const body = await get()
+    expect(body.market.forwardPE).toBeNull()
+    expect(body.researchScore.pillars[0].state).not.toBe('observed')
+    quoteSummaryMock.mockResolvedValue(summary('ILS'))
+    expect((await get()).market.forwardPE).toBe(10)
+  })
+  it('pence and pounds are one currency; pounds and dollars are not', async () => {
+    quoteMock.mockResolvedValue({ ...quote, trailingPE: undefined })
+    expect((await get()).market.priceToBook).toBe(2)
+    quoteSummaryMock.mockResolvedValue(summary('USD'))
+    expect(await get()).toMatchObject({ market: { priceToBook: null }, priceToBookUnavailable: expect.stringMatching(/another currency/) })
+  })
+  it('a figure that does not fit P/E times return on equity is refused with the reason', async () => {
+    quoteMock.mockResolvedValue({ ...quote, priceToBook: 30 })
+    expect(await get()).toMatchObject({ market: { priceToBook: null }, priceToBookUnavailable: expect.stringMatching(/does not fit its own P\/E/) })
+  })
+})

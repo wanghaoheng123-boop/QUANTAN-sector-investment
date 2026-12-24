@@ -139,6 +139,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
           ? ((chart as { meta: { currency: string } }).meta.currency)
           : null,
       dayTiming(dates.at(-1), chart?.meta),
+      quoteRow,
     )
 
     return NextResponse.json(
