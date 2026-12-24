@@ -1380,7 +1380,7 @@
         "Independent check of #306 to #311: four accepted, two needed corrected sentences; corrected"
       ],
       "open": [
-        "Independent check of #297 still running",
+        "Independent check of #297: one blocker (Q-235), fixed in #288; the fix still needs its own check",
         "#312 to #317 not yet checked by someone else",
         "Owner: merge #297 once it says ready, then #317; decide #283 (Q-083)"
       ],

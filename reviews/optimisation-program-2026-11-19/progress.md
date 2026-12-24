@@ -98,7 +98,7 @@ that wait for no decision: #297 (38 changes), then #317 (the twelve after it, #3
 |---|---|---|
 | Second combined branch | #317 | 4,763 tests, types, lint, build and data check pass; benchmark figures equal to #297 |
 | Independent check of #306 to #311 | done | four accepted; two needed corrected sentences, now corrected |
-| Independent check of #297 | running | no verdict yet |
+| Independent check of #297 | done | one blocker (Q-235), fixed; the fix is not yet checked by someone else |
 | #312 to #317 | not checked by someone else | next |
 
 **Decisions and why**
@@ -111,6 +111,11 @@ that wait for no decision: #297 (38 changes), then #317 (the twelve after it, #3
 - *Without a P/E from Yahoo there is no value from forward earnings.* A made-up 18 gave 3.1, 1.6
   and 0.8 times the price for three foreign shares.
 
+- *A market is open when Yahoo says so and there was a trade in the last 45 minutes.* On the
+  half day Yahoo said open for up to three hours too long. 34 foreign shares were measured over
+  five sessions: 32 reach that age only at lunch or for up to 1% of the time. Without a trade a
+  US security follows our calendar; any other says that its hours are unknown.
+
 **What went wrong, and what now stops it**
 - The first version of #316 gave SPY a score. All tests passed; the comparison of 31 live
   securities showed it. There is a test for it now.
@@ -118,6 +123,7 @@ that wait for no decision: #297 (38 changes), then #317 (the twelve after it, #3
 - Two sentences in drafts were wrong although the figures were right. The reviewer found both.
 
 **Next**
-1. Act on the verdict of the check of #297.
-2. An agent that did not do the work checks #312 to #317, after the usage limit resets.
+1. After the usage limit resets, an agent that did not do the work checks the fix in #297 and
+   #312 to #317. Then say in #297 whether it is ready.
+2. Watch the opening of Tokyo on 25 December: the label should change from unknown to open.
 3. Then Q-212, Q-216, Q-188, Q-184 and the small findings Q-239 to Q-243.

@@ -5396,10 +5396,10 @@
   },
   {
     "id": "Q-235",
-    "title": "On a half day ^VIX and Toronto shares can read OPEN after their close",
+    "title": "After an early close, ^VIX and shares in Paris, Sydney and Toronto can read OPEN",
     "domain": "Data/Sessions",
-    "priority": "P3",
-    "status": "pending",
+    "priority": "P2",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "lib/data/yahooQuotes.ts"
@@ -5413,7 +5413,8 @@
       "npm run test"
     ],
     "notes_2026_12_25": "Measured on 2026-12-24: Yahoo kept the state REGULAR for these after their early close. US shares, funds and indices were right.",
-    "notes_2026_12_25b": "The check of #297 measured the difference to the live site: on this half day ^VIX last traded at 18:15 UTC. The live site said open until 21:00, #297 until 21:15, when Yahoo's own state changed. Both name the age of the price."
+    "notes_2026_12_25b": "The check of #297 measured the difference to the live site: on this half day ^VIX last traded at 18:15 UTC. The live site said open until 21:00, #297 until 21:15, when Yahoo's own state changed. Both name the age of the price.",
+    "notes_2026_12_25c": "The check of #297 made this a blocker: at some minutes only #297 said open. Fixed in #288 (b749ff4) and in both combined branches: open needs a trade in the last 45 minutes. Left: up to 45 minutes after such a close, and HOURS UNKNOWN in the first minutes of a foreign session."
   },
   {
     "id": "Q-236",
