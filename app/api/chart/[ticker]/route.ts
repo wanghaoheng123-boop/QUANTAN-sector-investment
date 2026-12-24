@@ -23,7 +23,7 @@ interface ServedCandle {
 
 const _chartCache = new Map<
   string,
-  { candles: ServedCandle[]; currency: string | null; lastTradeDay: string | null; expiresAt: number; range: string; interval: string }
+  { candles: ServedCandle[]; currency: string | null; lastTradeDay: string | null; missingDay: string | null; expiresAt: number; range: string; interval: string }
 >()
 const CHART_CACHE_TTL_MS = 30_000
 const CHART_CACHE_MAX_SIZE = 500
@@ -70,6 +70,7 @@ export async function GET(
         candles: cached.candles,
         currency: cached.currency,
         lastTradeDay: cached.lastTradeDay,
+        missingDay: cached.missingDay,
         range: cached.range,
         interval: cached.interval,
         _cached: true,
@@ -127,12 +128,13 @@ export async function GET(
           candles,
           currency,
           lastTradeDay: null,
+          missingDay: null,
           expiresAt: now + CHART_CACHE_TTL_MS,
           range,
           interval: '3m (from 1m)',
         })
         return NextResponse.json(
-          { ticker, candles, currency, lastTradeDay: null, range, interval: '3m (from 1m)', _cached: false },
+          { ticker, candles, currency, lastTradeDay: null, missingDay: null, range, interval: '3m (from 1m)', _cached: false },
           {
             headers: {
               'Cache-Control': 'public, max-age=30, stale-while-revalidate=60',
@@ -244,21 +246,22 @@ export async function GET(
     )
 
     // Only daily bars are sessions; a weekly bar has no day to complete or to be behind.
-    const { candles, lastTradeDay }: { candles: ServedCandle[]; lastTradeDay: string | null } =
-      interval === '1d' ? dailyCandles(result.quotes, result.meta) : { candles: bars(), lastTradeDay: null }
+    const { candles, lastTradeDay, missingDay }: { candles: ServedCandle[]; lastTradeDay: string | null; missingDay: string | null } =
+      interval === '1d' ? dailyCandles(result.quotes, result.meta) : { candles: bars(), lastTradeDay: null, missingDay: null }
     const currency = priceUnit(result.meta?.currency, result.meta?.instrumentType)
     evictCacheIfNeeded()
     _chartCache.set(cacheKey, {
       candles,
       currency,
       lastTradeDay,
+      missingDay,
       expiresAt: now + CHART_CACHE_TTL_MS,
       range,
       interval,
     })
 
     return NextResponse.json(
-      { ticker, candles, currency, lastTradeDay, range, interval, _cached: false },
+      { ticker, candles, currency, lastTradeDay, missingDay, range, interval, _cached: false },
       {
         headers: {
           'Cache-Control': 'public, max-age=30, stale-while-revalidate=60',

@@ -93,6 +93,7 @@ function BtcChartPanel({
                 ticker="BTC"
                 currency="USD"
                 lastTradeDay={null}
+                missingDay={null}
                 range={activeRange}
                 hideTimeframeSelector
                 showRSI

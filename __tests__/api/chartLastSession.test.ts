@@ -25,15 +25,21 @@ describe('GET /api/chart/[ticker] — the last session', () => {
   it.each(['1D', '1W', '1M', '3M', '6M', '1Y'])('%s: the finished session is on the chart, also in the stored copy', async (range) => {
     for (const _cached of [false, true]) {
       const body = await get(range)
-      expect(body).toMatchObject({ _cached, lastTradeDay: '2026-12-22' })
+      expect(body).toMatchObject({ _cached, lastTradeDay: '2026-12-22', missingDay: null })
       expect(body.candles.at(-1)).toMatchObject({ time: '2026-12-22', close: 507 })
     }
+  })
+
+  it('a day without prices is named, also in the stored copy', async () => {
+    const empty = { ...bar('2026-12-22T14:30Z', null), open: null, high: null, low: null, volume: null }
+    chartMock.mockResolvedValue({ meta: { ...__SYNTHETIC__answer.meta, regularMarketTime: new Date('2026-12-23T15:00Z') }, quotes: [bar('2026-12-21T14:30Z', 501), empty, bar('2026-12-23T14:30Z', 507)] })
+    for (const _cached of [false, true]) expect(await get('1Y')).toMatchObject({ _cached, missingDay: '2026-12-22' })
   })
 
   it.each(['1m', '3m', '5m', '1H', '2Y', 'ALL'])('%s: its bars are not days, so it names no day and completes nothing', async (range) => {
     for (const _cached of [false, true]) {
       const body = await get(range)
-      expect(body).toMatchObject({ _cached, lastTradeDay: null })
+      expect(body).toMatchObject({ _cached, lastTradeDay: null, missingDay: null })
       expect(body.candles).toHaveLength(1)
     }
   })
