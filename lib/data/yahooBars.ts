@@ -6,6 +6,7 @@
  * same answer's `meta` already carries the session's last price. Dropping that row
  * left the chart a day behind the page header.
  */
+import { isMarketOpen } from '@/lib/api/marketHours'
 import { parseQuoteTime } from '@/lib/format'
 import { sortChartCandles } from '@/lib/sortChartCandles'
 
@@ -83,8 +84,8 @@ function dayNamer(meta: ChartMeta | undefined): (date: YahooChartRow['date']) =>
  * null. After the US open Yahoo can empty the row of the day before for US and Canadian symbols:
  * on 2026-12-23 from the open until after 22:00 UTC, on the 24th not at all. A request that ends
  * before today returns TODAY's open, high, low and volume in it, so the day cannot be had that way.
- * Yahoo also sends an empty row for a day without a session, so a weekend counts only for a symbol
- * that has prices on one. Futures and currencies have holidays of their own: theirs are not named.
+ * Yahoo also sends empty rows for days without a session, so only a day on which New York had one is
+ * named, or any day of a cryptocurrency. Futures and currencies have holidays of their own: none.
  */
 export function dailyCandles(
   rows: ReadonlyArray<YahooChartRow>,
@@ -94,12 +95,11 @@ export function dailyCandles(
   // Without a date a row has no place on the chart.
   const days = rows.filter((r) => Number.isFinite(new Date(r.date).getTime())).map((row) => ({ row, day: dayOf(row.date) }))
   const candles = sortChartCandles(days.flatMap(({ row, day }) => withClose(row, row.close, day) ?? []))
-  const weekday = (day: string) => new Date(day).getUTCDay()
-  const hasSessions = (day: string) => weekday(day) % 6 !== 0 || candles.some((c) => weekday(c.time) === weekday(day))
+  const hadSession = (day: string) => meta?.instrumentType === 'CRYPTOCURRENCY' || isMarketOpen(new Date(`${day}T16:00Z`))
   const answer = (shown: DailyCandle[], lastTradeDay: string | null) => {
     const before = shown.at(-2)?.time ?? ''
     const missing = [...days.map(({ day }) => day), lastTradeDay ?? '']
-      .filter((day) => day > before && day <= (lastTradeDay ?? '') && !shown.some((c) => c.time === day) && hasSessions(day))
+      .filter((day) => day > before && day <= (lastTradeDay ?? '') && !shown.some((c) => c.time === day) && hadSession(day))
     return { candles: shown, lastTradeDay, missingDay: missing.sort().at(-1) ?? null }
   }
   if (ROUND_THE_CLOCK.has(meta?.instrumentType)) return { candles, lastTradeDay: candles.at(-1)?.time ?? null, missingDay: null }
