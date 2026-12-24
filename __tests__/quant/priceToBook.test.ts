@@ -26,7 +26,7 @@ describe('readPriceToBook', () => {
   // A preferred share: its price stands on both sides of the check, so the common share's book value passes it.
   it('a preferred share has none, even where the check would pass', () => {
     for (const patch of [{}, { returnOnEquity: null }, { sameCurrency: false }]) {
-      expect(readPriceToBook({ ...row, ...patch, preferred: true })).toEqual({ value: null, unavailable: expect.stringMatching(/looks like a preferred share/), misfit: false })
+      expect(readPriceToBook({ ...row, ...patch, preferred: true })).toEqual({ value: null, unavailable: expect.stringMatching(/looks like a preferred share or a warrant/), misfit: false })
     }
   })
   it('a negative book value gives no P/B, and says so', () => {
