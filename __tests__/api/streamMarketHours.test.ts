@@ -66,6 +66,12 @@ describe('GET /api/stream/[ticker] — market hours', () => {
     expect(quotes.map((q) => q.marketOpen)).toEqual([true, true, true, true, null, null])
   })
 
+  // Measured on 2026-12-24, a half day: the last price came at 18:15 UTC, Yahoo said REGULAR until 21:15.
+  it.each([['18:59', true], ['19:00', false], ['21:02', false]])('^VIX after its early close: at %s UTC open is %s', async (at, marketOpen) => {
+    quoteMock.mockResolvedValue([{ ...APPLE, symbol: '^VIX', market: 'cboe_market', marketState: 'REGULAR', regularMarketPrice: 15, regularMarketTime: new Date('2026-12-24T18:15:00Z') }])
+    expect(await connect('^VIX', `2026-12-24T${at}:00Z`)).toMatchObject([{ marketOpen, calendar: 'us-equity' }])
+  })
+
   it('Tokyo is closed although New York trades', async () => {
     quoteMock.mockResolvedValue(__SYNTHETIC__answer(TOKYO, 'POSTPOST'))
     expect(await connect('7203.T', '2026-12-22T15:00:00Z')).toMatchObject([{ marketOpen: false }])
