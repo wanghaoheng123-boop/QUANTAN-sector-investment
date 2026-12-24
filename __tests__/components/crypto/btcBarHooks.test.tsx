@@ -57,13 +57,13 @@ function usePage() {
   }
 }
 
-let answer: (url: string) => Promise<Response>
+let answer: (url: string, init?: RequestInit) => Promise<Response>
 const ourServer = (url: string) => url.includes('/api/crypto/btc')
 
 beforeEach(() => {
   FakeSocket.all = []
   vi.stubGlobal('WebSocket', FakeSocket)
-  vi.stubGlobal('fetch', vi.fn((url: string) => answer(String(url))))
+  vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => answer(String(url), init)))
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 afterEach(() => {
@@ -135,10 +135,64 @@ describe('when our own server does not answer', () => {
     const { result } = renderHook(usePage)
     act(() => result.current.show('1d'))
     await waitFor(() => expect(result.current.candles).toHaveLength(3))
-    expect(result.current.restFallbackNote).toBe('Our server did not answer. These bars come directly from Kraken.')
+    expect(result.current.restFallbackNote).toBe('Our server could not supply the bars. These come directly from Kraken.')
     expect(result.current.fetchError).toBeNull()
     act(() => socket().bars('update', [{ time: T, close: 111 }]))
     expect(result.current.candles.map((c) => c.close)).toEqual([110, 110, 111])
+  })
+
+  describe('a server or an exchange that stays silent', () => {
+    const silent = (init?: RequestInit) => new Promise<Response>((_, reject) => {
+      init!.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+    })
+    const later = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+    beforeEach(() => { vi.useFakeTimers({ now: T * 1000 + 3_600_000 }) })
+    afterEach(() => { vi.useRealTimers() })
+
+    it('is given 12 seconds, once; then the next source is asked', async () => {
+      const asked: string[] = []
+      answer = async (url, init) => {
+        asked.push(new URL(url, 'http://localhost').host)
+        if (url.includes('coinbase')) return Response.json([2, 1, 0].map((i) => [T - i * DAY, 90, 130, 100, 110, 5]).reverse())
+        return silent(init)
+      }
+      const { result } = renderHook(usePage)
+      act(() => result.current.show('1d'))
+      await later(11_900)
+      expect(asked).toEqual(['localhost'])
+      await later(200)
+      expect(asked).toEqual(['localhost', 'api.kraken.com'])
+      await later(12_000)
+      expect(asked).toEqual(['localhost', 'api.kraken.com', 'api.exchange.coinbase.com'])
+      expect(result.current.candles).toHaveLength(3)
+      expect(result.current.restFallbackNote).toMatch(/directly from Coinbase/)
+      expect(result.current.loading).toBe(false)
+    })
+
+    it('when nobody answers, the page says so', async () => {
+      answer = (_, init) => silent(init)
+      const { result } = renderHook(usePage)
+      act(() => result.current.show('1d'))
+      await later(36_100)
+      expect(result.current.fetchError).toBe('Our server did not answer.')
+      expect(result.current.loading).toBe(false)
+    })
+
+    it('a change of timeframe cancels the request, without a message', async () => {
+      let first: AbortSignal | null | undefined
+      answer = (_, init) => { first ??= init!.signal; return silent(init) }
+      const { result } = renderHook(usePage)
+      act(() => result.current.show('1d'))
+      await later(5_000)
+      answer = async () => Response.json({ candles: hourly })
+      expect(first!.aborted).toBe(false)
+      act(() => result.current.show('1h'))
+      expect(first!.aborted).toBe(true)
+      await later(40_000)
+      expect(result.current.candles).toEqual(hourly)
+      expect(result.current.fetchError).toBeNull()
+      expect(result.current.restFallbackNote).toBeNull()
+    })
   })
 
   it('bars of another length are not shown; the error is', async () => {
