@@ -637,7 +637,7 @@ export function buildFundamentalsPayload(
       priceToBook.unavailable,
       enterpriseValue !== null && !evUsable
         ? preferred
-          ? "No enterprise value: this looks like a preferred share, and Yahoo's figure sets its price against the whole company's debt."
+          ? "No enterprise value: this looks like a preferred share or a warrant, and Yahoo's figure sets its price against the whole company's debt."
           : "No enterprise value: Yahoo's debt and market value for this share are in different currencies or count different shares."
         : null,
     ].filter((gap): gap is string => gap !== null),
