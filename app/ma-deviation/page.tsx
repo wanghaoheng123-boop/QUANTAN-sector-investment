@@ -5,6 +5,7 @@ import { UI_LOCALE, formatSignedPoints } from '@/lib/format'
 import { LocalTime } from '@/components/LocalTime'
 import { useState, useEffect } from 'react'
 import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
+import { MA_DEVIATION_TTL_SEC } from '@/lib/api/maDeviationTtl'
 import Link from 'next/link'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -260,9 +261,11 @@ export default function MADeviationPage() {
               {data && (
                 <div className="flex items-center gap-3">
                   <DataFreshnessIndicator
+                    mode="artifact"
+                    ttlSec={MA_DEVIATION_TTL_SEC}
                     quoteTime={data._cachedAt ?? Date.parse(data.computedAt)}
                     cached={data._cached === true}
-                    label="Data"
+                    label="Board"
                   />
                   <div className="text-xs text-slate-400 font-mono">
                     Computed: <LocalTime value={data.computedAt} />

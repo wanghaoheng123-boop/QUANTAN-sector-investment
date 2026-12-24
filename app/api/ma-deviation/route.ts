@@ -5,14 +5,14 @@ import { SECTORS } from '@/lib/sectors'
 import { dailyCandles } from '@/lib/data/yahooBars'
 import { sma, rsi, ma200Regime } from '@/lib/quant/technicals'
 import { applyRateLimit } from '@/lib/api/rateLimit'
+import { MA_DEVIATION_TTL_SEC } from '@/lib/api/maDeviationTtl'
 import { sanitizeError } from '@/lib/api/sanitize'
 import { withRetry, DEGRADED_CACHE_CONTROL } from '@/lib/api/reliability'
 
 const yahooFinance = new YahooFinance(yahooOptions)
 
-// 5-minute server-side cache — balances freshness vs Yahoo rate limits
 const _cache = new Map<string, { data: unknown; expiresAt: number; storedAt: number }>()
-const CACHE_TTL_MS = 5 * 60 * 1000
+const CACHE_TTL_MS = MA_DEVIATION_TTL_SEC * 1000
 
 const TICKERS = [
   ...SECTORS.map((s) => ({ ticker: s.etf, name: s.name, color: s.color, icon: s.icon, slug: s.slug })),

@@ -197,6 +197,8 @@ function present(
         word: ageSec == null ? 'Cached' : `Cached ${formatAgeShort(ageSec)}`,
         description: ageSec == null
           ? 'Value served from cache, not fetched live; timestamp unknown'
+          : mode === 'artifact'
+          ? `Result served from cache, computed ${ageSec} seconds ago; the data in it can be older`
           : `Value served from cache, not fetched live; underlying data is ${ageSec} seconds old`,
         announcement: 'now served from cache, not fetched live',
       }
