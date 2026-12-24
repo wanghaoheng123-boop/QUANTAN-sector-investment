@@ -536,6 +536,12 @@ describe('KLineChart price unit (Q-195)', () => {
     if (currency !== 'USD') expect(text).not.toContain('$')
   })
 
+  it('hovered prices below 1 keep their figures', async () => {
+    const { chart, candle, container } = await mountChart(flags())
+    act(() => { chart.crosshairHandlers[0]({ time: '2024-01-10', seriesData: new Map([[candle, { open: 0.000001, high: 0.000004, low: 0.0000005, close: 0.000003 }]]) }) })
+    expect(container.textContent).toContain('O 0.000001000H 0.000004000L 0.0000005000C 0.000003000')
+  })
+
   it('a high and low below 100 keep their decimals', async () => {
     expect(await legend('USD', 5.25, 0.5)).toContain('H $5.50 L $5.00')
   })

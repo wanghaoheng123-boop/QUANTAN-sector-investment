@@ -43,7 +43,7 @@ describe('KLineChart legend', () => {
     chart(CANDLES)
     expect(text()).toContain('+1.00%Dec 22 vs Dec 21')
     expect(text()).not.toMatch(/not in Yahoo/)
-    expect(label()).toContain('Latest close $505.00 (Dec 22),')
+    expect(label()).toContain('Latest close $505.00 (Dec 22), range $490.00–$510.00.')
   })
 
   it('a gap before the last bar shows in the date it is measured from', () => {
