@@ -12,7 +12,7 @@
  */
 
 /**
- * How far Yahoo's figure may be from P/E × ROE. Measured on 60 listings and 53 US companies:
+ * How far Yahoo's figure may be from P/E × ROE. Measured on 60 listings and 45 US companies:
  * right figures reached 1.84, wrong ones began at 2.12. One right figure (VALE) fails it.
  */
 const MAX_FACTOR = 2
