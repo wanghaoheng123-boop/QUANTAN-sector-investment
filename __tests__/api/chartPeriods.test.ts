@@ -34,7 +34,7 @@ it.each([
 ])('%s: the newest day is part of its period, not a bar of its own', async (range, interval, before, current) => {
   for (const _cached of [false, true]) {
     const body = await get(range, 'America/New_York', __SYNTHETIC__rows(`${before}T05:00Z`, `${current}T05:00Z`))
-    expect(body).toMatchObject({ interval, lastTradeDay: null, _cached })
+    expect(body).toMatchObject({ interval, missingDay: null, _cached })
     expect(body.candles).toEqual([
       { time: before, open: 100, high: 110, low: 90, close: 105, volume: 50 },
       { time: current, ...NEWEST },

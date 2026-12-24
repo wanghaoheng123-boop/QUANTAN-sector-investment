@@ -493,7 +493,7 @@ export function buildFundamentalsPayload(
       ? `No pivots: ${closes.length ? 'our price history has no finished session' : 'the price history of this symbol did not load'}.`
       : null
 
-  const earnings = parseEarningsSnapshot(quoteSummary as Record<string, unknown>)
+  const earnings = parseEarningsSnapshot(quoteSummary as Record<string, unknown>, new Date())
 
   const slice52 = closes.length >= 60 ? closes.slice(-Math.min(252, closes.length)) : closes
   const high52w = slice52.length ? Math.max(...slice52) : null

@@ -122,8 +122,7 @@ describe('single-ticker routes', () => {
   it('/api/options/[ticker], through lib/options/chain', async () => {
     const { GET } = await import('@/app/api/options/[ticker]/route')
     expect((await GET(req('/api/options/brk.b'), params)).status).toBe(200)
-    expect(symbolsSent('quote')).toEqual(['BRK-B'])
-    expect(symbolsSent('options')).toEqual(['BRK-B'])
+    expect(sent).toEqual([{ method: 'options', symbol: 'BRK-B' }]) // the options answer holds the quote
   })
 
   it('/api/fundamentals/[ticker], and the Quant Lab title keeps our spelling', async () => {

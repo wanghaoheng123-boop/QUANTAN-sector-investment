@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 
 /**
  * Tests for lib/options/chain.ts
@@ -32,6 +32,8 @@ vi.mock('yahoo-finance2', () => {
 })
 
 import { fetchOptionsChain } from '@/lib/options/chain'
+import { greeks } from '@/lib/options/greeks'
+import { getRiskFreeRateSync } from '@/lib/quant/riskFreeRate'
 
 beforeEach(() => {
   optionsMock.mockReset()
@@ -340,125 +342,42 @@ describe('fetchOptionsChain', () => {
     await expect(fetchOptionsChain('NOPE')).rejects.toThrow('Yahoo 404')
   })
 
-  /**
-   * Phase 13 S2: dividend-yield forwarding to Merton-extended greeks.
-   * Without q, BS-1973 over-prices calls and under-prices puts for any
-   * dividend-paying underlying (SPY ≈ 1.4%, JNJ ≈ 3%, utilities ≈ 4%).
-   */
-  describe('dividend-yield forwarding', () => {
-    it('q defaults to 0 — back-compat preserves prior call delta', async () => {
-      const expiry = Date.now() + oneYearMs * 0.25
-      optionsMock.mockResolvedValue(
-        makeRawChain({
-          spot: 100,
-          expirationMs: expiry,
-          calls: [
-            {
-              contractSymbol: 'X',
-              strike: 100,
-              lastPrice: 5,
-              bid: 4.9,
-              ask: 5.1,
-              change: 0,
-              contractSize: 'REGULAR',
-              expiration: new Date(expiry),
-              lastTradeDate: new Date(),
-              impliedVolatility: 0.25,
-              inTheMoney: false,
-            },
-          ],
-        })
-      )
-      const chain = await fetchOptionsChain('AAPL')  // no q
-      const deltaNoQ = chain.calls[0].delta
-      expect(deltaNoQ).toBeGreaterThan(0.4)
-      expect(deltaNoQ).toBeLessThan(0.7)
+  /** Q-207: the yield comes with the options, in percent. */
+  describe('dividend yield', () => {
+    const NOW = new Date('2026-12-21T15:00:00Z')
+    const expiration = new Date('2027-12-17T00:00:00Z')
+    const T = (Date.parse('2027-12-17T21:00:00Z') - NOW.getTime()) / oneYearMs
+    beforeEach(() => { vi.useFakeTimers({ now: NOW, toFake: ['Date'] }) })
+    afterEach(() => { vi.useRealTimers() })
+
+    it.each([
+      ['3%', { dividendYield: 3 }, 0.03],
+      ['a fund that sells options, 64%', { dividendYield: 64 }, 0.64],
+      ['none paid', { dividendYield: 0 }, 0],
+      ['no field', {}, 0],
+      ['below zero', { dividendYield: -5 }, 0],
+      ['just above 100%, no jump', { dividendYield: 101 }, 1],
+      ['the other field alone, which is 0 or wrong for many funds', { trailingAnnualDividendYield: 0.03 }, 0],
+    ])('%s', async (_name, fields, q) => {
+      const row = { strike: 100, bid: 4.9, ask: 5.1, impliedVolatility: 0.25, expiration }
+      const raw = makeRawChain({ spot: 100, expirationMs: expiration.getTime(), calls: [row], puts: [row] })
+      optionsMock.mockResolvedValue({ ...raw, quote: { ...raw.quote, ...fields } })
+      const chain = await fetchOptionsChain('X')
+      expect(chain.dividendYield).toBe(q)
+      const rate = getRiskFreeRateSync(T * 365)
+      const iv = 0.25 * Math.sqrt(362 / 365 / T) // Yahoo's: 361 days and today
+      expect(chain.calls[0]).toMatchObject(greeks(100, 100, T, rate, iv, 'call', q))
+      expect(chain.puts[0]).toMatchObject(greeks(100, 100, T, rate, iv, 'put', q))
     })
 
-    it('positive q (3% dividend) lowers call delta vs no-dividend', async () => {
-      const expiry = Date.now() + oneYearMs
-      const callTemplate = {
-        contractSymbol: 'X',
-        strike: 100,
-        lastPrice: 5,
-        bid: 4.9,
-        ask: 5.1,
-        change: 0,
-        contractSize: 'REGULAR',
-        expiration: new Date(expiry),
-        lastTradeDate: new Date(),
-        impliedVolatility: 0.25,
-        inTheMoney: false,
-      }
-      // No dividend
-      optionsMock.mockResolvedValueOnce(
-        makeRawChain({ spot: 100, expirationMs: expiry, calls: [callTemplate] })
-      )
-      const noDiv = await fetchOptionsChain('AAPL')
-      // 3% dividend
-      optionsMock.mockResolvedValueOnce(
-        makeRawChain({ spot: 100, expirationMs: expiry, calls: [callTemplate] })
-      )
-      const withDiv = await fetchOptionsChain('JNJ', undefined, 0.03)
-      expect(withDiv.calls[0].delta).toBeLessThan(noDiv.calls[0].delta!)
-    })
-
-    it('clamps absurd dividend yields (e.g. 50%) to 0 instead of mispricing', async () => {
-      const expiry = Date.now() + oneYearMs
-      optionsMock.mockResolvedValue(
-        makeRawChain({
-          spot: 100,
-          expirationMs: expiry,
-          calls: [
-            {
-              contractSymbol: 'X',
-              strike: 100,
-              lastPrice: 5,
-              bid: 4.9,
-              ask: 5.1,
-              change: 0,
-              contractSize: 'REGULAR',
-              expiration: new Date(expiry),
-              lastTradeDate: new Date(),
-              impliedVolatility: 0.25,
-              inTheMoney: false,
-            },
-          ],
-        })
-      )
-      // Pass an absurd yield (would be a data error from Yahoo).
-      const chain = await fetchOptionsChain('BAD', undefined, 0.50)
-      // Should produce same result as q=0 (clamped), not divDiscount = e^-0.5 ≈ 0.61
-      expect(chain.calls[0].delta).toBeGreaterThan(0.4)
-      expect(chain.calls[0].delta).toBeLessThan(0.7)
-    })
-
-    it('treats negative dividend yield as 0 (no negative-q exotic pricing)', async () => {
-      const expiry = Date.now() + oneYearMs
-      optionsMock.mockResolvedValue(
-        makeRawChain({
-          spot: 100,
-          expirationMs: expiry,
-          calls: [
-            {
-              contractSymbol: 'X',
-              strike: 100,
-              lastPrice: 5,
-              bid: 4.9,
-              ask: 5.1,
-              change: 0,
-              contractSize: 'REGULAR',
-              expiration: new Date(expiry),
-              lastTradeDate: new Date(),
-              impliedVolatility: 0.25,
-              inTheMoney: false,
-            },
-          ],
-        })
-      )
-      const chain = await fetchOptionsChain('X', undefined, -0.05)
-      // Negative yield rejected → q=0 default → call delta unchanged from no-q baseline
-      expect(chain.calls[0].delta).toBeGreaterThan(0.4)
+    it('the exposure in the answer of the route is computed with the same yield', async () => {
+      const rows = [90, 100, 110].map((strike) => ({ strike, bid: 4.9, ask: 5.1, openInterest: 100, impliedVolatility: 0.25, expiration }))
+      const raw = makeRawChain({ spot: 100, expirationMs: expiration.getTime(), calls: rows, puts: rows.slice(0, 2) })
+      optionsMock.mockResolvedValue({ ...raw, quote: { ...raw.quote, dividendYield: 8 } })
+      const { GET } = await import('@/app/api/options/[ticker]/route')
+      const { gex } = await (await GET(new Request('http://localhost/api/options/X'), { params: Promise.resolve({ ticker: 'X' }) })).json()
+      expect(gex.coverage).toBe(1)
+      expect(gex.zeroGammaReason).not.toBe('inputs_inconsistent')
     })
   })
 })

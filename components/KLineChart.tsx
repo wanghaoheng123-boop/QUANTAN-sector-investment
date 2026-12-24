@@ -47,10 +47,10 @@ interface KLineChartProps {
   ticker: string
   /** Unit of the candle prices. null prints no sign. */
   currency: string | null
-  /** Day the newest daily bar should have. null: the bars are not days. */
-  lastTradeDay: string | null
   /** The interval of these bars as /api/chart names it. null: not known. */
   interval: string | null
+  /** A day at the end of the chart that Yahoo has no prices for. */
+  missingDay: string | null
   range?: string
   showRSI?: boolean
   indicators?: KLineIndicatorFlags
@@ -195,8 +195,8 @@ export default function KLineChart({
   color,
   ticker,
   currency,
-  lastTradeDay,
   interval,
+  missingDay,
   showRSI = true,
   indicators: indicatorsIn,
   onTimeframeChange,
@@ -330,9 +330,7 @@ export default function KLineChart({
   const barName = BAR_NAME[interval ?? '']
   const basisName = previousCandle?.close > 0 ? barName?.(previousCandle.time) : null
   const latestName = latestCandle?.day ? barDay(latestCandle.day) : latestCandle && barName?.(latestCandle.time)
-  const missingSession = lastTradeDay && latestCandle && chartTimeKey(lastTradeDay) > chartTimeKey(latestCandle.time)
-    ? `${barDay(lastTradeDay)} is not in Yahoo's daily history yet`
-    : null
+  const missingSession = missingDay && latestCandle ? `${barDay(missingDay)} is not in Yahoo's daily history yet` : null
 
   const activeIndicators = INDICATOR_DEFS.filter((d) => vis[d.key])
 

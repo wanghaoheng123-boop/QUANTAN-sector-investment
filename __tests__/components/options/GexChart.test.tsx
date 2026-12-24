@@ -73,7 +73,7 @@ describe('GexChart — scope and assumption are on the panel', () => {
       'GEX for the front expiry only. It assumes customers are net sellers of calls and net buyers of puts, ' +
       'so dealers are long calls and short puts; open interest as of the vendor\'s last update. ' +
       'Values are dollars of underlying delta per 1% move. The zero-gamma flip is the spot, within ±15% of ' +
-      'today\'s, at which this modelled gamma, recomputed at that spot with each contract\'s implied volatility ' +
+      'today\'s and where at least 95% of the exposure is measured, at which this modelled gamma, recomputed at that spot with each contract\'s implied volatility ' +
       'and open interest held fixed, changes sign; where there are several, the nearest is shown.',
     ])
   })
