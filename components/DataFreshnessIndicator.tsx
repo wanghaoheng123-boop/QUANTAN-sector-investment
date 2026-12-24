@@ -198,7 +198,7 @@ function present(
         description: ageSec == null
           ? 'Value served from cache, not fetched live; timestamp unknown'
           : mode === 'artifact'
-          ? `Stored result, computed ${ageSec} seconds ago; the data in it can be older`
+          ? `Result served from cache, computed ${ageSec} seconds ago; the data in it can be older`
           : `Value served from cache, not fetched live; underlying data is ${ageSec} seconds old`,
         announcement: 'now served from cache, not fetched live',
       }

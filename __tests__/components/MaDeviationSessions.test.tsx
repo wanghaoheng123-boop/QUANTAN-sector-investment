@@ -53,7 +53,7 @@ describe('the age of the board', () => {
     const { container } = render(<MaDeviationPage />)
     await screen.findByText('Fund AAA')
     expect(container.textContent).toMatch(/Cached · 2\ds/)
-    expect(container.textContent).toMatch(/Stored result, computed 2\d seconds ago; the data in it can be older/)
+    expect(container.textContent).toMatch(/Result served from cache, computed 2\d seconds ago; the data in it can be older/)
     expect(container.textContent).not.toMatch(/data is 2\d seconds old/)
   })
 
