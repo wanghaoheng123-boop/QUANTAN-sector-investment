@@ -4911,7 +4911,8 @@
       "npm run test"
     ],
     "notes_2026_12_23": "Found by the Q-203 review: on 12 of 61 sessions seven different pivot levels printed equal.",
-    "notes_2026_12_25": "Draft #309 (6f98ca1, after #307 and #308). Every price in the Quant Lab has its currency and enough digits, chart axis and screen-reader text included. Yahoo itself rounds the daily history of tokens below about 0.0001 to six decimals."
+    "notes_2026_12_25": "Draft #309 (6f98ca1, after #307 and #308). Every price in the Quant Lab has its currency and enough digits, chart axis and screen-reader text included. Yahoo itself rounds the daily history of tokens below about 0.0001 to six decimals.",
+    "notes_2026_12_25b": "Independent check accepted. 4,641 tests."
   },
   {
     "id": "Q-214",
@@ -5272,7 +5273,8 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_25": "Draft #307 (f32056f, after #297). Yahoo divides a price by per-share figures in the reporting currency. Enterprise value was up to 76 times off for 25 companies."
+    "notes_2026_12_25": "Draft #307 (f32056f, after #297). Yahoo divides a price by per-share figures in the reporting currency. Enterprise value was up to 76 times off for 25 companies.",
+    "notes_2026_12_25b": "Independent check: figures right, one sentence on the page and one in the text were wrong; corrected. 4,477 tests."
   },
   {
     "id": "Q-230",
@@ -5296,7 +5298,8 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_25": "Draft #310 (ccf846f, after #309); live today. Reads the statement service directly, because the library drops the currency of each figure. For 6 of 64 foreign listings the statement currency is not the company's stated one."
+    "notes_2026_12_25": "Draft #310 (ccf846f, after #309); live today. Reads the statement service directly, because the library drops the currency of each figure. For 6 of 64 foreign listings the statement currency is not the company's stated one.",
+    "notes_2026_12_25b": "Independent check accepted. Two amounts still had a hyphen for a minus sign; corrected. 4,668 tests."
   },
   {
     "id": "Q-231",
@@ -5321,7 +5324,8 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_25": "Draft #311 (0f1b94d, after #297, because main would then show BUY THE DIP). Live today: 1D is four days a bar, 1H four hours, 5m and 15m thirty minutes, 1M one day. RSI was off by 14 points and ATR 1.8 times too high."
+    "notes_2026_12_25": "Draft #311 (0f1b94d, after #297, because main would then show BUY THE DIP). Live today: 1D is four days a bar, 1H four hours, 5m and 15m thirty minutes, 1M one day. RSI was off by 14 points and ATR 1.8 times too high.",
+    "notes_2026_12_25b": "Independent check accepted. The Quant Lab half of the page is Q-236 (#314)."
   },
   {
     "id": "Q-232",
@@ -5352,7 +5356,7 @@
     "title": "The Options and Dark Pool tabs print a dollar sign for every security",
     "domain": "Data/Provenance",
     "priority": "P2",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "components/options",
@@ -5366,14 +5370,15 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_25": "Rest of Q-195, found while #309 was checked."
+    "notes_2026_12_25": "Rest of Q-195, found while #309 was checked.",
+    "notes_2026_12_25b": "Dark-pool prices name their unit and a security without options says so: in #312. Yahoo has option data for US securities only, so the dollar sign is right in the options panels."
   },
   {
     "id": "Q-234",
     "title": "The freshness badge on /ma-deviation shows the age of our calculation as the age of the data",
     "domain": "UI/Provenance",
     "priority": "P2",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "app/ma-deviation/page.tsx"
@@ -5386,7 +5391,8 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_25": "Found by the review of #297; live today. The badge has no artifact mode there."
+    "notes_2026_12_25": "Found by the review of #297; live today. The badge has no artifact mode there.",
+    "notes_2026_12_25b": "Draft #313, 4,447 tests."
   },
   {
     "id": "Q-235",
@@ -5406,14 +5412,15 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_25": "Measured on 2026-12-24: Yahoo kept the state REGULAR for these after their early close. US shares, funds and indices were right."
+    "notes_2026_12_25": "Measured on 2026-12-24: Yahoo kept the state REGULAR for these after their early close. US shares, funds and indices were right.",
+    "notes_2026_12_25b": "The check of #297 measured the difference to the live site: on this half day ^VIX last traded at 18:15 UTC. The live site said open until 21:00, #297 until 21:15, when Yahoo's own state changed. Both name the age of the price."
   },
   {
     "id": "Q-236",
     "title": "The Bitcoin Quant Lab does not refresh its bars while it is open",
     "domain": "UI",
     "priority": "P3",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "app/crypto/btc/page.tsx"
@@ -5426,6 +5433,151 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_25": "Older than Q-231 and live today. The page says that the tab uses the bars last loaded on the Chart tab, but not when."
+    "notes_2026_12_25": "Older than Q-231 and live today. The page says that the tab uses the bars last loaded on the Chart tab, but not when.",
+    "notes_2026_12_25b": "Draft #314 (after #311). The bars stay live on both tabs, and Kraken's stream is no longer added to bars from Coinbase, whose volumes were 2 to 6 times larger. 4,507 tests."
+  },
+  {
+    "id": "Q-237",
+    "title": "Only the first expiry in the Options tab has contracts; every other date shows an empty table",
+    "domain": "Data/Options",
+    "priority": "P1",
+    "status": "in_progress",
+    "owner_role": "Implementer",
+    "files": [
+      "app/api/options/[ticker]/route.ts",
+      "app/stock/[ticker]/page.tsx",
+      "components/options/OptionsChainTable.tsx"
+    ],
+    "acceptance_criteria": [
+      "Every listed expiry shows its own contracts",
+      "While one loads or fails, the page names the date it shows"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_25": "Draft #315 (after #312); live today. Yahoo answers with one expiry per request. 4,538 tests."
+  },
+  {
+    "id": "Q-238",
+    "title": "The trailing P/E is a dash for every company, and one valuation anchor can rest on an invented P/E of 18",
+    "domain": "Quant/Valuation",
+    "priority": "P1",
+    "status": "in_progress",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/quant/buildFundamentalsPayload.ts"
+    ],
+    "acceptance_criteria": [
+      "Both P/Es come from the quote, for ordinary shares only",
+      "No figure without a P/E that Yahoo sent"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_25": "Draft #316 (after #310); live today. Measured on 35 securities: the field that was read never comes. 4,672 tests."
+  },
+  {
+    "id": "Q-239",
+    "title": "The lint rule for plus and minus signs misses three spellings",
+    "domain": "Tooling",
+    "priority": "P3",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "eslint.config.mjs"
+    ],
+    "acceptance_criteria": [
+      "A sign joined to a text by +, in brackets or before a currency sign is refused"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_25": "Found by the check of #306."
+  },
+  {
+    "id": "Q-240",
+    "title": "On the Bitcoin Quant Lab, funding and liquidations are hidden when there are fewer than 20 bars, although they need none",
+    "domain": "UI",
+    "priority": "P3",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "components/crypto/BtcQuantLab.tsx"
+    ],
+    "acceptance_criteria": [
+      "Panels that do not use bars show without them"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_25": "Found by the check of #311. Happens for months when the bars come from Coinbase."
+  },
+  {
+    "id": "Q-241",
+    "title": "After an hour offline the 1m Bitcoin bars have a hole until the next request, up to 75 seconds",
+    "domain": "Data/Charts",
+    "priority": "P3",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "components/crypto/hooks/useBtcKlineWs.ts"
+    ],
+    "acceptance_criteria": [
+      "A reconnect asks for the bars again at once"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_25": "Found by the check of #311."
+  },
+  {
+    "id": "Q-242",
+    "title": "A currency pair can show one change in the header and another on its chart",
+    "domain": "Data/Sessions",
+    "priority": "P3",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "app/stock/[ticker]/page.tsx"
+    ],
+    "acceptance_criteria": [
+      "Both name the same reference price"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_25": "Seen on EURUSD=X during the check of #297. Cause not looked for."
+  },
+  {
+    "id": "Q-243",
+    "title": "The column \"vs buy and hold\" of the backtest table is always a dash",
+    "domain": "UI/Backtest",
+    "priority": "P3",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "components/backtest/InstrumentTable.tsx"
+    ],
+    "acceptance_criteria": [
+      "The column has figures, or is gone"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_25": "Seen during the check of #297; live today."
   }
 ]

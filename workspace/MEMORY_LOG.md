@@ -2792,3 +2792,13 @@ Two independent reviewers looked at the option panel and the charts. Both accept
   simplifications. A stricter one gives 4 to 5% before the last fix. The PR text states both.
 - **A chart range had never worked.** 3m asked for 10 days where Yahoo allows 8. No test let
   the vendor refuse. The new one does, for seven ranges (Q-228, #302).
+
+## 2026-12-25, night (UTC): fields and choices nobody had ever seen work
+
+- The trailing P/E has been a dash for every company, because the block we read never contains
+  it. A dash looks like missing data, so nobody asked. Lesson: a field that is empty for every
+  security is a fault on our side until the vendor's answer shows otherwise.
+- The expiry buttons never worked beyond the first one. No test clicked a second date.
+- When Yahoo had no forward P/E, a value used 18. A passing test said that this was right.
+- The live comparison of old and new build caught a mistake the tests had not: a fund and a
+  preferred share got a score from a P/E that does not rate a company. (#316)

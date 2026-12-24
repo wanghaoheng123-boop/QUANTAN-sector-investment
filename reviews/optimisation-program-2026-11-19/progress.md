@@ -88,3 +88,36 @@ deployed.
 2. Read the logs of midnight in UTC and New York, and of the moment Yahoo adds a day to its week.
 3. The next tasks that wait for nobody: Q-212, Q-216, Q-184, Q-188, Q-191 to Q-194, Q-205, Q-208,
    Q-211, Q-213, Q-214, Q-220 to Q-222, Q-225, Q-227.
+
+## 2026-12-25, night (UTC)
+
+**State.** Nothing is merged or deployed. Two combined branches hold the changes to the site
+that wait for no decision: #297 (38 changes), then #317 (the twelve after it, #305 to #316).
+
+| What | Where | State |
+|---|---|---|
+| Second combined branch | #317 | 4,763 tests, types, lint, build and data check pass; benchmark figures equal to #297 |
+| Independent check of #306 to #311 | done | four accepted; two needed corrected sentences, now corrected |
+| Independent check of #297 | running | no verdict yet |
+| #312 to #317 | not checked by someone else | next |
+
+**Decisions and why**
+- *An expiry is loaded when it is chosen.* Yahoo sends one per request, and a large share
+  has more than twenty.
+- *Kraken's stream is only added to Kraken's bars.* Coinbase counts 2 to 6 times the volume, so
+  the last bars changed scale.
+- *A P/E is shown for ordinary shares only.* A fund's P/E is that of its holdings, and a
+  preferred share's uses the earnings of the common share.
+- *Without a P/E from Yahoo there is no value from forward earnings.* A made-up 18 gave 3.1, 1.6
+  and 0.8 times the price for three foreign shares.
+
+**What went wrong, and what now stops it**
+- The first version of #316 gave SPY a score. All tests passed; the comparison of 31 live
+  securities showed it. There is a test for it now.
+- Two planted faults slipped through at first (#314, #315). Each got a test.
+- Two sentences in drafts were wrong although the figures were right. The reviewer found both.
+
+**Next**
+1. Act on the verdict of the check of #297.
+2. An agent that did not do the work checks #312 to #317, after the usage limit resets.
+3. Then Q-212, Q-216, Q-188, Q-184 and the small findings Q-239 to Q-243.
