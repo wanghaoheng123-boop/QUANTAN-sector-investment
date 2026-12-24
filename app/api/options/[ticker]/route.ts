@@ -32,7 +32,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
 
   // Q-237: the vendor answers with one expiry at a time. Without `date`, the front one.
   const date = new URL(req.url).searchParams.get('date')
-  const expiry = date === null ? undefined : new Date(`${date}T00:00:00Z`)
+  const expiry = date ? new Date(`${date}T00:00:00Z`) : undefined
   if (expiry && Number.isNaN(expiry.getTime())) {
     return NextResponse.json({ error: 'Invalid expiry: use YYYY-MM-DD' }, { status: 400 })
   }

@@ -308,7 +308,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
     let cancelled = false
     setOptionsLoading(true)
     setOptionsError(null)
-    fetch(`/api/options/${encodeURIComponent(ticker)}${wantedExpiry ? `?date=${wantedExpiry}` : ''}`)
+    fetch(`/api/options/${encodeURIComponent(ticker)}?date=${wantedExpiry ?? ''}`)
       .then(r => {
         if (!r.ok) throw new Error(r.status === 429 ? 'too many requests — try again shortly' : `server error ${r.status}`)
         return r.json()

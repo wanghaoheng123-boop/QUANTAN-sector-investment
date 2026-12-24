@@ -232,7 +232,7 @@ describe('stock page options tab — choosing an expiry (Q-237)', () => {
     await waitFor(() => expect(strikes()).toContain('203'))
     expect(strikes()).not.toContain('200')
     expect(pressed()).toEqual([day(3)])
-    expect(asked).toEqual(['', `?date=${day(3)}`])
+    expect(asked).toEqual(['?date=', `?date=${day(3)}`])
     const panel = document.getElementById('panel-options')!.textContent!
     expect(panel).toMatch(/GEX for the expiry chosen above only/)
     expect(panel).not.toMatch(/front expiry/)
@@ -240,7 +240,7 @@ describe('stock page options tab — choosing an expiry (Q-237)', () => {
 
   it('says that it is loading, and keeps the old contracts under their own date until then', async () => {
     let deliver = () => {}
-    await openTab((query) => query ? new Promise((resolve) => { deliver = () => void ask(query).then(resolve) }) : ask(query))
+    await openTab((query) => query !== '?date=' ? new Promise((resolve) => { deliver = () => void ask(query).then(resolve) }) : ask(query))
     await choose(1)
     expect(screen.getByText(`Loading ${day(1)}…`)).toBeInTheDocument()
     expect(strikes()).toContain('200')
@@ -252,7 +252,7 @@ describe('stock page options tab — choosing an expiry (Q-237)', () => {
 
   it('when it fails, says so and names the expiry still shown; a second click asks again', async () => {
     let broken = true
-    const asked = await openTab((query) => query && broken ? Promise.resolve(new Response('{}', { status: 502 })) : ask(query))
+    const asked = await openTab((query) => query !== '?date=' && broken ? Promise.resolve(new Response('{}', { status: 502 })) : ask(query))
     await choose(1)
     await waitFor(() => expect(screen.getByText(`${day(1)} failed to load (server error 502). Still showing ${day(0)}.`)).toBeInTheDocument())
     expect(strikes()).toContain('200')
@@ -284,7 +284,7 @@ describe('stock page options tab — choosing an expiry (Q-237)', () => {
     expect(screen.getByRole('button', { name: 'Show 1 more' })).toBeInTheDocument()
   })
 
-  it.each([['?date=tomorrow', 400], ['?date=2040-13-45', 400], ['?date=', 400], ['?date=2040-01-16', 404], [`?date=2041-01-15`, 200]])('/api/options%s answers %i', async (query, status) => {
+  it.each([['?date=tomorrow', 400], ['?date=2040-13-45', 400], ['?date=', 200], ['', 200], ['?date=2040-01-16', 404], [`?date=2041-01-15`, 200]])('/api/options%s answers %i', async (query, status) => {
     optionsMock.mockImplementation(vendor)
     expect((await ask(query)).status).toBe(status)
   })
