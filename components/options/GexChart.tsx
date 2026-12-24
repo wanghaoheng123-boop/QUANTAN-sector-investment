@@ -54,7 +54,9 @@ export default function GexChart({ gex, spot }: Props) {
   const range = gex.zeroGammaRange
   const flipReason = flip != null ? null
     : gex.zeroGammaReason === 'range_not_covered' && range
-      ? `no crossing between $${range.lo.toFixed(2)} and $${range.hi.toFixed(2)}, searched up to ±${RANGE_PCT}% as long as ${COVERAGE_PCT}% of the exposure is measured`
+      ? range.lo.toFixed(2) === range.hi.toFixed(2)
+        ? `not searched: away from today's price less than ${COVERAGE_PCT}% of the exposure is measured`
+        : `no crossing between $${range.lo.toFixed(2)} and $${range.hi.toFixed(2)}, searched up to ±${RANGE_PCT}% as long as ${COVERAGE_PCT}% of the exposure is measured`
       : (gex.zeroGammaReason != null ? NULL_REASON[gex.zeroGammaReason] : undefined) ?? 'not computed'
   // Say why there is nothing to show, instead of an empty chart that looks like one still loading.
   if (totalGex === null || strikeGex.every((s) => s.gex === 0)) {

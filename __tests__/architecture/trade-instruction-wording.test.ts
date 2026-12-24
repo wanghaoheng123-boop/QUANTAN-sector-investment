@@ -353,6 +353,8 @@ describe('Q-164 — calibration: glossary text matches the code it describes', (
   })
 
   it('iv, delta, gex and gammaFlip say when there is no figure, with the limits the code uses (Q-166)', () => {
+    expect(text('iv')).toContain('rescaled to that time')
+    expect(text('iv')).toContain('otherwise it is the figure of the contract that is out of the money')
     expect(text('iv')).toContain(`"—" when the out-of-the-money contract of the strike has no bid and ask to take it from, or when the vendor's figure is below ${MIN_IV * 100}% or above ${MAX_IV * 100}%`)
     expect(text('delta')).toContain('"—" when the contract has no usable implied volatility')
     expect(text('delta')).not.toMatch(/0\.00|placeholder/)

@@ -109,9 +109,9 @@ describe('GET /api/stream/[ticker] — market hours', () => {
     expect(await connect('AAPL', '2026-12-24T19:00:00Z')).toMatchObject([{ marketOpen: false }]) // 13:00 close
   })
 
-  it('a US security is closed after the bell, although Yahoo still says open: it does for some indexes', async () => {
-    quoteMock.mockResolvedValue(__SYNTHETIC__answer(APPLE, 'REGULAR'))
-    expect(await connect('AAPL', '2026-12-23T21:05:00Z')).toMatchObject([{ marketOpen: false, calendar: 'us-equity' }])
+  it('^VIX and Treasury yields trade before New York opens: Yahoo\'s word stands', async () => {
+    quoteMock.mockResolvedValue(__SYNTHETIC__answer({ ...APPLE, symbol: '^VIX' }, 'REGULAR'))
+    expect(await connect('^VIX', '2026-12-23T09:30:00Z')).toMatchObject([{ marketOpen: true, calendar: 'us-equity' }])
   })
 
   it('a US stock connected before the bell gets prices from the bell on', async () => {
