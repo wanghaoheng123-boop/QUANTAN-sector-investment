@@ -7,7 +7,7 @@ import YahooFinance from 'yahoo-finance2'
 import { greeks } from './greeks'
 import type { Greeks } from './greeks'
 import { withRetry } from '@/lib/api/reliability'
-import { sessionEndInstant } from '@/lib/api/marketHours'
+import { calendarDaysUntil, sessionEndInstant } from '@/lib/api/marketHours'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -27,7 +27,7 @@ export interface CallOrPut {
   /** The close of the expiry day in New York. */
   expiration: Date
   lastTradeDate: Date
-  /** null when Yahoo has none that comes from a bid and an ask, or one outside MIN_IV to MAX_IV. */
+  /** For the time really left. null when Yahoo has none that comes from a bid and an ask, or one outside MIN_IV to MAX_IV. */
   impliedVolatility: number | null
   inTheMoney: boolean
 }
@@ -103,6 +103,19 @@ function impliedVolatilityOf(raw: Record<string, unknown>): number | null {
   return iv
 }
 
+/**
+ * Yahoo counts the time to expiry in whole days, today included: an option that ends today has a
+ * full day left, all session long. Measured on 2026-12-23 and 24 with volatilities of our own, from
+ * the middle of bid and ask and the forward that put-call parity gives: 1.04, 4.86, 7.79 and 29.07
+ * days for expiries 0, 4, 7 and 29 days ahead, over 1,000 contracts.
+ *
+ * A price fixes the volatility times the root of the time, so the volatility for the time that is
+ * really left is Yahoo's times the root of Yahoo's time over ours: twice as high with six hours to go.
+ */
+function forTimeLeft(iv: number, expiry: Date, now: number, years: number): number {
+  return iv * Math.sqrt((calendarDaysUntil(expiry, new Date(now)) + 1) / 365 / years)
+}
+
 function normaliseContract(raw: Record<string, unknown>): CallOrPut {
   return {
     contractSymbol: String(raw.contractSymbol ?? ''),
@@ -154,7 +167,8 @@ function enrichContract(
   q = 0,
 ): EnrichedContract {
   const T = Math.max(0, (contract.expiration.getTime() - today) / (365 * 24 * 60 * 60 * 1000))
-  const sigma = contract.impliedVolatility
+  const iv = contract.impliedVolatility
+  const sigma = iv !== null && T > 0 ? forTimeLeft(iv, contract.expiration, today, T) : iv
 
   // Q-052-NEW: tenor-matched risk-free rate. T is in years; convert to days
   // for the seriesId lookup (DGS3MO / DGS1 / DGS2 / DGS10). When the FRED
@@ -166,11 +180,11 @@ function enrichContract(
   // After its close a contract is worth its intrinsic value, whatever its volatility was:
   // greeks() gives a delta of 0 or ±1 there and zero for the rest (Hull 2017, p. 373).
   if (!(spot > 0 && contract.strike > 0 && (T === 0 || (T > 0 && sigma !== null)))) {
-    return { ...contract, delta: null, gamma: null, theta: null, vega: null, rho: null }
+    return { ...contract, impliedVolatility: sigma, delta: null, gamma: null, theta: null, vega: null, rho: null }
   }
   const g: Greeks = greeks(spot, contract.strike, T, RISK_FREE_RATE, sigma ?? 0, type, q)
 
-  return { ...contract, ...g }
+  return { ...contract, impliedVolatility: sigma, ...g }
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────

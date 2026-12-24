@@ -11,7 +11,7 @@ const { optionsMock } = vi.hoisted(() => ({ optionsMock: vi.fn() }))
 vi.mock('yahoo-finance2', () => ({ default: class { options = optionsMock } }))
 
 import { fetchOptionsChain } from '@/lib/options/chain'
-import { greeks } from '@/lib/options/greeks'
+import { blackScholesPrice, greeks } from '@/lib/options/greeks'
 import { getRiskFreeRateSync } from '@/lib/quant/riskFreeRate'
 import { sessionEndInstant } from '@/lib/api/marketHours'
 
@@ -54,18 +54,25 @@ describe('sessionEndInstant', () => {
 
 describe('fetchOptionsChain on and around the expiry day', () => {
   it.each([
-    ['Thursday evening in winter', '2026-12-17T23:30:00Z', '2026-12-18', 21.5],
-    ['Thursday evening in summer', '2026-07-16T23:30:00Z', '2026-07-17', 20.5],
-    ['the morning of the expiry day', '2026-12-18T15:00:00Z', '2026-12-18', 6],
-    ['the morning of a half day', '2026-12-24T15:00:00Z', '2026-12-24', 3],
-  ])('%s: the Greeks use the time left until the close', async (_name, now, ymd, hours) => {
+    ['Thursday evening in winter', '2026-12-17T23:30:00Z', '2026-12-18', 21.5, 2],
+    ['later that evening, when it is Friday in UTC', '2026-12-18T02:00:00Z', '2026-12-18', 19, 2],
+    ['Thursday evening in summer', '2026-07-16T23:30:00Z', '2026-07-17', 20.5, 2],
+    ['the morning of the expiry day', '2026-12-18T15:00:00Z', '2026-12-18', 6, 1],
+    ['the morning of a half day', '2026-12-24T15:00:00Z', '2026-12-24', 3, 1],
+    ['four weeks before', '2026-11-20T21:00:00Z', '2026-12-18', 672, 29],
+    ['over the change of the clocks', '2027-03-12T21:00:00Z', '2027-03-15', 71, 4],
+  ])('%s: the Greeks use the time left until the close, and the volatility that goes with it', async (_name, now, ymd, hours, yahooDays) => {
     vi.setSystemTime(new Date(now))
     __SYNTHETIC__yahoo([ymd, '2027-01-15'])
     const { calls, puts, currentExpiry } = await fetchOptionsChain('X')
     const years = hours / 24 / 365
+    const { impliedVolatility } = calls[0]
+    // The price that Yahoo took its volatility from: 0.3 over whole days, today included.
+    expect(blackScholesPrice(200, 200, years, 0, impliedVolatility!, 'call')).toBeCloseTo(blackScholesPrice(200, 200, yahooDays / 365, 0, 0.3, 'call'), 10)
+    expect(puts[0].impliedVolatility).toBe(impliedVolatility)
     expect(currentExpiry).toEqual(day(ymd))
-    expect(calls[0]).toMatchObject(greeks(200, 200, years, getRiskFreeRateSync(years * 365), 0.3, 'call', 0))
-    expect(puts[0]).toMatchObject(greeks(200, 200, years, getRiskFreeRateSync(years * 365), 0.3, 'put', 0))
+    expect(calls[0]).toMatchObject(greeks(200, 200, years, getRiskFreeRateSync(years * 365), impliedVolatility!, 'call', 0))
+    expect(puts[0]).toMatchObject(greeks(200, 200, years, getRiskFreeRateSync(years * 365), impliedVolatility!, 'put', 0))
     expect(calls[0].gamma).toBeGreaterThan(0)
     expect(optionsMock).toHaveBeenCalledTimes(1)
   })
@@ -159,6 +166,6 @@ describe('a contract without a usable implied volatility', () => {
   ])('without an %s it has a volatility and no Greeks', async (_name, over) => {
     vi.setSystemTime(new Date('2026-12-17T15:00:00Z'))
     __SYNTHETIC__yahoo(['2026-12-18'], over)
-    expect((await fetchOptionsChain('X')).calls[0]).toMatchObject({ ...NONE, impliedVolatility: 0.3 })
+    expect((await fetchOptionsChain('X')).calls[0]).toMatchObject({ ...NONE, impliedVolatility: expect.any(Number) })
   })
 })
