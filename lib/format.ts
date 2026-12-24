@@ -111,8 +111,13 @@ export function formatPrice(value: number | null | undefined, currency: string |
 /** Price unit to market-cap unit, where Yahoo prices in hundredths (KWF: thousandths). */
 const FULL_UNIT = new Map([['GBp', 'GBP'], ['ZAc', 'ZAR'], ['ILA', 'ILS'], ['KWF', 'KWD'], ['USX', 'USD']])
 
+/** The currency a price unit belongs to: GBP for prices in pence. Null when unknown. */
+export function currencyOf(unit: string | null | undefined): string | null {
+  return unit ? FULL_UNIT.get(unit) ?? unit : null
+}
+
 export function formatMarketCap(value: number, currency: string | null): string {
-  const unit = currency && (FULL_UNIT.get(currency) ?? currency)
+  const unit = currencyOf(currency)
   const n = formatCompactNumber(value)
   return unit && unit !== 'USD' ? `${n} ${unit}` : n
 }

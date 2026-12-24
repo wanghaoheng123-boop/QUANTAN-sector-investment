@@ -17,6 +17,8 @@ import {
   type MA200Regime,
 } from './technicals'
 import type { DayTiming } from '@/lib/data/yahooBars'
+import { currencyOf } from '@/lib/format'
+import { readPriceToBook } from './priceToBook'
 import { alignCloses, logReturns, correlation, excessReturn, whyNoSpyFigures, flatPrice } from './relativeStrength'
 import { bandPosition, computeResearchScore } from './researchScore'
 import { classicPivots } from './pivots'
@@ -229,6 +231,8 @@ export function buildFundamentalsPayload(
   quoteCurrencyIn?: string | null,
   /** When the newest day of `closes` ends. Without it there are no pivots and no correlation. */
   timing?: DayTiming,
+  /** The route's `quote()` row; null when that call failed. */
+  quoteRow?: { quoteType?: unknown; forwardPE?: unknown; trailingPE?: unknown; priceToBook?: unknown } | null,
 ) {
   // Narrative text only. Classification (sector, industry) is read field by
   // field below, because the DCF refusal depends on it.
@@ -320,12 +324,17 @@ export function buildFundamentalsPayload(
 
   const forwardEps = num(keyStats?.forwardEps)
   const trailingPe = num(keyStats?.trailingPE)
-  const forwardPe = num(keyStats?.forwardPE)
+  // Q-229: from the quote. defaultKeyStatistics divides the price by earnings in the reporting
+  // currency without converting: about 100 times too high for a price in pence.
+  const forwardPe = num(quoteRow?.forwardPE)
   const targetMean = num(financialData?.targetMeanPrice)
 
   let forwardHeuristic: number | null = null
-  if (forwardEps && forwardEps > 0) {
-    const peFair = forwardPe && forwardPe > 0 ? forwardPe : trailingPe && trailingPe > 0 ? trailingPe : 18
+  // Q-229: earnings per share are in the reporting currency. In any other price unit, pence
+  // included, the product is not a price.
+  if (forwardEps && forwardEps > 0 && (reportingCurrency === null || quoteCurrency === null || quoteCurrency === reportingCurrency)) {
+    const statsPe = num(keyStats?.forwardPE)
+    const peFair = statsPe && statsPe > 0 ? statsPe : trailingPe && trailingPe > 0 ? trailingPe : 18
     forwardHeuristic = forwardEps * peFair
   }
 
@@ -401,11 +410,19 @@ export function buildFundamentalsPayload(
     website: profile?.website as string | undefined,
   }
 
+  const priceToBook = readPriceToBook({
+    quoteType: quoteRow?.quoteType,
+    priceToBook: num(quoteRow?.priceToBook),
+    trailingPE: num(quoteRow?.trailingPE),
+    returnOnEquity: health.returnOnEquity,
+    sameCurrency: reportingCurrency !== null && currencyOf(quoteCurrency) === reportingCurrency,
+  })
+
   const market = {
     trailingPE: trailingPe,
     forwardPE: forwardPe,
     peg: num(keyStats?.pegRatio),
-    priceToBook: num(keyStats?.priceToBook),
+    priceToBook: priceToBook.value,
     beta: num(keyStats?.beta),
     enterpriseValue: num(keyStats?.enterpriseValue),
     bookValue: num(keyStats?.bookValue),
@@ -599,6 +616,7 @@ export function buildFundamentalsPayload(
     earnings,
     pivots,
     pivotsUnavailable,
+    priceToBookUnavailable: priceToBook.unavailable,
     ma200Regime: ma200RegimeVal,
     range52w: {
       high: high52w,

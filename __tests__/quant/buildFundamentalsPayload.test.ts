@@ -105,6 +105,7 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
   const spy = series(320, 0.0008)
   const payload = buildFundamentalsPayload(
     'ACME', richQuoteSummary, closes, dates, ohlc, spy.closes, spy.dates, 150, Q, undefined, { running: false, endsWithNewYork: true },
+    { quoteType: 'EQUITY', forwardPE: 20 },
   )
 
   it('assembles narrative / market / health from the Yahoo modules', () => {

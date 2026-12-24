@@ -42,6 +42,7 @@ function build(summary: Record<string, unknown>, closes: number[], withHistory =
   const spy = series(320, 0.0008)
   const p = buildFundamentalsPayload(
     'X', summary, closes, s.dates, s.ohlc, withHistory ? spy.closes : [], withHistory ? spy.dates : [], 150, Q,
+    undefined, undefined, { quoteType: 'EQUITY', forwardPE: (summary.defaultKeyStatistics as { forwardPE?: number } | undefined)?.forwardPE },
   )
   // Typed assignments, so `tsc` checks the builder's fields against the client
   // type the tab renders (the tests elsewhere cast through `unknown`, which
@@ -101,6 +102,12 @@ describe('Q-162 — the Summary tab renders a missing total as "—" with its re
     expect(card).not.toMatch(/unavailable/i)
     expect(card).not.toMatch(TOTAL_DASH) // four pillars carry 80%, so a total exists...
     expect(card).toMatch(/data-testid="research-score-coverage"[^>]*>Based on 4 of 5 pillars \(80% of the declared weight\), rescaled/) // ...and says so
+  })
+
+  it('Q-229: a refused price-to-book says why under the tiles', () => {
+    const data = build(RICH, series(320).closes)
+    expect(render({ ...data, priceToBookUnavailable: 'No P/B: invented reason.' })).toContain('No P/B: invented reason.')
+    expect(render(data)).not.toContain('No P/B')
   })
 
   it('A5: the weights line says heuristic and not backtested', () => {
