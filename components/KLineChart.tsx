@@ -31,6 +31,8 @@ interface Candle {
   low: number
   close: number
   volume: number
+  /** The day of a weekly or monthly bar that holds one day so far. */
+  day?: string
 }
 
 // KLineIndicatorFlags lives in ./klineTypes (neutral leaf) to avoid a
@@ -327,7 +329,7 @@ export default function KLineChart({
   // Same condition as legendChangePct: otherwise the % is measured from the bar's own open.
   const barName = BAR_NAME[interval ?? '']
   const basisName = previousCandle?.close > 0 ? barName?.(previousCandle.time) : null
-  const latestName = latestCandle && barName?.(latestCandle.time)
+  const latestName = latestCandle?.day ? barDay(latestCandle.day) : latestCandle && barName?.(latestCandle.time)
   const missingSession = lastTradeDay && latestCandle && chartTimeKey(lastTradeDay) > chartTimeKey(latestCandle.time)
     ? `${barDay(lastTradeDay)} is not in Yahoo's daily history yet`
     : null

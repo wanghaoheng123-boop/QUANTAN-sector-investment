@@ -19,6 +19,8 @@ interface ServedCandle {
   low: number
   close: number
   volume: number
+  /** Set on a weekly or monthly bar that holds one day so far, see `PeriodCandle`. */
+  day?: string
 }
 
 const _chartCache = new Map<

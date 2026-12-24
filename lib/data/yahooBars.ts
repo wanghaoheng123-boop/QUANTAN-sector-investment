@@ -82,31 +82,61 @@ const PERIOD_START = {
   '1mo': (day: string) => `${day.slice(0, 8)}01`,
 }
 
+/** A trade on Sunday evening opens Monday's session; Yahoo's own rows of a future file it there too. */
+const mondayForSunday = (day: string) =>
+  new Date(day).getUTCDay() === 0 ? new Date(Date.parse(day) + 86_400_000).toISOString().slice(0, 10) : day
+
+/**
+ * The row of the newest day. Its open, high and low can be wrong (zero, or a range without
+ * its own close: 8 of 127 symbols on 2026-12-24). Then only its close counts, and its
+ * volume, which was the quote's own on the rows checked.
+ */
+function newestBar(row: YahooChartRow, time: string): DailyCandle | null {
+  const { open, high, low, close } = row
+  if (!isNumber(close) || close <= 0) return null
+  const sound = isNumber(open) && isNumber(high) && isNumber(low) && open > 0 && low > 0 && close >= low && close <= high
+  return withClose(sound ? row : { ...row, open: close, high: close, low: close }, close, time)
+}
+
+export interface PeriodCandle extends DailyCandle {
+  /** The one day this bar holds, while Yahoo has no prices for the rest of its week or month. */
+  day?: string
+}
+
 /**
  * Yahoo's weekly or monthly rows as one candle per period, named by its first day.
  *
  * Measured on 29 symbols, 2026-12-23: the newest day comes as a row of its own, stamped
- * with the last trade, and the row of its week or month stops the day before. Once Yahoo
- * has settled that day (1 of the 29) it is in both rows and its volume counts twice;
+ * with the last trade, and the row of its week or month stops at the session before. Once
+ * Yahoo has settled that day (1 of the 29) it is in both rows and its volume counts twice;
  * nothing in the answer tells the two cases apart.
+ *
+ * Limit: for some hours after the US open Yahoo empties the row of the session before, and
+ * the running week and month lack that session too. Do not ask for it on its own: with a
+ * `period2` before today Yahoo sends today's figures under that session's date.
  */
 export function periodCandles(
   rows: ReadonlyArray<YahooChartRow>,
   meta: ChartMeta | undefined,
   interval: keyof typeof PERIOD_START,
-): DailyCandle[] {
-  const periods = new Map<string, DailyCandle>()
-  for (const { row, day } of withDays(rows, dayNamer(meta))) {
+): PeriodCandle[] {
+  const lastTrade = parseQuoteTime(meta?.regularMarketTime)
+  const periods = new Map<string, PeriodCandle>()
+  for (const { row, day: ownDay } of withDays(rows, dayNamer(meta))) {
+    const day = ROUND_THE_CLOCK.has(meta?.instrumentType) ? mondayForSunday(ownDay) : ownDay
     const time = PERIOD_START[interval](day)
-    const bar = withClose(row, row.close, time)
+    // A mutual fund has no row of the newest day: its last row is the period's.
+    const isNewestDay = new Date(row.date).toISOString() === lastTrade
+    const bar = isNewestDay ? newestBar(row, time) : withClose(row, row.close, time)
     const sofar = periods.get(time)
-    if (bar) periods.set(time, sofar ? {
+    if (bar && sofar) periods.set(time, {
       ...bar,
       open: sofar.open,
       high: Math.max(sofar.high, bar.high),
       low: Math.min(sofar.low, bar.low),
       volume: sofar.volume + bar.volume,
-    } : bar)
+    })
+    else if (bar) periods.set(time, isNewestDay ? { ...bar, high: Math.max(bar.open, bar.high), low: Math.min(bar.open, bar.low), day } : bar)
   }
   return sortChartCandles([...periods.values()])
 }

@@ -29,7 +29,7 @@ vi.mock('@/hooks/useKLineChart', () => {
   }) }
 })
 
-const bar = (time: string, close: number) => ({ time, open: 500, high: 510, low: 490, close, volume: 7 })
+const bar = (time: string, close: number, day?: string) => ({ time, day, open: 500, high: 510, low: 490, close, volume: 7 })
 const CANDLES = [bar('2026-12-21', 500), bar('2026-12-22', 505)]
 const chart = (candles: typeof CANDLES, lastTradeDay: string | null, interval: string | null = '1d') =>
   render(<KLineChart candles={candles} lastTradeDay={lastTradeDay} interval={interval} currency="USD" color="#3b82f6" ticker="TEST" />)
@@ -78,6 +78,8 @@ describe('KLineChart legend', () => {
   it.each([
     ['1wk', [bar('2026-12-14', 500), bar('2026-12-21', 505)], 'week of Dec 21', 'week of Dec 14'],
     ['1mo', [bar('2026-11-01', 500), bar('2026-12-01', 505)], 'Dec 2026', 'Nov 2026'],
+    ['1wk', [bar('2026-12-21', 500), bar('2026-12-28', 505, '2026-12-28')], 'Dec 28', 'week of Dec 21'],
+    ['1mo', [bar('2026-12-01', 500), bar('2027-01-01', 505, '2027-01-04')], 'Jan 4', 'Dec 2026'],
   ])('names the periods it compares: %s', (interval, candles, latest, basis) => {
     chart(candles, null, interval)
     expect(text()).toContain(`+1.00%${latest} vs ${basis}`)
