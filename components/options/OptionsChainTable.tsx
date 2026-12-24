@@ -3,7 +3,7 @@
 import { memo, useMemo, useState } from 'react'
 import type { EnrichedChain, EnrichedContract } from '@/lib/options/chain'
 import { MetricTooltip } from '@/components/MetricTooltip'
-import { toIsoDate, formatPercent } from '@/lib/format'
+import { toIsoDate, formatPercent, formatSignedNumber } from '@/lib/format'
 
 const HEADER_TOOLTIPS: Record<string, string> = {
   IV: 'iv',
@@ -30,9 +30,8 @@ function fmtPct(v: unknown): string {
   return formatPercent(typeof v === 'number' ? v : null, 1)
 }
 
-function fmtNum(v: unknown, decimals = 2): string {
-  if (typeof v !== 'number' || !Number.isFinite(v)) return '—'
-  return v.toFixed(decimals)
+function fmtNum(v: unknown): string {
+  return typeof v === 'number' ? formatSignedNumber(v).replace('+', '') : '—'
 }
 
 function fmtVol(v: unknown): string {

@@ -40,6 +40,14 @@ it('the table shows dashes, and how many contracts have no volatility', () => {
   expect(blank()).toBeUndefined()
 })
 
+it.each([[-0.001, '0.00'], [-0.412, '−0.41'], [0.412, '0.41']])('a delta of %s reads %s: a real minus sign, and none before zero', (delta, printed) => {
+  const put = { ...__SYNTHETIC__contract(0.25), delta }
+  const { container } = render(<OptionsChainTable onExpiry={() => {}} loading={null} error={null} chain={{
+    ticker: 'X', underlyingPrice: 200, expirationDates: [expiry], currentExpiry: new Date('2026-12-24T00:00:00Z'), calls: [], puts: [put],
+  }} />)
+  expect([...container.querySelectorAll('tbody td')].map((c) => c.textContent)).toContain(printed)
+})
+
 describe('the gamma panel', () => {
   const PRICING = { asOfMs: expiry.getTime() - 86_400_000, dividendYield: 0, riskFreeRate: () => 0.04 }
   /** The panel for calls of these open interests and gammas, one strike each. */
