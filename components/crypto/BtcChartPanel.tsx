@@ -4,6 +4,7 @@ import { memo } from 'react'
 import dynamic from 'next/dynamic'
 import CryptoChartBoundary from '@/components/crypto/CryptoChartBoundary'
 import IndicatorPanel from '@/components/IndicatorPanel'
+import { barLabel } from '@/lib/barInterval'
 import type { BtcCandle } from '@/lib/crypto'
 import type { ChartVisKey } from '@/lib/chartEma'
 
@@ -65,7 +66,7 @@ function BtcChartPanel({
               </span>
             </div>
             <div className="flex items-center gap-3 text-xs text-slate-400 font-mono">
-              <span>{activeRange.toUpperCase()} BARS</span>
+              <span className="uppercase">{barLabel(activeRange)} bars</span>
               <span>{candles.length} candles</span>
             </div>
           </div>

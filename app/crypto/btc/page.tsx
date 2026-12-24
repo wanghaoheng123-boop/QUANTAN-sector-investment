@@ -122,9 +122,8 @@ export default function BtcPage() {
 
         <div className="text-center text-[10px] text-slate-400 max-w-3xl mx-auto space-y-1">
           <p>
-            Spot ticker from Coinbase. OHLC from CoinGecko, Kraken REST, or Coinbase candles. Live candles via Kraken
-            WebSocket when a timeframe is supported (monthly uses REST only). Derivatives metrics from Bybit/OKX — not
-            Binance.
+            Live price from Coinbase. Price bars from Kraken, or from Coinbase when Kraken fails; Kraken&apos;s stream keeps
+            the last bar live, except for months. Funding, open interest and liquidations from Bybit and OKX.
           </p>
           <p>Prices are indicative.</p>
         </div>

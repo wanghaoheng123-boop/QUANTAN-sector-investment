@@ -2,20 +2,11 @@
 
 import { useState, useCallback, useRef, useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
 import type { BtcCandle } from '@/lib/crypto'
+import { krakenStreamMinutes } from '@/lib/btcBars'
+import { normalizeBtcCandles } from '@/lib/normalizeBtcCandles'
 
 /** Kraken WS v2 OHLC — public, no Binance (see docs.kraken.com/api/docs/websocket-v2/ohlc) */
 const KRAKEN_WS_V2 = 'wss://ws.kraken.com/v2'
-/** Kraken `interval` in minutes; null = no candle WS (e.g. monthly — use REST + poll only). */
-const KRAKEN_OHLC_INTERVAL_MIN: Record<string, number | null> = {
-  '1m': 1,
-  '5m': 5,
-  '15m': 15,
-  '1h': 60,
-  '4h': 240,
-  '1d': 1440,
-  '1w': 10080,
-  '1M': null,
-}
 
 export interface UseBtcKlineWsOptions {
   activeRangeRef: MutableRefObject<string>
@@ -59,7 +50,7 @@ export function useBtcKlineWs({ activeRangeRef, candleCacheRef, setCandles }: Us
       klineWsRef.current?.close()
       klineWsRef.current = null
 
-      const intervalMin = KRAKEN_OHLC_INTERVAL_MIN[interval] ?? null
+      const intervalMin = krakenStreamMinutes(interval)
       if (intervalMin == null) {
         setWsConnected(false)
         return
@@ -68,26 +59,11 @@ export function useBtcKlineWs({ activeRangeRef, candleCacheRef, setCandles }: Us
       const ws = new WebSocket(KRAKEN_WS_V2)
       klineWsRef.current = ws
 
-      const applyCandle = (candle: BtcCandle) => {
-        if (gen !== klineGenRef.current) return
-        if ([candle.open, candle.high, candle.low, candle.close].some(Number.isNaN)) return
-        const cacheKey = activeRangeRef.current
-        const prevCached = candleCacheRef.current.get(cacheKey) ?? []
-        const nextCached =
-          prevCached.length === 0
-            ? [candle]
-            : prevCached[prevCached.length - 1].time === candle.time
-              ? [...prevCached.slice(0, -1), candle]
-              : [...prevCached, candle]
-        candleCacheRef.current.set(cacheKey, nextCached)
-
-        setCandles((prev) => {
-          if (gen !== klineGenRef.current) return prev
-          if (!prev?.length) return [candle]
-          const last = prev[prev.length - 1]
-          if (last.time === candle.time) return [...prev.slice(0, -1), candle]
-          return [...prev, candle]
-        })
+      /** Bars the page already has are replaced; the stream repeats the last ones when it opens. */
+      const applyCandles = (rows: BtcCandle[]) => {
+        const next = normalizeBtcCandles([...(candleCacheRef.current.get(interval) ?? []), ...rows])
+        candleCacheRef.current.set(interval, next)
+        setCandles(next)
       }
 
       ws.onopen = () => {
@@ -110,7 +86,6 @@ export function useBtcKlineWs({ activeRangeRef, candleCacheRef, setCandles }: Us
         try {
           const msg = JSON.parse(event.data) as {
             channel?: string
-            type?: string
             data?: Array<{
               interval_begin?: string
               open?: number
@@ -121,22 +96,16 @@ export function useBtcKlineWs({ activeRangeRef, candleCacheRef, setCandles }: Us
             }>
           }
           if (msg.channel !== 'ohlc' || !Array.isArray(msg.data) || msg.data.length === 0) return
-          const rows = msg.type === 'snapshot' ? msg.data.slice(-3) : msg.data
-          for (const row of rows) {
-            const begin = row.interval_begin
-            if (!begin) continue
-            const t = Math.floor(new Date(begin).getTime() / 1000)
-            if (!Number.isFinite(t)) continue
-            const candle: BtcCandle = {
-              time: t,
+          applyCandles(
+            msg.data.map((row) => ({
+              time: Math.floor(Date.parse(row.interval_begin ?? '') / 1000),
               open: Number(row.open),
               high: Number(row.high),
               low: Number(row.low),
               close: Number(row.close),
               volume: Number(row.volume ?? 0),
-            }
-            applyCandle(candle)
-          }
+            })),
+          )
         } catch (err) {
           if (wsConnectedRef.current) {
             console.warn('[btc/kline-ws] frame parse failed', err)
