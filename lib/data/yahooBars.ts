@@ -80,9 +80,9 @@ function dayNamer(meta: ChartMeta | undefined): (date: YahooChartRow['date']) =>
  * or null when it names none.
  *
  * `missingDay` is a day since the candle before the newest that Yahoo has no prices for, or
- * null. Measured 2026-12-23: once the US market opens, the row of the day before is empty for
- * US and Canadian symbols. A request that ends before today returns TODAY's open, high, low
- * and volume in it, so the day cannot be had that way.
+ * null. After the US open Yahoo can empty the row of the day before for US and Canadian symbols:
+ * on 2026-12-23 from the open until after 22:00 UTC, on the 24th not at all. A request that ends
+ * before today returns TODAY's open, high, low and volume in it, so the day cannot be had that way.
  */
 export function dailyCandles(
   rows: ReadonlyArray<YahooChartRow>,
