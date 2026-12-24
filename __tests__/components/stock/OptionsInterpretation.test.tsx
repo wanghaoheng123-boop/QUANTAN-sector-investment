@@ -166,3 +166,23 @@ describe('/stock/[ticker] Options tab — what the page renders', () => {
     expect(body).not.toMatch(/bullish|bearish/i)
   })
 })
+
+describe('stock page options tab — a security without options (Q-233)', () => {
+  it('says so, instead of an empty table, a total of 0 and a price in dollars', async () => {
+    // What Yahoo answers for a London share.
+    optionsMock.mockResolvedValue({ underlyingSymbol: 'TEST.L', quote: { regularMarketPrice: 300, currency: 'GBp' }, expirationDates: [], options: [] })
+    const res = await GET(new Request('http://localhost/api/options/TEST.L'), { params: Promise.resolve({ ticker: 'TEST.L' }) })
+    const payload = await res.json()
+    expect(payload.calls).toEqual([])
+    vi.stubGlobal('localStorage', memoryStorage())
+    vi.stubGlobal('EventSource', SilentEventSource)
+    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(String(url).startsWith('/api/options/') ? json(payload) : json({}))))
+    const { default: StockPage } = await import('@/app/stock/[ticker]/page')
+    await act(async () => {
+      render(<Suspense fallback={null}><StockPage params={Promise.resolve({ ticker: 'TEST.L' })} /></Suspense>)
+    })
+    fireEvent.click(screen.getByRole('tab', { name: 'Options' }))
+    await waitFor(() => expect(screen.getByText('No options data available for TEST.L.')).toBeInTheDocument())
+    expect(document.body.textContent).not.toMatch(/Spot:|Gamma Exposure|Max Pain/)
+  })
+})

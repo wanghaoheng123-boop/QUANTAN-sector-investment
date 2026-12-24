@@ -313,7 +313,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
       })
       .then(data => {
         if (cancelled) return
-        if (data.calls) {
+        if (data.expirationDates?.length) {
           setOptionsChain({
             ticker: data.symbol,
             underlyingPrice: data.underlyingPrice,
