@@ -10,8 +10,11 @@ vi.mock('yahoo-finance2', () => ({ default: class { quote = quoteMock; quoteSumm
 
 const TOKYO = { symbol: '7203.T', market: 'jp_market', exchangeTimezoneName: 'Asia/Tokyo' }
 const APPLE = { symbol: 'AAPL', market: 'us_market', exchangeTimezoneName: 'America/New_York' }
-const __SYNTHETIC__answer = (security: typeof TOKYO, marketState?: string) =>
-  [{ ...security, marketState, regularMarketPrice: 500, regularMarketTime: new Date('2026-12-22T21:00:00Z') }]
+/** While a market is open its last trade is a minute old, whenever the row is read. */
+const __SYNTHETIC__answer = (security: typeof TOKYO, marketState?: string) => [{
+  ...security, marketState, regularMarketPrice: 500,
+  get regularMarketTime() { return new Date(marketState === 'REGULAR' ? Date.now() - 60_000 : '2026-12-22T21:00:00Z') },
+}]
 
 let ip = 0
 let stop: () => void = () => {}
@@ -53,6 +56,20 @@ describe('GET /api/stream/[ticker] — market hours', () => {
     expect(quotes).toMatchObject([{ marketOpen: true, calendar: 'unknown', timeZone: 'Asia/Tokyo' }])
     await vi.advanceTimersByTimeAsync(45_000)
     expect(quotes).toHaveLength(4)
+  })
+
+  // Paris closed at 13:05 UTC on 2026-12-24; Yahoo went on saying REGULAR.
+  it('an early close Yahoo does not know: the hours become unknown while the page is open', async () => {
+    quoteMock.mockResolvedValue([{ symbol: 'MC.PA', market: 'fr_market', marketState: 'REGULAR', regularMarketPrice: 500, regularMarketTime: new Date('2026-12-24T13:05:00Z') }])
+    const quotes = await connect('MC.PA', '2026-12-24T13:49:00Z')
+    await vi.advanceTimersByTimeAsync(75_000)
+    expect(quotes.map((q) => q.marketOpen)).toEqual([true, true, true, true, null, null])
+  })
+
+  // Measured on 2026-12-24, a half day: the last price came at 18:15 UTC, Yahoo said REGULAR until 21:15.
+  it.each([['18:59', true], ['19:00', false], ['21:02', false]])('^VIX after its early close: at %s UTC open is %s', async (at, marketOpen) => {
+    quoteMock.mockResolvedValue([{ ...APPLE, symbol: '^VIX', market: 'cboe_market', marketState: 'REGULAR', regularMarketPrice: 15, regularMarketTime: new Date('2026-12-24T18:15:00Z') }])
+    expect(await connect('^VIX', `2026-12-24T${at}:00Z`)).toMatchObject([{ marketOpen, calendar: 'us-equity' }])
   })
 
   it('Tokyo is closed although New York trades', async () => {
