@@ -91,8 +91,7 @@ function d1d2(S: number, K: number, T: number, r: number, sigma: number, q = 0):
  * Returns the Black-Scholes-Merton theoretical price of a European option.
  *
  * @param q Continuous dividend yield (annualized). Default 0 reduces to
- *          original Black-Scholes. Pass dividendYield from yahooFinance
- *          summaryDetail for accurate pricing on dividend-paying ETFs/stocks.
+ *          original Black-Scholes.
  *
  * Returns 0 if T ≤ 0, sigma ≤ 0, S ≤ 0, or K ≤ 0.
  */

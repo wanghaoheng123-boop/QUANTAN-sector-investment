@@ -1,7 +1,7 @@
 'use client'
 
 import type { GexResult, ZeroGammaNullReason } from '@/lib/options/gex'
-import { ZERO_GAMMA_RANGE_FRACTION } from '@/lib/options/gex'
+import { MIN_COVERAGE, ZERO_GAMMA_RANGE_FRACTION } from '@/lib/options/gex'
 import { MetricTooltip } from '@/components/MetricTooltip'
 
 interface Props {
@@ -29,10 +29,12 @@ const ASSUMPTION_NOTE =
   "assumes customers are net sellers of calls and net buyers of puts, so dealers are long calls and short puts; open interest as of the vendor's last update"
 
 const RANGE_PCT = Math.round(ZERO_GAMMA_RANGE_FRACTION * 100)
+const COVERAGE_PCT = Math.round(MIN_COVERAGE * 100)
 
 /** Why the zero-gamma flip reads "—". */
 const NULL_REASON: Record<ZeroGammaNullReason, string> = {
   no_crossing_in_range: `no crossing within ±${RANGE_PCT}%`,
+  range_not_covered: `no crossing where at least ${COVERAGE_PCT}% of the exposure is measured`,
   inputs_inconsistent: 'not computed: pricing inputs do not reproduce the chain\u2019s gammas',
   no_gamma: 'no gamma in this expiry',
   low_coverage: 'too little of the exposure is measured',
@@ -49,16 +51,18 @@ export default function GexChart({ gex, spot }: Props) {
   const flip = typeof gex.zeroGammaLevel === 'number' && Number.isFinite(gex.zeroGammaLevel)
     ? gex.zeroGammaLevel
     : null
-  const flipReason = flip == null
-    ? (gex.zeroGammaReason != null ? NULL_REASON[gex.zeroGammaReason] : undefined) ?? 'not computed'
-    : null
+  const range = gex.zeroGammaRange
+  const flipReason = flip != null ? null
+    : gex.zeroGammaReason === 'range_not_covered' && range
+      ? `no crossing between $${range.lo.toFixed(2)} and $${range.hi.toFixed(2)}; beyond that less than ${COVERAGE_PCT}% of the exposure is measured`
+      : (gex.zeroGammaReason != null ? NULL_REASON[gex.zeroGammaReason] : undefined) ?? 'not computed'
   // Say why there is nothing to show, instead of an empty chart that looks like one still loading.
   if (totalGex === null || strikeGex.every((s) => s.gex === 0)) {
     return (
       <div className="space-y-1 py-2">
         <p className="text-xs text-gray-400">
-          No gamma exposure to show: {
-            totalGex === null ? `${percent ? 'only ' : ''}${share} of it can be measured`
+          {totalGex === null ? 'Gamma exposure is not shown' : 'No gamma exposure to show'}: {
+            totalGex === null ? `${percent ? 'only ' : ''}${share} of it can be measured, and below ${COVERAGE_PCT}% the total can be far off`
               : gex.zeroGammaReason === 'invalid_spot' ? 'the price of the underlying is missing'
                 : coverage == null ? 'this expiry has no open interest'
                   : 'the gamma of every contract in this expiry is zero'
@@ -66,8 +70,8 @@ export default function GexChart({ gex, spot }: Props) {
         </p>
         {totalGex === null && (
           <p className="text-[10px] text-gray-400">
-            Yahoo&apos;s volatility counts here only when the contract has a bid and an ask. Outside US
-            trading hours many have neither.
+            A volatility counts here only when the out-of-the-money option of its strike has a bid and an
+            ask. Outside US trading hours many have neither.
           </p>
         )}
       </div>
@@ -124,7 +128,7 @@ export default function GexChart({ gex, spot }: Props) {
       </div>
       {share && (
         <p className="text-[10px] text-gray-400">
-          {share.replace(/^./, (c) => c.toUpperCase())} of the exposure is measured. Contracts without a usable volatility are left out; their share is estimated.
+          {share.replace(/^./, (c) => c.toUpperCase())} of the exposure is measured at today&apos;s price. Contracts without a usable volatility are left out; their share is estimated.
         </p>
       )}
 
@@ -265,7 +269,8 @@ export default function GexChart({ gex, spot }: Props) {
       <p className="text-[11px] leading-snug text-gray-500">
         GEX for the {SCOPE_NOTE}. It {ASSUMPTION_NOTE}. Values are dollars of
         underlying delta per 1% move. The zero-gamma flip is the spot, within
-        ±{RANGE_PCT}% of today&apos;s, at which this modelled gamma, recomputed at
+        ±{RANGE_PCT}% of today&apos;s and where at least {COVERAGE_PCT}% of the exposure
+        is measured, at which this modelled gamma, recomputed at
         that spot with each contract&apos;s implied volatility and open interest
         held fixed, changes sign; where there are several, the nearest is shown.
       </p>
