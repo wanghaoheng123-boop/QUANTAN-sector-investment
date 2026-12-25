@@ -78,7 +78,7 @@ describe('technicals.ts wrapper layer (F8.1)', () => {
     })
 
     it('sharpeRatio default rf=4% — positive series gives positive Sharpe', () => {
-      const returns = Array.from({ length: 252 }, () => 0.001)
+      const returns = Array.from({ length: 252 }, (_, i) => (i % 2 ? 0.0005 : 0.0015))
       expect(sharpeRatio(returns)).toBeGreaterThan(0)
     })
 

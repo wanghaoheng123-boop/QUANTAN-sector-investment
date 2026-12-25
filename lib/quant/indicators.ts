@@ -124,6 +124,10 @@ export function emaFull(values: number[], period: number): number[] {
 
 // ─── Relative Strength Index (Wilder) ───────────────────────────────────────
 
+/** Wilder's gains over losses. Until the price has moved once there are neither, so no RSI (Q-214). */
+const rsiOf = (avgGain: number, avgLoss: number): number =>
+  avgLoss === 0 ? (avgGain === 0 ? NaN : 100) : 100 - 100 / (1 + avgGain / avgLoss)
+
 /**
  * Wilder RSI returning full-length array (NaN before period).
  * Uses first `period` changes for initialization, then recursive Wilder smoothing.
@@ -140,12 +144,12 @@ export function rsiArray(closes: number[], period = 14): number[] {
   }
   avgGain /= period
   avgLoss /= period
-  out[period] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss)
+  out[period] = rsiOf(avgGain, avgLoss)
   for (let i = period + 1; i < closes.length; i++) {
     const d = closes[i] - closes[i - 1]
     avgGain = (avgGain * (period - 1) + Math.max(0, d)) / period
     avgLoss = (avgLoss * (period - 1) + Math.max(0, -d)) / period
-    out[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss)
+    out[i] = rsiOf(avgGain, avgLoss)
   }
   return out
 }
@@ -167,8 +171,8 @@ export function rsiLatest(closes: number[], period = 14): number | null {
     avgGain = (avgGain * (period - 1) + Math.max(0, ch)) / period
     avgLoss = (avgLoss * (period - 1) + Math.max(0, -ch)) / period
   }
-  if (avgLoss === 0) return 100
-  return 100 - 100 / (1 + avgGain / avgLoss)
+  const value = rsiOf(avgGain, avgLoss)
+  return Number.isNaN(value) ? null : value
 }
 
 // ─── MACD ───────────────────────────────────────────────────────────────────
@@ -658,6 +662,12 @@ export function maxDrawdown(closes: number[]): { maxDd: number; maxDdPct: number
 }
 
 /**
+ * A standard deviation this small is a series without spread, not a denominator: equal returns less
+ * a rate leave a rounding error of about 1e-20, and a Sharpe of minus three quadrillion (Q-214).
+ */
+export const FLAT_SD = 1e-10
+
+/**
  * Sample Sharpe (daily), annualized.
  *
  * Phase 13 S2 fix (F1.6): annualization is now configurable. Default 252 for
@@ -694,7 +704,7 @@ export function sharpeRatio(
   const mean = excess.reduce((a, b) => a + b, 0) / excess.length
   const v = excess.reduce((s, x) => s + (x - mean) ** 2, 0) / Math.max(1, excess.length - 1)
   const sd = Math.sqrt(Math.max(v, 0))
-  if (sd === 0) return null
+  if (sd < FLAT_SD) return null
   return (mean / sd) * Math.sqrt(annualization)
 }
 
@@ -793,7 +803,7 @@ export function sortinoRatio(
   if (negDevs.length < 30) return null
 
   // Q110-Q4 (2026-09-05) — A RATIO NEEDS DISPERSION IN THE RETURNS, NOT MERELY
-  // AN OFFSET FROM MAR. `sharpeRatio` above guards `sd > 1e-10` and correctly
+  // AN OFFSET FROM MAR. `sharpeRatio` above guards the same way and
   // returns null on a constant series. This function's own degeneracy guard
   // below CANNOT fire in the same situation: with MAR = m > 0 and every return
   // equal, each deviation is exactly −m, so `dsd = m`, comfortably above any
@@ -813,7 +823,7 @@ export function sortinoRatio(
   const spread = Math.sqrt(
     returns.reduce((s, x) => s + (x - mean) ** 2, 0) / Math.max(1, returns.length - 1),
   )
-  if (!Number.isFinite(spread) || spread < 1e-10) return null
+  if (!Number.isFinite(spread) || spread < FLAT_SD) return null
 
   // Q110-Q4b: divide by N, not by negDevs.length. See the migration note above.
   const downsideVariance =

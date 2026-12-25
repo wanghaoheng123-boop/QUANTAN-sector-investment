@@ -1,6 +1,7 @@
 /**
  * Q-206 — Yahoo's quote gives the dividend yield in percent (2.5), the Quant Lab
- * prints a fraction as percent. The page said 250.00%. Every number is invented.
+ * prints a fraction as percent. The page said 250.00%. The same quote says 0 for the
+ * volume of a currency or a mutual fund, which have none (Q-214). Every number is invented.
  */
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
@@ -17,8 +18,11 @@ vi.mock('yahoo-finance2', () => ({ default: class { quote = quoteMock; chart = a
 
 const noop = () => {}
 
-it.each([[2.5, '2.50%'], [0, '0.00%'], [undefined, '—']])('Yahoo\'s %s is printed as %s', async (dividendYield, printed) => {
-  quoteMock.mockResolvedValue({ symbol: 'X', dividendYield })
+it.each([
+  [{ dividendYield: 2.5 }, 'Div. yield: 2.50%'], [{ dividendYield: 0 }, 'Div. yield: 0.00%'], [{}, 'Div. yield: —'],
+  [{ averageDailyVolume3Month: 2_500_000 }, 'Avg vol 3m: 2.50M'], [{ averageDailyVolume3Month: 0 }, 'Avg vol 3m: —'], [{}, 'Avg vol 3m: —'],
+])('Yahoo\'s %j is printed as %s', async (quote, printed) => {
+  quoteMock.mockResolvedValue({ symbol: 'X', ...quote })
   const { GET } = await import('@/app/api/analytics/[ticker]/route')
   const res = await GET(new Request('http://localhost/api/analytics/X'), { params: Promise.resolve({ ticker: 'X' }) })
   const adv = await res.json()
@@ -27,5 +31,5 @@ it.each([[2.5, '2.50%'], [0, '0.00%'], [undefined, '—']])('Yahoo\'s %s is prin
   const dates = bars.map((b) => b.date.toISOString().slice(0, 10))
   const data = buildFundamentalsPayload('X', {}, closes, dates, bars, closes, dates, 150, { wacc: 0.09, terminalGrowth: 0.025, gBear: 0.02, gBase: 0.06, gBull: 0.1 }) as unknown as QuantLabPayload
   const html = renderToStaticMarkup(<TechnicalsTab data={data} adv={adv} advLoading={false} kellyP={0.5} setKellyP={noop} kellyWin={1} setKellyWin={noop} kellyLoss={1} setKellyLoss={noop} />)
-  expect(html).toContain(`Div. yield: ${printed}`)
+  expect(html).toContain(printed)
 })

@@ -141,7 +141,7 @@ describe('btcRegime', () => {
     expect(r.confidence).toBe(100)
     expect(r.reasons).toEqual(['Price within ±10% of 200EMA, no strong cross signal'])
     expect(r.metrics.pctVsEma200).toBe(0)
-    expect(r.metrics.rsi14).toBe(100)
+    expect(r.metrics.rsi14).toBeNull() // no moves at all (Q-214)
     expect(r.metrics.atrPct).toBe(0)
     expect(r.metrics.ema50).toBeCloseTo(50000, 6)
     expect(r.metrics.ema200).toBeCloseTo(50000, 6)

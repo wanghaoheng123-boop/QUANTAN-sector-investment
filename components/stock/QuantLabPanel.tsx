@@ -63,7 +63,7 @@ export default function QuantLabPanel({ ticker }: { ticker: string }) {
             {data?.narrative?.industry ? ` · ${data.narrative.industry}` : ''}
           </p>
           {data?.fetchedAt && (
-            <p className="text-[10px] text-slate-400 mt-1">Freshness: {formatFreshness(data.fetchedAt)}{/* Q-114: OUR fetch time — stamp defaults to 'ours'. */}</p>
+            <p className="text-[10px] text-slate-400 mt-1">Loaded: {formatFreshness(data.fetchedAt)}{/* Q-114: OUR fetch time, not the age of a price or a report. */}</p>
           )}
         </div>
         <button
@@ -102,10 +102,12 @@ export default function QuantLabPanel({ ticker }: { ticker: string }) {
         {err && (
           <div className="rounded-xl border border-red-500/30 bg-red-950/20 p-4 text-sm text-red-200/90">
             {err}
-            <p className="text-xs text-red-300/60 mt-2">
-              ETFs and ADRs sometimes omit full statements; try a common US common stock (e.g. AAPL, MSFT).
-            </p>
           </div>
+        )}
+        {data?.noFundamentals && (sub === 'summary' || sub === 'financials' || sub === 'valuation') && (
+          <p className="mb-6 rounded-xl border border-slate-800 bg-slate-950/50 p-3 text-xs text-slate-300">
+            Yahoo has no company figures for {ticker}, such as earnings, debt or a P/E. What rests on its price alone is still here.
+          </p>
         )}
         {data && sub === 'summary' && (
           <SummaryTab data={data} summaryOpen={summaryOpen} setSummaryOpen={setSummaryOpen} />
