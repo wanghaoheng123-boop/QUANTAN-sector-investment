@@ -141,9 +141,9 @@ drafts stand on #317: #318, #319 and #320.
 | Tokyo's opening on 25 December | built app | hours unknown until 00:14:53 UTC, open from 00:16:03 |
 | Tokyo's lunch break | not watched | the computer slept from 01:05 to 06:15 UTC. NOT VERIFIED live; calculated from earlier bars |
 | Yahoo's day count for options at midnight in New York | measured at 06:59 UTC | VERIFIED: it changes at midnight UTC only; the figures of 00:20 stood |
-| #318 to #320 | an agent that did not do the work | the check is running |
-| Decimals of currency pairs and futures (Q-245) | #321 | built, looked at live; not yet checked by someone else |
-| Bitcoin funding rate, crypto futures (Q-174, Q-246) | #322 | built, looked at live; not yet checked by someone else |
+| #318 to #320 | an agent that did not do the work | accepted; its findings are fixed or named in the texts |
+| Decimals of currency pairs and futures (Q-245) | #321 | accepted by the same check; its findings are fixed |
+| Bitcoin funding rate, futures that trade around the clock (Q-174, Q-246) | #322 | accepted by the same check; its findings are fixed |
 | What Yahoo's free cash flow contains (Q-148) | `reviews/q148-yahoo-free-cash-flow-2026-12-25.md` | answered; nothing changed in the product |
 
 **Decisions and why**
@@ -157,6 +157,16 @@ drafts stand on #317: #318, #319 and #320.
   bar does not follow the last one.
 - *The offline page keeps its stored copy.* Every price on it has its own time now, and a line
   says that there is no connection.
+- *The funding rate is called an estimate on the card.* An hour into the interval the other side
+  paid in the end in 21 of 90 intervals (measured twice).
+- *The list of futures that trade around the clock follows CME's notices, not Yahoo's letters.*
+  BCH=F is scrap steel. The spot-quoted Bitcoin future (QBTC=F) is not on the list: CME's FAQ
+  excludes it, and Yahoo's hourly bars show no weekend trading in it.
+- *High and low in the line above the chart keep their decimals.* From 100 up they were rounded
+  to whole units, on `main` too, so a low could read higher than the price. A passing test had
+  the rounded values written down as right. Found by looking at the page, not by any test.
+- *A dated contract counts as its product.* One helper, `futuresRoot`, answers this for the
+  decimals and for the hours.
 
 **What went wrong, and what now stops it**
 - I counted 33 indices, but seven had no data that day, and one symbol did not exist. The count
@@ -166,8 +176,15 @@ drafts stand on #317: #318, #319 and #320.
 - Two pushes hung: Google Drive had taken 7,663 files of the repository off the disk. Reading them
   brings them back.
 
+- I added four spot-quoted futures to the list because CME says "all cryptocurrency futures". Its
+  FAQ names them as the exception. A list from a general sentence needs one check per entry.
+- One new test failed only while the machine was busy: it looked before the time was on the page.
+  It waits for the text now.
+- Two planted faults seemed to survive. One had hit a line that changes nothing, one met a test
+  that changed two things at once. Both are caught when planted properly.
+
 **Next**
-1. An agent that did not do the work checks #318 to #320.
+1. An agent that did not do the work compares #318 to #322 with `spec.md`.
 2. No new drafts on top of #322 before the owner has merged #297. Measuring and reading go on:
    Q-191, Q-147, Q-220 to Q-222, Q-225.
 3. ^GDAXI on 30 December after 13:00 UTC: does it stop with its shares?

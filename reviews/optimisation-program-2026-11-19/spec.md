@@ -20,7 +20,12 @@ instruction of the owner is added under "Instructions, in order". Progress is in
 - **A package is done** when a test failed before the change and passes after it, planted
   faults are caught, an independent reviewer has tried to break it, and its draft PR states
   what was measured, when, and what is not covered.
-- **The programme is done** when no row Q-161 to Q-228 is open that does not wait for the
+- **#318 to #322 are ready** (phase of 2026-12-25) when all of these hold: an agent that did not
+  do the work has accepted each one; every finding is fixed or named in the text of its draft;
+  no sentence in a text is known to be false; all five merged on top of #317 pass tests, types,
+  lint and build without a conflict; the benchmark prints the same figures as before; and all
+  checks on GitHub are green. Smallest change: only what the checks find. No new features.
+- **The programme is done** when no row Q-161 to Q-246 is open that does not wait for the
   owner or for a merge.
 
 ## Limits
@@ -41,9 +46,10 @@ instruction of the owner is added under "Instructions, in order". Progress is in
 | 2026-12 | Adopt the reviewed CAT volume. Push finished work as draft PRs. |
 | 2026-12-23 | Codebase quality in three phases: audit, one approved item at a time, proof. Item 1 approved, then the checked entry point for Yahoo data, starting with prices and the streams. Items 3 to 5 are not approved yet. |
 | 2026-12-24 | Working method: restate the goal and the smallest change; keep `spec.md` and `progress.md`; settle questions by running something; fix root causes; after two failed attempts test the assumption they share; mark results VERIFIED, NOT VERIFIED or INCONCLUSIVE; a separate agent checks the result against this file. |
+| 2026-12-25 | The same working method again, word for word in substance. No new task. Applied to #318 to #322. |
 
-The task, context and limits of the text of 2026-12-24 were left blank. It is therefore applied
-to the work in progress.
+The task, context and limits were left blank both times. The text is therefore applied to the
+work in progress.
 
 ## Waiting for the owner
 

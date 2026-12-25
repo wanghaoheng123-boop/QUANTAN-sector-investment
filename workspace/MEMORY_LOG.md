@@ -2820,3 +2820,8 @@ Two independent reviewers looked at the option panel and the charts. Both accept
   script that counts it.
 - Before copying a formula from a help page I could not open, I tested it on the exchange's own
   data: 40 of 40 payments fit. That is better proof than the page would have been.
+- A list made from a general sentence ("all cryptocurrency futures trade around the clock") was
+  wrong for four of its entries. The exception stood in the FAQ of the same exchange. Check each
+  entry, not the sentence.
+- The chart's line read a low above the price for every share over $100, for months. The test had
+  the rounded values in it and passed. Looking at one page found it.
