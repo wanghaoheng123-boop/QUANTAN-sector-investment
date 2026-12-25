@@ -204,7 +204,7 @@ lib/data/providers/
 - Tables: `candles(ticker, date, open, high, low, close, volume)`, `quotes(ticker, price, updated_at)`, `meta(key, value)`
 - `scripts/migrate-json-to-sqlite.ts` — one-time migration from `scripts/backtestData/`
 - Update `lib/backtest/dataLoader.ts` to read from SQLite when available, fallback to JSON
-- **New dep:** `better-sqlite3`, `@types/better-sqlite3`
+- **New dep:** `better-sqlite3`, `@types/better-sqlite3` (both removed 2026-12-25, Q-248)
 
 ### 5.3 SSE Streaming (works on Vercel — no WebSockets needed)
 - `app/api/stream/[ticker]/route.ts` — Server-Sent Events, polls Yahoo every 15s during market hours
@@ -269,7 +269,7 @@ return NextResponse.json(data, { headers: { 'Cache-Control': 's-maxage=300, stal
 ### Key Shared Utilities
 | File | Exports |
 |------|---------|
-| `lib/quant/indicators.ts` | `OhlcBar`, `OhlcvBar`, `smaArray`, `emaArray`, `rsiArray`, `rsiLatest`, `macdArray`, `atrArray`, `adxArray`, `obvArray`, `bbArray`, `stochRsiArray` |
+| `lib/quant/indicators.ts` | `OhlcBar`, `OhlcvBar`, `smaArray`, `emaArray`, `rsiArray`, `rsiLatest`, `macdArray`, `atrArray`, `adxArray`, `bbArray`, `stochRsiArray` |
 | `lib/quant/relativeStrength.ts` | `correlation()`, `logReturns()`, `alignCloses()` |
 | `lib/sectors.ts` | `SECTORS` |
 | `lib/quant/yahooSymbol.ts` | `yahooSymbolFromParam()` |
