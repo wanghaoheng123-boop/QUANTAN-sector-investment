@@ -13,7 +13,7 @@
 ## Current Architecture (QUANTAN)
 
 - **Frontend:** Next.js 14 App Router + React 18 + Tailwind CSS + lightweight-charts
-- **State:** SWR for server state, localStorage for portfolio persistence
+- **State:** SWR for server state, localStorage for the watchlist and recent searches
 - **API Routes:** Next.js API routes with Yahoo Finance as primary data source
 - **ML:** Python FastAPI sidecar (RandomForest + XGBoost + Logistic Regression ensemble)
 - **Trading Agents:** Python FastAPI server wrapping TradingAgentsGraph for LLM analysis
