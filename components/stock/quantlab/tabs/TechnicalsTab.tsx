@@ -37,7 +37,7 @@ export function TechnicalsTab({
 
   const money = pricePrinter(data)
   /** Differences of prices need one more decimal than the price. */
-  const fine = Math.max(3, priceDigits(data.price) + 1)
+  const fine = Math.max(3, priceDigits(data.price, data.symbol) + 1)
 
   return (
     <div className="space-y-6">

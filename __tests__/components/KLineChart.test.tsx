@@ -516,12 +516,12 @@ describe('KLineChart price unit (Q-195)', () => {
     ...c, open: close, close, high: close + spread / 2, low: close - spread / 2,
   }))
 
-  async function legend(currency: string | null, close = 1250.5, spread = 3) {
+  async function legend(currency: string | null, close = 1250.5, spread = 3, ticker = 'TEST') {
     const utils = render(
-      <KLineChart currency={currency} missingDay={null} interval={null} candles={flat(close, spread)} color="#3b82f6" ticker="TEST" showRSI indicators={flags()} />,
+      <KLineChart currency={currency} missingDay={null} interval={null} candles={flat(close, spread)} color="#3b82f6" ticker={ticker} showRSI indicators={flags()} />,
     )
     await waitFor(() => expect(utils.container.textContent).toContain('ATR(14)'))
-    return utils.container.textContent
+    return `${utils.container.textContent} ${utils.container.querySelector('[role=img]')?.getAttribute('aria-label')}`
   }
 
   it.each([
@@ -546,8 +546,19 @@ describe('KLineChart price unit (Q-195)', () => {
     expect(await legend('USD', 5.25, 0.5)).toContain('H $5.50 L $5.00')
   })
 
-  it.each([[0.000003, 9, 10], [1250.5, 2, 2]])('the axis of a price of %s has %i decimals, and %i under MACD and ATR', async (close, price, difference) => {
-    await legend('USD', close, close / 100)
+  it('a currency pair has four decimals everywhere (Q-245)', async () => {
+    const text = await legend('USD', 1.23456, 0.02, 'AAABBB=X')
+    for (const shown of ['▲ $1.2346', 'H $1.2446 L $1.2246', 'Latest close $1.2346', 'range $1.2246–$1.2446']) expect(text).toContain(shown)
+    await waitFor(() => expect(lwc.charts[0].crosshairHandlers.length).toBeGreaterThan(0))
+    const candle = lwc.charts[0].series.find((s) => s.kind === 'candle')
+    act(() => { lwc.charts[0].crosshairHandlers[0]({ time: '2024-01-10', seriesData: new Map([[candle, { open: 1.23456, high: 1.24456, low: 1.22456, close: 1.23654 }]]) }) })
+    expect(document.body.textContent).toContain('O 1.2346H 1.2446L 1.2246C 1.2365')
+  })
+
+  it.each([
+    ['TEST', 0.000003, 9, 10], ['TEST', 1250.5, 2, 2], ['TEST', 1.23456, 2, 2], ['AAABBB=X', 1.23456, 4, 5],
+  ])('the axis of %s at %s has %i decimals, and %i under MACD and ATR', async (ticker, close, price, difference) => {
+    await legend('USD', close, close / 100, ticker)
     const decimals = (s: { applyOptionsCalls: Record<string, unknown>[] }) =>
       s.applyOptionsCalls.map((o) => (o.priceFormat as { precision: number; minMove: number } | undefined)).filter((f) => f)
     const [main, , macd, atr] = await waitFor(() => {

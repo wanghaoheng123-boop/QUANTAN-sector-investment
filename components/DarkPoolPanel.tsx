@@ -4,7 +4,7 @@ import { LocalTime } from '@/components/LocalTime'
 import { DarkPoolPrint } from '@/lib/sectors'
 import type { DarkPoolAnalysis } from '@/lib/darkpool'
 import { unwrapSynthetic, type Synthetic } from '@/lib/synthetic'
-import { formatPrice, formatQuoteAge, formatSignedPoints } from '@/lib/format'
+import { formatPrice, formatQuoteAge, formatSignedPoints, priceDigits } from '@/lib/format'
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
@@ -184,7 +184,7 @@ export default function DarkPoolPanel({
               <span>
                 Last:{' '}
                 <span className="text-white font-mono">
-                  {formatPrice(apiData.quote.price, apiData.quote.currency)}
+                  {formatPrice(apiData.quote.price, apiData.quote.currency, priceDigits(apiData.quote.price, ticker))}
                 </span>
               </span>
               {/* Phase 14 wave 22: defensive Number.isFinite gate before .toFixed().

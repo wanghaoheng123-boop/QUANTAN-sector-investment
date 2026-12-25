@@ -104,11 +104,13 @@ export function formatCompactNumber(value: number | null | undefined, digits = 1
 /**
  * Decimals for a price: 2, and below 1 enough for four figures (0.0000031 is not "0.00").
  * Four, because US shares below $1 are quoted in hundredths of a cent (SEC Rule 612).
+ * A currency pair (=X) or a future (=F) from 1 to 10 has four, as Yahoo's own `priceHint` says.
  */
-export function priceDigits(price: number | null | undefined): number {
+export function priceDigits(price: number | null | undefined, symbol = ''): number {
   const size = Math.abs(price ?? 0)
   // 20 is the most that every engine's number formatting accepts.
-  return size > 0 && size < 1 ? Math.min(3 - Math.floor(Math.log10(size)), 20) : 2
+  if (size > 0 && size < 1) return Math.min(3 - Math.floor(Math.log10(size)), 20)
+  return size >= 1 && size < 10 && /=[XF]$/.test(symbol) ? 4 : 2
 }
 
 /** A price with the unit it is in. `currency` null: points, or unit unknown. */

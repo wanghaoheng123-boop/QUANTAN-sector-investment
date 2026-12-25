@@ -1,8 +1,8 @@
 import { formatPercent, formatPrice, formatSignedNumber, priceDigits } from '@/lib/format'
 
 /** Prints any price of this security: its unit, and the decimals its own price needs. */
-export function pricePrinter(data: { price: number | null; currency?: string | null }) {
-  return (value: number | null | undefined) => formatPrice(value, data.currency ?? null, priceDigits(data.price))
+export function pricePrinter(data: { symbol: string; price: number | null; currency?: string | null }) {
+  return (value: number | null | undefined) => formatPrice(value, data.currency ?? null, priceDigits(data.price, data.symbol))
 }
 
 const SCALES = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']] as const

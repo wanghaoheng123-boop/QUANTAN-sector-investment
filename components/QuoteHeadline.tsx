@@ -9,16 +9,17 @@
 import { sessionState } from '@/lib/data/freshness'
 import { formatSignedNumber, formatSignedPoints, priceDigits } from '@/lib/format'
 
-export function QuoteChangeLine({ change, changePct }: { change: number | null; changePct: number | null }) {
+/** `digits`: the decimals of the price beside it. */
+export function QuoteChangeLine({ change, changePct, digits = 2 }: { change: number | null; changePct: number | null; digits?: number }) {
   if (changePct == null || !Number.isFinite(changePct)) {
     return <div className="text-sm font-mono text-slate-400">— (no change data)</div>
   }
   const up = changePct >= 0
-  // Two decimals; two figures for a change that would round to 0.00.
-  const digits = change && Math.abs(change) < 0.005 ? priceDigits(change) - 2 : 2
+  // Two figures for a change that would round to 0.00.
+  const shown = change && Math.abs(change) < 0.005 ? Math.max(digits, priceDigits(change) - 2) : digits
   return (
     <div className={`text-sm font-mono ${up ? 'text-green-400' : 'text-red-400'}`}>
-      <span aria-hidden="true">{up ? '▲' : '▼'}</span> {formatSignedNumber(change, digits)} ({formatSignedPoints(changePct)})
+      <span aria-hidden="true">{up ? '▲' : '▼'}</span> {formatSignedNumber(change, shown)} ({formatSignedPoints(changePct)})
     </div>
   )
 }

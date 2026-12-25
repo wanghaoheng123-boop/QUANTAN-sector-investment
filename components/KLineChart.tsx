@@ -13,7 +13,7 @@ import {
 } from '@/lib/quant/indicators'
 import { useKLineChart } from '@/hooks/useKLineChart'
 import { assertNotSynthetic } from '@/lib/synthetic'
-import { formatPrice, formatSignedPoints } from '@/lib/format'
+import { formatPrice, formatSignedPoints, priceDigits } from '@/lib/format'
 
 const TIMEFRAMES = ['1D', '1W', '1M', '3M', '6M', '1Y', 'ALL'] as const
 type Timeframe = typeof TIMEFRAMES[number]
@@ -272,6 +272,7 @@ export default function KLineChart({
     macdRef,
     atrRef,
     candles,
+    ticker,
     color,
     showRSI,
     indicatorsProp,
@@ -318,11 +319,12 @@ export default function KLineChart({
   // so it must read from the same basis as the number it colours.
   const chgPctNum = legendChangePct(sortedCandlesPreview)
   const isUp = chgPctNum == null ? true : chgPctNum >= 0
-  const priceStr = latestCandle ? formatPrice(latestCandle.close, currency) : ''
+  const priceText = (value: number | null | undefined, unit = currency) => formatPrice(value, unit, priceDigits(value, ticker))
+  const priceStr = latestCandle ? priceText(latestCandle.close) : ''
   const volStr = latestCandle ? formatLegendVolume(latestCandle.volume) : ''
-  const rangeDigits = latestCandle?.high < 100 ? undefined : 0
+  const rangeText = (value: number) => latestCandle.high < 100 ? priceText(value) : formatPrice(value, currency, 0)
   const rangeStr = latestCandle
-    ? `H ${formatPrice(latestCandle.high, currency, rangeDigits)} L ${formatPrice(latestCandle.low, currency, rangeDigits)}`
+    ? `H ${rangeText(latestCandle.high)} L ${rangeText(latestCandle.low)}`
     : ''
 
   const previousCandle = sortedCandlesPreview[sortedCandlesPreview.length - 2]
@@ -403,16 +405,16 @@ export default function KLineChart({
         {crosshairData ? (
           <span className="flex items-center gap-3 text-xs font-mono">
             <span className="text-slate-400">
-              O <span className="text-slate-300">{formatPrice(crosshairData.open, null)}</span>
+              O <span className="text-slate-300">{priceText(crosshairData.open, null)}</span>
             </span>
             <span className="text-slate-400">
-              H <span className="text-green-400">{formatPrice(crosshairData.high, null)}</span>
+              H <span className="text-green-400">{priceText(crosshairData.high, null)}</span>
             </span>
             <span className="text-slate-400">
-              L <span className="text-red-400">{formatPrice(crosshairData.low, null)}</span>
+              L <span className="text-red-400">{priceText(crosshairData.low, null)}</span>
             </span>
             <span className="text-slate-400">
-              C <span className={crosshairData.close >= crosshairData.open ? 'text-green-400' : 'text-red-400'}>{formatPrice(crosshairData.close, null)}</span>
+              C <span className={crosshairData.close >= crosshairData.open ? 'text-green-400' : 'text-red-400'}>{priceText(crosshairData.close, null)}</span>
             </span>
             <span className="text-slate-400">
               Vol <span className="text-slate-300">{formatLegendVolume(crosshairData.volume)}</span>
@@ -467,9 +469,9 @@ export default function KLineChart({
             ? `Price chart for ${ticker} failed to load. Try refreshing the page.`
             : sortedCandlesPreview.length > 0 && latestCandle
             ? `Price chart for ${ticker}: ${sortedCandlesPreview.length} candles. ` +
-              `Latest close ${formatPrice(latestCandle.close, currency)}${latestName ? ` (${latestName})` : ''}, ` +
-              `range ${formatPrice(Math.min(...sortedCandlesPreview.map(c => c.low ?? Infinity)), currency)}–` +
-              `${formatPrice(Math.max(...sortedCandlesPreview.map(c => c.high ?? 0)), currency)}.` +
+              `Latest close ${priceText(latestCandle.close)}${latestName ? ` (${latestName})` : ''}, ` +
+              `range ${priceText(Math.min(...sortedCandlesPreview.map(c => c.low ?? Infinity)))}–` +
+              `${priceText(Math.max(...sortedCandlesPreview.map(c => c.high ?? 0)))}.` +
               (missingSession ? ` ${missingSession}.` : '')
             : `Price chart for ${ticker} (loading)`
         }
@@ -505,7 +507,7 @@ export default function KLineChart({
           </div>
           <div className="relative border-t border-slate-800">
             <div className="absolute left-3 top-1 z-10 text-[10px] text-slate-400 font-mono">
-              ATR(14) {formatPrice(latestAtr14, currency)}
+              ATR(14) {priceText(latestAtr14)}
             </div>
             <div ref={atrRef} className="w-full rounded-b-lg overflow-hidden" />
           </div>

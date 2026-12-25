@@ -143,6 +143,7 @@ export interface UseKLineChartParams {
   macdRef: React.RefObject<HTMLDivElement | null>
   atrRef: React.RefObject<HTMLDivElement | null>
   candles: Candle[]
+  ticker: string
   color: string
   showRSI: boolean
   indicatorsProp: Required<KLineIndicatorFlags>
@@ -178,6 +179,7 @@ export function useKLineChart({
   macdRef,
   atrRef,
   candles,
+  ticker,
   color,
   showRSI,
   indicatorsProp,
@@ -722,7 +724,7 @@ export function useKLineChart({
     const closes = sortedCandles.map((c) => c.close)
 
     // The library prints two decimals on every axis unless told otherwise.
-    const digits = priceDigits(closes[len - 1])
+    const digits = priceDigits(closes[len - 1], ticker)
     const axis = (precision: number) => ({ priceFormat: { type: 'price' as const, precision, minMove: 10 ** -precision } })
     for (const series of [candleRef, vwapRef, bbUpperRef, bbMidRef, bbLowerRef]) series.current?.applyOptions(axis(digits))
     for (const series of Object.values(emaLineRefs.current)) series.applyOptions(axis(digits))
@@ -873,7 +875,7 @@ export function useKLineChart({
     // `vis` is tracked through `visSerialised` (its JSON.stringify), so a new
     // object with identical flags does not re-run this effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [candles, showRSI, indicatorsProp, visSerialised, chartReadyGen, renderFib])
+  }, [candles, ticker, showRSI, indicatorsProp, visSerialised, chartReadyGen, renderFib])
 
   return {
     chartReadyGen,

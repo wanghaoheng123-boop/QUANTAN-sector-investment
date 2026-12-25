@@ -55,7 +55,7 @@ import { PanelSpinner } from '@/components/PanelSpinner'
 import type { EnrichedChain } from '@/lib/options/chain'
 import type { GexResult } from '@/lib/options/gex'
 import type { UnusualFlowItem } from '@/lib/options/flow'
-import { formatPrice, formatQuoteAge, formatSignedPoints } from '@/lib/format'
+import { formatPrice, formatQuoteAge, formatSignedPoints, priceDigits } from '@/lib/format'
 import { displayTicker } from '@/lib/tickerNormalize'
 
 type VisKey = ChartEmaKey | 'vwap' | 'bollingerBands' | 'fibonacci' | 'volSma'
@@ -379,8 +379,8 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
               <WatchlistButton ticker={ticker} className="shrink-0 self-start" />
               {quote ? (
                 <div className="text-right">
-                  <div className="text-2xl font-bold text-white font-mono">{formatPrice(quote.price, quote.currency)}</div>
-                  <QuoteChangeLine change={quote.change} changePct={quote.changePct} />
+                  <div className="text-2xl font-bold text-white font-mono">{formatPrice(quote.price, quote.currency, priceDigits(quote.price, ticker))}</div>
+                  <QuoteChangeLine change={quote.change} changePct={quote.changePct} digits={priceDigits(quote.price, ticker)} />
                   <div className="text-xs text-slate-400 mt-1 font-mono">Market Cap: {quote.marketCap}</div>
                   {/* Phase 14 wave 36: real-time stream status pill. */}
                   <div className="flex items-center justify-end gap-2 mt-1">
