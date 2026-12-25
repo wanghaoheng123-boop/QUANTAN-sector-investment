@@ -7,6 +7,7 @@ import SafeAuth from '@/components/SafeAuth'
 import ComplianceBanner from '@/components/ComplianceBanner'
 import KeyboardShortcuts, { ShortcutsButton } from '@/components/KeyboardShortcuts'
 import MarketStatus from '@/components/MarketStatus'
+import OfflineNotice from '@/components/OfflineNotice'
 import Breadcrumbs from '@/components/Breadcrumbs'
 import { SiteNavDesktop, SiteNavMobile } from '@/components/SiteNav'
 
@@ -109,6 +110,7 @@ export default function RootLayout({
               <SiteNavMobile />
             </div>
           </header>
+          <OfflineNotice />
           <main id="main-content" tabIndex={-1} className="focus:outline-none">
             {children}
           </main>
