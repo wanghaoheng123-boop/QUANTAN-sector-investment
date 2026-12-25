@@ -206,10 +206,12 @@ describe('whether the security\'s own market is open (Q-198)', () => {
     expect(read({ marketState: 'REGULAR', market: 'jp_market', regularMarketTime: new Date(NOW + 86_400_000) })).toMatchObject({ marketOpen: null })
   })
 
-  // 2026-12-24: seven of 33 indices went on for 65 to 240 minutes after their market had closed early, with fresh stamps.
+  // 2026-12-24: at least 8 of 27 indices went on for one to four and a half hours after their market had closed early, with fresh stamps.
   it.each([
     ['2026-12-24T15:00:00Z', 'INDEX', 'fr_market', null], ['2026-12-31T04:30:00Z', 'INDEX', 'au_market', null],
     ['2028-12-22T15:00:00Z', 'INDEX', 'fr_market', null], ['2028-12-29T15:00:00Z', 'INDEX', 'fr_market', null], // the 24th and 31st are Sundays
+    ['2033-12-23T15:00:00Z', 'INDEX', 'fr_market', null], ['2033-12-30T15:00:00Z', 'INDEX', 'fr_market', null], // Saturdays
+    ['2026-12-23T23:30:00Z', 'INDEX', 'au_market', true], ['2026-12-24T23:30:00Z', 'INDEX', 'au_market', null], // the UTC date counts
     ['2026-12-23T15:00:00Z', 'INDEX', 'fr_market', true], ['2027-12-22T15:00:00Z', 'INDEX', 'fr_market', true], ['2026-11-24T15:00:00Z', 'INDEX', 'fr_market', true],
     ['2026-12-24T15:00:00Z', 'EQUITY', 'fr_market', true], // a share gets no stamp after its last trade
     ['2026-12-24T17:30:00Z', 'INDEX', 'us_market', true],

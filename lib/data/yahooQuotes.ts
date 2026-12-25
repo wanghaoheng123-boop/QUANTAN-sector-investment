@@ -78,8 +78,9 @@ const OPEN_PROOF_MS = 45 * 60_000
 
 /**
  * The last weekday before Christmas or New Year. Outside the US many exchanges close early
- * then, and some still publish their index until the usual close: of 33 on 2026-12-24 seven
- * did (Paris, Amsterdam, Brussels, Dublin, Sydney twice, Mexico). A UTC date is enough.
+ * then, and some still publish their index until the usual close: on 2026-12-24 at least 8
+ * of 27 did (Paris, Amsterdam, Brussels, Lisbon, Dublin, Sydney twice, Mexico). A UTC date
+ * is enough.
  */
 function isHolidayEve(now: number): boolean {
   const date = new Date(now)

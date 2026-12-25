@@ -546,7 +546,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                   )}
                   {!optionsLoading && !optionsChain && !optionsError && (
                     <div className="text-center py-12 text-gray-500 text-sm" role="status">
-                      No options data available for {ticker}.
+                      {ticker.startsWith('^') ? 'This page does not show options for an index.' : `No options data available for ${ticker}.`}
                     </div>
                   )}
                   {optionsChain && (
