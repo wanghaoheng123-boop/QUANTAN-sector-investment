@@ -320,3 +320,29 @@ twice in the running week and month. Prices are not affected. To measure again: 
 
 **Not reviewed by anybody else yet:** the last commits on #324, #326, #327, #328 and #331 (625f64a, 2fca963,
 2c9db27, 89c3677, 46f5e17). They answer the last check, are small, and pass all tests.
+
+## 25 December, 16:50 UTC: the ten drafts are merged and live
+
+The owner answered "All ten": #278 and #323 to #331. Merged in the tested order, each pinned to the tested
+commit. `main` (3e93793d) has the same files as the combination that was tested before. All ten runs of the
+GitHub checks on `main` passed.
+
+**Measured on the live site, 16:56 UTC**
+
+| What | Before | After |
+|---|---|---|
+| First backtest call after a deployment | 11 to 13 s | 3.2 s, sent after 18 other requests |
+| Bitcoin funding rate and open interest | missing | there, from OKX |
+| `/launcher.html` | 200 | 404 |
+| Buttons EMA, VWAP, BB, Fib, All on the Bitcoin chart | only the colour changed | each shows its own lines |
+| Errors in the server log | | only the missing `NEXTAUTH_SECRET`, as before |
+
+**Q-254, draft #332: a refresh keeps the zoom.** Not part of the owner's answer, so not merged. The first
+version was wrong in a way that my own tests did not show: it kept the position although the bars there were
+gone, and the chart was almost empty. The independent review found it. My cases all kept the bars in view
+inside the data; the question I had not asked was what happens when they leave it.
+
+**Q-183 is closed without code.** The near-zero variance it warns about does not occur: the smallest one
+in the stored prices is 0.46, the limit is 1e-20.
+
+**New: Q-256.** One failed refresh takes the whole chart away on the stock and sector pages.
