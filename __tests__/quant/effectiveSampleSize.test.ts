@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
 import {
   meanClusterSize,
   designEffect,
@@ -164,6 +165,24 @@ describe('tradingDayOrdinals / holdingPeriodBlockSizes — one holding period on
   it('with round-the-clock series only, every weekday counts', () => {
     const ord = tradingDayOrdinals([coin])
     expect(coin.map((d) => ord.get(d))).toEqual([0, 1, 1, 1, 2, 3, 4])
+  })
+
+  it('before and after the bars of the others, a weekday of a round-the-clock series counts', () => {
+    const longer = ['2026-01-13', '2026-01-14', ...coin, '2026-01-22', '2026-01-23', '2026-01-24']
+    const ord = tradingDayOrdinals([longer, stock])
+    expect(longer.map((d) => ord.get(d))).toEqual([0, 1, 2, 3, 3, 3, 3, 4, 5, 6, 7, 7])
+  })
+
+  it('a series without a bar decides nothing', () => {
+    expect(tradingDayOrdinals([coin, []])).toEqual(tradingDayOrdinals([coin]))
+    expect(tradingDayOrdinals([coin, stock, []])).toEqual(tradingDayOrdinals([coin, stock]))
+  })
+
+  it('the benchmark hands over one calendar for each instrument (Q-190)', () => {
+    // Merged into one list, Bitcoin's holidays are trading days again, and every other check stays green.
+    const src = readFileSync('scripts/benchmark-signals.ts', 'utf8')
+    expect(src).toContain('const calendars = allData.map(({ rows }) => rows.map(')
+    expect(src.match(/tradingDayOrdinals\([^)]*\)/g)).toEqual(['tradingDayOrdinals(calendars)'])
   })
 
   it('groups trades by floor(ordinal / blockBars), and counts unmapped dates instead of dropping them', () => {

@@ -132,24 +132,27 @@ export function regularCalendars<T>(members: readonly T[], datesOf: (member: T) 
  * cluster on one definition instead of two.
  *
  * Trading days are numbered 0, 1, 2, … in date order: the weekdays on which an
- * instrument with regular hours has a bar. Any other date (a weekend, or an
- * exchange holiday on which only crypto trades) is CARRIED FORWARD to the
+ * instrument with regular hours has a bar, and every weekday before their first
+ * and after their last bar, where nothing tells a holiday. Any other date (a
+ * weekend, or an exchange holiday on which only crypto trades) is CARRIED FORWARD to the
  * preceding trading day's ordinal, not skipped: skipping would drop those trades
  * from the cluster-size denominator while `n` stayed the same, inflating n_eff.
- * Until Q-190 a holiday with a BTC bar counted as a trading day: 52 of them in
- * the fixtures, which made the blocks too short and n_eff too generous. And the axis must be trading
- * days, not calendar days: on a calendar axis a "61-bar" block spans ~42
- * trading days, clusters come out too small and n_eff too generous — the
- * benchmark's first implementation made exactly that error (70 blocks, n_eff
- * 134, against ~48 blocks and ~113 on the correct axis).
+ * The axis must be trading days, not calendar days: on a calendar axis a
+ * "61-bar" block spans ~42 trading days, clusters come out too small and n_eff
+ * too generous. The benchmark's first implementation made exactly that error;
+ * until Q-190 a holiday with a BTC bar (52 in the fixtures) still made a part of it.
  *
- * `calendars` holds the dates of each instrument, as UTC calendar days
- * (YYYY-MM-DD); weekday is taken in UTC.
+ * `calendars` holds the dates of EACH instrument, as UTC calendar days
+ * (YYYY-MM-DD): merged into one list, nothing tells crypto's holidays from
+ * trading days. Weekday is taken in UTC.
  */
 export function tradingDayOrdinals(calendars: readonly (readonly string[])[]): Map<string, number> {
   const axis = [...new Set(calendars.flat())].sort()
-  const tradingDays = new Set(regularCalendars(calendars, (dates) => dates).flat())
-  const tradingOrdinal = new Map(axis.filter((d) => tradingDays.has(d) && !isWeekendDay(d)).map((d, i) => [d, i]))
+  const withBars = calendars.filter((dates) => dates.length > 0)
+  const regular = new Set(regularCalendars(withBars, (dates) => dates).flat())
+  const covered = axis.filter((d) => regular.has(d))
+  const isTradingDay = (d: string) => !isWeekendDay(d) && (regular.has(d) || d < covered[0] || d > covered[covered.length - 1])
+  const tradingOrdinal = new Map(axis.filter(isTradingDay).map((d, i) => [d, i]))
   const ordByDate = new Map<string, number>()
   let carried = 0
   for (const d of axis) {

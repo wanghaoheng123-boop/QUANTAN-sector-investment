@@ -25,5 +25,18 @@ weekend trade was already. With round-the-clock instruments only, every weekday 
 
 The verdict does not change: no claim of skill is supported. No CI floor changed.
 
+**How much of the drop is the starting point of the blocks.** An independent review moved the start
+of the blocks to each of the 21 possible days. On average the effective sample falls from 125.8 to
+123.6, and at three starts it rises slightly. So about 2 of the 5 points are the effect of the
+holidays; the rest depends on where the blocks happen to start.
+
+**Older file.** `scripts/benchmark-results.json` was written on 22 August with the old list (114
+and 0.3439). The same review computed 110 and 0.3315 for those price files with the new one.
+
+**After the review.** Three faults that no test noticed have a test now: the benchmark handing over
+one merged list, a wrong name for the calendar, and days of a member left out as stale. Two cases that
+cannot occur today are right as well: a weekday outside the dates of the stocks counts, and an
+instrument without a bar decides nothing. The benchmark prints the same figures.
+
 The page does not change because Bitcoin is left out of the backtest summary: one coin costs more
 than the largest position. If it ever joins, the page uses the corrected rule as well.

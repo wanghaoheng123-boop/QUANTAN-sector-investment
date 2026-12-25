@@ -206,27 +206,10 @@ const baseRateAvgNet = baseBuys > 0 ? (baseSumNet / baseBuys) * 100 : 0
 const calendars = allData.map(({ rows }) => rows.map((r) => new Date(r.time * 1000).toISOString().slice(0, 10)))
 const dateAxis = [...new Set(calendars.flat())].sort()
 
-// The axis MUST be trading days, not calendar days.
-//
-// The first implementation unioned every instrument's dates and indexed on that.
-// BTC trades weekends, so the union carried 1826 entries against an equity
-// calendar of 1253 — meaning a "21-bar" block actually spanned 21 CALENDAR days
-// ~= 14.4 trading days, about 69% of one holding period. Blocks came out too
-// short, clusters too small, and n_eff too generous: 70 blocks and n_eff 134,
-// where the correct axis gives ~48 blocks and n_eff ~113. The docstring in
-// effectiveSampleSize.ts said "~49 occupied blocks" the whole time; the code
-// disagreed and nobody checked the code against it.
-//
-// Weekend dates are CARRIED FORWARD into the enclosing trading-day block rather
-// than skipped. Skipping would drop those trades from the cluster-size
-// denominator while `n` stayed 345, re-inflating n_eff by exactly the mechanism
-// this correction exists to remove.
-//
-// Q-167 F1: the axis and the block count now live in
-// lib/quant/effectiveSampleSize.ts (tradingDayOrdinals /
-// holdingPeriodBlockSizes), so /api/backtest's win-rate interval clusters on
-// the same definition. Behaviour is unchanged; `npm run benchmark` was diffed
-// byte-identical across the move.
+// The axis MUST be trading days: BTC also has bars on weekends and exchange
+// holidays, and counting those makes blocks too short and n_eff too generous.
+// So each instrument's own calendar is handed over, never the merged list. The
+// rule is in tradingDayOrdinals, shared with /api/backtest's win-rate interval.
 const ordByDate = tradingDayOrdinals(calendars)
 
 const BLOCK_BARS = LABEL_HOLD_DAYS + 1
