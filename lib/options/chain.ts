@@ -294,7 +294,7 @@ export async function fetchOptionsChain(
     underlyingPrice: spot,
     dividendYield: q,
     expirationDates,
-    currentExpiry: block.expirationDate != null ? toDate(block.expirationDate) : null,
+    currentExpiry: block.expirationDate != null ? toDate(block.expirationDate) : date ?? null,
     calls: calls.map((c) => enrichContract(shared(c), spot, today, 'call', q)),
     puts: puts.map((p) => enrichContract(shared(p), spot, today, 'put', q)),
   }
