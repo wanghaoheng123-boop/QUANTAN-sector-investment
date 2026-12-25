@@ -36,7 +36,8 @@
  *                          URL literal and no vendor package anywhere in source
  */
 import { describe, it, expect } from 'vitest'
-import { readFileSync, readdirSync, existsSync } from 'fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import { tmpdir } from 'os'
 import { join, relative, sep } from 'path'
 import {
   detectEgress,
@@ -204,7 +205,15 @@ describe('I8 — the scan is reachable', () => {
     expect(detected.size).toBeGreaterThan(50)
   })
 
-  it.each(['app', 'lib', 'components', 'hooks', 'scripts', '.github', 'public'])(
+  it('visits a page under public/, where the repository has none today (Q-253)', () => {
+    const root = mkdtempSync(join(tmpdir(), 'q253-'))
+    mkdirSync(join(root, 'public'))
+    writeFileSync(join(root, 'public', 'page.html'), '')
+    expect(walk(root)).toEqual([join(root, 'public', 'page.html')])
+    rmSync(root, { recursive: true })
+  })
+
+  it.each(['app', 'lib', 'components', 'hooks', 'scripts', '.github'])(
     'actually opens at least one file under %s',
     (dir) => {
       // ADMITTING A DIRECTORY IS NOT VISITING IT. `public/` was added to close a

@@ -37,13 +37,12 @@ const ROOT = join(__dirname, '../..')
  */
 const SCAN_DIRS = ['app', 'components', 'lib', 'hooks'] as const
 /**
- * Static pages are product surface too. `public/launcher.html` is SERVED at
- * /launcher.html and carried "Cyan / outperform — alpha vs B&H" through the
- * whole of Q-103, because the scan looked only at TypeScript. Whether an
- * unlinked static page "counts" is exactly the judgement call that leaves a
- * guard with a hole in it — so it counts.
+ * A page in `public/` is served as it is, past every check of the components.
+ * The one there was (`launcher.html`, removed by Q-253) told visitors when to
+ * buy a dip and described features that were gone. So none may come back.
  */
 const STATIC_DIRS = ['public'] as const
+const PAGE = /\.x?html?$/i
 
 function walk(dir: string, out: string[] = []): string[] {
   if (!existsSync(dir)) return out
@@ -51,7 +50,7 @@ function walk(dir: string, out: string[] = []): string[] {
     if (entry === 'node_modules' || entry === '.next' || entry.startsWith('.')) continue
     const full = join(dir, entry)
     if (statSync(full).isDirectory()) walk(full, out)
-    else if (/\.(tsx?|html)$/.test(entry)) out.push(full)
+    else if (/\.tsx?$/.test(entry) || PAGE.test(entry)) out.push(full)
   }
   return out
 }
@@ -81,11 +80,12 @@ describe('I5 — the skill-wording ban is REACHABLE (the guard must visit the te
 
   it('spans every source directory, not a hand-picked UI list', () => {
     const dirs = new Set(files.map((f) => f.path.split('/')[0]))
-    for (const d of [...SCAN_DIRS, ...STATIC_DIRS]) expect(dirs.has(d)).toBe(true)
+    for (const d of SCAN_DIRS) expect(dirs.has(d)).toBe(true)
   })
 
-  it('reaches served static pages, not only TypeScript', () => {
-    expect(files.some((f) => f.path.endsWith('.html'))).toBe(true)
+  it('public/ holds no page of its own', () => {
+    expect(files.filter((f) => PAGE.test(f.path)).map((f) => f.path)).toEqual([])
+    expect(['a.html', 'a.htm', 'a.xhtml', 'A.HTML', 'a.tsx', 'a.png'].filter((name) => PAGE.test(name))).toHaveLength(4)
   })
 
   it('EXTRACTS long JSX text — the sr-only captions the first version skipped', () => {
