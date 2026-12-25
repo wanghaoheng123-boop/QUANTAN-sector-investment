@@ -11,7 +11,7 @@
 /** As long as the most patient caller waits for one request (the fundamentals summary). */
 export const YAHOO_REQUEST_LIMIT_MS = 10_000
 
-/** Q-251 — a request that takes this long is logged with its address, without the login code. */
+/** Q-251 — a request that Yahoo has not begun to answer after this long is logged with its address, without the login code. */
 export const YAHOO_SLOW_MS = 2_000
 
 export const yahooOptions = {
