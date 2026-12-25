@@ -154,7 +154,7 @@ describe('I8 — the scan is reachable', () => {
 
   it.each([
     'api.coingecko.com', 'api.kraken.com', 'api.exchange.coinbase.com',
-    'api.bybit.com', 'www.okx.com', 'fred.stlouisfed.org',
+    'www.okx.com', 'fred.stlouisfed.org',
   ])('detects the %s host literal', (host) => {
     expect(has('http-host', host)).toBe(true)
   })

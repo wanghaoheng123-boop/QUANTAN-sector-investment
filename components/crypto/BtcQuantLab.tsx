@@ -27,20 +27,22 @@ interface Props {
 }
 
 interface MetricsData {
-  /** Bybit's estimate for its next payment, a fraction per interval. */
+  /** OKX's estimate for its next payment, a fraction per interval. */
   fundingRate: number | null
+  /**
+   * What OKX's formula gives, not zero, while the contract's average premium is within 0.05% of it.
+   * Measured 2026-12-25: 8 of 8 payments follow `premium + clamp(resting - premium, +/-0.05%)`.
+   */
+  restingFundingRate: number | null
   fundingIntervalHours: number | null
   nextFundingTime: string | null
   openInterest: number | null
-  /** Bybit account buy/sell ratios (not taker volume) — Q-140 AC3. */
-  accountBuyRatio: number | null
-  accountSellRatio: number | null
   longShortRatio: number | null
   longAccountPct: number | null
   shortAccountPct: number | null
   source: string
   fetchedAt: string
-  /** Q-140: set by the route when Bybit and/or OKX failed. */
+  /** Q-140: set by the route when OKX did not give every figure. */
   degraded?: boolean
   userMessage?: string
 }
@@ -290,7 +292,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
         <div className="rounded-lg border border-amber-500/30 bg-amber-950/20 px-3 py-2 text-[11px] text-amber-200/90">
           <span className="font-medium text-amber-100">Derivatives / liquidity API</span>
           <p className="text-amber-200/80 mt-0.5">{derivativesError}</p>
-          <p className="text-slate-400 mt-1">Price-action indicators above still work; perp metrics load from Bybit/OKX public APIs (no Binance).</p>
+          <p className="text-slate-400 mt-1">Price-action indicators above still work; perp metrics load from OKX's public API (no Binance).</p>
         </div>
       )}
       {/* Top signals grid */}
@@ -328,7 +330,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
           <div className="mb-2"><DataFreshnessIndicator cached compact /></div>
         )}
         {/* Q-140 (I2): the metrics route has always answered `degraded: true` with
-            a `userMessage` when Bybit/OKX failed, and nothing here read it — the
+            a `userMessage` when a source failed, and nothing here read it — the
             nulls rendered as dashes with no reason. Said now. */}
         {activeMetricTab === 'funding' && metrics?.degraded && (
           <div role="status" className="text-[11px] text-amber-400 border border-amber-800/40 bg-amber-950/20 rounded-lg px-3 py-2 mb-3">
@@ -354,7 +356,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
                       {funding.yearly != null && `, ${formatSignedPercent(funding.yearly, 2)} a year if it stayed the same`}
                     </div>
                   )}
-                  {funding.resting != null && <div>Resting rate {formatSignedPercent(funding.resting, 4)}</div>}
+                  {metrics?.restingFundingRate != null && <div>Resting rate {formatSignedPercent(metrics.restingFundingRate, 4)}</div>}
                 </>
               }
               color={fundingColor}
@@ -362,7 +364,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
             <MetricCard
               label="Open Interest"
               value={metrics?.openInterest != null ? `$${(metrics.openInterest / 1e9).toFixed(2)}B` : '—'}
-              sub="BTC notional open"
+              sub="BTC-USDT perpetual at OKX"
             />
             <MetricCard
               label="Long/Short Ratio"
@@ -372,7 +374,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
             />
             <MetricCard
               label="Data Source"
-              value={metricsLoading ? 'Refreshing…' : metrics?.source?.includes('Unavailable') ? 'Unavailable' : (metrics?.source ?? '—')}
+              value={metricsLoading ? 'Refreshing…' : (metrics?.source ?? '—')}
               sub={metricsFetchedAt ? `Updated ${metricsFetchedAt}` : undefined}
               color="text-slate-400"
             />
@@ -484,9 +486,9 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
       <div className="text-center text-[10px] text-slate-400 max-w-2xl mx-auto space-y-1">
         <p>
           Indicators are simplified heuristics — not validated trading signals, not execution logic, and can disagree with other venues or
-          professional systems. Funding is Bybit&apos;s running estimate for its next payment, in percent per interval;
+          professional systems. Funding is OKX&apos;s running estimate for its next payment, in percent per interval;
           early in an interval it often changes sides.
-          {funding.resting != null && " The exchange's formula gives the resting rate, not zero, while the contract trades, on average, between 0.04% below and 0.06% above its index."}
+          {metrics?.restingFundingRate != null && " The exchange's formula gives the resting rate, not zero, while the contract trades, on average, between 0.04% below and 0.06% above its index."}
         </p>
         <p>Not financial advice.</p>
       </div>

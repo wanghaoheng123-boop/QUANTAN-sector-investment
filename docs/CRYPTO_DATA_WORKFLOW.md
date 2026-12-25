@@ -2,7 +2,7 @@
 
 Use this when debugging “errors / no data / chart blank” reports.
 
-**Stack (no Binance):** OHLC REST = Kraken → Coinbase (`lib/btcBars.ts`, which refuses bars of another length than asked); live candles = Kraken WS v2; spot header = Coinbase ticker + `/api/crypto/btc/quote`; derivatives = Bybit + OKX.
+**Stack (no Binance):** OHLC REST = Kraken → Coinbase (`lib/btcBars.ts`, which refuses bars of another length than asked); live candles = Kraken WS v2; spot header = Coinbase ticker + `/api/crypto/btc/quote`; derivatives = OKX.
 
 ## Roles (specialized team)
 
@@ -50,7 +50,7 @@ npm run diagnose:crypto
 
 Use this when debugging “errors / no data / chart blank” reports.
 
-**Stack (no Binance):** OHLC REST = Kraken → Coinbase (`lib/btcBars.ts`, which refuses bars of another length than asked); live candles = Kraken WS v2; spot header = Coinbase ticker + `/api/crypto/btc/quote`; derivatives = Bybit + OKX.
+**Stack (no Binance):** OHLC REST = Kraken → Coinbase (`lib/btcBars.ts`, which refuses bars of another length than asked); live candles = Kraken WS v2; spot header = Coinbase ticker + `/api/crypto/btc/quote`; derivatives = OKX.
 
 ## Roles (specialized team)
 

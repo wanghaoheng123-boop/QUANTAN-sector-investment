@@ -144,20 +144,11 @@ export function calcBollingerBands(prices: number[], period = 20, stdDev = 2): B
 export { calcVWAP } from './quant/btc-indicators'
 
 /**
- * What Bybit's formula gives while a perpetual's average premium is between -0.04% and +0.06%: not
- * zero but 0.03% a day. Measured 2026-12-25: 40 of 40 BTCUSDT payments, every 8 hours, follow
- * `premium + clamp(0.01% - premium, +/-0.05%)`. Contracts on 4 hours pay half of that.
- */
-const RESTING_FUNDING_PER_DAY = 0.0003
-
-/**
  * Who pays at a perpetual funding rate, and what the rate comes to in a year: simple
- * arithmetic, not a forecast. Without the interval the last two are unknown.
+ * arithmetic, not a forecast. Without the interval the year is unknown.
  */
 export function describeFunding(rate: number | null | undefined, intervalHours: number | null | undefined) {
-  if (rate == null || !Number.isFinite(rate)) return { side: 'N/A', yearly: null, resting: null }
+  if (rate == null || !Number.isFinite(rate)) return { side: 'N/A', yearly: null }
   const side = rate > 0 ? 'LONGS PAY' : rate < 0 ? 'SHORTS PAY' : 'NO PAYMENT'
-  if (!intervalHours || !(intervalHours > 0)) return { side, yearly: null, resting: null }
-  const perDay = 24 / intervalHours
-  return { side, yearly: rate * perDay * 365, resting: RESTING_FUNDING_PER_DAY / perDay }
+  return { side, yearly: intervalHours && intervalHours > 0 ? rate * (24 / intervalHours) * 365 : null }
 }

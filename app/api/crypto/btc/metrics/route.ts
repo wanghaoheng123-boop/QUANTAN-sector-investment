@@ -3,8 +3,7 @@ import { applyRateLimit } from '@/lib/api/rateLimit'
 import { sanitizeError } from '@/lib/api/sanitize'
 export const dynamic = 'force-dynamic'
 
-const BYBIT_BASE = 'https://api.bybit.com'
-const OKX_BASE = 'https://www.okx.com'
+const OKX_BASE = 'https://www.okx.com/api/v5'
 
 let _cache: { data: Record<string, unknown>; expiresAt: number } | null = null
 const CACHE_TTL_MS = 5_000
@@ -56,9 +55,15 @@ async function safeFetchJson<T>(
   return { data: null, error: `${label} exhausted retries`, status: 0 }
 }
 
-type BybitTickerList = { retCode?: number; result?: { list?: Array<Record<string, string>> } }
-type BybitAccountRatio = { retCode?: number; result?: { list?: Array<{ buyRatio?: string; sellRatio?: string }> } }
-type OkxLsr = { code?: string; data?: Array<[string, string]> }
+/** OKX answers `{ code: '0', data: [row, …] }`; another code comes with no rows. */
+type Okx<Row> = { data?: Row[] }
+type Funding = { fundingRate?: string; interestRate?: string; fundingTime?: string; nextFundingTime?: string }
+
+/** OKX sends numbers as text, and an empty text for a figure it does not have. */
+const num = (text: string | undefined): number | null => {
+  const value = parseFloat(text ?? '')
+  return Number.isFinite(value) ? value : null
+}
 
 export async function GET(request: Request) {
   const rateLimitResponse = await applyRateLimit(request, 'crypto-btc-metrics', {
@@ -71,106 +76,64 @@ export async function GET(request: Request) {
 
   if (_cache && now < _cache.expiresAt) {
     return NextResponse.json(
-      { ..._cache.data, _cached: true, source: 'Bybit + OKX (cached)' },
+      { ..._cache.data, _cached: true },
       { headers: { 'Cache-Control': 'public, max-age=5, stale-while-revalidate=10' } }
     )
   }
 
-  const [tickRes, ratioRes, lsrRes] = await Promise.all([
-    safeFetchJson<BybitTickerList>(
-      `${BYBIT_BASE}/v5/market/tickers?category=linear&symbol=BTCUSDT`,
-      'bybit_tickers'
+  const [fundingRes, interestRes, ratioRes] = await Promise.all([
+    safeFetchJson<Okx<Funding>>(`${OKX_BASE}/public/funding-rate?instId=BTC-USDT-SWAP`, 'okx_funding'),
+    safeFetchJson<Okx<{ oiUsd?: string }>>(
+      `${OKX_BASE}/public/open-interest?instType=SWAP&instId=BTC-USDT-SWAP`,
+      'okx_open_interest'
     ),
-    safeFetchJson<BybitAccountRatio>(
-      `${BYBIT_BASE}/v5/market/account-ratio?category=linear&symbol=BTCUSDT&period=1h&limit=1`,
-      'bybit_account_ratio'
-    ),
-    safeFetchJson<OkxLsr>(
-      `${OKX_BASE}/api/v5/rubik/stat/contracts/long-short-account-ratio?ccy=BTC`,
+    safeFetchJson<Okx<[string, string]>>(
+      `${OKX_BASE}/rubik/stat/contracts/long-short-account-ratio?ccy=BTC`,
       'okx_lsr'
     ),
   ])
 
-  const tickBody = tickRes.data
-  const t =
-    tickBody?.retCode === 0 && tickBody?.result?.list?.[0] ? tickBody.result.list[0] : undefined
-  const ar =
-    ratioRes.data?.retCode === 0 && ratioRes.data?.result?.list?.[0]
-      ? ratioRes.data.result.list[0]
-      : undefined
-  const lsrArr = lsrRes.data?.data
-  const lsrRow = Array.isArray(lsrArr) && lsrArr.length > 0 ? lsrArr[0] : null
-  const lsrVal = lsrRow && lsrRow.length >= 2 ? parseFloat(lsrRow[1]) : NaN
+  const funding = fundingRes.data?.data?.[0]
+  const fundingRate = num(funding?.fundingRate)
+  // OKX calls the payment that is coming `fundingTime`, and the one after it `nextFundingTime`.
+  const payment = num(funding?.fundingTime)
+  const following = num(funding?.nextFundingTime)
+  const intervalHours = payment != null && following != null ? (following - payment) / 3_600_000 : 0
+  /** Dollar value of all open contracts. */
+  const openInterest = num(interestRes.data?.data?.[0]?.oiUsd)
+  const longShortRatio = num(ratioRes.data?.data?.[0]?.[1])
 
-  const longShortRatio: number | null = Number.isFinite(lsrVal) ? lsrVal : null
-  let longAccountPct: number | null = null
-  let shortAccountPct: number | null = null
-  if (longShortRatio != null && longShortRatio >= 0) {
-    longAccountPct = longShortRatio / (1 + longShortRatio)
-    shortAccountPct = 1 / (1 + longShortRatio)
-  }
-
-  const fundingRate = t?.fundingRate != null ? parseFloat(t.fundingRate) : null
-  /** Whole hours; Bybit changes it per contract. */
-  const intervalHours = Number(t?.fundingIntervalHour)
-  const nextFundingMs = t?.nextFundingTime != null ? parseInt(t.nextFundingTime, 10) : NaN
-  const nextFundingTime = Number.isFinite(nextFundingMs) ? new Date(nextFundingMs).toISOString() : null
-  /** USD notional OI — matches prior UI scaling (÷1e9 → $B) */
-  const openInterest = t?.openInterestValue != null ? parseFloat(t.openInterestValue) : null
-
-  // Q-140 AC3: these are Bybit's ACCOUNT buy/sell ratios (share of accounts
-  // net long / net short, /v5/market/account-ratio) — not taker VOLUME, which
-  // is what the old names `takerBuyVolume`/`takerSellVolume` claimed.
-  const accountBuyRatio = ar?.buyRatio != null ? parseFloat(ar.buyRatio) : null
-  const accountSellRatio = ar?.sellRatio != null ? parseFloat(ar.sellRatio) : null
-
-  const errors = [tickRes.error, ratioRes.error, lsrRes.error]
+  const errors = [fundingRes.error, interestRes.error, ratioRes.error]
     .filter(Boolean)
     .map((e) => sanitizeError(e) ?? 'fetch_failed')
+  const missing = [
+    fundingRate == null && 'the funding rate',
+    openInterest == null && 'open interest',
+    longShortRatio == null && 'the long/short ratio',
+  ].filter(Boolean)
 
   const result = {
     fundingRate,
+    restingFundingRate: num(funding?.interestRate),
     fundingIntervalHours: intervalHours > 0 ? intervalHours : null,
-    nextFundingTime,
+    nextFundingTime: payment != null ? new Date(payment).toISOString() : null,
     openInterest,
-    accountBuyRatio,
-    accountSellRatio,
     longShortRatio,
-    longAccountPct,
-    shortAccountPct,
+    longAccountPct: longShortRatio != null ? longShortRatio / (1 + longShortRatio) : null,
+    shortAccountPct: longShortRatio != null ? 1 / (1 + longShortRatio) : null,
     _errors: errors.length > 0 ? errors : undefined,
-    source: 'Bybit (linear) + OKX Rubik (long/short) + Bybit account-ratio (buy/sell)',
+    source: missing.length < 3 ? 'OKX' : 'Unavailable',
     fetchedAt: new Date().toISOString(),
   }
 
-  if (t && (fundingRate != null || openInterest != null)) {
-    _cache = { data: result, expiresAt: now + CACHE_TTL_MS }
-  }
-
-  if (!t) {
-    const partial =
-      longShortRatio != null
-        ? 'Bybit tickers unreachable; long/short from OKX where available.'
-        : 'Derivatives metrics could not be loaded from Bybit/OKX. Check network or try again shortly.'
+  if (missing.length > 0) {
     return NextResponse.json(
-      {
-        ...result,
-        fundingRate: null,
-        nextFundingTime: null,
-        openInterest: null,
-        accountBuyRatio: ar ? result.accountBuyRatio : null,
-        accountSellRatio: ar ? result.accountSellRatio : null,
-        degraded: true as const,
-        userMessage: partial,
-        source:
-          longShortRatio != null
-            ? 'OKX Rubik (partial) — Bybit unreachable'
-            : 'Unavailable (Bybit/OKX unreachable)',
-      },
+      { ...result, degraded: true as const, userMessage: `OKX did not give ${missing.join(', ')}. Try again shortly.` },
       { status: 200, headers: { 'Cache-Control': 'no-store' } }
     )
   }
 
+  _cache = { data: result, expiresAt: now + CACHE_TTL_MS }
   return NextResponse.json(
     { ...result, _cached: false },
     {
