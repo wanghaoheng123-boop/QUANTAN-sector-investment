@@ -37,6 +37,8 @@ export function useBtcCandles() {
   const [source, setSource] = useState<string | null>(null)
 
   const candleCacheRef = useRef<Map<string, BtcCandle[]>>(new Map())
+  /** Where the bars in the cache come from. The live stream may only extend Kraken's. */
+  const originRef = useRef<Map<string, { source: string | null; note: string | null }>>(new Map())
   const candlesRequestIdRef = useRef(0)
   const candlesAbortRef = useRef<AbortController | null>(null)
 
@@ -48,9 +50,20 @@ export function useBtcCandles() {
 
     setFetchError(null)
     // Nothing yet for this timeframe: an empty chart, never the old timeframe's bars under the new label.
-    setCandles(candleCacheRef.current.get(interval) ?? [])
+    const show = (candles: BtcCandle[], source: string | null, note: string | null) => {
+      setCandles(candles)
+      setSource(source)
+      setRestFallbackNote(note)
+    }
+    const keepAndShow = (candles: BtcCandle[], source: string | null, note: string | null) => {
+      candleCacheRef.current.set(interval, candles)
+      originRef.current.set(interval, { source, note })
+      show(candles, source, note)
+      setFetchError(null)
+    }
+    const kept = originRef.current.get(interval)
+    show(candleCacheRef.current.get(interval) ?? [], kept?.source ?? null, kept?.note ?? null)
     setLoading(true)
-    setRestFallbackNote(null)
 
     const url = `${apiUrl('/api/crypto/btc')}?interval=${encodeURIComponent(interval)}&limit=500`
 
@@ -121,11 +134,7 @@ export function useBtcCandles() {
               setFetchError('Received candles but none passed validation (check API payload).')
               return
             }
-            candleCacheRef.current.set(interval, normalized)
-            setCandles(normalized)
-            setSource(p.source ?? null)
-            setRestFallbackNote(typeof p.note === 'string' ? p.note : null)
-            setFetchError(null)
+            keepAndShow(normalized, p.source ?? null, typeof p.note === 'string' ? p.note : null)
           } else {
             setFetchError(typeof p.error === 'string' ? p.error : 'No candle data returned')
           }
@@ -147,11 +156,7 @@ export function useBtcCandles() {
         }))
         if (reqId !== candlesRequestIdRef.current || ac.signal.aborted) return
         if (direct) {
-          candleCacheRef.current.set(interval, direct.candles)
-          setCandles(direct.candles)
-          setSource(direct.source)
-          setRestFallbackNote(`Our server could not supply the bars. These come directly from ${direct.source}.`)
-          setFetchError(null)
+          keepAndShow(direct.candles, direct.source, `Our server could not supply the bars. These come directly from ${direct.source}.`)
           return
         }
       }

@@ -28,7 +28,8 @@ class FakeSocket {
   onclose?: () => void
   constructor() { FakeSocket.all.push(this) }
   send(m: string) { this.sent.push(m) }
-  close() {}
+  /** The browser reports a close that the page asked for as well. */
+  close() { this.onclose?.() }
   bars(type: 'snapshot' | 'update', rows: { time: number; close: number }[]) {
     this.onmessage?.({
       data: JSON.stringify({
@@ -118,6 +119,22 @@ describe('one series per timeframe', () => {
 
     act(() => result.current.show('1d'))
     expect(result.current.candles).toEqual(daily)
+  })
+
+  it('kept bars come back with their exchange and their note', async () => {
+    answer = async () => Response.json({ candles: daily, source: 'Coinbase', note: 'Kraken did not answer.' })
+    const { result } = renderHook(usePage)
+    act(() => result.current.show('1d'))
+    await waitFor(() => expect(result.current.source).toBe('Coinbase'))
+    answer = async () => Response.json({ candles: hourly, source: 'Kraken' })
+    act(() => result.current.show('1h'))
+    expect(result.current.source).toBeNull() // nothing on show yet
+    await waitFor(() => expect(result.current.source).toBe('Kraken'))
+    expect(result.current.restFallbackNote).toBeNull()
+
+    answer = () => new Promise(() => {})
+    act(() => result.current.show('1d'))
+    expect(result.current).toMatchObject({ candles: daily, source: 'Coinbase', restFallbackNote: 'Kraken did not answer.' })
   })
 })
 
@@ -235,6 +252,17 @@ describe('the live stream', () => {
       expect(JSON.parse(socket().sent[0]).params.interval).toBe(minutes)
     },
   )
+
+  it.each([['after it broke off', true], ['while it runs', false]])('stopped %s, it does not come back', (_, broken) => {
+    vi.useFakeTimers()
+    const { result } = renderHook(() => useBtcKlineWs({ activeRangeRef: { current: '1d' }, candleCacheRef: { current: new Map() }, setCandles: () => {} }))
+    act(() => result.current.connectKlineWs('1d'))
+    if (broken) act(() => socket().onclose?.())
+    act(() => result.current.disconnectKlineWs())
+    act(() => { vi.advanceTimersByTime(10_000) })
+    vi.useRealTimers()
+    expect(FakeSocket.all).toHaveLength(1)
+  })
 
   it('is not opened for months: Kraken has none', () => {
     answer = () => new Promise(() => {})
