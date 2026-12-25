@@ -508,6 +508,17 @@ describe('KLineChart legend (Q-170)', () => {
     expect(points[1].value).toBeCloseTo(vwap(CANDLES.slice(1, 21)), 9)
   })
 
+  // An index or a currency pair has bars without any volume (Q-250).
+  it('says that there is no volume when a line needs it', async () => {
+    const lines = flags({ ema20: true, vwap: true })
+    const still = CANDLES.map((c, i) => (i < CANDLES.length - 20 ? c : { ...c, volume: 0 }))
+    const { getByTestId, unmount } = await mountChart(lines, still)
+    expect(getByTestId('kline-legend').textContent).toMatch(/EMA 20VWAP 20: no volumeVol SMA\(20\)$/)
+    unmount()
+    const last = await mountChart(lines, still.map((c, i) => (i === still.length - 1 ? { ...c, volume: 5 } : c)))
+    expect(last.getByTestId('kline-legend').textContent).toMatch(/EMA 20VWAP 20Vol SMA\(20\)$/)
+  })
+
   it('does not advertise markers that no longer exist (Dark Pool / News)', async () => {
     const { getByTestId } = await mountChart(flags())
     const text = getByTestId('kline-legend').textContent ?? ''

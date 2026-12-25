@@ -452,7 +452,9 @@ export default function KLineChart({
             <span key={d.key} className="flex items-center gap-1 shrink-0">
               <span className={`w-4 h-0.5 ${d.color} inline-block rounded`} />
               <span className="text-slate-400">
-                {d.label}{sortedCandlesPreview.length <= d.bars && `: needs more than ${d.bars} bars`}
+                {d.label}{sortedCandlesPreview.length <= d.bars
+                  ? `: needs more than ${d.bars} bars`
+                  : d.key === 'vwap' && !sortedCandlesPreview.slice(-d.bars).some((c) => c.volume > 0) && ': no volume'}
               </span>
             </span>
           ))}
