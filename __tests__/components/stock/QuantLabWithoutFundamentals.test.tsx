@@ -44,7 +44,14 @@ function yahoo({ summary = notFound as { status: number; body: unknown }, bars =
 
 async function answer() {
   const { GET } = await import('@/app/api/fundamentals/[ticker]/route')
-  return GET(new NextRequest('http://localhost/api/fundamentals/GC=F'), { params: Promise.resolve({ ticker: 'GC=F' }) })
+  const res = await GET(new NextRequest('http://localhost/api/fundamentals/GC=F'), { params: Promise.resolve({ ticker: 'GC=F' }) })
+  // The quote and the yearly tables always fail here, after a retry, and the route may answer before
+  // that. A test that ends first leaves them running, and their message reaches a worker that is closing.
+  await waitFor(() => {
+    const said = vi.mocked(console.warn).mock.calls.join()
+    for (const load of ['quote', 'statements']) expect(said).toContain(`fundamentals.${load}_fetch_failed`)
+  }, { timeout: 5000 })
+  return res
 }
 
 beforeEach(() => {
