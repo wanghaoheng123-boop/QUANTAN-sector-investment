@@ -34,7 +34,8 @@ import {
   bollingerArray,
   atrArray,
   smaArray,
-  vwapArray,
+  rollingVwapArray,
+  VWAP_BARS,
   type OhlcBar,
 } from '@/lib/quant/indicators'
 import { chartTimeKey, sortChartCandles } from '@/lib/sortChartCandles'
@@ -88,7 +89,7 @@ function calcVWAP(candles: Candle[]): { time: Time; value: number }[] {
   const lows = candles.map((c) => c.low)
   const closes = candles.map((c) => c.close)
   const volumes = candles.map((c) => c.volume)
-  const values = vwapArray(highs, lows, closes, volumes)
+  const values = rollingVwapArray(highs, lows, closes, volumes, VWAP_BARS)
   return candles.map((c, i) => ({ time: c.time as Time, value: values[i] }))
 }
 

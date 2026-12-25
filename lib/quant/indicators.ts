@@ -362,64 +362,39 @@ export function atrLatest(bars: OhlcBar[], period = 14): number | null {
 
 // ─── Additional indicators (from btc-indicators) ───────────────────────────
 
-/**
- * Volume-Weighted Average Price (cumulative from `anchorIndex`).
- *
- * Phase 13 S2 (F2.4): added optional `anchorIndex` to support **anchored
- * VWAP** — the typical use-case in trading (anchored to a prior low,
- * earnings event, session open, etc.). Cumulative-from-start (default
- * anchor=0) is preserved for backward compat but is statistically
- * meaningless for daily-bar series spanning more than ~6 months because
- * long-tail accumulation dwarfs the recent prices.
- *
- * Reference:
- *   - Berkowitz, S. A., Logue, D. E., Noser, E. A. (1988). "The Total Cost
- *     of Transactions on the NYSE." Journal of Finance 43, p97-112.
- *   - Pruitt, S. W. & White, R. E. (1988). Anchored-VWAP variant
- *     used by the CRISMA trading system (Journal of Portfolio Management
- *     14(3), p55-58).
- *
- * @param anchorIndex   Bar index from which accumulation starts.
- *                      Defaults to 0 (legacy cumulative behaviour).
- *                      Returns NaN for bars before the anchor.
- */
-export function vwapArray(
-  highs: number[],
-  lows: number[],
-  closes: number[],
-  volumes: number[],
-  anchorIndex = 0,
-): number[] {
-  const out: number[] = new Array(closes.length).fill(NaN)
-  if (anchorIndex < 0 || anchorIndex >= closes.length) return out
-  let cumTPV = 0
-  let cumVol = 0
-  for (let i = anchorIndex; i < closes.length; i++) {
-    const tp = (highs[i] + lows[i] + closes[i]) / 3
-    cumTPV += tp * volumes[i]
-    cumVol += volumes[i]
-    out[i] = cumVol > 0 ? cumTPV / cumVol : NaN
-  }
-  return out
-}
+/** Bars in the volume-weighted average price the site shows (Q-250). */
+export const VWAP_BARS = 20
 
 /**
- * Convenience wrapper: VWAP anchored to the last `n` bars (sliding-window).
- * Useful for "session VWAP" on intraday bars or "20-day anchored VWAP" on
- * daily bars without managing the anchor index manually.
+ * Volume-weighted average price over the last `period` bars, at every bar.
+ *
+ * Each bar counts with its typical price, (high + low + close) / 3. A value uses
+ * its own window only, so it does not change when more history is loaded (Q-250:
+ * summed from the first loaded bar, one price stood 7% above or 25% below it).
+ * NaN before `period` bars exist, and where the window has no volume.
+ *
+ * Reference: Berkowitz, S. A., Logue, D. E., Noser, E. A. (1988). "The Total Cost
+ * of Transactions on the NYSE." Journal of Finance 43, p97-112.
  */
-export function vwapArrayWindow(
+export function rollingVwapArray(
   highs: number[],
   lows: number[],
   closes: number[],
   volumes: number[],
-  windowBars: number,
+  period: number,
 ): number[] {
-  if (windowBars <= 0 || closes.length === 0) {
-    return new Array(closes.length).fill(NaN)
+  const out = new Array<number>(closes.length).fill(NaN)
+  if (period <= 0) return out
+  for (let end = period - 1; end < closes.length; end++) {
+    let priceVolume = 0
+    let volume = 0
+    for (let i = end - period + 1; i <= end; i++) {
+      priceVolume += ((highs[i] + lows[i] + closes[i]) / 3) * volumes[i]
+      volume += volumes[i]
+    }
+    if (volume > 0) out[end] = priceVolume / volume
   }
-  const anchor = Math.max(0, closes.length - windowBars)
-  return vwapArray(highs, lows, closes, volumes, anchor)
+  return out
 }
 
 /**
