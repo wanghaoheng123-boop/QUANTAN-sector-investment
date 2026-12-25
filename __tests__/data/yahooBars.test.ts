@@ -122,6 +122,28 @@ describe('futures and currencies trade through the night', () => {
   })
 })
 
+/** Q-242 — measured on five pairs over 494 days, 2026-12-25: such a row closes at the price its day STARTED with. */
+describe('the daily rows of a currency', () => {
+  const open = (day: number, at: number, close: number) => row(`2026-12-${day}T00:00Z`, close, { open: at, high: at + 4, low: at - 4 })
+  const rows = [open(21, 500, 500.1), open(22, 503, 502.9), open(23, 510, 510.1)]
+  const meta = { instrumentType: 'CURRENCY', exchangeTimezoneName: 'Europe/London', regularMarketPrice: 505, regularMarketTime: new Date('2026-12-23T15:00Z') }
+  const shown = (over = {}) => dailyCandles(rows, { ...meta, ...over }).candles.map(({ high, low, close }) => ({ high, low, close }))
+
+  it('close where the next day opens, and the newest one at the last price; the range holds the close', () => {
+    expect(shown()).toEqual([{ high: 504, low: 496, close: 503 }, { high: 510, low: 499, close: 510 }, { high: 514, low: 505, close: 505 }])
+  })
+
+  it.each([
+    ['from a later day', { regularMarketTime: new Date('2026-12-24T09:00Z') }], ['missing', { regularMarketPrice: undefined }], ['without a time', { regularMarketTime: undefined }],
+  ])('a last price %s says nothing about the newest row', (_name, over) => {
+    expect(shown(over).at(-1)).toEqual({ high: 514, low: 506, close: 510.1 })
+  })
+
+  it('a future keeps its own closes', () => {
+    expect(shown({ instrumentType: 'FUTURE' }).map((c) => c.close)).toEqual([500.1, 502.9, 510.1])
+  })
+})
+
 describe('dayTiming: is the newest day still trading, and does it end with New York\'s? (Q-203)', () => {
   const period = (start: string, end: string) => ({ currentTradingPeriod: { regular: { start: new Date(start), end: new Date(end) } } })
   const today = period('2026-12-23T14:30Z', '2026-12-23T21:00Z')
