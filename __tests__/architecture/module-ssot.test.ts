@@ -16,7 +16,6 @@ function readSource(relPath: string): string {
 describe('module SSOT — OhlcBar canonical import', () => {
   const backtestConsumers = [
     'lib/backtest/core.ts',
-    'lib/backtest/dataLoader.ts',
     'lib/backtest/liveSignal.ts',
   ] as const
 

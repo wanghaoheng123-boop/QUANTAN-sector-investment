@@ -59,9 +59,9 @@ jobs:
           - name: quant-indicators
             mutate: 'lib/quant/indicators.ts'
           - name: quant-indicators-family
-            mutate: 'lib/quant/btc-indicators.ts,lib/quant/technicals.ts,lib/quant/multiTimeframe.ts'
+            mutate: 'lib/quant/technicals.ts,lib/quant/multiTimeframe.ts'
           - name: quant-rest
-            mutate: 'lib/quant/**/*.ts,!lib/quant/indicators.ts,!lib/quant/btc-indicators.ts,!lib/quant/technicals.ts,!lib/quant/multiTimeframe.ts'
+            mutate: 'lib/quant/**/*.ts,!lib/quant/indicators.ts,!lib/quant/technicals.ts,!lib/quant/multiTimeframe.ts'
           - name: backtest
             mutate: 'lib/backtest/**/*.ts'
           - name: options

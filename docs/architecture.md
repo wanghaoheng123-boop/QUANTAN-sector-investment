@@ -17,5 +17,5 @@
 - **API Routes:** Next.js API routes with Yahoo Finance as primary data source
 - **ML:** Python FastAPI sidecar (RandomForest + XGBoost + Logistic Regression ensemble)
 - **Trading Agents:** Python FastAPI server wrapping TradingAgentsGraph for LLM analysis
-- **Data:** SQLite warehouse (better-sqlite3) with provider abstraction (Yahoo → Polygon → AlphaVantage → FRED)
+- **Data:** live routes call Yahoo Finance; backtests read the daily files in `scripts/backtestData`
 - **Testing:** Vitest (279 test suite) + pytest (Python)

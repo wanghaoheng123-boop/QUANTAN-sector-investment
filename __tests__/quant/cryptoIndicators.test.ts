@@ -1,24 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  calcMVRV,
-  calcS2FPrice,
-  calcRSI,
-  calcEMA,
-  calcMACD,
-  calcATR,
-  calcVWAP,
-  calcBollingerBands,
-  describeFunding,
-  type BtcCandle,
-} from '@/lib/crypto'
-import {
-  calcMVRV as calcMVRV2,
-  calcPiCycleTop,
-  calcS2FPrice as calcS2F2,
-  calcDifficultyRibbon,
-  calcOBV,
-  calcVWMA,
-} from '@/lib/quant/btc-indicators'
+import { calcRSI, calcEMA, calcMACD, calcBollingerBands, calcATR, calcVWAP, describeFunding, type BtcCandle } from '@/lib/crypto'
 
 const SECONDS_PER_DAY = 86400
 const T0 = Math.floor(Date.UTC(2024, 0, 1) / 1000)
@@ -53,22 +34,6 @@ describe('lib/crypto adapters delegate to canonical indicators', () => {
     expect(a).toEqual(b)
   })
 
-  it('calcMACD shape adapter exposes macd/signal/histogram per bar', () => {
-    const out = calcMACD(prices)
-    expect(out).toHaveLength(prices.length)
-    expect(typeof out[40].macd).toBe('number')
-    expect(typeof out[40].signal).toBe('number')
-    expect(typeof out[40].histogram).toBe('number')
-  })
-
-  it('calcBollingerBands shape adapter has mid/upper/lower per bar', () => {
-    const out = calcBollingerBands(prices)
-    expect(out).toHaveLength(prices.length)
-    const last = out[out.length - 1]
-    expect(last.upper).toBeGreaterThan(last.mid)
-    expect(last.lower).toBeLessThan(last.mid)
-  })
-
   it('calcATR returns Wilder-smoothed values (canonical match)', async () => {
     const { atrArray } = await import('@/lib/quant/indicators')
     const candles = makeCandles(prices, 5)
@@ -86,84 +51,21 @@ describe('lib/crypto adapters delegate to canonical indicators', () => {
     expect(typeof out[0].time).toBe('number')
     expect(typeof out[0].value).toBe('number')
   })
-})
 
-// ─── On-chain models ────────────────────────────────────────────────────────
-
-describe('on-chain models', () => {
-  it('calcMVRV returns price/realizedCap when realizedCap > 0', () => {
-    expect(calcMVRV(60_000, 30_000)).toBe(2)
-    expect(calcMVRV(50_000, 50_000)).toBe(1)
+  it('calcMACD shape adapter exposes macd/signal/histogram per bar', () => {
+    const out = calcMACD(prices)
+    expect(out).toHaveLength(prices.length)
+    expect(typeof out[40].macd).toBe('number')
+    expect(typeof out[40].signal).toBe('number')
+    expect(typeof out[40].histogram).toBe('number')
   })
 
-  // Phase 14 wave 11: calcMVRV now returns null (not 1) on unmeasurable input
-  // so callers distinguish "no data" from "fairly valued at 1.0".
-  // Citation: Puell (2018) Coinmetrics — MVRV is undefined when RC = 0.
-  it('calcMVRV returns null on zero/negative realizedCap (Phase 14)', () => {
-    expect(calcMVRV(50_000, 0)).toBeNull()
-    expect(calcMVRV(50_000, -1)).toBeNull()
-    expect(calcMVRV(0, 50_000)).toBeNull()
-    expect(calcMVRV(NaN, 50_000)).toBeNull()
-    expect(calcMVRV(50_000, NaN)).toBeNull()
-  })
-
-  it('calcMVRV identical across both sources (lib/crypto and btc-indicators)', () => {
-    expect(calcMVRV(60_000, 30_000)).toBe(calcMVRV2(60_000, 30_000))
-  })
-
-  it('calcS2FPrice power-law formula', () => {
-    // Formula: S2F^3 × 0.001
-    // S2F=50  → 50^3 × 0.001 = 125_000 × 0.001 = 125
-    // S2F=100 → 100^3 × 0.001 = 1_000_000 × 0.001 = 1000
-    expect(calcS2FPrice(50)).toBeCloseTo(125, 4)
-    expect(calcS2FPrice(100)).toBeCloseTo(1000, 4)
-  })
-
-  it('calcS2FPrice identical across both sources', () => {
-    expect(calcS2FPrice(50)).toBe(calcS2F2(50))
-  })
-
-  it('calcPiCycleTop fires when ema111 > 2 × ema350', () => {
-    expect(calcPiCycleTop(70_000, 30_000)).toBe(true)  // 70k > 60k
-    expect(calcPiCycleTop(50_000, 30_000)).toBe(false) // 50k < 60k
-  })
-
-  it('calcDifficultyRibbon returns false on insufficient data', () => {
-    const candles = makeCandles(Array.from({ length: 100 }, (_, i) => 50_000 + i))
-    expect(calcDifficultyRibbon(candles)).toBe(false)
-  })
-
-  it('calcDifficultyRibbon detects ribbon inversion in downtrend', () => {
-    // Strong downtrend over 300 bars → 8-period EMA below 256-period EMA at the tail
-    const closes = Array.from({ length: 300 }, (_, i) => 60_000 - i * 50)
-    const candles = makeCandles(closes)
-    expect(calcDifficultyRibbon(candles)).toBe(true)
-  })
-
-  it('calcDifficultyRibbon false in steady uptrend', () => {
-    const closes = Array.from({ length: 300 }, (_, i) => 50_000 + i * 50)
-    const candles = makeCandles(closes)
-    expect(calcDifficultyRibbon(candles)).toBe(false)
-  })
-})
-
-// ─── Volume helpers ─────────────────────────────────────────────────────────
-
-describe('volume helpers', () => {
-  it('calcOBV accumulates on up-closes, decrements on down-closes', () => {
-    const candles = makeCandles([100, 102, 101, 105])
-    const obv = calcOBV(candles)
-    expect(obv[0]).toBe(0)
-    expect(obv[1]).toBe(1000)   // close up → +volume
-    expect(obv[2]).toBe(0)      // close down → -volume
-    expect(obv[3]).toBe(1000)   // close up → +volume
-  })
-
-  it('calcVWMA returns price-volume weighted mean', () => {
-    const candles = makeCandles(Array.from({ length: 30 }, () => 100))
-    const vwma = calcVWMA(candles, 20)
-    // All closes 100 + uniform volume → VWMA = 100
-    expect(vwma[29]).toBeCloseTo(100, 6)
+  it('calcBollingerBands shape adapter has mid/upper/lower per bar', () => {
+    const out = calcBollingerBands(prices)
+    expect(out).toHaveLength(prices.length)
+    const last = out[out.length - 1]
+    expect(last.upper).toBeGreaterThan(last.mid)
+    expect(last.lower).toBeLessThan(last.mid)
   })
 })
 

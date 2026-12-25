@@ -30,11 +30,6 @@ import {
   DEFAULT_TIME_EXIT_CONFIG,
 } from '@/lib/backtest/exitRules'
 import { enhancedCombinedSignal, resolveBacktestSignal } from '@/lib/backtest/signals'
-import {
-  walkForwardAnalysis,
-  walkForwardSummary,
-  computeOosRatio,
-} from '@/lib/backtest/walkForward'
 import { buildLiveInstrumentSignal, REGIME_COLORS } from '@/lib/backtest/liveSignal'
 import { runInstrumentLabelBenchmark, signalAtBarIndex } from '@/lib/backtest/benchmarkLabel'
 import {
@@ -506,67 +501,6 @@ describe('resolveBacktestSignal — feature-flag branches', () => {
     expect(viaResolver.confidence).toBe(direct.confidence)
     expect(viaResolver.weightedConfirms).toHaveLength(7)
     expect(viaResolver.reason).toBe(direct.reason)
-  })
-})
-
-// ─── walkForward — window + summary goldens ──────────────────────────────────
-
-describe('walkForward — golden windows (production signal path)', () => {
-  beforeEach(() => vi.stubEnv('QUANTAN_USE_ENHANCED_SIGNAL', '0'))
-
-  const wfRows = () => multiDipSeries(700, [300, 420, 540], 0.004, 0.64, 0.005)
-
-  it('3 windows with exact boundaries, returns, Sharpes, and ratio clamp (H60 default)', () => {
-    const wins = walkForwardAnalysis('AAPL', 'Technology', wfRows())
-    expect(wins).toHaveLength(3)
-
-    expect(wins[0].periodLabel).toBe('2024-09 – 2025-07')
-    expect(wins[0].startDate).toBe('2024-09-09')
-    expect(wins[0].endDate).toBe('2025-07-20')
-    expect(wins[0].isReturn).toBeCloseTo(0.711189, 5)
-    expect(wins[0].osReturn).toBeCloseTo(2.376907, 5)
-    expect(wins[0].isSharpe).toBeCloseTo(8.530916, 4)
-    expect(wins[0].osSharpe).toBeCloseTo(5.924775, 4)
-    expect(wins[0].oosRatioRaw).toBeCloseTo(3.34216, 4)
-    expect(wins[0].oosRatio).toBe(2) // display clamp at +2
-
-    expect(wins[1].periodLabel).toBe('2024-11 – 2025-09')
-    expect(wins[1].isReturn).toBeCloseTo(0.711189, 5)
-    expect(wins[1].osReturn).toBe(0)
-    expect(wins[1].isSharpe).toBeCloseTo(9.892501, 4)
-    expect(wins[1].osSharpe).toBeCloseTo(10.915727, 4)
-
-    expect(wins[2].periodLabel).toBe('2025-01 – 2025-11')
-    expect(wins[2].isReturn).toBeCloseTo(0.711189, 5)
-    expect(wins[2].isSharpe).toBeCloseTo(8.52141, 4)
-    expect(wins[2].osSharpe).toBeNull()
-  })
-
-  it('summary aggregates match the window pins exactly', () => {
-    const sum = walkForwardSummary(walkForwardAnalysis('AAPL', 'Technology', wfRows()))
-    expect(sum.avgIsReturn).toBeCloseTo(0.711189, 5)
-    expect(sum.avgOsReturn).toBeCloseTo(0.792302, 5)
-    expect(sum.avgIsSharpe).toBeCloseTo(8.981609, 4)
-    expect(sum.avgOsSharpe).toBeCloseTo(5.613501, 4)
-    expect(sum.avgOosRatio).toBeCloseTo(0.666667, 5)
-    expect(sum.overfittingIndex).toBe(0) // avgOs > avgIs → clamped at 0
-  })
-
-  it('too-short series yields no windows; empty summary is the exact sentinel', () => {
-    expect(walkForwardAnalysis('AAPL', 'Technology', wfRows().slice(0, 500))).toHaveLength(0)
-    expect(walkForwardSummary([])).toEqual({
-      avgIsReturn: 0, avgOsReturn: 0, avgIsSharpe: null, avgOsSharpe: null,
-      avgOosRatio: 0, overfittingIndex: 1, windows: [],
-    })
-  })
-})
-
-describe('computeOosRatio — exact clamp pins', () => {
-  it('raw ratio and ±[−1, 2] display clamp', () => {
-    expect(computeOosRatio(0.1, 0.05)).toEqual({ raw: 0.5, display: 0.5 })
-    expect(computeOosRatio(0, 5)).toEqual({ raw: 0, display: 0 }) // zero-IS guard
-    expect(computeOosRatio(0.01, 0.05)).toEqual({ raw: 5, display: 2 })
-    expect(computeOosRatio(0.01, -0.05)).toEqual({ raw: -5, display: -1 })
   })
 })
 

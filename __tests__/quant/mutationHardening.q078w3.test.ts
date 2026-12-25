@@ -21,14 +21,7 @@
  * every pinned boundary below lands on an IEEE-exact value.
  */
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import {
-  alignCloses,
-  logReturns,
-  correlation,
-  trailingReturn,
-  excessReturn,
-  relativeStrengthVsBenchmark,
-} from '@/lib/quant/relativeStrength'
+import { alignCloses, logReturns, correlation, trailingReturn, excessReturn } from '@/lib/quant/relativeStrength'
 import { intermarketCorrelations, classifyRegime } from '@/lib/quant/intermarket'
 import type { CorrelationMap } from '@/lib/quant/intermarket'
 import { momentumScore, meanReversionBoost, sectorScores } from '@/lib/quant/sectorRotation'
@@ -112,56 +105,6 @@ describe('trailingReturn / excessReturn — exact arithmetic + boundaries', () =
     expect(excessReturn(stock, bench, 2)).toBeCloseTo(0.32 - 0.1, 14)
     expect(excessReturn([100], bench, 2)).toBeNull()
     expect(excessReturn(stock, [0, 1, 2], 2)).toBeNull()
-  })
-})
-
-describe('relativeStrengthVsBenchmark — full-row characterization golden', () => {
-  // Deterministic 130-bar series: SPY linear 400+i; TA geometric ×1.002/bar;
-  // TB linear-declining 200−0.5i; TZ flat-100 with a single 0 close at the
-  // 1-month-ago index (108) → pct1m null → ranks LAST via the ?? −Infinity sort.
-  const spy130 = Array.from({ length: 130 }, (_, i) => 400 + i)
-  const ta = Array.from({ length: 130 }, (_, i) => 100 * Math.pow(1.002, i))
-  const tb = Array.from({ length: 130 }, (_, i) => 200 - 0.5 * i)
-  const tz = (() => { const z = Array.from({ length: 130 }, () => 100); z[108] = 0; return z })()
-
-  it('pins every ratio/pct/rank on the 3-ticker fixture', () => {
-    const rows = relativeStrengthVsBenchmark({ TA: ta, TB: tb, TZ: tz }, spy130)
-    expect(rows.map((r) => r.ticker)).toEqual(['TA', 'TB', 'TZ'])
-    expect(rows.map((r) => r.rank)).toEqual([1, 2, 3])
-
-    const [a, b, z] = rows
-    expect(a.ratio).toBeCloseTo(0.24461349087989467, 12)
-    expect(a.ratio1mAgo).toBeCloseTo(0.24425879658706962, 12)
-    expect(a.pct1m).toBeCloseTo(0.0014521249501801361, 12)
-    expect(a.pct3m).toBeCloseTo(-0.0009281989408638749, 12)
-    expect(a.pct6m).toBeCloseTo(-0.020098805574122306, 12)
-
-    expect(b.ratio).toBeCloseTo(0.2561436672967864, 12)
-    expect(b.ratio1mAgo).toBeCloseTo(0.2874015748031496, 12)
-    expect(b.pct1m).toBeCloseTo(-0.10876039050159252, 12)
-    expect(b.pct3m).toBeCloseTo(-0.28525180263291944, 12)
-    expect(b.pct6m).toBeCloseTo(-0.4799702875536276, 12)
-
-    // TZ: 0 close at the 21-trading-day lookback → 1m leg null, 3m/6m intact.
-    expect(z.ratio).toBeCloseTo(0.1890359168241966, 12)
-    expect(z.ratio1mAgo).toBeNull()
-    expect(z.pct1m).toBeNull()
-    expect(z.pct3m).toBeCloseTo(-0.11909262759924388, 12)
-    expect(z.pct6m).toBeCloseTo(-0.23818525519848774, 12)
-  })
-
-  it('SPY gate boundaries: 21 bars → [], 22 bars → rows; spyLast ≤ 0 → []', () => {
-    expect(relativeStrengthVsBenchmark({ TA: ta }, spy130.slice(0, 21))).toEqual([])
-    const rows22 = relativeStrengthVsBenchmark({ TA: ta.slice(0, 22) }, spy130.slice(0, 22))
-    expect(rows22).toHaveLength(1)
-    // 22-bar ticker: ratio1m uses closes[0]/spy[0] exactly
-    expect(rows22[0].ratio1mAgo).toBeCloseTo(100 / 400, 14)
-    const spyDead = [...spy130]; spyDead[129] = 0
-    expect(relativeStrengthVsBenchmark({ TA: ta }, spyDead)).toEqual([])
-  })
-
-  it('skips tickers with < 22 bars', () => {
-    expect(relativeStrengthVsBenchmark({ TA: ta.slice(0, 21) }, spy130)).toEqual([])
   })
 })
 

@@ -5,13 +5,12 @@
  * Of the 24 flagged exports, 9 gained direct references via
  * __tests__/backtest/mutationHardening.golden.test.ts (Q-075 wave) and
  * signalHelpers.test.ts / frameworks.test.ts. This file covers these:
- * calcStochRSI, calcADX, vwapArray, vwapArrayWindow,
+ * vwapArray, vwapArrayWindow,
  * alignCloses, logReturns, trailingReturn, listPortfolioIds,
  * appendClosedTrade, loadClosedTrades, marginalVaR, formatStressResults.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { calcStochRSI, calcADX, type BtcCandle } from '@/lib/quant/btc-indicators'
-import { stochRsiArray, adxArray, vwapArray, vwapArrayWindow } from '@/lib/quant/indicators'
+import { vwapArray, vwapArrayWindow } from '@/lib/quant/indicators'
 import { alignCloses, logReturns, trailingReturn } from '@/lib/quant/relativeStrength'
 import {
   listPortfolioIds,
@@ -21,59 +20,6 @@ import {
 } from '@/lib/portfolio/tracker'
 import { marginalVaR } from '@/lib/portfolio/var'
 import { formatStressResults, type StressTestResult } from '@/lib/portfolio/stressTest'
-
-// ─── BTC indicator wrappers (delegation parity) ──────────────────────────────
-
-function makeCandles(n: number, priceFn: (i: number) => number): BtcCandle[] {
-  return Array.from({ length: n }, (_, i) => {
-    const close = priceFn(i)
-    const open = i === 0 ? close : priceFn(i - 1)
-    return {
-      time: 1700000000 + i * 86400,
-      open,
-      high: Math.max(open, close) + 1,
-      low: Math.min(open, close) - 1,
-      close,
-      volume: 1000 + i,
-    }
-  })
-}
-
-describe('calcStochRSI — delegates to canonical stochRsiArray', () => {
-  const closes = Array.from({ length: 60 }, (_, i) => 100 + Math.sin(i * 0.4) * 10)
-
-  it('matches stochRsiArray verbatim at default params', () => {
-    const wrapped = calcStochRSI(closes)
-    const canonical = stochRsiArray(closes, 14, 3, 3)
-    expect(wrapped.k).toEqual(canonical.k)
-    expect(wrapped.d).toEqual(canonical.d)
-    expect(wrapped.k).toHaveLength(closes.length)
-    expect(wrapped.k.some(Number.isFinite)).toBe(true)
-  })
-
-  it('forwards custom period/smoothing params', () => {
-    const wrapped = calcStochRSI(closes, 10, 5, 5)
-    const canonical = stochRsiArray(closes, 10, 5, 5)
-    expect(wrapped.k).toEqual(canonical.k)
-    expect(wrapped.d).toEqual(canonical.d)
-  })
-})
-
-describe('calcADX — delegates to canonical adxArray', () => {
-  const candles = makeCandles(60, (i) => 100 + Math.sin(i * 0.3) * 8 + i * 0.2)
-
-  it('matches adxArray on the same bars and exposes all three lines', () => {
-    const wrapped = calcADX(candles)
-    const canonical = adxArray(
-      candles.map(({ open, high, low, close }) => ({ open, high, low, close })),
-      14,
-    )
-    expect(wrapped.adx).toEqual(canonical.adx)
-    expect(wrapped.plusDI).toEqual(canonical.plusDI)
-    expect(wrapped.minusDI).toEqual(canonical.minusDI)
-    expect(Number.isFinite(wrapped.adx[wrapped.adx.length - 1])).toBe(true)
-  })
-})
 
 // ─── VWAP ────────────────────────────────────────────────────────────────────
 
