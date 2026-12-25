@@ -51,6 +51,7 @@
  * WHAT IT CANNOT DO is asserted as passing tests at the bottom, so a green run
  * is never read as "the glossary contains no advice".
  */
+import { VWAP_BARS } from '@/lib/quant/indicators'
 import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync } from 'fs'
 import { join } from 'path'
@@ -399,11 +400,12 @@ describe('Q-164 — calibration: glossary text matches the code it describes', (
     expect(m.howToUse).toMatch(/does not mean that timeframe is trending up/)
   })
 
-  it('vwap describes the chart\'s cumulative VWAP, not a session-reset one (red-team re-gate)', () => {
+  it('vwap describes the chart\'s 20-bar VWAP, not a session-reset one (Q-250)', () => {
     const hook = read('hooks/useKLineChart.ts')
-    expect(hook).toMatch(/vwapArray\(highs, lows, closes, volumes\)/) // no anchor → cumulative from bar 0
+    expect(hook).toMatch(/rollingVwapArray\(highs, lows, closes, volumes, VWAP_BARS\)/)
+    expect(VWAP_BARS).toBe(20)
     const v = getMetric('vwap')!
-    expect(v.definition).toMatch(/accumulated from the first bar loaded/)
+    expect(v.definition).toMatch(/over the last 20 bars/)
     expect(v.definition).not.toMatch(/Resets each session/)
     expect(v.howToUse).not.toMatch(/during the session/)
   })

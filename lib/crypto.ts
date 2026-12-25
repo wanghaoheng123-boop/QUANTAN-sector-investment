@@ -4,7 +4,8 @@ import {
   macdArray,
   bollingerArray,
   atrArray,
-  vwapArray,
+  rollingVwapArray,
+  VWAP_BARS,
   type OhlcBar,
 } from './quant/indicators'
 
@@ -120,18 +121,15 @@ export function calcBollingerBands(prices: number[], period = 20, stdDev = 2): B
   }))
 }
 
-/** VWAP — delegates to canonical vwapArray; one `{ time, value }` per candle, time in Unix seconds. */
-export function calcVWAP(candles: BtcCandle[]): { time: number; value: number }[] {
-  const values = vwapArray(
+/** VWAP over the last 20 bars, at every candle — delegates to canonical rollingVwapArray. */
+export function calcVWAP(candles: BtcCandle[]): number[] {
+  return rollingVwapArray(
     candles.map((c) => c.high),
     candles.map((c) => c.low),
     candles.map((c) => c.close),
     candles.map((c) => c.volume),
+    VWAP_BARS,
   )
-  return candles.map((c, i) => ({
-    time: typeof c.time === 'string' ? Math.floor(new Date(c.time).getTime() / 1000) : c.time,
-    value: values[i],
-  }))
 }
 
 /**

@@ -301,7 +301,7 @@ export default function KLineChart({
     }))
     return [
       ...emaDefs,
-      { key: 'vwap' as const, label: 'VWAP', color: 'bg-cyan-500' },
+      { key: 'vwap' as const, label: 'VWAP 20', color: 'bg-cyan-500' },
       { key: 'bollingerBands' as const, label: 'BB(20,2)', color: 'bg-amber-400/60' },
       { key: 'fibonacci' as const, label: 'Fib', color: 'bg-rose-400/60' },
       { key: 'volSma' as const, label: 'Vol SMA(20)', color: 'bg-indigo-400/60' },

@@ -263,7 +263,7 @@ return NextResponse.json(data, { headers: { 'Cache-Control': 's-maxage=300, stal
 ### Key Shared Utilities
 | File | Exports |
 |------|---------|
-| `lib/quant/indicators.ts` | `OhlcBar`, `OhlcvBar`, `smaArray`, `emaArray`, `rsiArray`, `rsiLatest`, `macdArray`, `atrArray`, `adxArray`, `bbArray`, `stochRsiArray` |
+| `lib/quant/indicators.ts` | `OhlcBar`, `OhlcvBar`, `smaArray`, `emaArray`, `rsiArray`, `rsiLatest`, `macdArray`, `atrArray`, `adxArray`, `bbArray`, `rollingVwapArray` |
 | `lib/quant/relativeStrength.ts` | `correlation()`, `logReturns()`, `alignCloses()` |
 | `lib/sectors.ts` | `SECTORS` |
 | `lib/quant/yahooSymbol.ts` | `yahooSymbolFromParam()` |

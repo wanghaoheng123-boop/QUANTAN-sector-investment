@@ -390,10 +390,10 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
   },
   vwap: {
     label: 'VWAP',
-    definition: 'Volume-weighted average of each bar\'s typical price, (high + low + close) ÷ 3, accumulated from the first bar loaded on the chart. It does not reset each session.',
+    definition: 'Volume-weighted average of each bar\'s typical price, (high + low + close) ÷ 3, over the last 20 bars: 20 trading days on a daily chart. It does not reset each session.',
     range: 'Same units as price.',
     // Q-164 R2: was "= bullish intraday … bouncing off VWAP common".
-    howToUse: 'Built from bars rather than trades, so it approximates the average price paid; on a daily chart covering many months the earliest bars dominate it. Price above or below it is a description, not a signal this platform has tested.',
+    howToUse: 'Built from bars rather than trades, so it approximates the average price paid. Price above or below it is a description, not a signal this platform has tested.',
   },
   fibonacci: {
     label: 'Fibonacci Retracement',
