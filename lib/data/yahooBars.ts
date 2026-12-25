@@ -102,13 +102,18 @@ function newestBar(row: YahooChartRow, time: string): DailyCandle | null {
   return withClose(sound ? row : { ...row, open: close, high: close, low: close }, close, time)
 }
 
-/** The row of a week or month. A zero in it is no price, and a range holds its own open and close. */
-function periodBar(row: YahooChartRow, time: string): DailyCandle | null {
+/** A finished row. A zero in it is no price: Yahoo sends one for the open, high and low of money market funds. */
+function pricedBar(row: YahooChartRow, time: string): DailyCandle | null {
   const bar = withClose(row, row.close, time)
   if (!bar || bar.close === 0) return null
   const open = bar.open || bar.close
-  const range = [open, bar.close, bar.high || open, bar.low || open]
-  return { ...bar, open, high: Math.max(...range), low: Math.min(...range) }
+  return { ...bar, open, high: bar.high || Math.max(open, bar.close), low: bar.low || Math.min(open, bar.close) }
+}
+
+/** The row of a week or month. Its range holds its own open and close. */
+function periodBar(row: YahooChartRow, time: string): DailyCandle | null {
+  const bar = pricedBar(row, time)
+  return bar && { ...bar, high: Math.max(bar.open, bar.close, bar.high), low: Math.min(bar.open, bar.close, bar.low) }
 }
 
 /** Measured on 28 symbols, 2026-12-24: no day was settled 13 hours after its last trade, and all were after 23. */
@@ -167,6 +172,10 @@ export function periodCandles(
  * of five pairs 1 to 3 basis points from its first hour and 13 to 27 from its last. The open
  * of the next row is the price the day ended with (1 to 3). Open, high and low are the day's
  * own, and weekly and monthly rows are right.
+ *
+ * Limit: a Friday gets Monday's open, so the move of the weekend lands in its candle. The error is
+ * then 7 to 11 basis points (99 Fridays of five pairs against the last hourly price, 2026-12-25), still
+ * less than with Yahoo's close.
  */
 function closedByTheNextOpen(candles: DailyCandle[], lastPrice: unknown, lastTradeDay: string | null): DailyCandle[] {
   return candles.map((bar, i) => {
@@ -192,7 +201,7 @@ export function dailyCandles(
 ): { candles: DailyCandle[]; lastTradeDay: string | null; missingDay: string | null } {
   const dayOf = dayNamer(meta)
   const days = withDays(rows, dayOf)
-  const candles = sortChartCandles(days.flatMap(({ row, day }) => withClose(row, row.close, day) ?? []))
+  const candles = sortChartCandles(days.flatMap(({ row, day }) => pricedBar(row, day) ?? []))
   const hadSession = (day: string) => meta?.instrumentType === 'CRYPTOCURRENCY' || isMarketOpen(new Date(`${day}T16:00Z`))
   const answer = (shown: DailyCandle[], lastTradeDay: string | null) => {
     const before = shown.at(-2)?.time ?? ''

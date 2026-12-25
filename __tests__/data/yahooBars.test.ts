@@ -123,6 +123,29 @@ describe('futures and currencies trade through the night', () => {
 })
 
 /** Q-242 — measured on five pairs over 494 days, 2026-12-25: such a row closes at the price its day STARTED with. */
+describe('a zero is no price', () => {
+  const candles = (instrumentType: string, ...zero: Array<Record<string, number>>) =>
+    dailyCandles([row('2026-12-22T14:30Z', 1), ...zero.map((over, i) => row(`2026-12-${23 + i}T14:30Z`, 1, over))], { instrumentType, exchangeTimezoneName: 'America/New_York' }).candles
+
+  it('the newest row of a money market fund has an open, high and low of zero: only its close counts', () => {
+    expect(candles('MONEYMARKET', { open: 0, high: 0, low: 0 }).at(-1)).toMatchObject({ time: '2026-12-23', open: 1, high: 1, low: 1, close: 1 })
+  })
+
+  it.each([
+    ['open', { open: 0, high: 3, low: 1 }, { open: 1, high: 3, low: 1 }], ['high', { open: 2, high: 0, low: 1 }, { open: 2, high: 2, low: 1 }], ['low', { open: 2, high: 3, low: 0 }, { open: 2, high: 3, low: 1 }],
+  ])('a zero %s alone is replaced, the others stay', (_name, over, shown) => {
+    expect(candles('ETF', over).at(-1)).toMatchObject({ ...shown, close: 1 })
+  })
+
+  it('a row that closes at zero is no candle', () => {
+    expect(candles('ETF', { close: 0 }).map((c) => c.time)).toEqual(['2026-12-22'])
+  })
+
+  it('a future may trade below zero', () => {
+    expect(candles('FUTURE', { open: 1, high: 2, low: -9, close: -7 }).at(-1)).toMatchObject({ open: 1, high: 2, low: -9, close: -7 })
+  })
+})
+
 describe('the daily rows of a currency', () => {
   const open = (day: number, at: number, close: number) => row(`2026-12-${day}T00:00Z`, close, { open: at, high: at + 4, low: at - 4 })
   const rows = [open(21, 500, 500.1), open(22, 503, 502.9), open(23, 510, 510.1)]

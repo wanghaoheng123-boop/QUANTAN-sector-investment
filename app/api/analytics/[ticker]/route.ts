@@ -116,7 +116,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
         correlationVsSpy1y: finiteOrNull(corr1y),
         // Yahoo's quote has it in percent (2.5); every rate we send is a fraction (0.025).
         dividendYield: finiteOrNull((q?.dividendYield ?? NaN) / 100),
-        avgVolume3m: finiteOrNull(q?.averageDailyVolume3Month),
+        // Yahoo sends 0 for currencies, which have no volume.
+        avgVolume3m: finiteOrNull(q?.averageDailyVolume3Month) || null,
         note: refusal ?? [[
           n < MIN_BETA_RETURNS && `No beta to SPY: it needs at least ${MIN_BETA_RETURNS} shared daily returns, and there are ${n}.`,
           corr1y === null && flatPrice(Math.min(252, n)),
