@@ -364,8 +364,6 @@ describe('updatePosition', () => {
   })
 })
 
-// ─── computeExitStats ────────────────────────────────────────────────────────
-
 // ─── F1.3 (Phase 13 S2): intraday-aware exits ───────────────────────────────
 
 /**
