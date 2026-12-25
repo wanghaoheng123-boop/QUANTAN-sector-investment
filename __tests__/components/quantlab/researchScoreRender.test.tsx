@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { buildFundamentalsPayload } from '@/lib/quant/buildFundamentalsPayload'
 import { SummaryTab } from '@/components/stock/quantlab/tabs/SummaryTab'
+import { fmtDebtToEquity } from '@/components/stock/quantlab/formatters'
 import type { QuantLabPayload } from '@/components/stock/quantlab/types'
 
 const Q = { wacc: 0.09, terminalGrowth: 0.025, gBear: 0.02, gBase: 0.06, gBull: 0.1 }
@@ -173,5 +174,41 @@ describe('Q-162 accountant gate F1 — the screen never shows a band beside "cou
     expect(h).toContain('data-testid="bands-refused-volatility"')
     expect(h).not.toMatch(/buy-zone ceiling/)
     expect(h).not.toMatch(/Margin of safety scales with annualized vol/)
+  })
+})
+
+describe('Q-175: the Debt/Eq tile renders a ratio, and negative equity as a dash with its reason', () => {
+  it('Yahoo 50 (percent) renders 0.500x, not 50.00', () => {
+    const html = render(build(RICH, series(320).closes))
+    expect(html).toContain('>0.500x<')
+    expect(html).not.toContain('>50.00<')
+  })
+
+  it('negative book equity renders a dash with the reason, never a number', () => {
+    const html = render(build({ ...RICH, financialData: { ...RICH.financialData, debtToEquity: -120 } }, series(320).closes))
+    expect(html).toContain('>— (neg. book equity)<')
+    expect(html).not.toContain('-1.20')
+    expect(html).not.toContain('-120')
+  })
+
+  it('a figure that fails the balance-sheet unit check renders a dash with that reason (red-team R1)', () => {
+    const html = render(build({
+      ...RICH,
+      financialData: { ...RICH.financialData, debtToEquity: 0.6, totalDebt: 30e9 },
+      defaultKeyStatistics: { ...RICH.defaultKeyStatistics, bookValue: 50 },
+    }, series(320).closes))
+    expect(html).toContain('>— (unit check failed)<')
+  })
+})
+
+describe('Q-175 red-team R9: the tile shows enough digits to place a value against the rubric thresholds', () => {
+  it('0.499x and 0.501x (either side of 0.5) and 2.001x (just over 2) are distinguishable; a trace is not 0', () => {
+    expect(fmtDebtToEquity(0.499)).toBe('0.499x')
+    expect(fmtDebtToEquity(0.501)).toBe('0.501x')
+    expect(fmtDebtToEquity(2.001)).toBe('2.001x')
+    expect(fmtDebtToEquity(0.0004)).toBe('<0.001x')
+    expect(fmtDebtToEquity(0)).toBe('0x')
+    expect(fmtDebtToEquity(null)).toBe('—')
+    expect(fmtDebtToEquity(null, 'debt/equity unit check failed')).toBe('— (unit check failed)')
   })
 })

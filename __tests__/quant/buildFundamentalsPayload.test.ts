@@ -103,7 +103,9 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
       trailingPE: 25, forwardPE: 20, peg: 1.8, beta: 1.1, targetMeanPrice: 180,
     })
     expect(payload.health).toMatchObject({
-      debtToEquity: 55, returnOnEquity: 0.32, profitMargin: 0.25, revenueGrowth: 0.12,
+      // MIGRATION NOTE (Q-175, 2026-12-06): was 55, Yahoo's percent passed through raw.
+      // The payload now carries a ratio (55 / YAHOO_DEBT_TO_EQUITY_PERCENT_SCALE).
+      debtToEquity: 0.55, returnOnEquity: 0.32, profitMargin: 0.25, revenueGrowth: 0.12,
     })
   })
 
@@ -232,9 +234,13 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
   })
 
   it('DENSE GOLDENS: research score, 52w range, fib, relative, pivots, regime', () => {
-    expect(payload.researchScore.total).toBeCloseTo(55.91357202, 6)
+    // MIGRATION NOTE (Q-175, 2026-12-06): total was 55.91357202 and quality 65. D/E
+    // 55 (percent) was read as 55x and took the -15 high-leverage penalty; as 0.55x it
+    // takes no adjustment, so quality is 50+20+10 = 80 and the total moves by
+    // 15 x 25% (quality weight; every pillar observed) = +3.75.
+    expect(payload.researchScore.total).toBeCloseTo(59.66357202, 6)
     expect(payload.researchScore.pillars.map((p) => p.score)[0]).toBe(55)
-    expect(payload.researchScore.pillars.map((p) => p.score)[1]).toBe(65)
+    expect(payload.researchScore.pillars.map((p) => p.score)[1]).toBe(80)
     expect(payload.researchScore.pillars[2].score).toBeCloseTo(37.78752805, 6)
     expect(payload.researchScore.pillars[3].score).toBeCloseTo(55.44471564, 6)
     expect(payload.researchScore.pillars[4].score).toBeCloseTo(66.78082192, 6)
