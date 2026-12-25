@@ -7,11 +7,7 @@
  * production signals.
  */
 import { describe, it, expect } from 'vitest'
-import {
-  SECTOR_PROFILES,
-  getProfileForTicker,
-  getProfileForSector,
-} from '@/lib/optimize/sectorProfiles'
+import { SECTOR_PROFILES, getProfileForTicker } from '@/lib/optimize/sectorProfiles'
 
 describe('SECTOR_PROFILES', () => {
   const sectorNames = Object.keys(SECTOR_PROFILES)
@@ -119,18 +115,5 @@ describe('getProfileForTicker', () => {
     // Defaults should be conservative.
     expect(result.goldenCrossGate).toBe(false)
     expect(result.tlrGate).toBe(false)
-  })
-})
-
-describe('getProfileForSector', () => {
-  it('returns the profile for a known sector', () => {
-    const firstName = Object.keys(SECTOR_PROFILES)[0]
-    const profile = getProfileForSector(firstName)
-    expect(profile).not.toBeNull()
-    expect(profile!.sector).toBe(firstName)
-  })
-
-  it('returns null for an unknown sector', () => {
-    expect(getProfileForSector('NotASector')).toBeNull()
   })
 })

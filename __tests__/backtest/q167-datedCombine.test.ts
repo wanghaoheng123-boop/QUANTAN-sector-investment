@@ -434,6 +434,37 @@ describe('U3/U4 summary fields', () => {
     expect(ci.nEff!).toBeCloseTo(1, 9)
   })
 
+  it('Q-190: a weekday on which only a round-the-clock member has a bar does not lengthen the holding-period blocks', () => {
+    const holidays = [10, 20, 30, 40, 50]
+    const stockDays = weekdays(64, END).filter((_, i) => !holidays.includes(i)) // 59 sessions: one block of 61
+    const coinDays = calendarDays(90, END) // counts all 65 weekdays: two blocks
+    const t = { ticker: 'AAA', sector: 'Technology', action: 'BUY' as const, entryPrice: 100, exitPrice: 120, shares: 10, value: 1000, regime: 'x', dipSignal: 'x', confidence: 50, pnlPct: 0.2, reason: 'x', exitReason: 'time_exit' as const, exitDate: null, netPnl: null }
+    const stock = dated({ ticker: 'AAA', equityCurve: stockDays.map(() => 100_000), equityDates: stockDays, closedTrades: [{ ...t, date: stockDays[0] }, { ...t, date: stockDays[58] }] })
+    const coin = dated({ ticker: 'BTC', sector: 'Crypto', equityCurve: coinDays.map(() => 100_000), equityDates: coinDays })
+    expect(aggregatePortfolio([stock, coin]).winRateInterval!.clusters).toBe(1)
+  })
+
+  it('Q-190: a member left out as stale does not lengthen the blocks either', () => {
+    const holidays = [10, 20, 30, 40, 50]
+    const all = weekdays(64, END)
+    const days = all.filter((_, i) => !holidays.includes(i)) // 59 sessions: one block of 61
+    const t = { ticker: 'AAA', sector: 'Technology', action: 'BUY' as const, entryPrice: 100, exitPrice: 120, shares: 10, value: 1000, regime: 'x', dipSignal: 'x', confidence: 50, pnlPct: 0.2, reason: 'x', exitReason: 'time_exit' as const, exitDate: null, netPnl: null }
+    const on = (ticker: string, d: string[], closedTrades: (typeof t & { date: string })[] = []) =>
+      dated({ ticker, equityCurve: d.map(() => 100_000), equityDates: d, closedTrades })
+    const s = aggregatePortfolio([
+      on('AAA', days, [{ ...t, date: days[0] }, { ...t, date: days[58] }]), on('BBB', days), on('CCC', days),
+      on('OLD', all.slice(0, 55)), // another exchange: open on the five holidays
+    ])
+    expect(s.excludedMembers.map((m) => m.ticker)).toEqual(['OLD'])
+    expect(s.winRateInterval!.clusters).toBe(1)
+  })
+
+  it('names the calendar it counted on when every member trades round the clock', () => {
+    const days = calendarDays(90, END)
+    const s = aggregatePortfolio(['BTC', 'ETH', 'SOL'].map((ticker) => dated({ ticker, sector: 'Crypto', equityCurve: days.map(() => 100_000), equityDates: days })))
+    expect(s.staleness).toMatchObject({ assessed: true, sessionCalendar: 'all-members' })
+  })
+
   it('F2: members sharing too few dates give NO portfolio figures and say why — not +0.00%', () => {
     const aD = weekdays(40, END)
     const bD = weekdays(80, END).filter((_, i) => i % 2 === 1) // 40 dates, 20 shared with aD

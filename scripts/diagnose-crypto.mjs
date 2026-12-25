@@ -3,7 +3,7 @@
  * Run: node scripts/diagnose-crypto.mjs
  * Optional: VERIFY_APP_BASE_URL=http://127.0.0.1:3000
  */
-const BYBIT_TICKERS = 'https://api.bybit.com/v5/market/tickers'
+const OKX_FUNDING = 'https://www.okx.com/api/v5/public/funding-rate?instId=BTC-USDT-SWAP'
 const COINBASE_CANDLES = 'https://api.exchange.coinbase.com/products/BTC-USD/candles'
 const KRAKEN = 'https://api.kraken.com/0/public/OHLC'
 const COINGECKO_SIMPLE = 'https://api.coingecko.com/api/v3/simple/price'
@@ -23,16 +23,16 @@ async function head(name, fn) {
 async function main() {
   console.log('Crypto connectivity simulation\n')
 
-  const b = await head('Bybit linear tickers (BTCUSDT)', async () => {
-    const res = await fetch(`${BYBIT_TICKERS}?category=linear&symbol=BTCUSDT`, {
+  const b = await head('OKX funding rate (BTC-USDT-SWAP)', async () => {
+    const res = await fetch(OKX_FUNDING, {
       headers: { Accept: 'application/json', 'User-Agent': 'QUANTAN-diagnose/1.0' },
       signal: AbortSignal.timeout(20_000),
     })
     const j = await res.json().catch(() => ({}))
-    const ok = res.ok && j.retCode === 0 && j.result?.list?.length > 0
+    const ok = res.ok && j.code === '0' && j.data?.length > 0
     return {
       ok,
-      detail: ok ? `HTTP ${res.status}, funding=${j.result.list[0].fundingRate}` : `HTTP ${res.status}`,
+      detail: ok ? `HTTP ${res.status}, funding=${j.data[0].fundingRate}` : `HTTP ${res.status}`,
     }
   })
 
@@ -101,7 +101,7 @@ async function main() {
   }
 
   console.log('\n── Summary ──')
-  if (!b) console.log('  ⚠ Bybit tickers failed — /api/crypto/btc/metrics may be empty.')
+  if (!b) console.log('  ⚠ OKX funding failed — /api/crypto/btc/metrics may be empty.')
   if (!k) console.log('  ⚠ Kraken OHLC failed — the app relies on Coinbase for candles.')
   if (b && k) console.log('  ✓ Core REST sources reachable from this machine.')
   console.log('\n  Live candle WebSocket (wss://ws.kraken.com/v2) — use the browser Network tab.')

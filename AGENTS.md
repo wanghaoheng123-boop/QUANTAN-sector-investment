@@ -33,7 +33,7 @@ Goal: >80% selective signal accuracy across all market conditions. Bloomberg-lik
 | **Branch / worktree** | `fix/options-investigation` · `.claude/worktrees/competent-wu-a84629` |
 | **Canonical plan** | `reviews/PHASE-15-PLAN.md` · backlog `workspace/IMPROVEMENT_BACKLOG.json` |
 
-**Present on disk (do not treat as deleted):** `lib/portfolio/*`, `lib/data/providers/*`, `lib/data/warehouse.ts`, Phase 8 scripts (`optimize-grid.ts`, `portfolio-backtest.ts`, `benchmark-enhanced.ts`).
+**Present on disk (do not treat as deleted):** Phase 8 scripts (`optimize-grid.ts`, `portfolio-backtest.ts`, `benchmark-enhanced.ts`).
 
 **Auth nav:** `components/SafeAuth.tsx` replaced `AuthNav.tsx` intentionally.
 
@@ -69,8 +69,8 @@ Goal: >80% selective signal accuracy across all market conditions. Bloomberg-lik
   - ❌ "Split-adjusted prices" — **stale claim, not a bug**. yahoo-finance2's `chart()` returns split-adjusted close in `q.close` by default. Verified by sampling NVDA (10:1 split 2024-06-10) and TSLA (3:1 split 2022-08-25) — prices show smooth continuity across splits, not raw $1200→$120 jumps.
   - ❌ "Kelly formula is dead code" — **stale claim, not dead**. `lib/quant/kelly.ts` is imported in 8 places (live route, QuantLab, signals, engine, scripts, tests).
   - ✅ "EMA seeding bug in technicals.ts" — was real but in dead code (the `ema` named export in technicals.ts had zero callers). Fixed by **deleting** the dead buggy function (commit `7fc76ff`); canonical `ema`/`emaFull` from `indicators.ts` remain the source of truth.
-  - ✅ "BTC regime classification missing" — was real. Added `btcRegime()` in `lib/quant/btc-indicators.ts` returning STRONG_BULL / BULL / NEUTRAL / BEAR / STRONG_BEAR / EUPHORIA / CAPITULATION with confidence derived from ATR%. 7 unit tests.
-  - ✅ "SPY relative strength missing" — was real. Added `relativeStrengthVsBenchmark()` in `lib/quant/relativeStrength.ts` computing ratio (ticker/SPY) over 1m/3m/6m windows. 6 unit tests.
+  - ✅ "BTC regime classification missing" — was real. Added `btcRegime()` in `lib/quant/btc-indicators.ts` returning STRONG_BULL / BULL / NEUTRAL / BEAR / STRONG_BEAR / EUPHORIA / CAPITULATION with confidence derived from ATR%. 7 unit tests. *(Removed 2026-12-25, Q-248: no page ever called it.)*
+  - ✅ "SPY relative strength missing" — was real. Added `relativeStrengthVsBenchmark()` in `lib/quant/relativeStrength.ts` computing ratio (ticker/SPY) over 1m/3m/6m windows. 6 unit tests. *(Removed 2026-12-25, Q-248: no page ever called it; the Quant Lab uses `lib/quant/relativeStrength.ts`'s dated version.)*
   - ✅ "No automated data refresh" — was real. Added `.github/workflows/refresh-data.yml` running weekly Sunday 22:00 UTC.
 
 ### Standing notes for future agents
@@ -85,7 +85,7 @@ Goal: >80% selective signal accuracy across all market conditions. Bloomberg-lik
 
 ### Phase 1 (commit eec5b30)
 - Vitest with 80% coverage thresholds
-- `lib/quant/indicators.ts` — canonical indicator source (SMA, EMA, RSI, MACD, BB, ATR, ADX, OBV, VWAP, StochRSI)
+- `lib/quant/indicators.ts` — canonical indicator source (SMA, EMA, RSI, MACD, BB, ATR, ADX, VWAP)
 - 10 test files in `__tests__/`
 - `scripts/benchmark-signals.ts` — SSOT benchmark (net WR floor ~53.29% CI; see `reviews/invariants-baseline.md` §1b)
 - `lib/qa/dataValidator.ts`, `lib/qa/signalTracker.ts`
@@ -109,7 +109,7 @@ Goal: >80% selective signal accuracy across all market conditions. Bloomberg-lik
 - 4 test files in `__tests__/options/`
 
 ### Phase 4 (current branch)
-- `lib/quant/intermarket.ts` — correlations vs SPY/^VIX/UUP/TLT (63d + 252d), risk_on/risk_off/mixed regime
+- intermarket correlations and regime (removed 2026-12-25, Q-249)
 - `lib/quant/sectorRotation.ts` — momentum (40×3mo + 30×6mo + 30×12mo − 1mo crash filter) + RSI mean-reversion boost
 - `app/api/sector-rotation/route.ts` — 1hr cached endpoint; NO UI consumer since `components/SectorRotationPanel.tsx` was deleted (PR #232). Deleting the route is an owner decision (`reviews/dead-code-sweep-2026-10-16.md`).
 - `ml/` — Python FastAPI sidecar (RandomForest + XGBoost + LogReg ensemble, walk-forward 500d train / 60d predict)
@@ -123,19 +123,16 @@ Goal: >80% selective signal accuracy across all market conditions. Bloomberg-lik
 ## Phase 5–7 Complete — What Was Built in Branch `claude/loving-banach`
 
 ### Phase 5 (Data Infrastructure) — Pre-existing + confirmed complete
-- `lib/data/providers/` — types.ts, yahoo.ts, polygon.ts, alphavantage.ts, fred.ts, index.ts
-- `lib/data/warehouse.ts` — SQLite warehouse with better-sqlite3
+- `lib/data/providers/` — only `okxLiquidations.ts` is left; the other providers had no caller and were removed
+- SQLite warehouse with better-sqlite3 — removed 2026-12-25 (Q-248): nothing but tests ever wrote to it
 
 ### Phase 6 (Portfolio & Risk)
-- `lib/portfolio/tracker.ts` — position model, CRUD, localStorage persistence
-- `lib/portfolio/var.ts` — Historical VaR/CVaR (95%/99%, 1d/10d), Kupiec backtesting, marginal VaR
-- `lib/portfolio/riskParity.ts` — inverse-vol weighting, ERC (Maillard-Roncalli), correlation-adjusted Kelly
-- `lib/portfolio/diversification.ts` — correlation matrix, Herfindahl index, sector exposure
-- `lib/portfolio/stressTest.ts` — GFC 2008, COVID 2020, Rate Shock 2022, Dot-com 2000, Q4 2018
+- position tracker, VaR/CVaR, diversification and stress tests (removed 2026-12-25, Q-249)
+- `lib/portfolio/riskParity.ts` — removed earlier; nothing used it
 
 ### Phase 7 (Continuous Optimization)
 - `lib/optimize/gridSearch.ts` — walk-forward grid search (70% IS / 30% OOS), aggregation
-- `lib/optimize/parameterSets.ts` — Loop 1 (768 combos), Loop 2 (288 combos), Loop 3 exit params
+- `lib/optimize/parameterSets.ts` — Loop 1 (768 combos), Loop 2 (288 combos)
 - `lib/optimize/sectorProfiles.ts` — 11 GICS sector profiles with differentiated gate configs
 - `lib/backtest/exitRules.ts` — ATR-adaptive stops, profit-taking, trailing stops, panic exit, time exit
 - `lib/backtest/portfolioBacktest.ts` — multi-instrument engine (max 10 positions, correlation-adjusted)
@@ -200,11 +197,11 @@ lib/data/providers/
 ```
 
 ### 5.2 SQLite Data Warehouse
-- `lib/data/warehouse.ts` — `better-sqlite3` connection + schema
+- SQLite connection + schema — removed 2026-12-25 (Q-248)
 - Tables: `candles(ticker, date, open, high, low, close, volume)`, `quotes(ticker, price, updated_at)`, `meta(key, value)`
 - `scripts/migrate-json-to-sqlite.ts` — one-time migration from `scripts/backtestData/`
 - Update `lib/backtest/dataLoader.ts` to read from SQLite when available, fallback to JSON
-- **New dep:** `better-sqlite3`, `@types/better-sqlite3`
+- **New dep:** `better-sqlite3`, `@types/better-sqlite3` (both removed 2026-12-25, Q-248)
 
 ### 5.3 SSE Streaming (works on Vercel — no WebSockets needed)
 - `app/api/stream/[ticker]/route.ts` — Server-Sent Events, polls Yahoo every 15s during market hours
@@ -212,10 +209,10 @@ lib/data/providers/
 - Broadcasts: price updates, signal changes
 
 ### Phase 5 Implementation Order
-1. `lib/data/providers/types.ts` — interface definition
+1. provider interface definition (removed 2026-12-25, Q-248)
 2. `lib/data/providers/yahoo.ts` — refactor existing yahoo calls
 3. `lib/data/providers/index.ts` — factory + fallback chain
-4. `lib/data/warehouse.ts` + schema migration
+4. SQLite warehouse + schema migration (removed 2026-12-25, Q-248)
 5. Update `lib/backtest/dataLoader.ts`
 6. Add Polygon, AlphaVantage, FRED providers
 7. SSE streaming endpoint
@@ -226,10 +223,7 @@ lib/data/providers/
 
 ```
 lib/portfolio/
-  tracker.ts        — positions, cash, unrealized PnL (localStorage MVP)
-  riskParity.ts     — inverse-volatility weighting, iterative risk parity
-  diversification.ts — correlation matrix, Herfindahl concentration index
-  stressTest.ts     — GFC 2008, COVID 2020, Rate Shock 2022 scenarios
+  tailRiskAlerts.ts — tail-risk alerts (position, VaR, diversification and stress modules removed, Q-249)
 app/portfolio/page.tsx — Portfolio dashboard
 ```
 
@@ -269,9 +263,9 @@ return NextResponse.json(data, { headers: { 'Cache-Control': 's-maxage=300, stal
 ### Key Shared Utilities
 | File | Exports |
 |------|---------|
-| `lib/quant/indicators.ts` | `OhlcBar`, `OhlcvBar`, `smaArray`, `emaArray`, `rsiArray`, `rsiLatest`, `macdArray`, `atrArray`, `adxArray`, `obvArray`, `bbArray`, `stochRsiArray` |
+| `lib/quant/indicators.ts` | `OhlcBar`, `OhlcvBar`, `smaArray`, `emaArray`, `rsiArray`, `rsiLatest`, `macdArray`, `atrArray`, `adxArray`, `bbArray`, `rollingVwapArray` |
 | `lib/quant/relativeStrength.ts` | `correlation()`, `logReturns()`, `alignCloses()` |
-| `lib/sectors.ts` | `SECTORS`, `SECTOR_ETFS` |
+| `lib/sectors.ts` | `SECTORS` |
 | `lib/quant/yahooSymbol.ts` | `yahooSymbolFromParam()` |
 | `lib/backtest/dataLoader.ts` | `loadStockHistory()`, `availableTickers()` |
 

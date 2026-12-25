@@ -176,7 +176,7 @@
     {
       "kind": "http-host",
       "id": "api.bybit.com",
-      "lifecycle": "active",
+      "lifecycle": "withdrawn",
       "classification": "market-data-vendor",
       "vendor": "Bybit",
       "end_user_exposed": true,
@@ -188,14 +188,13 @@
       "evidence": [
         "app/api/crypto/btc/metrics/route.ts:6"
       ],
-      "exposed_via": [
-        "app/api/crypto/btc/metrics/route.ts"
-      ],
       "routes_to": [
         "Q-082",
         "Q-083"
       ],
-      "redistribution_position": "UNRESOLVED — the substantive redistribution question is routed to Q-082 (licence) and Q-083 (MAS/FAA). Counsel only. Recording this finding does NOT assert that the consumption or the redistribution is permitted."
+      "redistribution_position": "UNRESOLVED — the substantive redistribution question is routed to Q-082 (licence) and Q-083 (MAS/FAA). Counsel only. Recording this finding does NOT assert that the consumption or the redistribution is permitted.",
+      "withdrawn_on": "2026-12-25",
+      "withdrawn_reason": "Withdrawn 2026-12-25 (Q-247): Bybit gave the servers the site runs on no answer (7 of 7 calls that day), so its figures were missing there. Funding rate and open interest now come from OKX, which has its own row."
     },
     {
       "kind": "http-host",
@@ -210,7 +209,7 @@
       "recorded_by": "Q-100 (agent, lead engineer) — factual position recorded from the repository; no legal conclusion drawn",
       "recorded_on": "2026-08-27",
       "evidence": [
-        "app/api/crypto/btc/metrics/route.ts:7",
+        "app/api/crypto/btc/metrics/route.ts:6",
         "app/api/crypto/btc/liquidations/route.ts:14"
       ],
       "exposed_via": [
@@ -963,7 +962,7 @@
     {
       "kind": "npm-package",
       "id": "@types/better-sqlite3",
-      "lifecycle": "active",
+      "lifecycle": "withdrawn",
       "classification": "type-definitions",
       "vendor": "n/a",
       "end_user_exposed": false,
@@ -975,7 +974,9 @@
       "evidence": [
         "package.json"
       ],
-      "routes_to": []
+      "routes_to": [],
+      "withdrawn_on": "2026-12-25",
+      "withdrawn_reason": "Withdrawn 2026-12-25 (Q-248, dead-code removal): the types of a package that is gone. Removed from the manifest."
     },
     {
       "kind": "npm-package",
@@ -1082,7 +1083,7 @@
     {
       "kind": "npm-package",
       "id": "better-sqlite3",
-      "lifecycle": "active",
+      "lifecycle": "withdrawn",
       "classification": "native-module",
       "vendor": "n/a",
       "end_user_exposed": false,
@@ -1094,7 +1095,9 @@
       "evidence": [
         "package.json"
       ],
-      "routes_to": []
+      "routes_to": [],
+      "withdrawn_on": "2026-12-25",
+      "withdrawn_reason": "Withdrawn 2026-12-25 (Q-248, dead-code removal): only lib/data/warehouse.ts used it, and only tests ever wrote to that database. Removed from the manifest."
     },
     {
       "kind": "npm-package",

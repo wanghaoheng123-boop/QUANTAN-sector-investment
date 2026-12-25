@@ -14,10 +14,10 @@ const __SYNTHETIC__CANDLES = Array.from({ length: 60 }, (_, i) => ({
 
 const VALENCE = /green|red|orange|amber|cyan|sky|lime|emerald|rose|teal/
 
-async function lab(fundingRate: number, fundingIntervalHours: number | null, shown: string, nextFundingTime: string | null = null) {
+async function lab(fundingRate: number, fundingIntervalHours: number | null, shown: string, nextFundingTime: string | null = null, restingFundingRate: number | null = 0.0001) {
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
-    fundingRate, fundingIntervalHours, nextFundingTime, openInterest: 1e10, accountBuyRatio: null, accountSellRatio: null,
-    longShortRatio: 1.1, longAccountPct: 0.52, shortAccountPct: 0.48, source: 'Bybit', fetchedAt: '2026-12-25T07:00:00.000Z',
+    fundingRate, restingFundingRate, fundingIntervalHours, nextFundingTime, openInterest: 1e10,
+    longShortRatio: 1.1, longAccountPct: 0.52, shortAccountPct: 0.48, source: 'OKX', asOf: new Date(Date.now() - 300_000).toISOString(), fetchedAt: '2026-12-25T07:00:00.000Z',
   }))))
   render(<BtcQuantLab candles={__SYNTHETIC__CANDLES} />)
   await waitFor(() => expect(screen.getAllByText(shown)).toHaveLength(2)) // the grid cell and the Funding & OI card
@@ -48,11 +48,10 @@ describe('BtcQuantLab: the funding rate', () => {
   it('takes the interval from the reply', async () => {
     await lab(0.0001, 4, '+0.0100%')
     expect(parent('Funding Rate (4h)')).toHaveTextContent('+21.90% a year if it stayed the same')
-    expect(parent('Funding Rate (4h)')).toHaveTextContent('Resting rate +0.0050%')
   })
 
-  it('without an interval names none, and gives neither a year nor a resting rate', async () => {
-    await lab(0.0001, null, '+0.0100%')
+  it('without an interval or a resting rate names none, and gives no year', async () => {
+    await lab(0.0001, null, '+0.0100%', null, null)
     expect(parent('Funding Rate (est.)')).toHaveTextContent('LONGS PAY')
     expect(parent('Funding Rate').textContent).toBe('Funding Rate+0.0100%Estimate for the next payment; it can still change sidesLongs pay shorts')
     expect(document.body.textContent).not.toContain('resting rate')
@@ -74,10 +73,16 @@ describe('BtcQuantLab: the funding rate', () => {
     await waitFor(() => expect(parent('Funding Rate (8h)').textContent).toMatch(text))
   })
 
-  // 4 hours: half of the 8-hour rate, so the same range (180 of 186 payments of 90 contracts, 2026-12-25).
-  it.each([8, 4])('says below what the figures are, for %i hours', async (hours) => {
-    await lab(0.0001, hours, '+0.0100%')
-    expect(document.body.textContent).toContain('Funding is Bybit\'s running estimate for its next payment, in percent per interval; early in an interval it often changes sides.')
-    expect(document.body.textContent).toContain(`The exchange's formula gives the resting rate, not zero, while the contract trades, on average, between 0.04% below and 0.06% above its index.`)
+  it('gives the time of the oldest figure, not of the visit, and says whose ratio it is', async () => {
+    const seen = new Date(Date.now() - 300_000).toLocaleTimeString('en-US').replace(/:\d\d (.M)$/, '')
+    await lab(0.0001, 8, '+0.0100%')
+    await waitFor(() => expect(parent('Data Source').textContent).toContain(`Oldest figure: ${seen}`))
+    expect(parent('Long/Short Ratio')).toHaveTextContent('Longs: 52.0% of accounts, all BTC contracts at OKX')
+  })
+
+  it('says below what the figures are', async () => {
+    await lab(0.0001, 8, '+0.0100%')
+    expect(document.body.textContent).toContain('Funding is OKX\'s running estimate for its next payment, in percent per interval; early in an interval it often changes sides.')
+    expect(document.body.textContent).toContain(`The exchange's formula gives the resting rate, not zero, while the contract trades, on average, close to its index.`)
   })
 })

@@ -83,9 +83,8 @@ export function stripComments(src: string, fileName = 'source.tsx'): string {
  * COPY IS PHRASES; IDENTIFIERS ARE SINGLE TOKENS.
  *
  * This is the discriminator, and it matters because `alpha` is a legitimate
- * identifier in real statistics here — `lib/portfolio/var.ts` uses it for a
- * significance level and `lib/portfolio/factorAttribution.ts` for a regression
- * intercept. Neither is a claim, and neither should be renamed to satisfy a
+ * identifier here — for example the `alpha` field of the backtest route's
+ * portfolio summary. It is not a claim, and should not be renamed to satisfy a
  * wording ban. A rendered phrase contains whitespace; `'alpha'` alone does not.
  *
  * The previous extractor was the whole defect: it took string literals plus JSX

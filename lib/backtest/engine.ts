@@ -1,12 +1,13 @@
 /**
- * Backtest engine — portfolio aggregation + walk-forward re-exports.
- * Single-instrument loop lives in `lib/backtest/core.ts` (breaks engine↔walkForward cycle).
+ * Backtest engine: portfolio aggregation.
+ * The single-instrument loop lives in `lib/backtest/core.ts`.
  */
 
 import { backtestRiskFreeRate } from '@/lib/quant/riskFreeRate'
 import { excessReturns } from '@/lib/quant/excessSharpe'
 import {
   meanPairwiseCorrelation,
+  regularCalendars,
   tradingDayOrdinals,
   holdingPeriodBlockSizes,
 } from '@/lib/quant/effectiveSampleSize'
@@ -318,11 +319,6 @@ function isDated(r: BacktestResult): boolean {
   return d.length === 0 || r.lastBarDate >= d[d.length - 1]
 }
 
-const isWeekendDay = (d: string): boolean => {
-  const wd = new Date(`${d}T00:00:00Z`).getUTCDay()
-  return wd === 0 || wd === 6
-}
-
 /**
  * Session calendar for counting "sessions behind" (staleness and window end):
  * the dates of the regular-weekday members (no weekend marks) plus their last
@@ -332,14 +328,13 @@ function sessionCalendarOf(members: readonly BacktestResult[]): {
   dates: string[]
   kind: 'regular-weekday-members' | 'all-members'
 } {
-  const weekdayMembers = members.filter(r => !r.equityDates.some(isWeekendDay))
-  const from = weekdayMembers.length > 0 ? weekdayMembers : members
+  const from = regularCalendars(members, r => r.equityDates)
   const set = new Set<string>()
   for (const r of from) {
     for (const d of r.equityDates) set.add(d)
     if (typeof r.lastBarDate === 'string') set.add(r.lastBarDate)
   }
-  return { dates: [...set], kind: weekdayMembers.length > 0 ? 'regular-weekday-members' : 'all-members' }
+  return { dates: [...set], kind: from === members ? 'all-members' : 'regular-weekday-members' }
 }
 
 /** Sessions d on the calendar with after < d <= upTo. */
@@ -716,7 +711,7 @@ export function aggregatePortfolio(results: BacktestResult[], options: Aggregate
   // Trade.date is the signal date, which is always a mark date. If a trade
   // date were ever missing from the axis, the adjusted interval is MISSING
   // (one cluster of n with unknown rho) rather than silently narrower.
-  const ordinals = tradingDayOrdinals(included.flatMap(r => r.equityDates))
+  const ordinals = tradingDayOrdinals(included.map(r => r.equityDates))
   const blocks = holdingPeriodBlockSizes(allTrades.map(t => t.date), ordinals, WIN_RATE_CLUSTER_BARS)
   const interval = clusteredWinRateInterval({
     wins: winningTrades.length,

@@ -114,7 +114,7 @@ export default function BtcPage() {
         <div className="text-center text-[10px] text-slate-400 max-w-3xl mx-auto space-y-1">
           <p>
             Live price from Coinbase. Price bars from Kraken, or from Coinbase when Kraken fails; Kraken&apos;s stream keeps
-            the last bar live, except for months and for bars from Coinbase. Funding, open interest and liquidations from Bybit and OKX.
+            the last bar live, except for months and for bars from Coinbase. Funding, open interest and liquidations from OKX.
           </p>
           <p>Prices are indicative.</p>
         </div>

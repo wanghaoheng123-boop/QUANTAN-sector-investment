@@ -12,7 +12,8 @@ import {
   bollingerArray as bollinger,
 } from '@/lib/quant/indicators'
 import { multiTimeframeSignal } from '@/lib/quant/multiTimeframe'
-import { detectRegime } from '@/lib/quant/regimeDetection'
+import { detectRegime, detectRegimeFromAdx } from '@/lib/quant/regimeDetection'
+import { seriesBarIndex, type SignalSeries } from './signalSeries'
 import { volumeProfile, priceRelativeToPOC, type PriceZone } from '@/lib/quant/volumeProfile'
 import { halfKelly } from '@/lib/quant/kelly'
 
@@ -316,7 +317,17 @@ export function enhancedCombinedSignal(
   }
 }
 
-/** Production signal resolver — enhanced gated by Q-009 feature flag. */
+/**
+ * Production signal resolver — enhanced gated by Q-009 feature flag.
+ *
+ * @param series Q-180: the instrument's once-per-series indicators
+ *   (`precomputeSignalSeries`). On the regime-only path they replace the
+ *   per-call recompute from `closes`/`bars`, which are still the history
+ *   ending at this bar; the result is bit-identical either way. Checked
+ *   against the history first, on both paths: a series whose length, first
+ *   close or last close does not match throws. Interior bars are not checked
+ *   (constant cost by design; see seriesBarIndex).
+ */
 export function resolveBacktestSignal(
   ticker: string,
   date: string,
@@ -326,12 +337,17 @@ export function resolveBacktestSignal(
   ohlcvBars: (OhlcvBar & { time?: number })[],
   config: Partial<BacktestConfig> = {},
   sectorGates?: SectorGateConfig,
+  series?: SignalSeries,
 ): EnhancedCombinedSignal {
+  const pre = series === undefined ? null : { series, at: seriesBarIndex(series, closes) }
   if (enhancedSignalEnabled()) {
+    // Q-180: not precomputed. multiTimeframeSignal aggregates the history to
+    // weekly/monthly bars whose last bar is partial and replaced every day, so
+    // its values are not prefix-stable; this research path recomputes per bar.
     return enhancedCombinedSignal(ticker, date, price, closes, bars, ohlcvBars, config, sectorGates)
   }
-  const rsi14 = rsi(closes).at(-1) ?? NaN
-  const regime = regimeSignal(price, closes, rsi14)
+  const rsi14 = pre ? pre.series.rsi14[pre.at] : (rsi(closes).at(-1) ?? NaN)
+  const regime = regimeSignal(price, closes, rsi14, pre?.series)
   const cfg = { ...DEFAULT_CONFIG, ...config }
   let kellyFrac = 0.10
   if (regime.action === 'BUY') {
@@ -351,7 +367,7 @@ export function resolveBacktestSignal(
     KellyFraction: kellyFrac,
     reason: `${regime.zone} [regime-only path; enhanced disabled in production]`,
     weightedConfirms: [],
-    volRegime: detectRegime(closes, bars),
+    volRegime: pre ? detectRegimeFromAdx(closes, pre.series.adx14[pre.at]) : detectRegime(closes, bars),
     multiTfScore: 0,
     volumeZone: null,
     totalWeightedScore: 0,

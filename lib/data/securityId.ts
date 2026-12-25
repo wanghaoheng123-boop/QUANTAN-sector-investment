@@ -43,7 +43,7 @@
  * identifier still has to be licensed — see `Q-080`.
  */
 
-/** Distinct from a vendor symbol: this is what the warehouse keys on. */
+/** Distinct from a vendor symbol: the key of a price file and of a backtest result. */
 export type SecurityId = string
 
 /** `BRK-B` / `BRK.B` → share class; `BTC-USD` → not a share class. */

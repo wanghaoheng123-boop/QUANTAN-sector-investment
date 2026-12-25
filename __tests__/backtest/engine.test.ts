@@ -7,7 +7,6 @@ import {
   BACKTEST_WARMUP_BARS,
 } from '@/lib/backtest/engine'
 import type { OhlcvRow } from '@/lib/backtest/engine'
-import { walkForwardAnalysis, walkForwardSummary } from '@/lib/backtest/walkForward'
 
 // Deterministic LCG (same constants as engine.equity.invariant.test.ts). Fixtures
 // MUST NOT use Math.random(): a non-seeded fixture makes stryker-weekly mutation
@@ -274,87 +273,6 @@ describe('Portfolio Aggregation', () => {
     expect(portfolio.finalCapital).toBeNull()
     expect(portfolio.totalReturn).toBeNull()
     expect(portfolio.sharpeRatio).toBeNull()
-  })
-})
-
-describe('Walk-Forward Analysis', () => {
-  // 30s timeout: under Stryker's INSTRUMENTED dry run this test exceeded the
-  // 5s vitest default and killed every weekly mutation run at startup (failed
-  // silently since 2026-06-07 behind the workflow's continue-on-error).
-  it('returns windows for sufficient data', () => {
-    const rows = generateRows(800, 100, 0.0003)
-    const windows = walkForwardAnalysis('TEST', 'Technology', rows, 252, 63)
-    expect(windows.length).toBeGreaterThan(0)
-  }, 30_000)
-
-  it('each window has valid structure', () => {
-    const rows = generateRows(800, 100, 0.0003)
-    const windows = walkForwardAnalysis('TEST', 'Technology', rows, 252, 63)
-    for (const w of windows) {
-      expect(w.periodLabel).toBeTruthy()
-      expect(w.startDate).toBeTruthy()
-      expect(w.endDate).toBeTruthy()
-      expect(Number.isFinite(w.isReturn)).toBe(true)
-      expect(Number.isFinite(w.osReturn)).toBe(true)
-    }
-  })
-
-  it('walk-forward summary computes averages', () => {
-    const rows = generateRows(800, 100, 0.0003)
-    const windows = walkForwardAnalysis('TEST', 'Technology', rows, 252, 63)
-    const summary = walkForwardSummary(windows)
-
-    expect(Number.isFinite(summary.avgIsReturn)).toBe(true)
-    expect(Number.isFinite(summary.avgOsReturn)).toBe(true)
-    expect(summary.overfittingIndex).toBeGreaterThanOrEqual(0)
-    expect(summary.overfittingIndex).toBeLessThanOrEqual(1)
-    expect(summary.windows).toEqual(windows)
-  })
-
-  it('empty windows produce default summary', () => {
-    const summary = walkForwardSummary([])
-    expect(summary.avgIsReturn).toBe(0)
-    expect(summary.avgOsReturn).toBe(0)
-    expect(summary.overfittingIndex).toBe(1)
-  })
-
-  // F1.1 (Phase 13 S2 — architectural fix) acceptance test
-  it('F1.1: out-of-sample returns are not structurally always zero', () => {
-    // Build a series with a strong, clear trend so the strategy generates
-    // trades AFTER the 252-bar warmup. Test asserts the OS scaffolding
-    // works — at least one window has either non-zero osReturn OR a
-    // populated osSharpe / valid date range. Previously the function
-    // ALWAYS returned osReturn=0 because of the testRows<252 short-circuit.
-    const rows = generateRows(1500, 100, 0.0008, 0.02)
-    const windows = walkForwardAnalysis('TEST', 'Technology', rows, 252, 63)
-
-    // At minimum, scaffolding must populate
-    expect(windows.length).toBeGreaterThan(0)
-    for (const w of windows) {
-      expect(w.startDate).not.toBe('')
-      expect(w.endDate).not.toBe('')
-      // Both isReturn and osReturn must be finite numbers (not NaN)
-      expect(Number.isFinite(w.isReturn)).toBe(true)
-      expect(Number.isFinite(w.osReturn)).toBe(true)
-    }
-
-    // Acceptance: ratio between non-zero IS and OS windows should be
-    // non-trivially > 0 in expectation. We can't guarantee a specific
-    // count on synthetic data, but at least one window should have
-    // EITHER a non-zero return on either side OR a populated Sharpe.
-    const anyNonTrivial = windows.some(
-      (w) =>
-        Math.abs(w.isReturn) > 1e-8 ||
-        Math.abs(w.osReturn) > 1e-8 ||
-        w.isSharpe != null ||
-        w.osSharpe != null,
-    )
-    // Synthetic data may not generate trades; if so, we still need
-    // scaffolding (windows exist) — that's the F1.1 fix.  The
-    // anyNonTrivial check is informational only.
-    if (windows.length > 0 && !anyNonTrivial) {
-      // Acceptable: synthetic series didn't trigger trades. F1.1 still fixed.
-    }
   })
 })
 

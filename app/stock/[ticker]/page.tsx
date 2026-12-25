@@ -12,7 +12,7 @@ import Link from 'next/link'
 import dynamic from 'next/dynamic'
 const DarkPoolPanel = dynamic(() => import('@/components/DarkPoolPanel'), {
   ssr: false,
-  loading: () => <PanelSpinner label="dark pool" />,
+  loading: () => <PanelSpinner label="short interest" />,
 })
 import WatchlistButton from '@/components/WatchlistButton'
 const QuantLabPanel = dynamic(() => import('@/components/stock/QuantLabPanel'), {
@@ -41,10 +41,8 @@ const FlowScanner = dynamic(() => import('@/components/options/FlowScanner'), {
   ssr: false,
   loading: () => <PanelSpinner label="options flow" />,
 })
-import { generateDarkPoolPrints } from '@/lib/mockData'
-import SimulatedDarkPoolSummary from '@/components/SimulatedDarkPoolSummary'
-import { markSynthetic, assertNotSynthetic, type Synthetic } from '@/lib/synthetic'
-import { DarkPoolPrint, SECTORS } from '@/lib/sectors'
+import { assertNotSynthetic } from '@/lib/synthetic'
+import { SECTORS } from '@/lib/sectors'
 import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
 import { parseDelayedMinutes } from '@/lib/data/freshness'
 import type { DarkPoolAnalysis } from '@/lib/darkpool'
@@ -73,7 +71,7 @@ const STOCK_MAIN_TABS = [
   ['chart', 'Chart'],
   ['quant', 'Quant Lab'],
   ['options', 'Options'],
-  ['darkpool', 'Dark Pool'],
+  ['darkpool', 'Short Interest'],
   ['news', 'News'],
 ] as const
 
@@ -98,7 +96,6 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
   const [quoteError, setQuoteError] = useState<string | null>(null)
   // Q-145 (red-team R2): why there is no price, when the boot fetch says so.
   const [quoteMissing, setQuoteMissing] = useState<string | null>(null)
-  const [darkPoolPrints, setDarkPoolPrints] = useState<Synthetic<DarkPoolPrint[]>>(() => markSynthetic([]))
   const [darkPoolApiData, setDarkPoolApiData] = useState<DarkPoolAnalysis | null>(null)
   const [darkPoolApiLoading, setDarkPoolApiLoading] = useState(false)
   const [darkPoolApiError, setDarkPoolApiError] = useState<string | null>(null)
@@ -260,11 +257,6 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
     setQuoteMissing(null)
   }, [live.quote])
 
-  // Dark pool prints generation
-  useEffect(() => {
-    setDarkPoolPrints(generateDarkPoolPrints(ticker))
-  }, [ticker])
-
   // Dark pool API (only when tab is active).
   // Phase 14 wave 8: log the error so a silent fetch failure leaves a trace
   // (prior `.catch(() => setLoading(false))` made debugging impossible).
@@ -286,7 +278,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
       .catch((err: unknown) => {
         if (cancelled) return
         console.warn('[stock/darkpool] fetch failed', ticker, err)
-        setDarkPoolApiError('Dark-pool data failed to load; try again shortly.')
+        setDarkPoolApiError('Short-interest data failed to load; try again shortly.')
         setDarkPoolApiLoading(false)
       })
     return () => { cancelled = true }
@@ -653,7 +645,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
 
               {activeTab === 'darkpool' && (
                 <div role="tabpanel" id="panel-darkpool" aria-labelledby="tab-darkpool">
-                  <DarkPoolPanel prints={darkPoolPrints} ticker={ticker} color={color}
+                  <DarkPoolPanel ticker={ticker}
                     apiData={darkPoolApiData} apiLoading={darkPoolApiLoading} apiError={darkPoolApiError} />
                 </div>
               )}
@@ -695,13 +687,11 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                 </div>
               </div>
 
-              <SimulatedDarkPoolSummary prints={darkPoolPrints} />
-
               <div className="bg-blue-500/10 border border-blue-500/20 rounded-2xl p-5 relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none" />
                 <h3 className="text-sm font-bold text-white mb-2 relative z-10">How often this page updates</h3>
                 <p className="text-xs text-slate-400 leading-relaxed relative z-10">
-                  While the market is open, the price refreshes every 15 seconds. Charts up to 1W reload every 30 to 60 seconds. Prices, charts, fundamentals, options and news come from Yahoo Finance; the dark pool prints are simulated.
+                  While the market is open, the price refreshes every 15 seconds. Charts up to 1W reload every 30 to 60 seconds. Prices, charts, fundamentals, options and news come from Yahoo Finance.
                 </p>
               </div>
             </div>

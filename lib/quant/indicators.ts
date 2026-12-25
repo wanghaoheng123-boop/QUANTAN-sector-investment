@@ -49,6 +49,39 @@ export function smaLatest(values: number[], period: number): number | null {
 }
 
 /**
+ * `smaLatest(values.slice(0, i + 1), period)` for EVERY index i, computed once
+ * per series (Q-180) — null before the first full window, as smaLatest is.
+ *
+ * Each window is summed FRESH with smaLatest's own arithmetic: starting from
+ * 0, adding left to right, then dividing by `period` — the operations of
+ * `slice.reduce((a, b) => a + b, 0) / period`, in the same order, without the
+ * slice. The rolling {@link smaArray} carries one running sum forward instead,
+ * and that incremental arithmetic is not bit-identical to a fresh sum: on
+ * full-precision prices the two differ in the last bits at most bars. The
+ * backtest must reproduce its per-bar values exactly, so this pays
+ * O(n·period), not O(n). Bit-identity with smaLatest on every prefix is
+ * asserted on every fixture and on full-precision synthetic series
+ * (`__tests__/quant/q180-causalIndicators.test.ts`).
+ *
+ * Causal: index i reads values[i − period + 1 .. i] and nothing later.
+ *
+ * @throws RangeError unless `period` is a positive integer — smaLatest's own
+ *         behaviour below 1 is not a moving average, so there is nothing to match.
+ */
+export function smaLatestArray(values: readonly number[], period: number): (number | null)[] {
+  if (!Number.isInteger(period) || period < 1) {
+    throw new RangeError(`smaLatestArray: period must be a positive integer; received ${String(period)}`)
+  }
+  const out = new Array<number | null>(values.length).fill(null)
+  for (let i = period - 1; i < values.length; i++) {
+    let sum = 0
+    for (let k = i - period + 1; k <= i; k++) sum += values[k]
+    out[i] = sum / period
+  }
+  return out
+}
+
+/**
  * 200-SMA deviation of price, in percent. Canonical SSOT (F-6): re-exported by
  * lib/quant/technicals.ts (BtcQuantLab UI) and lib/backtest/signalHelpers.ts
  * (backtest engine) so the two paths can never drift.
@@ -64,16 +97,48 @@ export function sma200DeviationPct(price: number, sma200: number): number | null
   return ((price - sma200) / sma200) * 100
 }
 
+/** sma200Slope compares today's 200-SMA with the one this many bars earlier. */
+const SMA200_SLOPE_LAG_BARS = 20
+/** Bars sma200Slope needs: a full 200-bar window ending LAG bars back, plus today. */
+const SMA200_SLOPE_MIN_BARS = 200 + SMA200_SLOPE_LAG_BARS + 1
+
 /**
  * 200-SMA slope — fractional change of the 200-SMA over the last 20 bars.
  * Positive = long-term uptrend. Canonical SSOT (F-6); see {@link sma200DeviationPct}.
  */
 export function sma200Slope(closes: number[]): number | null {
-  if (closes.length < 221) return null
+  if (closes.length < SMA200_SLOPE_MIN_BARS) return null
   const now = smaLatest(closes, 200)
-  const prev = smaLatest(closes.slice(0, closes.length - 20), 200)
+  const prev = smaLatest(closes.slice(0, closes.length - SMA200_SLOPE_LAG_BARS), 200)
+  return smaSlope(now, prev)
+}
+
+/** The slope rule itself, shared by sma200Slope and sma200SlopeArray (Q-180). */
+function smaSlope(now: number | null, prev: number | null): number | null {
   if (now == null || prev == null || prev === 0) return null
   return (now - prev) / prev
+}
+
+/**
+ * `sma200Slope(closes.slice(0, i + 1))` for EVERY index i, computed once per
+ * series (Q-180). Causal: index i reads the SMA-200 at bars i and i − 20 only.
+ *
+ * @param sma200 must be `smaLatestArray(closes, 200)` — pass it to reuse one
+ *               already computed (the rolling smaArray is NOT a substitute;
+ *               see smaLatestArray). Computed here when omitted.
+ */
+export function sma200SlopeArray(
+  closes: readonly number[],
+  sma200: readonly (number | null)[] = smaLatestArray(closes, 200),
+): (number | null)[] {
+  if (sma200.length !== closes.length) {
+    throw new RangeError(`sma200SlopeArray: sma200 has ${sma200.length} values for ${closes.length} closes`)
+  }
+  const out = new Array<number | null>(closes.length).fill(null)
+  for (let i = SMA200_SLOPE_MIN_BARS - 1; i < closes.length; i++) {
+    out[i] = smaSlope(sma200[i], sma200[i - SMA200_SLOPE_LAG_BARS])
+  }
+  return out
 }
 
 // ─── Exponential Moving Average ─────────────────────────────────────────────
@@ -321,19 +386,6 @@ export function bollingerLatest(closes: number[], period = 20, mult = 2): {
 
 // ─── Average True Range (Wilder) ────────────────────────────────────────────
 
-/** True Range series (length = bars.length, first bar uses H-L). */
-export function trueRange(bars: OhlcBar[]): number[] {
-  return bars.map((b, i) => {
-    if (i === 0) return b.high - b.low
-    const prev = bars[i - 1]
-    return Math.max(
-      b.high - b.low,
-      Math.abs(b.high - prev.close),
-      Math.abs(b.low - prev.close),
-    )
-  })
-}
-
 /** ATR returning full-length array (Wilder smoothing, NaN before period). */
 export function atrArray(bars: OhlcBar[], period = 14): number[] {
   const out = new Array<number>(bars.length).fill(NaN)
@@ -375,140 +427,39 @@ export function atrLatest(bars: OhlcBar[], period = 14): number | null {
 
 // ─── Additional indicators (from btc-indicators) ───────────────────────────
 
-/**
- * On-Balance Volume.
- *
- * Phase 13 S2 (F2.6): silent length-mismatch fallback removed. Mismatched
- * input is now an explicit error — silent truncation hid alignment bugs.
- *
- * @throws Error when closes.length !== volumes.length.
- */
-export function obvArray(closes: number[], volumes: number[]): number[] {
-  if (closes.length !== volumes.length) {
-    throw new Error(
-      `obvArray: closes (${closes.length}) and volumes (${volumes.length}) length mismatch`,
-    )
-  }
-  if (closes.length === 0) return []
-  let cum = 0
-  return closes.map((c, i) => {
-    if (i === 0) return 0
-    if (c > closes[i - 1]) cum += volumes[i]
-    else if (c < closes[i - 1]) cum -= volumes[i]
-    return cum
-  })
-}
+/** Bars in the volume-weighted average price the site shows (Q-250). */
+export const VWAP_BARS = 20
 
 /**
- * Volume-Weighted Average Price (cumulative from `anchorIndex`).
+ * Volume-weighted average price over the last `period` bars, at every bar.
  *
- * Phase 13 S2 (F2.4): added optional `anchorIndex` to support **anchored
- * VWAP** — the typical use-case in trading (anchored to a prior low,
- * earnings event, session open, etc.). Cumulative-from-start (default
- * anchor=0) is preserved for backward compat but is statistically
- * meaningless for daily-bar series spanning more than ~6 months because
- * long-tail accumulation dwarfs the recent prices.
+ * Each bar counts with its typical price, (high + low + close) / 3. A value uses
+ * its own window only, so it does not change when more history is loaded (Q-250:
+ * summed from the first loaded bar, one price stood 7% above or 25% below it).
+ * NaN before `period` bars exist, and where the window has no volume.
  *
- * Reference:
- *   - Berkowitz, S. A., Logue, D. E., Noser, E. A. (1988). "The Total Cost
- *     of Transactions on the NYSE." Journal of Finance 43, p97-112.
- *   - Pruitt, S. W. & White, R. E. (1988). Anchored-VWAP variant
- *     used by the CRISMA trading system (Journal of Portfolio Management
- *     14(3), p55-58).
- *
- * @param anchorIndex   Bar index from which accumulation starts.
- *                      Defaults to 0 (legacy cumulative behaviour).
- *                      Returns NaN for bars before the anchor.
+ * Reference: Berkowitz, S. A., Logue, D. E., Noser, E. A. (1988). "The Total Cost
+ * of Transactions on the NYSE." Journal of Finance 43, p97-112.
  */
-export function vwapArray(
+export function rollingVwapArray(
   highs: number[],
   lows: number[],
   closes: number[],
   volumes: number[],
-  anchorIndex = 0,
+  period: number,
 ): number[] {
-  const out: number[] = new Array(closes.length).fill(NaN)
-  if (anchorIndex < 0 || anchorIndex >= closes.length) return out
-  let cumTPV = 0
-  let cumVol = 0
-  for (let i = anchorIndex; i < closes.length; i++) {
-    const tp = (highs[i] + lows[i] + closes[i]) / 3
-    cumTPV += tp * volumes[i]
-    cumVol += volumes[i]
-    out[i] = cumVol > 0 ? cumTPV / cumVol : NaN
+  const out = new Array<number>(closes.length).fill(NaN)
+  if (period <= 0) return out
+  for (let end = period - 1; end < closes.length; end++) {
+    let priceVolume = 0
+    let volume = 0
+    for (let i = end - period + 1; i <= end; i++) {
+      priceVolume += ((highs[i] + lows[i] + closes[i]) / 3) * volumes[i]
+      volume += volumes[i]
+    }
+    if (volume > 0) out[end] = priceVolume / volume
   }
   return out
-}
-
-/**
- * Convenience wrapper: VWAP anchored to the last `n` bars (sliding-window).
- * Useful for "session VWAP" on intraday bars or "20-day anchored VWAP" on
- * daily bars without managing the anchor index manually.
- */
-export function vwapArrayWindow(
-  highs: number[],
-  lows: number[],
-  closes: number[],
-  volumes: number[],
-  windowBars: number,
-): number[] {
-  if (windowBars <= 0 || closes.length === 0) {
-    return new Array(closes.length).fill(NaN)
-  }
-  const anchor = Math.max(0, closes.length - windowBars)
-  return vwapArray(highs, lows, closes, volumes, anchor)
-}
-
-/**
- * Stochastic RSI returning K and D lines (full-length, NaN-padded).
- *
- * Phase 13 S2 (F2.5): added optional `smoothing` param to choose between
- * SMA (Chande & Kroll 1994 original convention; matches TradingView /
- * ThinkOrSwim defaults) and EMA (legacy default for backward compat).
- *
- * SMA-smoothed StochRSI signals fire ~1-2 bars later than EMA-smoothed,
- * trading earlier action for fewer false signals.
- *
- * Reference: Chande, T. S. & Kroll, S. (1994). The New Technical Trader.
- *            Wiley. p93-104.
- */
-export function stochRsiArray(
-  closes: number[],
-  rsiPeriod = 14,
-  kSmooth = 3,
-  dSmooth = 3,
-  smoothing: 'ema' | 'sma' = 'ema',
-): { k: number[]; d: number[] } {
-  const rsi = rsiArray(closes, rsiPeriod)
-  const stoch = new Array<number>(closes.length).fill(NaN)
-  if (rsiPeriod <= 0 || kSmooth <= 0 || dSmooth <= 0 || closes.length < rsiPeriod * 2) return { k: stoch, d: stoch }
-  for (let i = rsiPeriod; i < closes.length; i++) {
-    const window = rsi.slice(i - rsiPeriod + 1, i + 1)
-    const min = Math.min(...window)
-    const max = Math.max(...window)
-    stoch[i] = max - min > 0 ? ((rsi[i] - min) / (max - min)) * 100 : 50
-  }
-  const smoothFn = smoothing === 'sma' ? smaArray : emaFull
-  // NaN-prefix-safe smoothing. The stoch series is NaN through the RSI
-  // warmup, and emaFull seeds its EMA from the mean of the FIRST `period`
-  // values — NaN here — which propagated NaN through the ENTIRE k/d output:
-  // the default-EMA StochRSI returned all-NaN for every input (found
-  // 2026-07-16 via Q-074 direct tests; the prior test only asserted array
-  // lengths). k itself is NaN-padded by its own smoothing warmup, so d needs
-  // the same treatment. Smooth the finite tail only and re-pad. The SMA path
-  // is unchanged by this (its windows already cleared the NaN prefix at the
-  // same offset).
-  const smoothFinite = (values: number[], period: number): number[] => {
-    const out = new Array<number>(values.length).fill(NaN)
-    const first = values.findIndex(Number.isFinite)
-    if (first < 0) return out
-    const tail = smoothFn(values.slice(first), period)
-    for (let i = 0; i < tail.length; i++) out[first + i] = tail[i]
-    return out
-  }
-  const k = smoothFinite(stoch, kSmooth)
-  const d = smoothFinite(k, dSmooth)
-  return { k, d }
 }
 
 /**
