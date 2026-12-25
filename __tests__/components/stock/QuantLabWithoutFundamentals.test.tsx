@@ -68,6 +68,8 @@ it('a security without company figures keeps its technicals, and the panel says 
   render(<QuantLabPanel ticker="GC=F" />)
   const note = /Yahoo has no company figures for GC=F/
   expect(await screen.findByText(note)).toBeInTheDocument()
+  // The time is that of our own download. It says nothing about the age of a price.
+  expect(screen.getByText(/^Loaded: just now/)).toBeInTheDocument()
   for (const tab of ['Financials', 'Valuation']) {
     fireEvent.click(screen.getByText(tab))
     expect(screen.getByText(note)).toBeInTheDocument()
