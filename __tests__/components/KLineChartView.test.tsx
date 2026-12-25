@@ -55,8 +55,9 @@ const bars = (from: number, to: number, step = HOUR, level = 100) => Array.from(
 })
 
 const indicators = { ...allEmaOff(), ema9: true, vwap: false, bollingerBands: false, fibonacci: false, volSma: true }
-const chartOf = (candles: ReturnType<typeof bars>, range = '1h', ticker = 'BTC') => (
-  <KLineChart candles={candles} color="#fff" ticker={ticker} currency="USD" interval={null} missingDay={null} range={range} showRSI indicators={indicators} />
+type Bars = React.ComponentProps<typeof KLineChart>['candles']
+const chartOf = (candles: Bars, range = '1h', ticker = 'BTC', lines = {}) => (
+  <KLineChart candles={candles} color="#fff" ticker={ticker} currency="USD" interval={null} missingDay={null} range={range} showRSI indicators={{ ...indicators, ...lines }} />
 )
 
 /** The first and last bar in view of a pane, as numbers of the endless series. */
@@ -68,11 +69,10 @@ const view = (pane = 0, step = HOUR) => {
 /** The library moves the view at the next animation frame. */
 const settled = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 
-async function mount(first: ReturnType<typeof bars>) {
+async function mount(first: Bars) {
   const utils = render(chartOf(first))
   await waitFor(() => expect(charts).toHaveLength(4))
   await settled()
-  expect(view()).toEqual([0, first.length - 1])
   /** As with the wheel or by dragging: the input on the pane, then the library's own range. */
   const zoom = async (from: number, to: number) => {
     fireEvent.wheel(utils.getByRole('img'))
@@ -96,6 +96,7 @@ describe('the bars in view (Q-254)', () => {
     ['drops the bars the stream had added', bars(3, 498)],
   ])('a refresh that %s keeps the dates the reader looks at', async (_name, next) => {
     const { zoom, refresh } = await mount(bars(0, 499))
+    expect(view()).toEqual([0, 499])
     await zoom(100, 160)
     for (const pane of [0, 1, 2, 3]) expect(view(pane)).toEqual([100, 160])
     await refresh(next)
@@ -113,6 +114,20 @@ describe('the bars in view (Q-254)', () => {
     expect(view()).toEqual([445, 504])
   })
 
+  it('a line that is switched on moves nothing, on daily bars too', async () => {
+    const day = (i: number) => new Date((START + i * 24 * HOUR) * 1000).toISOString().slice(0, 10)
+    const daily = bars(0, 499).map((bar, i) => ({ ...bar, time: day(i) }))
+    const { zoom, refresh } = await mount(daily)
+    const inView = () => charts.map((chart) => chart.timeScale().getVisibleRange())
+    for (const [from, to] of [[100, 160], [440, 499]]) {
+      await zoom(from, to)
+      for (const lines of [{ vwap: true, ema200: true }, {}]) {
+        await refresh(daily, '1h', 'BTC', lines)
+        for (const range of inView()) expect(range).toEqual({ from: day(from), to: day(to) })
+      }
+    }
+  })
+
   it('all bars stay in view as long as the reader has not zoomed', async () => {
     const { refresh } = await mount(bars(0, 499))
     await refresh(bars(1, 500))
@@ -121,12 +136,14 @@ describe('the bars in view (Q-254)', () => {
     expect(view()).toEqual([1, 501])
   })
 
-  it('another timeframe shows all of its bars, also when the button is pressed before the bars arrive', async () => {
-    const { zoom, refresh } = await mount(bars(0, 499))
+  it('another timeframe shows all of its bars, whatever the reader does until they arrive', async () => {
+    const hourly = bars(0, 499)
+    const { zoom, refresh } = await mount(hourly)
     await zoom(100, 160)
-    const fourHours = bars(-10, 489, 4 * HOUR)
-    await refresh(bars(0, 499), '4h')
-    await refresh(fourHours, '4h')
+    await refresh(hourly, '4h')
+    expect(view()).toEqual([100, 160])
+    await zoom(200, 220)
+    await refresh(bars(-10, 489, 4 * HOUR), '4h')
     expect(view(0, 4 * HOUR)).toEqual([-10, 489])
   })
 
