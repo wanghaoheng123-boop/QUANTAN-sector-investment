@@ -2,6 +2,7 @@
 /** Q-132 — without a connection the app showed stored pages and did not say so. */
 import { readFileSync } from 'node:fs'
 import { act, render, screen } from '@testing-library/react'
+import { renderToString } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
 import OfflineNotice from '@/components/OfflineNotice'
 
@@ -28,6 +29,17 @@ it('says so on a page that was opened without a connection', () => {
   online = false
   render(<OfflineNotice />)
   expect(screen.getByText(TEXT)).toBeInTheDocument()
+})
+
+it('stays in view when the page is scrolled', () => {
+  online = false
+  render(<OfflineNotice />)
+  expect(screen.getByText(TEXT)).toHaveClass('fixed', 'bottom-0')
+})
+
+it('is not in the page the server sends', () => {
+  online = false
+  expect(renderToString(<OfflineNotice />)).not.toMatch(TEXT)
 })
 
 it('is on every page', () => {
