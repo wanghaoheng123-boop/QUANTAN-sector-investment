@@ -54,6 +54,7 @@ const PILL = {
   degraded: { label: 'DEGRADED', box: 'bg-amber-500/10 border-amber-500/30 text-amber-400 shadow-amber-900/20', dot: 'bg-amber-400' },
   unknown: { label: 'HOURS UNKNOWN', box: 'bg-slate-700/30 border-slate-600/40 text-slate-400', dot: 'bg-slate-500' },
   connecting: { label: 'CONNECTING', box: 'bg-slate-700/30 border-slate-600/40 text-slate-400', dot: 'bg-slate-500' },
+  waiting: { label: 'WAITING FOR PRICES', box: 'bg-slate-700/30 border-slate-600/40 text-slate-400', dot: 'bg-slate-500' },
 }
 
 export default function HomePage() {
@@ -130,7 +131,7 @@ export default function HomePage() {
   const pill = PILL[
     live.error ? 'degraded'
       : !streamConnected ? 'connecting'
-        : typical ? sessionState({ ...typical, marketOpen: live.marketOpen }) : 'connecting'
+        : typical ? sessionState({ ...typical, marketOpen: live.marketOpen }) : 'waiting'
   ]
 
   // Merge live updates into the `quotes` state map. We don't replace the

@@ -93,7 +93,7 @@ describe('landing page — what the status pill may claim (Q-209)', () => {
 
   it('LIVE needs a trade of the last two minutes from most of the funds, and a connection', async () => {
     const { quote, batch, drop, text } = await pill()
-    expect(text()).toBe('CONNECTING·Awaiting first tick…')
+    expect(text()).toBe('WAITING FOR PRICES·Awaiting first tick…')
     batch(121, true)
     expect(text()).toMatch(/^MARKET OPEN.*last trade Dec 23, 10:27 AM EST/)
     // Six of thirteen are not most of them, seven are.
@@ -135,6 +135,16 @@ describe('landing page — what the status pill may claim (Q-209)', () => {
     expect(screen.queryByText('no price received')).toBeNull()
   })
 
+  it.each([
+    ['in the stream', []],
+    ['only in the first answer', [{ ticker: 'QQQ', price: 90, change: 1, changePct: 1.12, quoteTime: new Date(NOW).toISOString() }]],
+  ])('the sector funds are late when an index fund is newer, %s (Q-188)', async (_where, rest) => {
+    const { quote } = await pill(rest)
+    SECTORS.forEach(({ etf }) => quote(etf, 300, true))
+    if (rest.length === 0) quote('SPY', 0, true)
+    expect(screen.getAllByText(/^last trade/).filter((e) => !e.closest('[role=status]'))).toHaveLength(SECTORS.length)
+  })
+
   it('says nothing about missing prices while the first request runs (Q-188)', async () => {
     const { quote } = await pill([], true)
     quote('XLK', 5, true)
@@ -144,8 +154,11 @@ describe('landing page — what the status pill may claim (Q-209)', () => {
   it('most funds without any price: neither LIVE nor open, and the cards say so (Q-188)', async () => {
     const { quote, text } = await pill()
     quote('XLK', 5, true)
-    expect(text()).toBe('CONNECTING·1 of 13 funds have sent a price')
-    expect(screen.getAllByText('no price received')).toHaveLength(SECTORS.length - 1)
+    expect(text()).toBe('WAITING FOR PRICES·1 of 13 funds have sent a price')
+    const notes = screen.getAllByText('no price received')
+    expect(notes).toHaveLength(SECTORS.length - 1)
+    // The grey box of a price that is still loading would contradict the note.
+    for (const note of notes) expect(note.closest('a')!.querySelector('.animate-pulse')).toBeNull()
   })
 
   it('an outage reads DEGRADED with its reason, through a reconnect, until the next price', async () => {
