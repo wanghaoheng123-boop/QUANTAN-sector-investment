@@ -85,7 +85,7 @@ Goal: >80% selective signal accuracy across all market conditions. Bloomberg-lik
 
 ### Phase 1 (commit eec5b30)
 - Vitest with 80% coverage thresholds
-- `lib/quant/indicators.ts` — canonical indicator source (SMA, EMA, RSI, MACD, BB, ATR, ADX, OBV, VWAP, StochRSI)
+- `lib/quant/indicators.ts` — canonical indicator source (SMA, EMA, RSI, MACD, BB, ATR, ADX, VWAP)
 - 10 test files in `__tests__/`
 - `scripts/benchmark-signals.ts` — SSOT benchmark (net WR floor ~53.29% CI; see `reviews/invariants-baseline.md` §1b)
 - `lib/qa/dataValidator.ts`, `lib/qa/signalTracker.ts`
@@ -123,7 +123,7 @@ Goal: >80% selective signal accuracy across all market conditions. Bloomberg-lik
 ## Phase 5–7 Complete — What Was Built in Branch `claude/loving-banach`
 
 ### Phase 5 (Data Infrastructure) — Pre-existing + confirmed complete
-- `lib/data/providers/` — types.ts, yahoo.ts, polygon.ts, alphavantage.ts, fred.ts, index.ts
+- `lib/data/providers/` — only `okxLiquidations.ts` is left; the other providers had no caller and were removed
 - SQLite warehouse with better-sqlite3 — removed 2026-12-25 (Q-248): nothing but tests ever wrote to it
 
 ### Phase 6 (Portfolio & Risk)
@@ -135,7 +135,7 @@ Goal: >80% selective signal accuracy across all market conditions. Bloomberg-lik
 
 ### Phase 7 (Continuous Optimization)
 - `lib/optimize/gridSearch.ts` — walk-forward grid search (70% IS / 30% OOS), aggregation
-- `lib/optimize/parameterSets.ts` — Loop 1 (768 combos), Loop 2 (288 combos), Loop 3 exit params
+- `lib/optimize/parameterSets.ts` — Loop 1 (768 combos), Loop 2 (288 combos)
 - `lib/optimize/sectorProfiles.ts` — 11 GICS sector profiles with differentiated gate configs
 - `lib/backtest/exitRules.ts` — ATR-adaptive stops, profit-taking, trailing stops, panic exit, time exit
 - `lib/backtest/portfolioBacktest.ts` — multi-instrument engine (max 10 positions, correlation-adjusted)

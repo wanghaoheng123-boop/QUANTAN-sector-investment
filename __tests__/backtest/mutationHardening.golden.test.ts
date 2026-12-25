@@ -504,8 +504,6 @@ describe('resolveBacktestSignal — feature-flag branches', () => {
   })
 })
 
-// ─── walkForward — window + summary goldens ──────────────────────────────────
-
 // ─── liveSignal — adapter goldens ────────────────────────────────────────────
 
 describe('buildLiveInstrumentSignal — golden (production signal path)', () => {
