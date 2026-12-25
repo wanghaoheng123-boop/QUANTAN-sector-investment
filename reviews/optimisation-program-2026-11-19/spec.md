@@ -69,7 +69,7 @@ work in progress.
 **Done means, and each line can be proven false**
 
 1. The first backtest call takes under 3 s on this computer, and its answer is the same, character for character.
-2. No file or function that was removed is used by code, a script or a workflow; a comment or a test may still tell its story. Tests, types, lint, build and benchmark pass, and the backtest answer is the same as before.
+2. No file or function that was removed is used by code, a script or a workflow; a comment or a test may still tell its story. (Reworded on 25 December, after the check had marked the first wording, "is named by", as FALSE.) Tests, types, lint, build and benchmark pass, and the backtest answer is the same as before.
 3. No test of code that is still used is lost.
 4. The Bitcoin page shows a funding rate that comes from a source the live servers reach, with the source's name.
 5. The VWAP card names its period, and its figure does not change when more history is loaded.

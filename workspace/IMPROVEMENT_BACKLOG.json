@@ -5806,7 +5806,7 @@
     "verify_commands": [
       "curl -w '%{time_total}' https://quantan.vercel.app/api/options/AAPL"
     ],
-    "notes_2026_12_25": "Seen once each on three addresses in the first burst after a deploy (11.7 to 12.5 s), 0.1 to 2.5 s afterwards. A 10-second connection timeout is a guess, not measured. Draft #325 writes one log line for each Yahoo request of 2 s or more, until the answer begins. Six first calls on a fresh preview took about a second each. A second candidate: /api/backtest ran at the same moment (12.7 s) as two of the three slow addresses. It computes without a pause, so one server answers nobody else meanwhile: 4.4 to 4.8 s on the owner's computer, 0.55 s with #278. On the warm live site two clean bursts with a full backtest (11.3 and 12.8 s) slowed nobody. So a backtest on the only server right after a deploy is likely, and still NOT PROVEN."
+    "notes_2026_12_25": "Seen once each on three addresses in the first burst after a deploy (11.7 to 12.5 s), 0.1 to 2.5 s afterwards. A 10-second connection timeout is a guess, not measured. Draft #325 writes one log line for each Yahoo request of 2 s or more, until the answer begins. Six first calls on a fresh preview took about a second each. A second candidate: /api/backtest ran at the same moment (12.7 s) as two of the three slow addresses. It computes without a pause, so one server answers nobody else meanwhile: 4.4 to 4.8 s on the owner's computer, 0.55 s with #278. On the warm live site, three bursts of 18 other addresses with a full backtest and three without: the slowest other address took 3.9, 9.4 and 1.9 s with it and 2.0, 6.1 and 2.0 s without it, while the backtest took 11.3 to 19.9 s; the asking computer was very busy. So a backtest on the only server right after a deploy is likely, and still NOT PROVEN."
   },
   {
     "id": "Q-252",
@@ -5870,5 +5870,26 @@
       "npx vitest run __tests__/components/KLineChart.test.tsx"
     ],
     "notes_2026_12_25": "Found by the last independent check with the real chart library: zoom to 60 bars, one new bar from the stream, then the 75-second refresh shows all 500 bars again. The same on main. No page should reach the second case, because Next rebuilds the page for each address (read, not run)."
+  },
+  {
+    "id": "Q-255",
+    "title": "The volume of the running week and month counts the last day twice until 18 hours after its last trade",
+    "domain": "Data/API",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "data-integrity",
+    "files": [
+      "lib/data/yahooBars.ts",
+      "__tests__/api/chartPeriods.test.ts"
+    ],
+    "acceptance_criteria": [
+      "The moment at which Yahoo settles a day is measured over one more US night, every 30 minutes, for US, European and Asian symbols",
+      "A settled day is not added again, and an unsettled day with the same close as the day before is not dropped",
+      "The comment gives the measured range"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/api/chartPeriods.test.ts"
+    ],
+    "notes_2026_12_25": "Found in the log of the settling measurement. SETTLED_AFTER_MS is 18 hours; the S&P 500 was settled 12.4 hours after its last trade on 24 December and BHP.AX after 15.7. RELIANCE.NS was not at 14.8, TEVA.TA not at 16.6, 2222.SR not at 19.8 and 0700.HK not at 27.0. In every sample left in the log the close was the same exactly when the day was settled, so a shorter wait looks better; the wait only guards against a share that closes where it did the day before."
   }
 ]

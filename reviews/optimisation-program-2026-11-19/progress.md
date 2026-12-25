@@ -252,8 +252,11 @@ Merge order: #323 before #326, #328 and #329; #326 before #329. The others stand
 - *Slow first calls (Q-251):* six addresses of a fresh preview, first call each: about a second. The
   12 seconds did not come back. Likely cause, NOT PROVEN: two of the three slow addresses were asked
   while `/api/backtest` ran (12.7 s), and it lets its server answer nobody else until it is done
-  (4.4 to 4.8 s on this computer, 0.55 s with #278). Against it: on the warm live site a full
-  backtest slowed nobody in two clean trials. Not tried right after a deploy.
+  (4.4 to 4.8 s on this computer, 0.55 s with #278). Against it: on the warm live site 18 other
+  addresses were asked together with a full backtest, and again without one, three times. Slowest
+  other address with and without it: 3.9 and 2.0 s; 9.4 and 6.1 s; 1.9 and 2.0 s. The backtest itself
+  took 12.8, 19.9 and 11.3 s, so nobody waited for its end. The second trial says little, because the one
+  without a backtest was slow too: the asking computer was very busy. Not tried right after a deploy.
 - *The weekly mutation run would stop before its first mutant.* The trial found three tests that
   end it: one asks git for a file list and gets an empty one in Stryker's copy; two simulate
   portfolios for minutes when the code is instrumented. The fix is in #278. The next run is on
@@ -305,3 +308,15 @@ corrections)
   published the same value. Only the rate that was paid could settle it.
 - The computer restarted at 14:17 UTC and the scratch folder was gone. Every draft had been pushed, so
   nothing was lost there; the unpublished records had to be written again. Publish records earlier.
+  Lost for good: the logs of two running measurements (when Yahoo settles a day, and on which day it
+  counts an option's expiry; the second was finished and is recorded), and a kept copy of the Q-172 work
+  (its branches are on GitHub). The scripts were recovered from the session's own log.
+
+**Found in what was left of the first log: a rule on `main` is wrong at the edge (Q-255).** The weekly and
+monthly chart takes a day as settled at Yahoo 18 hours after its last trade. The S&P 500 was settled
+after 12.4 hours and BHP in Sydney after 15.7. Until 18 hours are over, the day's volume is counted
+twice in the running week and month. Prices are not affected. To measure again: Monday, 28 December,
+21:00 UTC, to Tuesday, 15:00 UTC.
+
+**Not reviewed by anybody else yet:** the last commits on #324, #326, #327, #328 and #331 (625f64a, 2fca963,
+2c9db27, 89c3677, 46f5e17). They answer the last check, are small, and pass all tests.
