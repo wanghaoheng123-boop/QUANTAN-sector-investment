@@ -41,6 +41,7 @@ export default function BtcPage() {
     activeRangeRef,
     candleCacheRef,
     setCandles,
+    onHole: fetchCandles,
   })
 
   const { btcPrice, feed } = useBtcPriceWs()

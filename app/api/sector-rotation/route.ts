@@ -3,7 +3,7 @@ import YahooFinance from 'yahoo-finance2'
 import { yahooOptions } from '@/lib/data/yahooOptions'
 import { SECTORS } from '@/lib/sectors'
 import { sectorScores } from '@/lib/quant/sectorRotation'
-import { dailyCandles, type DailyCandle } from '@/lib/data/yahooBars'
+import { dailyCandles, dayTiming, type DailyCandle } from '@/lib/data/yahooBars'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 import { sanitizeError } from '@/lib/api/sanitize'
 import { withRetry, DEGRADED_CACHE_CONTROL } from '@/lib/api/reliability'
@@ -34,7 +34,9 @@ async function fetchCandles(etf: string): Promise<FetchResult> {
       () => yahooFinance.chart(etf, { period1, interval: '1d' }),
       { attempts: 2, timeoutMs: 6000, retryLabel: `sector-rotation chart ${etf}` },
     )
-    const candles = dailyCandles(chart?.quotes ?? [], chart?.meta).candles.filter((c) => c.close > 0)
+    const priced = dailyCandles(chart?.quotes ?? [], chart?.meta).candles.filter((c) => c.close > 0)
+    // Until a day is over its last price is no close, and this answer may be stored for an hour.
+    const candles = dayTiming(priced.at(-1)?.time, chart?.meta).running ? priced.slice(0, -1) : priced
     if (candles.length >= MIN_CLOSES_FOR_SCORING) return { ok: true, candles }
     // R4-M-5 (Phase 14): make thin-data exclusions visible to operators.
     console.warn(JSON.stringify({
