@@ -146,11 +146,10 @@ describe('Q-180 prefix identity: series[i] === per-bar value on history.slice(0,
 
   it('the synthetic series reach the branches they exist for', () => {
     const flatRsi = rsiArray(flat(260).map((b) => b.close), 14)
-    // Reachability only: the avgLoss === 0 branch. On a series with no gains
-    // AND no losses rsiArray returns 100, where most conventions give 50 or
-    // undefined — this asserts the branch is reached, it does not endorse the
-    // value (ledger row Q180-R7, not changed here).
-    expect(flatRsi[14]).toBe(100)
+    // No gains AND no losses: the RSI is undefined (it was 100 until ledger row
+    // Q180-R7 was closed). The prefix identity above holds for NaN as well,
+    // because it compares with Object.is.
+    expect(flatRsi[14]).toBeNaN()
     expect(adxArray(flat(260), 14).adx[27]).toBe(0)                 // zero true range
     const h = hostile(400, 2).map((b) => b.close)
     expect(Number.isNaN(smaLatestArray(h, 200)[240])).toBe(true)    // NaN inside the window
