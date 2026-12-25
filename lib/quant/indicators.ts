@@ -49,6 +49,39 @@ export function smaLatest(values: number[], period: number): number | null {
 }
 
 /**
+ * `smaLatest(values.slice(0, i + 1), period)` for EVERY index i, computed once
+ * per series (Q-180) — null before the first full window, as smaLatest is.
+ *
+ * Each window is summed FRESH with smaLatest's own arithmetic: starting from
+ * 0, adding left to right, then dividing by `period` — the operations of
+ * `slice.reduce((a, b) => a + b, 0) / period`, in the same order, without the
+ * slice. The rolling {@link smaArray} carries one running sum forward instead,
+ * and that incremental arithmetic is not bit-identical to a fresh sum: on
+ * full-precision prices the two differ in the last bits at most bars. The
+ * backtest must reproduce its per-bar values exactly, so this pays
+ * O(n·period), not O(n). Bit-identity with smaLatest on every prefix is
+ * asserted on every fixture and on full-precision synthetic series
+ * (`__tests__/quant/q180-causalIndicators.test.ts`).
+ *
+ * Causal: index i reads values[i − period + 1 .. i] and nothing later.
+ *
+ * @throws RangeError unless `period` is a positive integer — smaLatest's own
+ *         behaviour below 1 is not a moving average, so there is nothing to match.
+ */
+export function smaLatestArray(values: readonly number[], period: number): (number | null)[] {
+  if (!Number.isInteger(period) || period < 1) {
+    throw new RangeError(`smaLatestArray: period must be a positive integer; received ${String(period)}`)
+  }
+  const out = new Array<number | null>(values.length).fill(null)
+  for (let i = period - 1; i < values.length; i++) {
+    let sum = 0
+    for (let k = i - period + 1; k <= i; k++) sum += values[k]
+    out[i] = sum / period
+  }
+  return out
+}
+
+/**
  * 200-SMA deviation of price, in percent. Canonical SSOT (F-6): re-exported by
  * lib/quant/technicals.ts (BtcQuantLab UI) and lib/backtest/signalHelpers.ts
  * (backtest engine) so the two paths can never drift.
@@ -64,16 +97,48 @@ export function sma200DeviationPct(price: number, sma200: number): number | null
   return ((price - sma200) / sma200) * 100
 }
 
+/** sma200Slope compares today's 200-SMA with the one this many bars earlier. */
+const SMA200_SLOPE_LAG_BARS = 20
+/** Bars sma200Slope needs: a full 200-bar window ending LAG bars back, plus today. */
+const SMA200_SLOPE_MIN_BARS = 200 + SMA200_SLOPE_LAG_BARS + 1
+
 /**
  * 200-SMA slope — fractional change of the 200-SMA over the last 20 bars.
  * Positive = long-term uptrend. Canonical SSOT (F-6); see {@link sma200DeviationPct}.
  */
 export function sma200Slope(closes: number[]): number | null {
-  if (closes.length < 221) return null
+  if (closes.length < SMA200_SLOPE_MIN_BARS) return null
   const now = smaLatest(closes, 200)
-  const prev = smaLatest(closes.slice(0, closes.length - 20), 200)
+  const prev = smaLatest(closes.slice(0, closes.length - SMA200_SLOPE_LAG_BARS), 200)
+  return smaSlope(now, prev)
+}
+
+/** The slope rule itself, shared by sma200Slope and sma200SlopeArray (Q-180). */
+function smaSlope(now: number | null, prev: number | null): number | null {
   if (now == null || prev == null || prev === 0) return null
   return (now - prev) / prev
+}
+
+/**
+ * `sma200Slope(closes.slice(0, i + 1))` for EVERY index i, computed once per
+ * series (Q-180). Causal: index i reads the SMA-200 at bars i and i − 20 only.
+ *
+ * @param sma200 must be `smaLatestArray(closes, 200)` — pass it to reuse one
+ *               already computed (the rolling smaArray is NOT a substitute;
+ *               see smaLatestArray). Computed here when omitted.
+ */
+export function sma200SlopeArray(
+  closes: readonly number[],
+  sma200: readonly (number | null)[] = smaLatestArray(closes, 200),
+): (number | null)[] {
+  if (sma200.length !== closes.length) {
+    throw new RangeError(`sma200SlopeArray: sma200 has ${sma200.length} values for ${closes.length} closes`)
+  }
+  const out = new Array<number | null>(closes.length).fill(null)
+  for (let i = SMA200_SLOPE_MIN_BARS - 1; i < closes.length; i++) {
+    out[i] = smaSlope(sma200[i], sma200[i - SMA200_SLOPE_LAG_BARS])
+  }
+  return out
 }
 
 // ─── Exponential Moving Average ─────────────────────────────────────────────

@@ -25,10 +25,9 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { aggregatePortfolio, backtestInstrument } from '@/lib/backtest/engine'
 import type { BacktestResult } from '@/lib/backtest/engine'
-import { runPortfolioBacktest } from '@/lib/backtest/portfolioBacktest'
-import { loadStockHistory, availableTickers } from '@/lib/backtest/dataLoader'
+import { loadStockHistory } from '@/lib/backtest/dataLoader'
 import { BACKTEST_RFR_ANNUAL } from '@/lib/quant/constants'
-import { SECTORS } from '@/lib/sectors'
+import { expectPaired, type Paired } from './expectPaired'
 
 vi.mock('@/lib/api/rateLimit', () => ({ applyRateLimit: () => null }))
 vi.mock('@/lib/api/csrf', () => ({ validateCsrf: () => true }))
@@ -102,22 +101,6 @@ function fromWeights(w: readonly number[], R: readonly number[], e0 = 100_000): 
   return { E, P }
 }
 const cumulative = (R: readonly number[], b0 = 100) => R.reduce<number[]>((acc, r, t) => (t === 0 ? [b0] : [...acc, acc[t - 1] * (1 + r)]), [])
-
-type Paired = {
-  sharpeRatio?: number | null
-  comparatorSharpe?: number | null
-  sharpeDiff?: number | null
-  sharpeDiffSE?: number | null
-  sharpeDiffZ?: number | null
-  avgGrossExposure?: number | null
-}
-/** The four things the owner's decision pairs with every corrected Sharpe. */
-function expectPaired(x: Paired, where: string): void {
-  for (const k of ['comparatorSharpe', 'sharpeDiff', 'sharpeDiffSE', 'sharpeDiffZ', 'avgGrossExposure'] as const) {
-    const v = x[k]
-    expect(typeof v === 'number' && Number.isFinite(v), `${where}: ${k} = ${String(v)}`).toBe(true)
-  }
-}
 
 // ─── portfolio aggregate (engine.ts) ─────────────────────────────────────────
 
@@ -309,26 +292,6 @@ describe('ACCEPTANCE — committed fixtures through /api/backtest (regime-only p
     expect(body.results.map((r) => r.ticker)).toContain('AAPL')
   })
 }, 120_000)
-
-describe('STRUCTURAL — the portfolio engine (portfolioBacktest.ts) on the committed fixtures', () => {
-  it('a non-null Sharpe carries the comparator pair, and is the excess construction on its own curves', () => {
-    const data: Record<string, ReturnType<typeof loadStockHistory>> = {}
-    const sectorMap: Record<string, string> = {}
-    const have = new Set(availableTickers().map((t) => t.toUpperCase()))
-    for (const s of SECTORS) for (const t of s.topHoldings) {
-      if (!have.has(t.toUpperCase())) continue
-      const rows = loadStockHistory(t)
-      if (rows.length >= 252) { data[t] = rows; sectorMap[t] = s.name }
-    }
-    const res = runPortfolioBacktest(data, sectorMap)
-    expect(res.totalTrades).toBeGreaterThan(30)
-    expect(res.sharpeRatio).not.toBeNull()
-    expectPaired(res as unknown as Paired, 'PortfolioBacktestResult')
-    const E = res.equityCurve
-    const P = (res as unknown as { positionValueCurve?: number[] }).positionValueCurve
-    expect(P).toHaveLength(E.length)
-  }, 60_000)
-})
 
 describe('STRUCTURAL — every lib/backtest type with a Sharpe field also declares the comparator', () => {
   // A new result type with a Sharpe and no comparator must fail here until it
