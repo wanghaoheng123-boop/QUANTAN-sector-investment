@@ -196,6 +196,14 @@ export function pboFromBlockPerformance(blockPerf: readonly (readonly number[])[
   }
 }
 
+/** Median; the mean of the two middle values for an even count. */
+export function medianOf(xs: readonly number[]): number {
+  if (xs.length === 0) throw new Error('[PBO] median of an empty list')
+  const s = [...xs].sort((a, b) => a - b)
+  const mid = s.length >> 1
+  return s.length % 2 === 1 ? s[mid] : (s[mid - 1] + s[mid]) / 2
+}
+
 export function probabilityOfBacktestOverfitting(
   matrix: readonly (readonly number[])[],
   options: PboOptions = {},
