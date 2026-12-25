@@ -8,62 +8,46 @@ const OKX_BASE = 'https://www.okx.com/api/v5'
 let _cache: { data: Record<string, unknown>; expiresAt: number } | null = null
 const CACHE_TTL_MS = 5_000
 
-function sleep(ms: number) {
-  return new Promise<void>((r) => setTimeout(r, ms))
-}
+type Funding = { fundingRate?: string; interestRate?: string; fundingTime?: string; nextFundingTime?: string; ts?: string }
 
-async function safeFetchJson<T>(
-  url: string,
-  label: string,
-  maxAttempts = 3
-): Promise<{ data: T | null; error: string | null; status: number }> {
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+/** The newest row OKX gives. Two tries of 5 seconds: the page asks again every 30. */
+async function okx<Row>(path: string): Promise<{ row?: Row; error?: string }> {
+  let error = ''
+  for (const pause of [0, 400]) {
+    await new Promise((resolve) => setTimeout(resolve, pause))
     try {
-      const res = await fetch(url, {
+      const res = await fetch(`${OKX_BASE}/${path}`, {
         headers: { Accept: 'application/json', 'User-Agent': 'QUANTAN/1.0' },
-        signal: AbortSignal.timeout(10_000),
-      } as RequestInit)
-      if (res.ok) {
-        const data = (await res.json()) as T
-        return { data, error: null, status: 200 }
-      }
-      const text = await res.text().catch(() => '')
-      const retryable = res.status === 429 || res.status >= 500
-      if (retryable && attempt < maxAttempts - 1) {
-        const ra = res.headers.get('retry-after')
-        const sec = ra ? Math.min(parseInt(ra, 10) || 0, 30) : 0
-        await sleep(sec > 0 ? sec * 1000 : 400 * Math.pow(2, attempt))
-        continue
-      }
-      return { data: null, error: `${label} HTTP ${res.status}: ${text.slice(0, 300)}`, status: res.status }
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err)
-      if (msg.includes('timeout') || msg.includes('AbortError')) {
-        if (attempt < maxAttempts - 1) {
-          await sleep(300 * (attempt + 1))
-          continue
-        }
-        return { data: null, error: `${label} timed out`, status: 408 }
-      }
-      if (attempt < maxAttempts - 1) {
-        await sleep(300 * (attempt + 1))
-        continue
-      }
-      return { data: null, error: `${label}: ${msg}`, status: 0 }
+        signal: AbortSignal.timeout(5_000),
+      })
+      // OKX answers `{ code: '0', data: [row, …] }`; another code comes with no rows.
+      if (res.ok) return { row: ((await res.json()) as { data?: Row[] }).data?.[0] }
+      error = `HTTP ${res.status}`
+      if (res.status < 500) break
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err)
     }
   }
-  return { data: null, error: `${label} exhausted retries`, status: 0 }
+  return { error: `${path}: ${error}` }
 }
-
-/** OKX answers `{ code: '0', data: [row, …] }`; another code comes with no rows. */
-type Okx<Row> = { data?: Row[] }
-type Funding = { fundingRate?: string; interestRate?: string; fundingTime?: string; nextFundingTime?: string }
 
 /** OKX sends numbers as text, and an empty text for a figure it does not have. */
 const num = (text: string | undefined): number | null => {
   const value = parseFloat(text ?? '')
   return Number.isFinite(value) ? value : null
 }
+const positive = (text: string | undefined): number | null => {
+  const value = num(text)
+  return value != null && value > 0 ? value : null
+}
+/** A time in milliseconds that is a date. */
+const time = (text: string | undefined): number | null => {
+  const at = positive(text)
+  return at != null && !Number.isNaN(new Date(at).getTime()) ? at : null
+}
+
+/** An older figure is not today's. Measured 2026-12-25: the ratio is 1 to 6 minutes old, funding up to 67 seconds, open interest under one. */
+const MAX_AGE_MS = 30 * 60_000
 
 export async function GET(request: Request) {
   const rateLimitResponse = await applyRateLimit(request, 'crypto-btc-metrics', {
@@ -81,48 +65,55 @@ export async function GET(request: Request) {
     )
   }
 
-  const [fundingRes, interestRes, ratioRes] = await Promise.all([
-    safeFetchJson<Okx<Funding>>(`${OKX_BASE}/public/funding-rate?instId=BTC-USDT-SWAP`, 'okx_funding'),
-    safeFetchJson<Okx<{ oiUsd?: string }>>(
-      `${OKX_BASE}/public/open-interest?instType=SWAP&instId=BTC-USDT-SWAP`,
-      'okx_open_interest'
-    ),
-    safeFetchJson<Okx<[string, string]>>(
-      `${OKX_BASE}/rubik/stat/contracts/long-short-account-ratio?ccy=BTC`,
-      'okx_lsr'
-    ),
+  const [funding, interest, ratio] = await Promise.all([
+    okx<Funding>('public/funding-rate?instId=BTC-USDT-SWAP'),
+    okx<{ oiUsd?: string; ts?: string }>('public/open-interest?instType=SWAP&instId=BTC-USDT-SWAP'),
+    okx<[string, string]>('rubik/stat/contracts/long-short-account-ratio?ccy=BTC'),
   ])
 
-  const funding = fundingRes.data?.data?.[0]
-  const fundingRate = num(funding?.fundingRate)
-  // OKX calls the payment that is coming `fundingTime`, and the one after it `nextFundingTime`.
-  const payment = num(funding?.fundingTime)
-  const following = num(funding?.nextFundingTime)
-  const intervalHours = payment != null && following != null ? (following - payment) / 3_600_000 : 0
+  const stamps: number[] = []
+  /** The figure, if OKX says that it is current. */
+  const current = (value: number | null, stamp: string | undefined): number | null => {
+    const at = time(stamp)
+    if (value == null || at == null || now - at > MAX_AGE_MS) return null
+    stamps.push(at)
+    return value
+  }
+  const fundingRate = current(num(funding.row?.fundingRate), funding.row?.ts)
   /** Dollar value of all open contracts. */
-  const openInterest = num(interestRes.data?.data?.[0]?.oiUsd)
-  const longShortRatio = num(ratioRes.data?.data?.[0]?.[1])
+  const openInterest = current(positive(interest.row?.oiUsd), interest.row?.ts)
+  const longShortRatio = current(positive(ratio.row?.[1]), ratio.row?.[0])
 
-  const errors = [fundingRes.error, interestRes.error, ratioRes.error]
+  // OKX calls the payment that is coming `fundingTime`, and the one after it `nextFundingTime`.
+  const payment = time(funding.row?.fundingTime)
+  const following = time(funding.row?.nextFundingTime)
+  const intervalHours = payment != null && following != null && following > payment ? (following - payment) / 3_600_000 : null
+  // OKX publishes the resting rate for 8 hours; a shorter interval pays its part of it.
+  const per8Hours = num(funding.row?.interestRate)
+  const restingFundingRate = per8Hours != null && intervalHours != null ? (per8Hours * intervalHours) / 8 : null
+
+  const errors = [funding.error, interest.error, ratio.error]
     .filter(Boolean)
     .map((e) => sanitizeError(e) ?? 'fetch_failed')
   const missing = [
-    fundingRate == null && 'the funding rate',
+    fundingRate == null ? 'the funding rate' : restingFundingRate == null && 'the payment times or the resting rate',
     openInterest == null && 'open interest',
     longShortRatio == null && 'the long/short ratio',
   ].filter(Boolean)
 
   const result = {
     fundingRate,
-    restingFundingRate: num(funding?.interestRate),
-    fundingIntervalHours: intervalHours > 0 ? intervalHours : null,
+    restingFundingRate,
+    fundingIntervalHours: intervalHours,
     nextFundingTime: payment != null ? new Date(payment).toISOString() : null,
     openInterest,
     longShortRatio,
     longAccountPct: longShortRatio != null ? longShortRatio / (1 + longShortRatio) : null,
     shortAccountPct: longShortRatio != null ? 1 / (1 + longShortRatio) : null,
     _errors: errors.length > 0 ? errors : undefined,
-    source: missing.length < 3 ? 'OKX' : 'Unavailable',
+    source: stamps.length > 0 ? 'OKX' : 'Unavailable',
+    /** Time of the oldest of these figures, from OKX. */
+    asOf: stamps.length > 0 ? new Date(Math.min(...stamps)).toISOString() : null,
     fetchedAt: new Date().toISOString(),
   }
 

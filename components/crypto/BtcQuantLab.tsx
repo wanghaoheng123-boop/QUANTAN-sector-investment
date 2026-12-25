@@ -1,7 +1,7 @@
 'use client'
 
 import { LocalTime } from '@/components/LocalTime'
-import { formatLocalTime, formatSignedPercent, formatSignedPoints } from '@/lib/format'
+import { formatSignedPercent, formatSignedPoints } from '@/lib/format'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
 import {
@@ -30,8 +30,8 @@ interface MetricsData {
   /** OKX's estimate for its next payment, a fraction per interval. */
   fundingRate: number | null
   /**
-   * What OKX's formula gives, not zero, while the contract's average premium is within 0.05% of it.
-   * Measured 2026-12-25: 8 of 8 payments follow `premium + clamp(resting - premium, +/-0.05%)`.
+   * What OKX's formula gives, not zero, while the contract's average premium is close to it.
+   * Measured 2026-12-25: 8 of 8 payments of 8 hours follow `premium + clamp(resting - premium, +/-0.05%)`.
    */
   restingFundingRate: number | null
   fundingIntervalHours: number | null
@@ -41,7 +41,8 @@ interface MetricsData {
   longAccountPct: number | null
   shortAccountPct: number | null
   source: string
-  fetchedAt: string
+  /** Time of the oldest of these figures, from OKX. */
+  asOf: string | null
   /** Q-140: set by the route when OKX did not give every figure. */
   degraded?: boolean
   userMessage?: string
@@ -83,7 +84,6 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
   const [activeMetricTab, setActiveMetricTab] = useState<'funding' | 'liquidations' | 'signals'>('funding')
   const [derivativesError, setDerivativesError] = useState<string | null>(null)
   const [metricsLoading, setMetricsLoading] = useState(false)
-  const [metricsFetchedAt, setMetricsFetchedAt] = useState<string | null>(null)
   // I2 — these routes serve a stored copy when the upstream exchange call fails
   // or is rate-limited, and both set `_cached: true`. Nothing read it, so a
   // cached derivatives figure was displayed identically to a live one.
@@ -111,7 +111,6 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
       if (mr.ok) {
         setMetrics(mr.data as MetricsData)
         setMetricsCached((mr.data as { _cached?: boolean })?._cached === true)
-        setMetricsFetchedAt(formatLocalTime(new Date()))
       } else {
         setDerivativesError((prev) => {
           const base = prev ? `${prev} · ` : ''
@@ -369,13 +368,13 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
             <MetricCard
               label="Long/Short Ratio"
               value={metrics?.longShortRatio != null ? metrics.longShortRatio.toFixed(2) : '—'}
-              sub={metrics?.longAccountPct != null ? `Longs: ${(metrics.longAccountPct * 100).toFixed(1)}%` : undefined}
+              sub={metrics?.longAccountPct != null ? `Longs: ${(metrics.longAccountPct * 100).toFixed(1)}% of accounts, all BTC contracts at OKX` : undefined}
               color="text-slate-400"
             />
             <MetricCard
               label="Data Source"
               value={metricsLoading ? 'Refreshing…' : (metrics?.source ?? '—')}
-              sub={metricsFetchedAt ? `Updated ${metricsFetchedAt}` : undefined}
+              sub={metrics?.asOf && <>Oldest figure: <LocalTime value={metrics.asOf} withDate={Date.now() - Date.parse(metrics.asOf) > 12 * 3_600_000} /></>}
               color="text-slate-400"
             />
           </div>
@@ -488,7 +487,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
           Indicators are simplified heuristics — not validated trading signals, not execution logic, and can disagree with other venues or
           professional systems. Funding is OKX&apos;s running estimate for its next payment, in percent per interval;
           early in an interval it often changes sides.
-          {metrics?.restingFundingRate != null && " The exchange's formula gives the resting rate, not zero, while the contract trades, on average, between 0.04% below and 0.06% above its index."}
+          {metrics?.restingFundingRate != null && " The exchange's formula gives the resting rate, not zero, while the contract trades, on average, close to its index."}
         </p>
         <p>Not financial advice.</p>
       </div>
