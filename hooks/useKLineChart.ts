@@ -19,6 +19,7 @@ import type {
   CandlestickData,
   HistogramData,
   LineData,
+  LogicalRange,
   Time,
 } from 'lightweight-charts'
 import {
@@ -124,6 +125,25 @@ function isEmaLineVisible(ind: KLineIndicatorFlags, period: ChartEmaPeriod): boo
   if (period === 200) return ind.ema200 !== false
   const k = `ema${period}` as keyof KLineIndicatorFlags
   return ind[k] === true
+}
+
+/**
+ * Where a pane has to be when bars at the times `next` replace those at `old`, and `last` is the last bar in view.
+ * null: all bars. Counted in bars from the first one, as the library does.
+ */
+function keepView(position: LogicalRange, last: number, old: number[], next: number[]): { from: number; to: number } | null {
+  // The newest bar stays in view if it was. Otherwise the same dates do.
+  const newest = old.length - 1
+  const follow = last === old[newest]
+  if (!follow && last < next[0]) return null
+  const at = follow ? -1 : next.findIndex((time) => time >= last)
+  const shift = (at < 0 ? next.length - 1 : at) - old.indexOf(last)
+  // Where the oldest bars in view are gone, the view slides to those that are left.
+  const slide = Math.max(Math.min(position.from, 0) - (position.from + shift), 0)
+  const to = position.to + shift + slide
+  const space = Math.max(position.to - newest, 0)
+  if (slide > 0 && to > next.length - 1 + space) return null
+  return { from: position.from + shift + slide, to }
 }
 
 // ─── hook inputs / outputs ───────────────────────────────────────────────────
@@ -332,6 +352,8 @@ export function useKLineChart({
     if (els.length === 0) return
 
     const markScaled = () => { autoFitRef.current = false }
+    // A drag can outlast the arrival of a new timeframe, which fits the view again.
+    const markDrag = (event: MouseEvent) => { if (event.buttons) markScaled() }
     // Capture phase: the events land on the lightweight-charts canvas inside
     // the container, so the signal must not depend on them bubbling out.
     const opts = { capture: true, passive: true } as const
@@ -340,12 +362,16 @@ export function useKLineChart({
       el.addEventListener('mousedown', markScaled, opts)
       el.addEventListener('wheel', markScaled, opts)
       el.addEventListener('touchstart', markScaled, opts)
+      el.addEventListener('touchmove', markScaled, opts)
+      el.addEventListener('mousemove', markDrag, opts)
     }
     return () => {
       for (const el of els) {
         el.removeEventListener('mousedown', markScaled, opts)
         el.removeEventListener('wheel', markScaled, opts)
         el.removeEventListener('touchstart', markScaled, opts)
+        el.removeEventListener('touchmove', markScaled, opts)
+        el.removeEventListener('mousemove', markDrag, opts)
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -688,17 +714,11 @@ export function useKLineChart({
 
     const times = sortedCandles.map((c) => chartTimeKey(c.time))
     const panes = [chartRef, rsiChartRef, macdChartRef, atrChartRef].flatMap((ref) => ref.current?.timeScale() ?? [])
-    /** Where the reader's view of each pane has to be after the redraw. */
     const kept = panes.map((scale) => {
       const position = scale.getVisibleLogicalRange()
       const bars = scale.getVisibleRange()
-      if (drawn === null || !position || !bars) return null
-      // The newest bar stays in view if it was. Otherwise the same dates do, although older bars may have gone.
-      const last = chartTimeKey(bars.to as string | number)
-      const newest = last === drawn.times[drawn.times.length - 1]
-      const at = newest ? -1 : times.findIndex((time) => time >= last)
-      const shift = (at < 0 ? times.length - 1 : at) - drawn.times.indexOf(last)
-      return { from: position.from + shift, to: position.to + shift }
+      if (!drawn || !position || !bars) return undefined
+      return keepView(position, chartTimeKey(bars.to as string | number), drawn.times, times)
     })
 
     const candleArr = sortedCandles.map((c) => ({
@@ -819,7 +839,7 @@ export function useKLineChart({
     drawnRef.current = { view: newView ? view : drawn.view, candles, times }
     panes.forEach((scale, i) => {
       const position = kept[i]
-      if (autoFitRef.current) scale.fitContent()
+      if (autoFitRef.current || position === null) scale.fitContent()
       else if (position) scale.setVisibleLogicalRange(position)
     })
     // `vis` is tracked through `visSerialised` (its JSON.stringify), so a new

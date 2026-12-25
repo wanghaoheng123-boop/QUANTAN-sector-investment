@@ -74,8 +74,8 @@ async function mount(first: Bars) {
   await waitFor(() => expect(charts).toHaveLength(4))
   await settled()
   /** As with the wheel or by dragging: the input on the pane, then the library's own range. */
-  const zoom = async (from: number, to: number) => {
-    fireEvent.wheel(utils.getByRole('img'))
+  const zoom = async (from: number, to: number, input = () => fireEvent.wheel(utils.getByRole('img'))) => {
+    input()
     // The ATR has no value for its first 14 bars, so its pane starts at bar 14.
     charts.forEach((chart, i) => chart.timeScale().setVisibleLogicalRange(i === 3 ? { from: from - 14, to: to - 14 } : { from, to }))
     await settled()
@@ -84,7 +84,7 @@ async function mount(first: Bars) {
     utils.rerender(chartOf(...next))
     await settled()
   }
-  return { zoom, refresh }
+  return { ...utils, zoom, refresh }
 }
 
 describe('the bars in view (Q-254)', () => {
@@ -112,6 +112,67 @@ describe('the bars in view (Q-254)', () => {
     expect(view()).toEqual([441, 500])
     await refresh(bars(5, 504))
     expect(view()).toEqual([445, 504])
+    await refresh(bars(2000, 2499)) // the computer was asleep
+    expect(view()).toEqual([2440, 2499])
+  })
+
+  it('the exact position is kept: half bars, and the space the reader left on the right', async () => {
+    const { zoom, refresh } = await mount(bars(0, 499))
+    for (const [from, to] of [[100.25, 160.75], [440.5, 530.25]]) {
+      await zoom(from, to)
+      await refresh(bars(0, 499, HOUR, 101))
+      expect(charts[0].timeScale().getVisibleLogicalRange()).toEqual({ from, to })
+    }
+  })
+
+  it('a reader close to the newest bar, but not at it, keeps the dates', async () => {
+    const { zoom, refresh } = await mount(bars(0, 499))
+    await zoom(430, 497)
+    await refresh(bars(0, 500))
+    expect(view()).toEqual([430, 497])
+  })
+
+  it.each([
+    ['the last bar in view is gone: the one after it', bars(0, 499).filter((bar) => bar.time !== START + 160 * HOUR), [100, 161]],
+    ['some of the bars in view are gone: the oldest that are left', bars(150, 499), [150, 210]],
+    ['all of them are gone: all bars', bars(700, 1199), [700, 1199]],
+    ['fewer bars than fit in the view: all bars', bars(470, 499), [470, 499]],
+  ])('%s', async (_name, next, shown) => {
+    const { zoom, refresh } = await mount(bars(0, 499))
+    await zoom(100, 160)
+    await refresh(next)
+    for (const pane of [0, 1, 2]) expect(view(pane)).toEqual(shown)
+    await refresh(next.map((bar) => ({ ...bar, volume: 1 })))
+    for (const pane of [0, 1, 2]) expect(view(pane)).toEqual(shown)
+  })
+
+  it('a click without a zoom leaves no empty half when the next answer has fewer bars', async () => {
+    const { refresh, getByRole } = await mount(bars(0, 779))
+    fireEvent.mouseDown(getByRole('img'))
+    await refresh(bars(390, 779))
+    for (const pane of [0, 1, 2]) expect(view(pane)).toEqual([390, 779])
+    const { from, to } = charts[0].timeScale().getVisibleLogicalRange()!
+    expect(from).toBeGreaterThan(-5)
+    expect(to).toBeLessThan(400)
+  })
+
+  it.each([
+    ['a finger', () => fireEvent.touchStart(document.querySelector('[role=img]')!)],
+    ['the wheel on a lower pane', () => fireEvent.wheel(charts[2].chartElement())],
+  ])('%s counts as the reader', async (_name, input) => {
+    const { zoom, refresh } = await mount(bars(0, 499))
+    await zoom(100, 160, input)
+    await refresh(bars(1, 500))
+    expect(view()).toEqual([100, 160])
+  })
+
+  it('a drag that began before the bars of a new timeframe came is kept', async () => {
+    const { zoom, refresh, getByRole } = await mount(bars(0, 499))
+    fireEvent.mouseDown(getByRole('img'))
+    await refresh(bars(0, 499, 4 * HOUR), '4h')
+    await zoom(100, 160, () => fireEvent.mouseMove(getByRole('img'), { buttons: 1 }))
+    await refresh(bars(0, 500, 4 * HOUR), '4h')
+    expect(view(0, 4 * HOUR)).toEqual([100, 160])
   })
 
   it('a line that is switched on moves nothing, on daily bars too', async () => {
@@ -131,9 +192,12 @@ describe('the bars in view (Q-254)', () => {
   it('all bars stay in view as long as the reader has not zoomed', async () => {
     const { refresh } = await mount(bars(0, 499))
     await refresh(bars(1, 500))
-    expect(view()).toEqual([1, 500])
+    for (const pane of [0, 1, 2]) expect(view(pane)).toEqual([1, 500])
     await refresh(bars(1, 501))
-    expect(view()).toEqual([1, 501])
+    for (const pane of [0, 1, 2]) expect(view(pane)).toEqual([1, 501])
+    fireEvent.mouseMove(document.querySelector('[role=img]')!) // no button held: only the crosshair
+    await refresh(bars(1, 520))
+    expect(view()).toEqual([1, 520])
   })
 
   it('another timeframe shows all of its bars, whatever the reader does until they arrive', async () => {
@@ -145,6 +209,8 @@ describe('the bars in view (Q-254)', () => {
     await zoom(200, 220)
     await refresh(bars(-10, 489, 4 * HOUR), '4h')
     expect(view(0, 4 * HOUR)).toEqual([-10, 489])
+    await refresh(bars(-9, 491, 4 * HOUR), '4h')
+    expect(view(0, 4 * HOUR)).toEqual([-9, 491])
   })
 
   it('another security with the same dates shows its own bars, all of them', async () => {
