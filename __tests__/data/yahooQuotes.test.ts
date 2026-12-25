@@ -202,6 +202,23 @@ describe('whether the security\'s own market is open (Q-198)', () => {
     expect(read({ marketState: 'REGULAR', market, regularMarketTime })).toMatchObject({ marketOpen })
   })
 
+  it('a time stamp far in the future is no proof of a trade', () => {
+    expect(read({ marketState: 'REGULAR', market: 'jp_market', regularMarketTime: new Date(NOW + 86_400_000) })).toMatchObject({ marketOpen: null })
+  })
+
+  // 2026-12-24: seven of 33 indices went on for 65 to 240 minutes after their market had closed early, with fresh stamps.
+  it.each([
+    ['2026-12-24T15:00:00Z', 'INDEX', 'fr_market', null], ['2026-12-31T04:30:00Z', 'INDEX', 'au_market', null],
+    ['2028-12-22T15:00:00Z', 'INDEX', 'fr_market', null], ['2028-12-29T15:00:00Z', 'INDEX', 'fr_market', null], // the 24th and 31st are Sundays
+    ['2026-12-23T15:00:00Z', 'INDEX', 'fr_market', true], ['2027-12-22T15:00:00Z', 'INDEX', 'fr_market', true], ['2026-11-24T15:00:00Z', 'INDEX', 'fr_market', true],
+    ['2026-12-24T15:00:00Z', 'EQUITY', 'fr_market', true], // a share gets no stamp after its last trade
+    ['2026-12-24T17:30:00Z', 'INDEX', 'us_market', true],
+  ])('at %s an %s on %s with a trade a minute ago: open is %s', (at, quoteType, market, marketOpen) => {
+    const now = Date.parse(at)
+    const row = __SYNTHETIC__row('^X', { marketState: 'REGULAR', quoteType, market, regularMarketTime: new Date(now - 60_000) })
+    expect(parseYahooQuotes([row], ['^X'], now).quotes.get('^X')).toMatchObject({ marketOpen })
+  })
+
   // ^VIX stopped at 18:15 UTC on 2026-12-24, and Yahoo said REGULAR until 21:15.
   it.each([
     ['2026-10-16T19:00:00Z', true], ['2026-10-16T20:59:00Z', false], ['2026-10-17T15:00:00Z', false],

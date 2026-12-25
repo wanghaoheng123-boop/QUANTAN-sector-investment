@@ -76,18 +76,31 @@ const US_SESSION_MARKETS = new Set<unknown>(['us_market', 'cboe_market', 'usir_m
 const OPEN_PROOF_MS = 45 * 60_000
 
 /**
+ * The last weekday before Christmas or New Year. Outside the US many exchanges close early
+ * then, and some still publish their index until the usual close: of 33 on 2026-12-24 seven
+ * did (Paris, Amsterdam, Brussels, Dublin, Sydney twice, Mexico). A UTC date is enough.
+ */
+function isHolidayEve(now: number): boolean {
+  const date = new Date(now)
+  const toHoliday = date.getUTCMonth() === 11 ? [24, 31].map((eve) => eve - date.getUTCDate()) : []
+  return toHoliday.includes(0) || (date.getUTCDay() === 5 && (toHoliday.includes(1) || toHoliday.includes(2)))
+}
+
+/**
  * The market a Yahoo quote row trades on. REGULAR without a recent trade: a US market
  * follows our clock, which knows its half days; of any other the state is not known.
  */
 export function quoteMarket(
-  row: { marketState?: unknown; market?: unknown; exchangeTimezoneName?: unknown; regularMarketTime?: unknown },
+  row: { marketState?: unknown; market?: unknown; quoteType?: unknown; exchangeTimezoneName?: unknown; regularMarketTime?: unknown },
   now: number = Date.now(),
 ): QuoteMarket {
   const zone = row.exchangeTimezoneName
   const calendar = US_SESSION_MARKETS.has(row.market) ? 'us-equity' : 'unknown'
   const open = OPEN_BY_STATE.get(row.marketState) ?? null
   const traded = lastTrade(row.regularMarketTime, now)
-  const proven = traded !== null && now - Date.parse(traded) < OPEN_PROOF_MS
+  // An index is published, not traded: on a half day its stamp proves nothing.
+  const published = row.quoteType === 'INDEX' && isHolidayEve(now)
+  const proven = traded !== null && !published && now - Date.parse(traded) < OPEN_PROOF_MS
   const unproven = calendar === 'us-equity' ? isMarketOpen(new Date(now)) : null
   return {
     marketOpen: open && !proven ? unproven : open,
