@@ -322,9 +322,8 @@ export default function KLineChart({
   const priceText = (value: number | null | undefined, unit = currency) => formatPrice(value, unit, priceDigits(value, ticker))
   const priceStr = latestCandle ? priceText(latestCandle.close) : ''
   const volStr = latestCandle ? formatLegendVolume(latestCandle.volume) : ''
-  const rangeText = (value: number) => latestCandle.high < 100 ? priceText(value) : formatPrice(value, currency, 0)
   const rangeStr = latestCandle
-    ? `H ${rangeText(latestCandle.high)} L ${rangeText(latestCandle.low)}`
+    ? `H ${priceText(latestCandle.high)} L ${priceText(latestCandle.low)}`
     : ''
 
   const previousCandle = sortedCandlesPreview[sortedCandlesPreview.length - 2]

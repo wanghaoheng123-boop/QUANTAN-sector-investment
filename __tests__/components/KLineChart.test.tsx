@@ -525,9 +525,9 @@ describe('KLineChart price unit (Q-195)', () => {
   }
 
   it.each([
-    ['USD', '▲ $1,250.50', 'H $1,252 L $1,249', 'ATR(14) $3.00'],
-    ['GBp', '▲ 1,250.50 GBp', 'H 1,252 GBp L 1,249 GBp', 'ATR(14) 3.00 GBp'],
-    [null, '▲ 1,250.50', 'H 1,252 L 1,249', 'ATR(14) 3.00'],
+    ['USD', '▲ $1,250.50', 'H $1,252.00 L $1,249.00', 'ATR(14) $3.00'],
+    ['GBp', '▲ 1,250.50 GBp', 'H 1,252.00 GBp L 1,249.00 GBp', 'ATR(14) 3.00 GBp'],
+    [null, '▲ 1,250.50', 'H 1,252.00 L 1,249.00', 'ATR(14) 3.00'],
   ])('%s: last price, high, low and ATR', async (currency, last, range, atr) => {
     const text = await legend(currency)
     expect(text).toContain(last)
@@ -586,6 +586,11 @@ describe('KLineChart price unit (Q-195)', () => {
     await waitFor(() => expect(precision()).toBe(4))
     rerender(chart('TEST'))
     await waitFor(() => expect(precision()).toBe(2))
+  })
+
+  // Rounded to whole dollars this low read 124, above the price.
+  it('high and low from 100 up are not rounded to whole units (Q-245)', async () => {
+    expect(await legend('USD', 123.75, 0.4)).toContain('H $123.95 L $123.55')
   })
 
   it.each([
