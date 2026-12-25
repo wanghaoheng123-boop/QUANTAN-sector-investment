@@ -191,6 +191,10 @@ describe('futuresRoot (Q-245)', () => {
     expect(futuresRoot(symbol)).toBe(root)
   })
 
+  it('knows the letter of every month', () => {
+    expect([...'FGHJKMNQUVXZ'].map((month) => futuresRoot(`CL${month}27.NYM`))).toEqual(Array(12).fill('CL'))
+  })
+
   // The last three have the month letter and year of a contract, but not a futures exchange.
   it.each(['F', 'AAPL', 'BRK.B', 'EURUSD=X', 'BTC-USD', '^VIX', '=F', 'H27.CMX', 'PETR4.SA', 'TESTF27', 'TESTF27.L', 'TESTF27.CME.L'])('%s is no future', (symbol) => {
     expect(futuresRoot(symbol)).toBeNull()
