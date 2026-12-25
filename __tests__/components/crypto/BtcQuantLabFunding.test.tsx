@@ -67,16 +67,17 @@ describe('BtcQuantLab: the funding rate', () => {
   it.each([
     [60_000, /Estimate for the payment at \d{1,2}:\d\d(:\d\d)? [AP]M [^,;]+; it can still change sides/],
     // Refreshes can fail for hours, and the last answer stays on the page.
-    [-60_000, /Estimate for the payment at \d{1,2}\/\d{1,2}\/\d{4}, .*, which is over/],
+    [-1_000, /Estimate for the payment at \d{1,2}\/\d{1,2}\/\d{4}, .*, which is over/],
   ])('names the time of the payment, and says when it is over (%i ms from now)', async (ms, text) => {
     await lab(0.0001, 8, '+0.0100%', new Date(Date.now() + ms).toISOString())
     // `LocalTime` prints a dash until it is mounted.
     await waitFor(() => expect(parent('Funding Rate (8h)').textContent).toMatch(text))
   })
 
-  it.each([[8, '−0.040% and +0.060%'], [4, '−0.045% and +0.055%']])('says below what the figures are, for %i hours', async (hours, range) => {
+  // 4 hours: half of the 8-hour rate, so the same range (180 of 186 payments of 90 contracts, 2026-12-25).
+  it.each([8, 4])('says below what the figures are, for %i hours', async (hours) => {
     await lab(0.0001, hours, '+0.0100%')
     expect(document.body.textContent).toContain('Funding is Bybit\'s running estimate for its next payment, in percent per interval; early in an interval it often changes sides.')
-    expect(document.body.textContent).toContain(`The exchange's formula gives the resting rate, not zero, while the contract trades on average between ${range} from its index.`)
+    expect(document.body.textContent).toContain(`The exchange's formula gives the resting rate, not zero, while the contract trades, on average, between 0.04% below and 0.06% above its index.`)
   })
 })

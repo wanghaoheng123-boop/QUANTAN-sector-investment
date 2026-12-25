@@ -144,13 +144,11 @@ export function calcBollingerBands(prices: number[], period = 20, stdDev = 2): B
 export { calcVWAP } from './quant/btc-indicators'
 
 /**
- * What Bybit's formula gives while a perpetual's average premium is within 0.05% of it: not zero
- * but 0.03% a day. Measured 2026-12-25: 40 of 40 BTCUSDT payments follow
- * `premium + clamp(resting - premium, +/-FUNDING_CLAMP)` with 0.01% per 8 hours, and 325 of 395
- * contracts on 4 hours stood at 0.005%.
+ * What Bybit's formula gives while a perpetual's average premium is between -0.04% and +0.06%: not
+ * zero but 0.03% a day. Measured 2026-12-25: 40 of 40 BTCUSDT payments, every 8 hours, follow
+ * `premium + clamp(0.01% - premium, +/-0.05%)`. Contracts on 4 hours pay half of that.
  */
 const RESTING_FUNDING_PER_DAY = 0.0003
-export const FUNDING_CLAMP = 0.0005
 
 /**
  * Who pays at a perpetual funding rate, and what the rate comes to in a year: simple

@@ -14,7 +14,6 @@ import {
   calcATR,
   calcStochastic,
   describeFunding,
-  FUNDING_CLAMP,
 } from '@/lib/crypto'
 import { barLabel, isDailyInterval } from '@/lib/barInterval'
 import { ma200Regime, slopeSignText, slopeState, slopeText } from '@/lib/quant/technicals'
@@ -487,7 +486,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
           Indicators are simplified heuristics — not validated trading signals, not execution logic, and can disagree with other venues or
           professional systems. Funding is Bybit&apos;s running estimate for its next payment, in percent per interval;
           early in an interval it often changes sides.
-          {funding.resting != null && ` The exchange's formula gives the resting rate, not zero, while the contract trades on average between ${formatSignedPercent(funding.resting - FUNDING_CLAMP, 3)} and ${formatSignedPercent(funding.resting + FUNDING_CLAMP, 3)} from its index.`}
+          {funding.resting != null && " The exchange's formula gives the resting rate, not zero, while the contract trades, on average, between 0.04% below and 0.06% above its index."}
         </p>
         <p>Not financial advice.</p>
       </div>

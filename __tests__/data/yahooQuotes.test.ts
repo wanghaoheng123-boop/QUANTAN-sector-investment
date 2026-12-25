@@ -236,11 +236,11 @@ describe('whether the security\'s own market is open (Q-198)', () => {
     expect(read({ marketState: 'POSTPOST', market: 'us24_market', regularMarketTime: new Date(NOW - 60_000) })).toMatchObject({ marketOpen: false })
   })
 
-  // Q-246: what CME trades around the clock, by Yahoo's symbols. QBTC and its like are not, BCH is scrap steel.
+  // Q-246: what CME trades around the clock, by Yahoo's symbols. QBTC and the euro contracts pause at weekends, BCH is scrap steel.
   it.each<[string, boolean]>([
-    ...'BTC ETH SOL XRP ADA LNK XLM AVA SUI MBT MET MSL MXP MCA MLN MXL MAV MSU EBM EEM 1OZ SIC'.split(' ').map((root): [string, boolean] => [`${root}=F`, true]),
+    ...'BTC ETH SOL XRP ADA LNK XLM AVA SUI MBT MET MSL MXP MCA MLN MXL MAV MSU 1OZ SIC'.split(' ').map((root): [string, boolean] => [`${root}=F`, true]),
     ['BTCF27.CME', true], ['1OZG27.CMX', true],
-    ['QBTC=F', false], ['BCH=F', false], ['GC=F', false], ['MGCG27.CMX', false], ['ESH27.CME', false],
+    ['QBTC=F', false], ['EBM=F', false], ['EEM=F', false], ['BCH=F', false], ['GC=F', false], ['MGCG27.CMX', false], ['ESH27.CME', false],
   ])('%s, CLOSED at Yahoo, traded 5 minutes ago: open is %s', (symbol, marketOpen) => {
     const row = __SYNTHETIC__row(symbol, { market: 'us24_market', marketState: 'CLOSED', regularMarketTime: new Date(NOW - 5 * 60_000) })
     expect(parseYahooQuotes([row], [symbol], NOW).quotes.get(symbol)).toMatchObject({ marketOpen })
