@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { SECTORS } from '@/lib/sectors'
 import type { SectorBrief } from '@/lib/briefs/sectorBrief'
-import { formatCurrency, formatEtDateTime, formatSignedNumber } from '@/lib/format'
+import { formatCurrency, formatEtDateTime, formatSignedNumber, formatSignedPoints } from '@/lib/format'
 import { safeHref } from '@/lib/security/urlValidation'
 import { NewsSourceBadge } from '@/components/NewsSourceBadge'
 
@@ -94,16 +94,16 @@ export default function LiveBriefClient({ slug, initialBrief }: { slug: string; 
                 className="text-xs px-1.5 py-0.5 rounded"
                 style={{
                   backgroundColor:
-                    brief.dataQuality === 'live' ? 'rgba(0,208,132,0.15)' :
+                    brief.dataQuality === 'complete' ? 'rgba(0,208,132,0.15)' :
                     brief.dataQuality === 'partial' ? 'rgba(251,191,36,0.15)' :
                     'rgba(239,68,68,0.15)',
                   color:
-                    brief.dataQuality === 'live' ? '#00d084' :
+                    brief.dataQuality === 'complete' ? '#00d084' :
                     brief.dataQuality === 'partial' ? '#fbbf24' :
                     '#ef4444',
                 }}
               >
-                {brief.dataQuality === 'live' ? '● LIVE' : brief.dataQuality === 'partial' ? '◐ PARTIAL' : '✕ UNAVAILABLE'}
+                {brief.dataQuality === 'complete' ? '● All data loaded' : brief.dataQuality === 'partial' ? '◐ PARTIAL' : '✕ UNAVAILABLE'}
               </span>
             </div>
 
@@ -120,7 +120,7 @@ export default function LiveBriefClient({ slug, initialBrief }: { slug: string; 
                 className="text-lg font-mono font-semibold"
                 style={{ color: brief.changePct == null ? '#94a3b8' : brief.changePct >= 0 ? '#00d084' : '#ff6b7a' }}
               >
-                {brief.changePct == null ? '—' : `${formatSignedNumber(brief.changePct)}%`}
+                {formatSignedPoints(brief.changePct)}
               </div>
               <div className="text-sm text-slate-400 font-mono">
                 {formatSignedNumber(brief.change)}
@@ -189,7 +189,7 @@ export default function LiveBriefClient({ slug, initialBrief }: { slug: string; 
           {brief.holdings.length > 0 && (
             <div className="rounded-xl border border-slate-800 p-5 mb-6 bg-slate-900/40">
               <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-4">
-                Top Holdings · Avg {brief.holdingsAvgChange == null ? '—' : `${formatSignedNumber(brief.holdingsAvgChange)}%`}
+                Top Holdings · Avg {formatSignedPoints(brief.holdingsAvgChange)}
               </h3>
               <div className="space-y-2">
                 {brief.holdings.map(h => (
@@ -204,7 +204,7 @@ export default function LiveBriefClient({ slug, initialBrief }: { slug: string; 
                       <span className="text-xs text-slate-400 font-mono">${h.price.toFixed(2)}</span>
                     </div>
                     <span className="text-sm font-mono font-semibold" style={{ color: h.changePct == null ? '#94a3b8' : h.changePct >= 0 ? '#00d084' : '#ff6b7a' }}>
-                      {h.changePct == null ? '—' : `${formatSignedNumber(h.changePct)}%`}
+                      {formatSignedPoints(h.changePct)}
                     </span>
                   </div>
                 ))}

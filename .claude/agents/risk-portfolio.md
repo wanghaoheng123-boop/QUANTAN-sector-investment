@@ -55,5 +55,6 @@ Report **survival**, not just loss: "what sequence kills this account?"
 - `lib/quant/kelly.ts` is live and imported in ~8 places — not dead code.
 - Default portfolio structure on file: 10 slots, 20% cap,
   correlation-adjusted Kelly.
-- Existing portfolio code lives under `lib/portfolio/`. Extend it; do not
-  create a parallel sizing path.
+- `lib/portfolio/` holds only the example risk alerts. Value at risk, stress
+  tests and diversification were removed on 2026-12-25 (Q-249): no page used
+  them. Git has them.

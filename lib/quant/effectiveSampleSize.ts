@@ -108,3 +108,86 @@ export function meanPairwiseCorrelation(series: readonly (readonly number[])[]):
   }
   return pairs === 0 ? null : total / pairs
 }
+
+/** Saturday or Sunday, for a UTC calendar day (YYYY-MM-DD). */
+export const isWeekendDay = (day: string): boolean => {
+  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay()
+  return weekday === 0 || weekday === 6
+}
+
+/**
+ * The calendars that say which days are trading days: those without a weekend
+ * date. A round-the-clock instrument (BTC) also has a bar on exchange holidays,
+ * so its dates cannot. When every instrument trades round the clock, all count.
+ */
+export function regularCalendars<T>(members: readonly T[], datesOf: (member: T) => readonly string[]): readonly T[] {
+  const regular = members.filter((member) => !datesOf(member).some(isWeekendDay))
+  return regular.length > 0 ? regular : members
+}
+
+/**
+ * Ordinal of each date on the TRADING-DAY axis — the clustering axis for
+ * `holdingPeriodBlockSizes`. Moved here from `scripts/benchmark-signals.ts`
+ * (Q-167 F1) so the benchmark's DSR and /api/backtest's win-rate interval
+ * cluster on one definition instead of two.
+ *
+ * Trading days are numbered 0, 1, 2, … in date order: the weekdays on which an
+ * instrument with regular hours has a bar, and every weekday before their first
+ * and after their last bar, where nothing tells a holiday. Any other date (a
+ * weekend, or an exchange holiday on which only crypto trades) is CARRIED FORWARD to the
+ * preceding trading day's ordinal, not skipped: skipping would drop those trades
+ * from the cluster-size denominator while `n` stayed the same, inflating n_eff.
+ * The axis must be trading days, not calendar days: on a calendar axis a
+ * "61-bar" block spans ~42 trading days, clusters come out too small and n_eff
+ * too generous. The benchmark's first implementation made exactly that error;
+ * until Q-190 a holiday with a BTC bar (52 in the fixtures) still made a part of it.
+ *
+ * `calendars` holds the dates of EACH instrument, as UTC calendar days
+ * (YYYY-MM-DD): merged into one list, nothing tells crypto's holidays from
+ * trading days. Weekday is taken in UTC.
+ */
+export function tradingDayOrdinals(calendars: readonly (readonly string[])[]): Map<string, number> {
+  const axis = [...new Set(calendars.flat())].sort()
+  const withBars = calendars.filter((dates) => dates.length > 0)
+  const regular = new Set(regularCalendars(withBars, (dates) => dates).flat())
+  const covered = axis.filter((d) => regular.has(d))
+  const isTradingDay = (d: string) => !isWeekendDay(d) && (regular.has(d) || d < covered[0] || d > covered[covered.length - 1])
+  const tradingOrdinal = new Map(axis.filter(isTradingDay).map((d, i) => [d, i]))
+  const ordByDate = new Map<string, number>()
+  let carried = 0
+  for (const d of axis) {
+    const own = tradingOrdinal.get(d)
+    if (own !== undefined) carried = own
+    ordByDate.set(d, carried)
+  }
+  return ordByDate
+}
+
+/**
+ * Cluster sizes for the Kish design effect: trades per block of `blockBars`
+ * trading days, the block being `floor(ordinal / blockBars)` — "a calendar
+ * block of one holding period" (module docstring). Pass `blockBars` = the
+ * holding period in bars (hold + 1 for a T+1 entry and exit).
+ *
+ * `unmapped` counts trade dates absent from the axis. Callers must fail closed
+ * on it: an unmapped trade shrinks the cluster denominator while n is
+ * unchanged, which is an error in the flattering direction.
+ */
+export function holdingPeriodBlockSizes(
+  tradeDates: readonly string[],
+  ordinals: ReadonlyMap<string, number>,
+  blockBars: number,
+): { sizes: number[]; unmapped: number } {
+  const blockCounts = new Map<number, number>()
+  let unmapped = 0
+  for (const d of tradeDates) {
+    const ord = ordinals.get(d)
+    if (ord === undefined) {
+      unmapped++
+      continue
+    }
+    const block = Math.floor(ord / blockBars)
+    blockCounts.set(block, (blockCounts.get(block) ?? 0) + 1)
+  }
+  return { sizes: [...blockCounts.values()], unmapped }
+}

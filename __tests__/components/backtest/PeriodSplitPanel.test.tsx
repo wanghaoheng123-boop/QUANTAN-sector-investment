@@ -34,8 +34,20 @@ function makeResult(ticker: string): BacktestResult {
     excessReturn: 0.03,
     closedTrades: [],
     equityCurve: Array.from({ length: 252 }, (_, i) => 100000 * (1 + 0.0003 * i)),
+    // Q-143: the split is computed on the server and travels on the result.
+    periodSplit: [1, 2, 3, 4].map((index) => ({
+      index, bars: 63, totalReturn: 0.01, annualizedReturn: 0.04, comparatorTotalReturn: 0.02,
+      sharpe: 0.5, comparatorSharpe: 0.6, sharpeDiff: -0.1, sharpeDiffSE: 0.9, sharpeDiffZ: -0.11, avgGrossExposure: 0.03,
+    })),
   } as unknown as BacktestResult
 }
+
+it('returns carry their sign, exposure does not (Q-226)', () => {
+  const { container } = render(<PeriodSplitPanel results={[{ ...makeResult('AAPL'), totalReturn: 0.1, excessReturn: -0.03 }]} />)
+  expect(container.textContent).toContain('+10.0%')
+  expect(container.textContent).toContain('−3.0%')
+  expect(container.textContent).toMatch(/Invested \d/)
+})
 
 describe('PeriodSplitPanel — selectedTicker resync', () => {
   it('initially selects the first ticker in results', () => {

@@ -1,14 +1,13 @@
-import { PERP_FUNDING_HIGH_ABS, PERP_FUNDING_MODERATE_ABS } from './quant/fundingConstants'
 import {
   emaFull,
   rsiArray,
   macdArray,
   bollingerArray,
   atrArray,
+  rollingVwapArray,
+  VWAP_BARS,
   type OhlcBar,
 } from './quant/indicators'
-
-export { PERP_FUNDING_HIGH_ABS, PERP_FUNDING_MODERATE_ABS } from './quant/fundingConstants'
 
 // ─── BTC indicator calculations ────────────────────────────────────────────────
 //
@@ -32,17 +31,6 @@ export interface BtcCandle {
   close: number
   volume: number
 }
-
-/**
- * On-chain MVRV ratio and Stock-to-Flow price — re-exported from
- * `lib/quant/btc-indicators.ts` (canonical SSOT).
- *
- * Phase 14 wave 11 + SSOT dedup: inline copies removed; same pattern as
- * calcVWAP below. The cross-source sync test in
- * __tests__/quant/cryptoIndicators.test.ts guards that both names resolve
- * to the identical implementation.
- */
-export { calcMVRV, calcS2FPrice } from './quant/btc-indicators'
 
 /** RSI — delegates to canonical Wilder RSI in lib/quant/indicators. */
 export function calcRSI(prices: number[], period = 14): number[] {
@@ -133,79 +121,23 @@ export function calcBollingerBands(prices: number[], period = 20, stdDev = 2): B
   }))
 }
 
-/**
- * VWAP for crypto — re-exported from `lib/quant/btc-indicators.ts`.
- *
- * Phase 14 wave 32 (jscpd duplication fix): the wrapper logic here was
- * byte-identical to `btc-indicators.ts:calcVWAP` (17-line clone per jscpd).
- * Two copies of the same time-conversion adapter were a regression hazard —
- * a fix in one would silently miss the other. Now `lib/crypto.ts` re-exports
- * the canonical version. The wrapper produces `{time, value}[]` for
- * lightweight-charts; both files import the math from canonical
- * `lib/quant/indicators.ts::vwapArray`.
- */
-export { calcVWAP } from './quant/btc-indicators'
-
-/**
- * Funding rate interpretation (Binance-style decimal).
- * Positive rate → longs pay shorts (crowded long risk); negative → shorts pay longs.
- * Signal is a *positioning / contrarian* read, not a price-direction guarantee.
- */
-export function interpretFundingRate(rate: number): {
-  label: string
-  color: string
-  /** Contrarian lean: crowded longs (positive rate) vs crowded shorts (negative rate). */
-  signal: 'BULLISH' | 'BEARISH' | 'NEUTRAL'
-} {
-  if (!Number.isFinite(rate)) {
-    return { label: 'Invalid', color: 'text-slate-400', signal: 'NEUTRAL' }
-  }
-  if (rate > PERP_FUNDING_HIGH_ABS) {
-    return {
-      label: 'Very high (longs pay)',
-      color: 'text-orange-400',
-      signal: 'BEARISH',
-    }
-  }
-  if (rate > PERP_FUNDING_MODERATE_ABS) {
-    return {
-      label: 'Elevated (longs pay)',
-      color: 'text-amber-400',
-      signal: 'BEARISH',
-    }
-  }
-  if (rate > 0) {
-    return { label: 'Slight (longs pay)', color: 'text-slate-400', signal: 'NEUTRAL' }
-  }
-  if (rate < -PERP_FUNDING_HIGH_ABS) {
-    return {
-      label: 'Very high (shorts pay)',
-      color: 'text-cyan-400',
-      signal: 'BULLISH',
-    }
-  }
-  if (rate < -PERP_FUNDING_MODERATE_ABS) {
-    return {
-      label: 'Elevated (shorts pay)',
-      color: 'text-sky-400',
-      signal: 'BULLISH',
-    }
-  }
-  if (rate < 0) {
-    return { label: 'Slight (shorts pay)', color: 'text-slate-400', signal: 'NEUTRAL' }
-  }
-  return { label: 'Neutral', color: 'text-slate-400', signal: 'NEUTRAL' }
+/** VWAP over the last 20 bars, at every candle — delegates to canonical rollingVwapArray. */
+export function calcVWAP(candles: BtcCandle[]): number[] {
+  return rollingVwapArray(
+    candles.map((c) => c.high),
+    candles.map((c) => c.low),
+    candles.map((c) => c.close),
+    candles.map((c) => c.volume),
+    VWAP_BARS,
+  )
 }
 
-/** Fear & Greed interpretation */
-export function interpretFearGreed(value: number): {
-  label: string
-  color: string
-  description: string
-} {
-  if (value >= 75) return { label: 'Extreme Greed', color: 'text-green-400', description: 'Market is highly greedy — caution' }
-  if (value >= 55) return { label: 'Greed', color: 'text-lime-400', description: 'Bullish sentiment dominating' }
-  if (value >= 45) return { label: 'Neutral', color: 'text-slate-400', description: 'Sentiment is balanced' }
-  if (value >= 25) return { label: 'Fear', color: 'text-orange-400', description: 'Bearish sentiment — potential buying opportunity' }
-  return { label: 'Extreme Fear', color: 'text-red-400', description: 'Market is fearful — high risk environment' }
+/**
+ * Who pays at a perpetual funding rate, and what the rate comes to in a year: simple
+ * arithmetic, not a forecast. Without the interval the year is unknown.
+ */
+export function describeFunding(rate: number | null | undefined, intervalHours: number | null | undefined) {
+  if (rate == null || !Number.isFinite(rate)) return { side: 'N/A', yearly: null }
+  const side = rate > 0 ? 'LONGS PAY' : rate < 0 ? 'SHORTS PAY' : 'NO PAYMENT'
+  return { side, yearly: intervalHours && intervalHours > 0 ? rate * (24 / intervalHours) * 365 : null }
 }

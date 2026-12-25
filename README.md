@@ -2,7 +2,7 @@
 
 Next.js 14 app for **GICS sector ETFs**, **commodity proxies**, **live quotes** (Yahoo Finance via `yahoo-finance2`, with **optional Bloomberg spot prices** through a self-hosted bridge), **candlestick charts** (Lightweight Charts), **desk-style quote strip**, **institutional-grade backtesting**, **watchlists** (browser storage; keyed by account when signed in), and **NextAuth** sign-in with **Google** and/or **GitHub**.
 
-> **Not investment advice.** Dark pool panels and rotating signals in this repo are **simulated / illustrative** for UI and workflow demos. The backtest engine has been professionally reviewed for statistical correctness. Professional desks must plug in vendor-grade feeds (Bloomberg, Refinitiv, FactSet, internal OMS) and run their own compliance review before any production use.
+> **Not investment advice.** The portfolio risk alerts and stress scenarios use **example inputs**, not real positions. The backtest engine has been professionally reviewed for statistical correctness. Professional desks must plug in vendor-grade feeds (Bloomberg, Refinitiv, FactSet, internal OMS) and run their own compliance review before any production use.
 
 ## What's New in v2.0
 
@@ -36,7 +36,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-**Data sources & accuracy:** see [docs/DATA_VALIDATION.md](docs/DATA_VALIDATION.md) (what is live Yahoo vs demo UI, why numbers used to "jump", and `npm run validate:data` for a 50-symbol quote smoke test).
+**Data sources & accuracy:** see [docs/DATA_VALIDATION.md](docs/DATA_VALIDATION.md) (what comes from Yahoo and what uses example inputs, and `npm run validate:data` for a 50-symbol quote smoke test).
 
 ### OAuth setup
 

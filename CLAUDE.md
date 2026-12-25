@@ -160,8 +160,8 @@ renders `—`. Measured: 0 of 28 desk instruments lacked a stamp, so it had not
 fired — but "has not fired yet" is not a property. The larger violation was one
 path over, in **SSE**, and it was the
 worst-shaped one in the repo: `app/api/stream/[ticker]/route.ts` and
-`app/api/stream/route.ts` emitted `timestamp: new Date().toISOString()` (now at
-`:87` and `:134`, where it correctly remains the EMIT time) — as the *only* time
+`app/api/stream/route.ts` emitted `timestamp: new Date().toISOString()` (it
+remains the EMIT time in both routes) — as the *only* time
 field on a quote event, while the vendor's
 `regularMarketTime` sat unread on the same object. Three pages wrote it into
 their `quoteTime` and rendered it as the quote's age. **Observed 2026-09-13, a
@@ -170,8 +170,8 @@ Sunday, on the committed tree at localhost against live production data:
 CLOSED badge.** Not a missing flag — a flag
 asserting the opposite of the truth, which is the failure I2 exists to forbid.
 2124 tests were green on it. Closed by `Q-101`: the contract now carries a
-separate `quoteTime` from `parseQuoteTime(regularMarketTime)`
-(`app/api/stream/[ticker]/route.ts:88`, `app/api/stream/route.ts:164`), null
+separate `quoteTime` from Yahoo's own trade time
+(`lib/data/yahooQuotes.ts`), null
 when the vendor gives none, and consumers may never fall back to the emit time.
 Verified by re-render: the same page now reads `42h ago`.
 
@@ -188,8 +188,9 @@ identical reason `cached` does. **Measure the null before setting a threshold**
 is now recorded three times in this repo; this is the first instance where the
 threshold was fine and the *question being asked of it* was wrong.
 
-*Why still PARTIAL:* named, executable gaps. `isMarketOpen` has no holiday
-calendar, so ~9 weekday closures a year still alarm. A halted instrument reads
+*Why still PARTIAL:* named, executable gaps. `isMarketOpen` knows the regular
+US holidays and half days since `Q-202`, but not a closure decided at short
+notice, so such a day still alarms. A halted instrument reads
 `atClose` like any other. `lib/format.ts:69` (`formatFreshness`) is a **second,
 divergent** freshness vocabulary rendered on 8 surfaces (`live` at 30s where the
 component says 10s, and no notion of caching, delay or session) — its
@@ -355,12 +356,9 @@ a ~2021-2026 window — not a fixed historical one.
 *Correction to the previous text:* the "20d purge / 5-bar embargo" claim was
 wrong in both directions. The real OOS research path
 (`lib/optimize/gridSearch.ts:347`) **does** apply embargo 5 and is tested.
-`lib/backtest/walkForward.ts:158-160` has **embargo 0** against 60-day holds, but
-every *invocation* is in `__tests__/` (15 across three suites), and no
-product file imports it — it is recorded as test-only in
-`__tests__/architecture/no-orphan-modules.test.ts` (`TEST_ONLY_PENDING`; the
-`engine.ts` re-export that used to hide that was deleted 2026-10-17) — so that
-defect is **latent, not live**. Do not cite `lib/backtest/gridSearch.ts`; it does not exist.
+The other walk-forward, `lib/backtest/walkForward.ts`, had **embargo 0** against
+60-day holds and was called by tests only; it was deleted 2026-12-25 (`Q-248`),
+so that defect is gone. Do not cite `lib/backtest/gridSearch.ts`; it does not exist.
 *Affirmative negative, established by search:* fundamentals reach **no** backtest
 or signal path — they are UI-only (`app/api/fundamentals/[ticker]/route.ts:68`,
 `lib/briefs/sectorBrief.ts:214`). `Q-080` should install a tripwire there, not a
@@ -543,7 +541,8 @@ which is the point: it asks for an explanation rather than asserting a cause.
   vanishing into an empty list — I2's "missing displays as MISSING" clause on
   the same call. Exercised through the real route handler, not a
   re-implementation.
-- `lib/data/warehouse.ts:46-55` is still `PRIMARY KEY (ticker, date)`.
+- ~~`lib/data/warehouse.ts` keyed its rows by ticker and date.~~ Deleted
+  2026-12-25 (`Q-248`): only tests ever wrote to it.
 - The handover detector WARNS and cannot distinguish a handover from a split or
   a halt. → `Q-080`.
 
@@ -559,7 +558,8 @@ repo's history has been advisory. Evidenced, not hypothetical: PR #120 merged
 to production with a red `test` job via merge skew.
 `refresh-data.yml:137` (`git push origin HEAD:main`) lands bot commits weekly
 with **zero** typecheck/test/coverage/smoke, each auto-deploying to production.
-The Vercel build — the only gate that catches Next.js route-config errors — is
+A production build — the only gate that catches Next.js route-config errors; CI
+runs one since 2026-12-23, beside Vercel's own — is
 not required either, so a failed build merges, prod silently keeps serving the
 old deployment, and nothing alarms. No rollback script or procedure exists;
 `VERCEL_OPERATIONS.md:351` forbids `vercel rollback` without owner request.
@@ -842,7 +842,7 @@ ROLLBACK FIRST, diagnose second. Never debug in prod.
 ```
 
 Next.js route config is **static-analysis-only** — `tsc` and `vitest` cannot
-catch it. The Vercel build is the only gate that will.
+catch it. Only a production build will: the CI `build` job, or `npm run build`.
 
 ## FORBIDDEN
 

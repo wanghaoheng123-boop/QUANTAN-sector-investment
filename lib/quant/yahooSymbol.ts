@@ -20,6 +20,7 @@
  *   - 'VIX' / 'vix' / '^VIX' → '^VIX'
  *   - 'GSPC' → '^GSPC' (and similar for known indices)
  *   - 'AAPL' / 'BRK-B' / 'BTC-USD' → as-is, uppercased
+ *   - 'BRK.B' → 'BRK-B'
  *   - Anything outside the canonical character class → `null`
  *     (Phase 16 change — was previously a permissive pass-through.)
  */

@@ -1,6 +1,6 @@
 'use client'
 
-import { UI_LOCALE } from '@/lib/format'
+import { UI_LOCALE, formatSignedPercent } from '@/lib/format'
 import { useState, useMemo } from 'react'
 import type { Trade } from '@/lib/backtest/engine'
 import { ENGINE_MAX_HOLD_DAYS } from '@/lib/backtest/strategyConstants'
@@ -73,12 +73,9 @@ export default function TradeLog({ trades }: Props) {
   const losingTrades = closed.filter(t => t.netPnl <= 0)
   const netReturn = (t: Trade & { netPnl: number }) => t.netPnl / t.value
 
-  const avgWinPct = winningTrades.length > 0
-    ? (winningTrades.reduce((s, t) => s + netReturn(t), 0) / winningTrades.length * 100).toFixed(2)
-    : null
-  const avgLossPct = losingTrades.length > 0
-    ? Math.abs(losingTrades.reduce((s, t) => s + netReturn(t), 0) / losingTrades.length * 100).toFixed(2)
-    : null
+  const averageNet = (trades: typeof closed) => trades.length > 0
+    ? `avg net ${formatSignedPercent(trades.reduce((s, t) => s + netReturn(t), 0) / trades.length)}`
+    : '—'
 
   return (
     <div className="space-y-3">
@@ -88,14 +85,14 @@ export default function TradeLog({ trades }: Props) {
           <div className="text-xs text-emerald-500 mb-1">Winning Trades</div>
           <div className="text-xl font-bold font-mono text-emerald-400">{netUnknown ? '—' : winningTrades.length}</div>
           <div className="text-[10px] text-emerald-600 mt-1">
-            {avgWinPct == null ? '—' : `avg net +${avgWinPct}%`}
+            {averageNet(winningTrades)}
           </div>
         </div>
         <div className="bg-red-950/30 rounded-xl p-4 border border-red-800/30">
           <div className="text-xs text-red-500 mb-1">Losing Trades</div>
           <div className="text-xl font-bold font-mono text-red-400">{netUnknown ? '—' : losingTrades.length}</div>
           <div className="text-[10px] text-red-600 mt-1">
-            {avgLossPct == null ? '—' : `avg net −${avgLossPct}%`}
+            {averageNet(losingTrades)}
           </div>
         </div>
         <div className="bg-slate-900/60 rounded-xl p-4 border border-slate-800">
@@ -172,7 +169,7 @@ export default function TradeLog({ trades }: Props) {
                     {t.pnlPct !== null ? `$${t.exitPrice.toFixed(2)}` : '—'}
                   </td>
                   <td className={`px-3 py-2.5 font-mono font-bold ${isWin ? 'text-emerald-400' : pnl < 0 ? 'text-red-400' : 'text-slate-400'}`}>
-                    {t.pnlPct !== null ? `${isWin ? '+' : ''}${(pnl * 100).toFixed(2)}%` : 'Open'}
+                    {t.pnlPct !== null ? formatSignedPercent(pnl) : 'Open'}
                   </td>
                   <td className="px-3 py-2.5 font-mono text-slate-400">{t.shares}</td>
                   <td className="px-3 py-2.5 font-mono text-slate-400">${t.value.toLocaleString(UI_LOCALE)}</td>

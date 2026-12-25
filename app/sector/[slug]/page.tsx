@@ -1,6 +1,6 @@
 'use client'
 
-import { bootQuoteFrom, FAILED_REASON, mergeSectorTick, type SectorQuoteState } from '@/lib/liveQuoteState'
+import { bootQuoteFrom, FAILED_REASON, mergeSectorBoot, mergeSectorTick, type SectorQuoteState } from '@/lib/liveQuoteState'
 import { QuoteChangeLine, QuoteUnavailable, StreamStatusPill } from '@/components/QuoteHeadline'
 import { useState, useEffect, useMemo, useCallback, use } from 'react'
 import Link from 'next/link'
@@ -10,7 +10,7 @@ import { PanelSpinner } from '@/components/PanelSpinner'
 import SessionMoveCard from '@/components/SessionMoveCard'
 const DarkPoolPanel = dynamic(() => import('@/components/DarkPoolPanel'), {
   ssr: false,
-  loading: () => <PanelSpinner label="dark pool" />,
+  loading: () => <PanelSpinner label="short interest" />,
 })
 const NewsFeed = dynamic(() => import('@/components/NewsFeed'), {
   ssr: false,
@@ -18,14 +18,12 @@ const NewsFeed = dynamic(() => import('@/components/NewsFeed'), {
 })
 import WatchlistButton from '@/components/WatchlistButton'
 import { SECTORS, getSectorBySlug } from '@/lib/sectors'
-import { generateDarkPoolPrints } from '@/lib/mockData'
-import { markSynthetic, unwrapSynthetic, assertNotSynthetic, type Synthetic } from '@/lib/synthetic'
-import { DarkPoolPrint } from '@/lib/sectors'
+import { assertNotSynthetic } from '@/lib/synthetic'
 import type { DarkPoolAnalysis } from '@/lib/darkpool'
 import { sessionMoveFor } from '@/lib/sessionMoves'
 import { tradingDefaultEmaFlags } from '@/lib/chartEma'
 import { STOCK_CHART_RANGES, isStockIntradayPollRange, chartBarKindLabel } from '@/lib/chartYahoo'
-import { formatCompactNumber, formatCurrency, formatFreshness } from '@/lib/format'
+import { formatCompactNumber, formatCurrency, formatQuoteAge } from '@/lib/format'
 import { ChartErrorBoundary } from '@/components/ChartErrorBoundary'
 import { DashboardGuide } from '@/components/DashboardGuide'
 import { MetricTooltip } from '@/components/MetricTooltip'
@@ -43,7 +41,7 @@ interface Candle {
 
 const SECTOR_MAIN_TABS = [
   ['chart', 'Chart'],
-  ['darkpool', 'Dark Pool'],
+  ['darkpool', 'Short Interest'],
   ['news', 'News'],
 ] as const
 
@@ -53,17 +51,12 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
   if (!sector) notFound()
 
   const [candles, setCandles] = useState<Candle[]>([])
+  const [barInterval, setBarInterval] = useState<string | null>(null)
+  const [missingDay, setMissingDay] = useState<string | null>(null)
   // Q-145: every field Yahoo may omit is nullable and renders "—", never 0.
   const [quote, setQuote] = useState<SectorQuoteState | null>(null)
   // Q-145 (red-team R2): why there is no price, when the boot fetch says so.
   const [quoteMissing, setQuoteMissing] = useState<string | null>(null)
-  const [darkPoolPrints, setDarkPoolPrints] = useState<Synthetic<DarkPoolPrint[]>>(() => markSynthetic([]))
-
-  // The aggregate tiles below read the synthetic prints directly, so they
-  // unwrap explicitly and name themselves. Q-089 tracks whether this
-  // surface should exist; while it does, the tiles carry NO disclosure
-  // today (unlike the table and gauge) — see that ticket.
-  const darkPoolPrintRows = unwrapSynthetic(darkPoolPrints, 'SectorPage.darkPoolAggregateTiles')
   const [darkPoolApiData, setDarkPoolApiData] = useState<DarkPoolAnalysis | null>(null)
   const [darkPoolApiLoading, setDarkPoolApiLoading] = useState(false)
   const [darkPoolApiError, setDarkPoolApiError] = useState<string | null>(null)
@@ -111,6 +104,8 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
             return
           }
           setCandles(next)
+          setBarInterval(data.interval ?? null)
+          setMissingDay(data.missingDay ?? null)
         })
         .catch((err) => {
           if (signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) return
@@ -169,7 +164,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
         if (controller.signal.aborted) return
         const boot = bootQuoteFrom<SectorQuoteState & { ticker: string }>(data, sector.etf)
         if (boot.kind === 'priced') {
-          setQuote(boot.quote)
+          setQuote((prev) => mergeSectorBoot(prev, boot.quote))
           setQuoteError(null)
           setQuoteMissing(null)
         } else {
@@ -202,10 +197,6 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
   }, [live.quote])
 
   useEffect(() => {
-    setDarkPoolPrints(generateDarkPoolPrints(sector.etf))
-  }, [sector.etf])
-
-  useEffect(() => {
     if (activeTab !== 'darkpool') return
     const controller = new AbortController()
     setDarkPoolApiLoading(true)
@@ -224,7 +215,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
         if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) return
         // Phase 13 S2 fix (F5.4): dark-pool fetch failure now diagnosable.
         console.warn('[sector] dark-pool fetch failed for', sector.etf, err)
-        setDarkPoolApiError('Dark-pool data failed to load; try again shortly.')
+        setDarkPoolApiError('Short-interest data failed to load; try again shortly.')
         setDarkPoolApiLoading(false)
       })
     return () => controller.abort()
@@ -283,8 +274,8 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
                   <div className="text-xs text-slate-400 mt-1 font-mono">ETF: {sector.etf}</div>
                   {/* Phase 14 wave 37: real-time SSE stream status pill. */}
                   <div className="flex items-center justify-end gap-2 mt-1">
-                    <StreamStatusPill connected={live.connected} marketOpen={live.marketOpen} supported={live.supported} error={live.error} />
-                    <span className="text-[10px] text-slate-400">{formatFreshness(quote.quoteTime, { stamp: 'vendor', calendar: 'us-equity' })}</span>
+                    <StreamStatusPill quote={quote} connected={live.connected} supported={live.supported} error={live.error} />
+                    <span className="text-[10px] text-slate-400">{formatQuoteAge(quote)}</span>
                   </div>
                 </div>
               ) : quoteMissing ? (
@@ -303,24 +294,24 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
             <div className="flex flex-wrap gap-4 mt-4 text-xs text-slate-400">
               <span className="flex items-center">
                 52W High: <span className="text-white font-mono ml-1">{formatCurrency(quote.high52w)}</span>
-                <MetricTooltip label="52-week high" content="Highest price over the past 52 weeks. Reference for resistance and breakout signals — price approaching 52W high after consolidation often precedes a leg up." compact />
+                <MetricTooltip metricKey="high52w" compact />
               </span>
               <span className="flex items-center">
                 52W Low: <span className="text-white font-mono ml-1">{formatCurrency(quote.low52w)}</span>
-                <MetricTooltip label="52-week low" content="Lowest price over the past 52 weeks. Bouncing off 52W low with rising volume = potential capitulation reversal. Breaking below = often a long-term downtrend continuation." compact />
+                <MetricTooltip metricKey="low52w" compact />
               </span>
               <span className="flex items-center">
                 P/E: <span className="text-white font-mono ml-1">{quote.pe != null ? `${quote.pe.toFixed(1)}×` : '—'}</span>
-                <MetricTooltip label="Price/Earnings" content="Price divided by trailing earnings. Sector P/E < 15× = relatively cheap, > 25× = expensive. Compare across sectors and to the sector's own 5Y average, not just absolute level." compact />
+                <MetricTooltip metricKey="pe" compact />
               </span>
               <span className="flex items-center">
                 Vol: <span className="text-white font-mono ml-1">{formatCompactNumber(quote.volume)}</span>
-                <MetricTooltip label="Daily volume" content="Shares traded today. Higher than 20-day average = institutional activity. Volume confirms price moves — a rally on weak volume is suspect." compact />
+                <MetricTooltip metricKey="volume" compact />
               </span>
               <span className="flex items-center gap-2">
                 <span className="flex items-center">
                   Top Holdings:
-                  <MetricTooltip label="Top holdings" content="Largest single-stock weights in this ETF. They drive most of the sector's daily move. Click to drill into single-name analysis." compact />
+                  <MetricTooltip metricKey="topHoldings" compact />
                 </span>
                 {sector.topHoldings.map(h => (
                   <Link key={h} href={`/stock/${h.toLowerCase()}`}>
@@ -329,7 +320,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
                 ))}
               </span>
               <span className="flex items-center gap-1">
-                <DataFreshnessIndicator quoteTime={quote.quoteTime ? Date.parse(quote.quoteTime) : null} compact calendar="us-equity" />
+                <DataFreshnessIndicator quoteTime={quote.quoteTime ? Date.parse(quote.quoteTime) : null} compact calendar="us-equity" marketOpen={quote.marketOpen} />
                 <span className="text-[10px]">data freshness</span>
               </span>
             </div>
@@ -338,63 +329,6 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
       </div>
 
       <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
-        {/* Onboarding guide for sector detail */}
-        <DashboardGuide
-          pageKey={`sector-${sector.slug}`}
-          title={`${sector.name} (${sector.etf})`}
-          summary={`${sector.description}. Use the chart for trend and the right column for today\u2019s session move.`}
-          sections={[
-            {
-              title: 'Chart tab — what to look at',
-              body: (
-                <p>
-                  Top panel = price (candlesticks). Below: <strong>RSI</strong> (overbought/oversold), <strong>MACD</strong> (trend momentum), <strong>ATR</strong> (volatility).
-                  Hover crosshair shows OHLCV at any bar.
-                </p>
-              ),
-            },
-            {
-              // Red-team S2 (2026-10-17): this called the simulated prints
-              // "institutional flow" and read accumulation into them.
-              title: 'Dark Pool tab — what is measured and what is not',
-              body: (
-                <p>
-                  <strong>Measured:</strong> average daily volume, and short interest, days to cover and float where Yahoo publishes them. For sector ETFs it usually does not, so those fields show &mdash;.
-                  {' '}<strong>Not measured:</strong> the block-print table and the flow gauge are simulated for illustration and say nothing about this ETF.
-                </p>
-              ),
-            },
-            {
-              // Q-135: this described a composite BUY/SELL/HOLD signal with a
-              // "Confidence %" that nothing on this page computes or renders.
-              title: 'Right column — session move',
-              body: (
-                <p>
-                  How far the sector ETF has moved today versus the prior close, from the latest Yahoo quote, with the quote&apos;s age.
-                  It is a measurement of the move, not a forecast or a buy/sell signal.
-                </p>
-              ),
-            },
-            {
-              // Red-team S1 (2026-10-17): this was "How to act" — trade setups
-              // and a position-sizing rule, on a page whose signals Q-135
-              // removed, and the kind of personal recommendation Q-083 gates.
-              title: 'What this page is not',
-              body: (
-                <p>
-                  Nothing here is a recommendation to buy or sell. The chart and indicators describe past prices and the session move describes today; none of it forecasts a return.
-                  Research tooling, not investment advice.
-                </p>
-              ),
-            },
-          ]}
-          legend={[
-            { color: '#00d084', label: 'Green', meaning: 'candle closed above its open; session up vs prior close' },
-            { color: '#ff6b7a', label: 'Red', meaning: 'candle closed below its open; session down vs prior close' },
-            { color: '#fbbf24', label: 'Indicator overlay', meaning: 'EMA, MACD, ATR overlays on chart' },
-          ]}
-        />
-
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
           {/* Left: Chart + Tabs */}
           <div className="xl:col-span-2 space-y-6">
@@ -493,6 +427,9 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
                       candles={candles}
                       color={sector.color}
                       ticker={sector.etf}
+                      currency="USD"
+                      interval={barInterval}
+                      missingDay={missingDay}
                       range={activeRange}
                       hideTimeframeSelector
                       showRSI
@@ -514,13 +451,11 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
               </div>
             )}
 
-            {/* Dark Pool tab */}
+            {/* Short Interest tab */}
             {activeTab === 'darkpool' && (
               <div role="tabpanel" id="panel-darkpool" aria-labelledby="tab-darkpool">
                 <DarkPoolPanel
-                  prints={darkPoolPrints}
                   ticker={sector.etf}
-                  color={sector.color}
                   apiData={darkPoolApiData}
                   apiLoading={darkPoolApiLoading}
                   apiError={darkPoolApiError}
@@ -539,7 +474,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
             )}
           </div>
 
-          {/* Right: session move + illustrative dark-pool summary */}
+          {/* Right: session move + other sectors */}
           <div className="space-y-6">
             {/* Session move (Q-135: a measurement, not a signal) */}
             {move && (
@@ -548,32 +483,6 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
                   Session vs prior close (Yahoo)
                 </h3>
                 <SessionMoveCard move={move} />
-              </div>
-            )}
-
-            {/* Dark Pool Summary — aggregates of the SIMULATED prints. Red-team S2:
-                these tiles carried no label while the table they summarise did.
-                Q-089 (owner) decides whether the surface stays; either way it
-                may not appear unlabelled. */}
-            {darkPoolPrintRows.length > 0 && (
-              <div>
-                <h3 className="text-xs font-medium text-slate-400 uppercase tracking-widest mb-1">Dark Pool Summary</h3>
-                <p className="text-[11px] text-amber-300/80 mb-3">Illustrative: simulated prints, not market data.</p>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="bg-slate-900/60 rounded-xl p-3.5 border border-slate-800">
-                    <div className="text-xs text-slate-400 mb-1">Total Block Vol</div>
-                    <div className="text-lg font-bold text-white font-mono">
-                      {(darkPoolPrintRows.reduce((s, p) => s + p.size, 0) / 1e6).toFixed(2)}M
-                    </div>
-                  </div>
-                  <div className="bg-slate-900/60 rounded-xl p-3.5 border border-slate-800">
-                    <div className="text-xs text-slate-400 mb-1">Bullish Prints</div>
-                    <div className="text-lg font-bold text-green-400 font-mono">
-                      {darkPoolPrintRows.filter(p => p.sentiment === 'BULLISH').length}
-                      <span className="text-slate-400 text-sm font-normal">/{darkPoolPrintRows.length}</span>
-                    </div>
-                  </div>
-                </div>
               </div>
             )}
 
@@ -599,6 +508,65 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
             </div>
           </div>
         </div>
+
+        {/* Q-171: the guide sits BELOW the data, so it no longer puts ~1.5 screens of
+            prose between a phone reader and the first number. It is collapsed
+            until the user opens it. (/desk still has its guide above the table;
+            moving that is Q-160's job and is not done here.) */}
+        {/* Onboarding guide for sector detail */}
+        <DashboardGuide
+          pageKey={`sector-${sector.slug}`}
+          title={`${sector.name} (${sector.etf})`}
+          summary={`${sector.description}. Use the chart for trend and the right column for today\u2019s session move.`}
+          sections={[
+            {
+              title: 'Chart tab — what to look at',
+              body: (
+                <p>
+                  Top panel = price (candlesticks). Below: <strong>RSI</strong> (overbought/oversold), <strong>MACD</strong> (trend momentum), <strong>ATR</strong> (volatility).
+                  Hover crosshair shows OHLCV at any bar.
+                </p>
+              ),
+            },
+            {
+              title: 'Short Interest tab — what is measured and what is not',
+              body: (
+                <p>
+                  <strong>Measured:</strong> average daily volume, and short interest, days to cover and float where Yahoo publishes them. For sector ETFs it usually does not, so those fields show &mdash;.
+                  {' '}<strong>Not measured:</strong> off-exchange (dark-pool) volume and trades. This data source does not publish them.
+                </p>
+              ),
+            },
+            {
+              // Q-135: this described a composite BUY/SELL/HOLD signal with a
+              // "Confidence %" that nothing on this page computes or renders.
+              title: 'Right column — session move',
+              body: (
+                <p>
+                  How far the sector ETF has moved today versus the prior close, from the latest Yahoo quote, with the quote&apos;s age.
+                  It measures the move; it does not forecast a return and is not a trading signal.
+                </p>
+              ),
+            },
+            {
+              // Red-team S1 (2026-10-17): this was "How to act" — trade setups
+              // and a position-sizing rule, on a page whose signals Q-135
+              // removed, and the kind of personal recommendation Q-083 gates.
+              title: 'What this page is not',
+              body: (
+                <p>
+                  Nothing here is a recommendation to buy or sell. The chart and indicators describe past prices and the session move describes today; none of it forecasts a return.
+                  Research tooling, not investment advice.
+                </p>
+              ),
+            },
+          ]}
+          legend={[
+            { color: '#00d084', label: 'Green', meaning: 'candle closed above its open; session up vs prior close' },
+            { color: '#ff6b7a', label: 'Red', meaning: 'candle closed below its open; session down vs prior close' },
+            { color: '#fbbf24', label: 'Indicator overlay', meaning: 'EMA, MACD, ATR overlays on chart' },
+          ]}
+        />
       </div>
     </div>
   )

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isMarketOpen, minutesUntilNextOpen } from '@/lib/api/marketHours'
+import { isMarketOpen } from '@/lib/api/marketHours'
 import { readFileSync } from 'fs'
 import { join } from 'path'
 
@@ -51,27 +51,6 @@ describe('isMarketOpen', () => {
   })
 })
 
-describe('minutesUntilNextOpen', () => {
-  it('returns 0 when currently open', () => {
-    const t = new Date('2026-06-02T14:00:00Z')
-    expect(minutesUntilNextOpen(t)).toBe(0)
-  })
-
-  it('returns positive count when before open', () => {
-    const t = new Date('2026-06-02T12:00:00Z')  // 08:00 ET, before 09:30
-    const m = minutesUntilNextOpen(t)
-    expect(m).toBeGreaterThan(0)
-    expect(m).toBeLessThan(2 * 60)  // < 2 hours
-  })
-
-  it('returns positive count over weekend', () => {
-    const t = new Date('2026-06-06T14:00:00Z')  // Saturday
-    const m = minutesUntilNextOpen(t)
-    expect(m).toBeGreaterThan(0)
-    expect(m).toBeLessThan(3 * 24 * 60)  // < 3 days to next Mon open
-  })
-})
-
 /**
  * Q-101 — the stream contract carries the vendor's stamp.
  *
@@ -83,13 +62,7 @@ describe('SSE quote events carry the vendor stamp, not the emit time', () => {
   const read = (p: string) =>
     readFileSync(join(__dirname, '../..', p), 'utf8')
 
-  it.each(['app/api/stream/[ticker]/route.ts', 'app/api/stream/route.ts'])(
-    '%s derives quoteTime from regularMarketTime',
-    (path) => {
-      const src = read(path)
-      expect(src).toMatch(/quoteTime:\s*parseQuoteTime\(\s*(q|row)\.regularMarketTime\s*\)/)
-    },
-  )
+  // The producers are checked by behaviour in changePctParity.test.ts.
 
   // Q-145: the pages hand the whole tick to a merge helper (pinned on the parse
   // tree by __tests__/architecture/live-quote-merge.test.ts); the helper is

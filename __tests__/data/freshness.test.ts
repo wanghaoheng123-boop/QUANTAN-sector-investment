@@ -10,8 +10,10 @@
 import { describe, it, expect } from 'vitest'
 import {
   classifyFreshness,
+  sessionState,
   parseDelayedMinutes,
   formatAge,
+  formatAgeShort,
   LIVE_MAX_SEC,
   RECENT_MAX_SEC,
 } from '@/lib/data/freshness'
@@ -175,6 +177,78 @@ describe('the closed market is not a fault', () => {
   })
 })
 
+/**
+ * Q-161 (UX-1a) — a DERIVED artifact is not a quote.
+ *
+ * A backtest computed four minutes ago, or a board of daily bars recomputed on
+ * a 5-minute TTL, was fed to the quote classifier with OUR compute clock: green
+ * "live" just after a compute, red "stale" 120 s later, and no refresh clears
+ * it because the server hands back the same artifact until its TTL expires.
+ * The artifact's own question is "is it past its refresh window?", so that is
+ * the only age test this mode applies.
+ */
+describe('artifact mode — judged against its TTL, never called live', () => {
+  const base = { now: MON_MIDDAY, mode: 'artifact' as const, ttlSec: 3600 }
+
+  it('inside the TTL it is `computed`, and carries the age', () => {
+    const s = classifyFreshness({ ...base, quoteTime: MON_MIDDAY - 300_000 })
+    expect(s.kind).toBe('computed')
+    expect(s.ageSec).toBe(300)
+  })
+
+  it('computed one second ago is still not live', () => {
+    expect(classifyFreshness({ ...base, quoteTime: MON_MIDDAY - 1_000 }).kind).toBe('computed')
+  })
+
+  it('past the quote thresholds but inside the TTL is not stale', () => {
+    // 10 minutes: the quote classifier would call this stale five times over.
+    expect(classifyFreshness({ ...base, quoteTime: MON_MIDDAY - 600_000 }).kind).toBe('computed')
+  })
+
+  it('past the TTL it is stale', () => {
+    expect(classifyFreshness({ ...base, quoteTime: MON_MIDDAY - 4_000_000 }).kind).toBe('stale')
+  })
+
+  it('the TTL boundary is exclusive, like RECENT_MAX_SEC: age == ttl is stale', () => {
+    expect(classifyFreshness({ ...base, quoteTime: MON_MIDDAY - 3_599_000 }).kind).toBe('computed')
+    expect(classifyFreshness({ ...base, quoteTime: MON_MIDDAY - 3_600_000 }).kind).toBe('stale')
+  })
+
+  it.each([0, -5, NaN, Infinity, null, undefined])(
+    'a TTL of %s fails CLOSED: the artifact is stale, never silently fresh',
+    (ttlSec) => {
+      expect(classifyFreshness({ now: MON_MIDDAY, mode: 'artifact', ttlSec, quoteTime: MON_MIDDAY - 1_000 }).kind)
+        .toBe('stale')
+    },
+  )
+
+  it('cached still outranks it', () => {
+    expect(classifyFreshness({ ...base, quoteTime: MON_MIDDAY - 1_000, cached: true }).kind).toBe('cached')
+  })
+
+  it('a vendor delay still outranks it', () => {
+    expect(classifyFreshness({ ...base, quoteTime: MON_MIDDAY - 1_000, delayedMinutes: 15 }).kind).toBe('delayed')
+  })
+
+  it('no timestamp is unknown, not computed', () => {
+    const s = classifyFreshness({ ...base, quoteTime: null })
+    expect(s.kind).toBe('unknown')
+    expect(s.ageSec).toBeNull()
+  })
+
+  it('ignores the market calendar: our compute clock does not close on Sunday', () => {
+    const s = classifyFreshness({ now: SUNDAY, mode: 'artifact', ttlSec: 300, calendar: 'us-equity', quoteTime: SUNDAY - 60_000 })
+    expect(s.kind).toBe('computed')
+    const old = classifyFreshness({ now: SUNDAY, mode: 'artifact', ttlSec: 300, calendar: 'us-equity', quoteTime: FRI_CLOSE })
+    expect(old.kind).toBe('stale') // not atClose: the artifact is past its window
+  })
+
+  it('the default mode is unchanged: quote semantics', () => {
+    expect(classifyFreshness({ now: MON_MIDDAY, quoteTime: MON_MIDDAY - 300_000 }).kind).toBe('stale')
+    expect(classifyFreshness({ now: MON_MIDDAY, mode: 'quote', quoteTime: MON_MIDDAY - 1_000 }).kind).toBe('live')
+  })
+})
+
 describe('boundary parsing of dataProvenance', () => {
   it('reads a positive delay', () => {
     expect(parseDelayedMinutes({ provider: 'yahoo-finance2', delayedMinutes: 15, realtime: false }))
@@ -199,19 +273,36 @@ describe('age formatting', () => {
     [3599, '59m 59s'],
     [3600, '1h 00m'],
     [151223, '42h 00m'],
+    [7 * 86400 - 1, '167h 59m'],
+    [7 * 86400, '7 days'],
+    [730 * 86400 + 5, '730 days'], // a share that left the exchange: it said "17520h 00m"
   ])('%s seconds renders as %s', (sec, expected) => {
     expect(formatAge(sec as number)).toBe(expected)
   })
 })
 
+describe('short age formatting (compact badges)', () => {
+  it.each([
+    [0, '0s'],
+    [59, '59s'],
+    [60, '1m'],
+    [185, '3m'],
+    [3599, '59m'],
+    [3600, '1h'],
+    [67 * 3600 + 59 * 60, '67h'],
+    [7 * 86400 - 1, '167h'],
+    [7 * 86400, '7d'],
+    [730 * 86400 + 5, '730d'],
+  ])('%s seconds renders as %s (floored, one unit)', (sec, expected) => {
+    expect(formatAgeShort(sec as number)).toBe(expected)
+  })
+})
+
 describe('what this classifier CANNOT do — each one is a real gap, not a caveat', () => {
-  it('does not know market holidays, so a weekday holiday alarms as if in-session', () => {
-    // 2026-12-25 is a Friday and the market is shut. `isMarketOpen` has no
-    // holiday calendar (its own docstring says so), so the session looks open
-    // and a Thursday-close quote is judged by wall clock. ~9 days a year.
-    const xmasMidday = ms('2026-12-25T16:00:00Z') // 11:00 ET
-    const prevClose = ms('2026-12-24T18:00:00Z')  // Thu 13:00 ET (early close)
-    expect(classifyFreshness({ quoteTime: prevClose, now: xmasMidday, calendar: 'us-equity' }).kind)
+  it('does not know a closure that is decided at short notice, so that day alarms as if in session', () => {
+    // 2025-01-09, a national day of mourning. The regular holidays are known (Q-202).
+    const prevClose = ms('2025-01-08T21:00:00Z')
+    expect(classifyFreshness({ quoteTime: prevClose, now: ms('2025-01-09T16:00:00Z'), calendar: 'us-equity' }).kind)
       .toBe('stale')
   })
 
@@ -232,5 +323,27 @@ describe('what this classifier CANNOT do — each one is a real gap, not a cavea
     const ourFetchTime = MON_MIDDAY - 1_000
     expect(classifyFreshness({ quoteTime: ourFetchTime, now: MON_MIDDAY, calendar: 'us-equity' }).kind)
       .toBe('live')
+  })
+})
+
+describe('sessionState — what the pill may claim (Q-198)', () => {
+  const at = (secondsAgo: number) => new Date(MON_MIDDAY - secondsAgo * 1000).toISOString()
+  const TOKYO = { calendar: 'unknown' } as const
+  const US = { calendar: 'us-equity' } as const
+
+  it.each([
+    ['open and just traded', { ...TOKYO, marketOpen: true, quoteTime: at(RECENT_MAX_SEC - 1) }, 'live'],
+    ['open, but the price is delayed', { ...TOKYO, marketOpen: true, quoteTime: at(RECENT_MAX_SEC) }, 'open'],
+    ['open in the US, but the price is old', { ...US, marketOpen: true, quoteTime: at(RECENT_MAX_SEC) }, 'open'],
+    ['open, trade time unknown', { ...TOKYO, marketOpen: true, quoteTime: null }, 'open'],
+    ['closed, even with a trade seconds ago', { ...US, marketOpen: false, quoteTime: at(1) }, 'closed'],
+    ['nobody says', { ...TOKYO, marketOpen: null, quoteTime: at(1) }, 'unknown'],
+    ['Yahoo does not say, New York\'s clock does', { ...US, marketOpen: null, quoteTime: at(1) }, 'live'],
+  ])('%s', (_name, quote, state) => {
+    expect(sessionState(quote, MON_MIDDAY)).toBe(state)
+  })
+
+  it('without Yahoo\'s word a US security is closed on a Sunday', () => {
+    expect(sessionState({ ...US, marketOpen: null, quoteTime: at(1) }, SUNDAY)).toBe('closed')
   })
 })

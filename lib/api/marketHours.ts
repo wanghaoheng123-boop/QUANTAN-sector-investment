@@ -17,65 +17,82 @@
 
 const NY_TIMEZONE = 'America/New_York'
 
-const NY_PARTS_FORMATTER = new Intl.DateTimeFormat('en-US', {
-  timeZone: NY_TIMEZONE,
-  weekday: 'short',
-  hour: 'numeric',
-  minute: 'numeric',
-  hour12: false,
-})
+const DAY_MS = 86_400_000
 
-interface MarketTime {
-  /** Day of week in NY ('Mon', 'Tue', …, 'Sun'). */
-  weekday: string
-  /** Hour of day in NY local time (0-23). */
-  hour: number
-  /** Minute of hour (0-59). */
-  minute: number
+/** 09:30 ET, in minutes since NY midnight. */
+const SESSION_OPEN_MINUTES = 9 * 60 + 30
+/**
+ * Trading before the open starts at 04:00; trading after the close lasts four hours, on half
+ * days too. NYSE Arca's overnight session, 21:00 to 04:00, is left out.
+ */
+const EXTENDED_OPEN_MINUTES = 4 * 60
+const AFTER_CLOSE_MINUTES = 4 * 60
+
+/** Easter Sunday as [month, day] (Meeus, Astronomical Algorithms, 1991, ch. 8). */
+function easter(year: number): [number, number] {
+  const a = year % 19
+  const b = Math.floor(year / 100)
+  const c = year % 100
+  const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7
+  const n = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114
+  return [Math.floor(n / 31), (n % 31) + 1]
 }
 
-function nyMarketTime(now: Date): MarketTime {
-  // formatToParts is well-supported in modern Node runtimes.
-  const parts = NY_PARTS_FORMATTER.formatToParts(now)
-  let weekday = ''
-  let hour = 0
-  let minute = 0
-  for (const p of parts) {
-    if (p.type === 'weekday') weekday = p.value
-    else if (p.type === 'hour') hour = parseInt(p.value, 10)
-    else if (p.type === 'minute') minute = parseInt(p.value, 10)
-  }
-  // Intl returns "24" at midnight on some runtimes; normalize.
-  if (hour === 24) hour = 0
-  return { weekday, hour, minute }
-}
+/** Holidays on a fixed date. One on a Sunday is kept on Monday, one on a Saturday on Friday. */
+const FIXED_HOLIDAYS: ReadonlySet<string> = new Set(['1-1', '6-19', '7-4', '12-25'])
 
 /**
- * True if NYSE/NASDAQ regular session is currently open.
- * Does NOT account for half-day holidays or full-market closures (Christmas,
- * Thanksgiving, etc.) — use a calendar API for precise scheduling.
+ * When the NYSE's regular session of a date ends, in minutes since midnight in New York;
+ * null when there is none. The date is a label: midnight UTC of that calendar day.
+ *
+ * Rules: https://www.nyse.com/trade/hours-calendars. They give every trading day from
+ * August 2021 to December 2026 but one, and the calendar published for 2026 to 2028.
+ * A closure decided at short notice (a day of mourning, a storm) is not in them.
  */
+function sessionEndMinutes(date: Date): number | null {
+  const weekday = date.getUTCDay()
+  if (weekday === 0 || weekday === 6) return null
+  const month = date.getUTCMonth() + 1
+  const day = date.getUTCDate()
+  const week = Math.ceil(day / 7)
+  const isFixedHoliday = (offset: number) => {
+    const d = new Date(date.getTime() + offset * DAY_MS)
+    return FIXED_HOLIDAYS.has(`${d.getUTCMonth() + 1}-${d.getUTCDate()}`)
+  }
+  const [easterMonth, easterDay] = easter(date.getUTCFullYear())
+  const holiday =
+    isFixedHoliday(0) ||
+    (weekday === 1 && isFixedHoliday(-1)) ||
+    // The last day of the year is always a trading day.
+    (weekday === 5 && isFixedHoliday(1) && !(month === 12 && day === 31)) ||
+    (weekday === 1 && week === 3 && (month === 1 || month === 2)) || // Martin Luther King Jr., Washington
+    (weekday === 1 && month === 5 && day > 24) || // Memorial Day
+    (weekday === 1 && month === 9 && week === 1) || // Labor Day
+    (weekday === 4 && month === 11 && week === 4) || // Thanksgiving
+    date.getTime() === Date.UTC(date.getUTCFullYear(), easterMonth - 1, easterDay - 2) // Good Friday
+  if (holiday) return null
+  const early =
+    (month === 7 && day === 3) ||
+    (month === 12 && day === 24) ||
+    (weekday === 5 && month === 11 && day > 22 && day < 30) // the day after Thanksgiving
+  return (early ? 13 : 16) * 60
+}
+
+export type UsMarketPhase = 'CLOSED' | 'PRE' | 'RTH' | 'AH'
+
+/** Which part of the US trading day it is. */
+export function usMarketPhase(now: Date = new Date()): UsMarketPhase {
+  const { date, minutes } = nyDateTime(now)
+  const end = sessionEndMinutes(date)
+  if (end === null || minutes < EXTENDED_OPEN_MINUTES || minutes >= end + AFTER_CLOSE_MINUTES) return 'CLOSED'
+  if (minutes < SESSION_OPEN_MINUTES) return 'PRE'
+  return minutes < end ? 'RTH' : 'AH'
+}
+
+/** True while the regular session of the NYSE and NASDAQ runs. */
 export function isMarketOpen(now: Date = new Date()): boolean {
-  const t = nyMarketTime(now)
-  if (t.weekday === 'Sat' || t.weekday === 'Sun') return false
-  const minutes = t.hour * 60 + t.minute
-  const open = 9 * 60 + 30   // 09:30 ET
-  const close = 16 * 60      // 16:00 ET
-  return minutes >= open && minutes < close
-}
-
-/**
- * Minutes until next market open (or 0 if currently open).
- * Useful for SSE heartbeat scheduling and stale-data badges.
- */
-export function minutesUntilNextOpen(now: Date = new Date()): number {
-  if (isMarketOpen(now)) return 0
-  // Up to 7 days lookahead.
-  for (let i = 0; i < 7 * 24 * 60; i += 5) {
-    const probe = new Date(now.getTime() + i * 60 * 1000)
-    if (isMarketOpen(probe)) return i
-  }
-  return -1  // never opens? unreachable for live calendar.
+  return usMarketPhase(now) === 'RTH'
 }
 
 /* ------------------------------------------------------------------------- *
@@ -105,22 +122,19 @@ export function minutesUntilNextOpen(now: Date = new Date()): number {
  * 16:15 ET, so stamps after the close are normal and the window must stay open
  * forward — which anchoring on the open does for free.
  *
- * KNOWN GAP, stated rather than hidden: `isMarketOpen` has no holiday calendar,
- * so on a weekday market holiday the nominal session is "open" and the old
- * cry-wolf behaviour returns for that day (~9 days/year). Asserted as a passing
- * test in __tests__/lib/freshness.test.ts rather than claimed closed.
+ * KNOWN GAP: a closure decided at short notice is not in the calendar above, so
+ * on such a day the session looks open and healthy prices read as stale.
  * ------------------------------------------------------------------------- */
 
 /** NY wall-clock fields of an instant, as plain numbers. */
 interface NyDateTime {
   ymd: number      // YYYYMMDD, comparable as an integer
   minutes: number  // minutes since NY midnight
-  weekday: string
+  date: Date       // the same day as a label: its midnight in UTC
 }
 
 const NY_FULL_FORMATTER = new Intl.DateTimeFormat('en-US', {
   timeZone: NY_TIMEZONE,
-  weekday: 'short',
   year: 'numeric',
   month: '2-digit',
   day: '2-digit',
@@ -131,50 +145,44 @@ const NY_FULL_FORMATTER = new Intl.DateTimeFormat('en-US', {
 
 function nyDateTime(d: Date): NyDateTime {
   const parts = NY_FULL_FORMATTER.formatToParts(d)
-  let year = 0, month = 0, day = 0, hour = 0, minute = 0, weekday = ''
+  let year = 0, month = 0, day = 0, hour = 0, minute = 0
   for (const p of parts) {
     if (p.type === 'year') year = parseInt(p.value, 10)
     else if (p.type === 'month') month = parseInt(p.value, 10)
     else if (p.type === 'day') day = parseInt(p.value, 10)
     else if (p.type === 'hour') hour = parseInt(p.value, 10)
     else if (p.type === 'minute') minute = parseInt(p.value, 10)
-    else if (p.type === 'weekday') weekday = p.value
   }
   if (hour === 24) hour = 0
-  return { ymd: year * 10000 + month * 100 + day, minutes: hour * 60 + minute, weekday }
+  return { ymd: year * 10000 + month * 100 + day, minutes: hour * 60 + minute, date: new Date(Date.UTC(year, month - 1, day)) }
 }
 
-/** 09:30 ET, in minutes since NY midnight. */
-const SESSION_OPEN_MINUTES = 9 * 60 + 30
+/**
+ * The instant at which the regular session of a day ends: 16:00 in New York, 13:00 on a half
+ * day. The day is a label, its date in UTC, which is how Yahoo stamps the expiry of an option
+ * (00:00 UTC). A day without a session counts as a full one; an invalid date stays invalid.
+ */
+export function sessionEndInstant(day: Date): Date {
+  if (Number.isNaN(day.getTime())) return day
+  const label = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate())
+  const end = sessionEndMinutes(new Date(label)) ?? 16 * 60
+  // New York is five hours behind UTC, or four: its own clock says which.
+  const inWinter = new Date(label + (end + 5 * 60) * 60_000)
+  return new Date(inWinter.getTime() - (nyDateTime(inWinter).minutes - end) * 60_000)
+}
 
 /**
  * NY calendar date (YYYYMMDD) of the most recent regular session that has
- * already begun — today if it is a weekday past 09:30 ET, else the previous
- * weekday.
+ * already begun — today if there is one and it is past 09:30 ET, else the one before.
  *
- * Calendar arithmetic only. The NY wall-clock date is stepped back through
- * `Date.UTC`, which manipulates a date *label* and never an instant, so the
- * walk is immune to DST — the bug this file's header was written about.
+ * Calendar arithmetic only. The walk steps back a date *label*, never an
+ * instant, so it is immune to DST — the bug this file's header was written about.
  */
 export function lastSessionDateYmd(now: Date = new Date()): number {
-  const t = nyDateTime(now)
-  const startedToday = t.weekday !== 'Sat' && t.weekday !== 'Sun' && t.minutes >= SESSION_OPEN_MINUTES
-  const y = Math.floor(t.ymd / 10000)
-  const m = Math.floor((t.ymd % 10000) / 100)
-  const d = t.ymd % 100
-  let cursor = Date.UTC(y, m - 1, d)
-  if (!startedToday) cursor -= 86_400_000
-  // Walk back to the nearest weekday. 0 = Sunday, 6 = Saturday.
-  for (let i = 0; i < 10; i++) {
-    const probe = new Date(cursor)
-    const dow = probe.getUTCDay()
-    if (dow !== 0 && dow !== 6) {
-      return probe.getUTCFullYear() * 10000 + (probe.getUTCMonth() + 1) * 100 + probe.getUTCDate()
-    }
-    cursor -= 86_400_000
-  }
-  // Unreachable for a real calendar: any 10-day window contains a weekday.
-  return t.ymd
+  const { date, minutes } = nyDateTime(now)
+  let day = minutes >= SESSION_OPEN_MINUTES ? date : new Date(date.getTime() - DAY_MS)
+  while (sessionEndMinutes(day) === null) day = new Date(day.getTime() - DAY_MS)
+  return day.getUTCFullYear() * 10000 + (day.getUTCMonth() + 1) * 100 + day.getUTCDate()
 }
 
 /**

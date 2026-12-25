@@ -60,11 +60,17 @@ describe('Q-124 — profit factor is net dollars, and size matters', () => {
   const resultWith = (trades: Trade[]) => ({
     ticker: 'AAA', sector: 'Technology', initialPrice: 100, finalPrice: 110,
     totalReturn: 0.1, annualizedReturn: 0.1, sharpeRatio: null, sortinoRatio: null,
+    // Q-143: the comparator fields every result carries.
+    comparatorSharpe: null, comparatorSortino: null, sharpeDiff: null, sharpeDiffSE: null, sharpeDiffZ: null, avgGrossExposure: null, sharpeBasis: null, periodSplit: [],
     maxDrawdown: 0, winRate: 0, profitFactor: 0, avgTradeReturn: 0,
     totalTrades: trades.length, closedTrades: trades, openTrade: null,
     equityCurve: Array.from({ length: 300 }, (_, i) => 100_000 + i),
     bnhCurve: Array.from({ length: 300 }, (_, i) => 100_000 + i),
     dailyReturns: Array.from({ length: 299 }, () => 0.0001),
+    // Q-167: the combine is by date; an undated result is excluded.
+    equityDates: Array.from({ length: 300 }, (_, k) => new Date(Date.UTC(2025, 0, 1 + k)).toISOString().slice(0, 10)),
+    positionValueCurve: Array.from({ length: 300 }, () => 0),
+    lastBarDate: new Date(Date.UTC(2025, 0, 300)).toISOString().slice(0, 10),
     days: 300, bnhReturn: 0.1, excessReturn: 0, confidenceAvg: 90, unaffordableEntries: 0,
   })
 

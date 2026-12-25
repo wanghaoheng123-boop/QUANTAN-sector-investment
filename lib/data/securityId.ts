@@ -43,11 +43,19 @@
  * identifier still has to be licensed — see `Q-080`.
  */
 
-/** Distinct from a vendor symbol: this is what the warehouse keys on. */
+/** Distinct from a vendor symbol: the key of a price file and of a backtest result. */
 export type SecurityId = string
 
 /** `BRK-B` / `BRK.B` → share class; `BTC-USD` → not a share class. */
 const SHARE_CLASS = /^([A-Z0-9]+)[.-]([A-Z])$/
+
+/** `HG=F`, or one contract of it: month letter, year, and Yahoo's code of a US futures exchange. */
+const FUTURE = /^([A-Z0-9]+?)(?:=F|[FGHJKMNQUVXZ]\d\d\.(?:CBT|CME|CMX|NYB|NYM))$/
+
+/** The product a futures symbol is a contract on: `HG=F` and `HGH27.CMX` are both `HG`. Null when it is no future. */
+export function futuresRoot(symbol: string): string | null {
+  return FUTURE.exec(symbol)?.[1] ?? null
+}
 
 /**
  * Canonical identity. Uppercased, share-class separator normalised to `.`.

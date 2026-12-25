@@ -1,6 +1,6 @@
 import { runDcf, type DcfResult } from './dcf'
 import { computeAdaptiveBands } from './priceBands'
-import { annualizedVolFromCloses } from './volatility'
+import { annualizedVolFromCloses, measureAnnualizedVol } from './volatility'
 import {
   sma,
   rsi,
@@ -16,10 +16,14 @@ import {
   type OhlcBar,
   type MA200Regime,
 } from './technicals'
-import { alignCloses, logReturns, correlation, excessReturn } from './relativeStrength'
+import type { DayTiming } from '@/lib/data/yahooBars'
+import { currencyOf } from '@/lib/format'
+import { readPriceToBook } from './priceToBook'
+import { alignCloses, logReturns, correlation, excessReturn, whyNoSpyFigures, flatPrice, currencyGap } from './relativeStrength'
 import { bandPosition, computeResearchScore } from './researchScore'
-import { classicPivots, priorSessionBar } from './pivots'
+import { classicPivots } from './pivots'
 import { parseEarningsSnapshot } from './earningsParse'
+import { displayTicker } from '@/lib/tickerNormalize'
 
 type AnyRec = Record<string, unknown>
 
@@ -29,16 +33,6 @@ function num(x: unknown): number | null {
 }
 
 /** Yahoo `endDate`-style cells: `{ fmt, raw }`. */
-function yahooDateCell(x: unknown): string | number | null {
-  if (!x || typeof x !== 'object') return null
-  const o = x as AnyRec
-  const fmt = o.fmt
-  const raw = o.raw
-  if (typeof fmt === 'string' || typeof fmt === 'number') return fmt
-  if (typeof raw === 'string' || typeof raw === 'number') return raw
-  return null
-}
-
 function extractStatementRows(moduleObj: unknown, fallbacks: string[]): AnyRec[] {
   if (!moduleObj || typeof moduleObj !== 'object') return []
   const o = moduleObj as AnyRec
@@ -76,10 +70,6 @@ function pickFcf0(cashflowModule: unknown, financialData: AnyRec | null): { valu
     return v > 0 ? { value: v, source: 'statement.ocfLessCapex' } : null
   }
   return null
-}
-
-function lastAnnualBalanceSheets(rows: AnyRec[], max = 5): AnyRec[] {
-  return rows.slice(0, max)
 }
 
 function firstString(a: unknown, b: unknown, key: string): string | null {
@@ -225,20 +215,16 @@ export function buildFundamentalsPayload(
    * currency refusal below could never fire in production.
    */
   quoteCurrencyIn?: string | null,
+  /** When the newest day of `closes` ends. Without it there are no pivots and no correlation. */
+  timing?: DayTiming,
+  /** The route's `quote()` row; null when that call failed. */
+  quoteRow?: { quoteType?: unknown; marketCap?: unknown; forwardPE?: unknown; trailingPE?: unknown; priceToBook?: unknown } | null,
 ) {
   // Narrative text only. Classification (sector, industry) is read field by
   // field below, because the DCF refusal depends on it.
   const profile = (quoteSummary.summaryProfile || quoteSummary.assetProfile) as AnyRec | null
   const financialData = quoteSummary.financialData as AnyRec | null
   const keyStats = quoteSummary.defaultKeyStatistics as AnyRec | null
-  const incomeHist = extractStatementRows(quoteSummary.incomeStatementHistory, [
-    'incomeStatementHistory',
-    'incomeStatements',
-  ])
-  const balanceHist = extractStatementRows(quoteSummary.balanceSheetHistory, [
-    'balanceSheetHistory',
-    'balanceSheets',
-  ])
   const cashModule = quoteSummary.cashflowStatementHistory
 
   // `ordinarySharesNumber` was a second fallback here; it is not a
@@ -314,15 +300,29 @@ export function buildFundamentalsPayload(
   /** Accountant S1: the bear/base/bull labels must describe the inputs actually used. */
   const scenarioNote = scenarioOrderNote(q, rates)
 
+  // Yahoo does not mark preferred shares. It has a market value for each of 177 common shares
+  // and for 2 of 32 preferred ones; those two are named the New York way, like BAC-PL (2026-12-24).
+  const preferred = !!quoteRow && (num(quoteRow.marketCap) === null || /-P[A-Z]$/.test(symbol))
   const forwardEps = num(keyStats?.forwardEps)
-  const trailingPe = num(keyStats?.trailingPE)
-  const forwardPe = num(keyStats?.forwardPE)
+  // Q-229: from the quote. defaultKeyStatistics divides the price by earnings in the reporting
+  // currency without converting: about 100 times too high for a price in pence. It has no trailing
+  // P/E at all (0 of 35 securities, Q-238).
+  // The quote converts too, except for Israeli shares that report in dollars: all 8 checked
+  // against their New York listing were 3 to 10 times too high (2026-12-24).
+  // A fund's P/E is that of what it holds, and a preferred share's sets its own price against the
+  // earnings of the common share: neither rates one company.
+  const quotePe = (pe: unknown) =>
+    quoteRow?.quoteType !== 'EQUITY' || preferred || (quoteCurrency === 'ILA' && reportingCurrency !== 'ILS') ? null : num(pe)
+  const trailingPe = quotePe(quoteRow?.trailingPE)
+  const forwardPe = quotePe(quoteRow?.forwardPE)
   const targetMean = num(financialData?.targetMeanPrice)
 
   let forwardHeuristic: number | null = null
-  if (forwardEps && forwardEps > 0) {
-    const peFair = forwardPe && forwardPe > 0 ? forwardPe : trailingPe && trailingPe > 0 ? trailingPe : 18
-    forwardHeuristic = forwardEps * peFair
+  // Q-229: earnings per share are in the reporting currency. In any other price unit, pence
+  // included, the product is not a price.
+  const pe = forwardPe ?? trailingPe
+  if (pe && pe > 0 && forwardEps && forwardEps > 0 && (reportingCurrency === null || quoteCurrency === null || quoteCurrency === reportingCurrency)) {
+    forwardHeuristic = forwardEps * pe
   }
 
   const anchors: (number | null)[] = [
@@ -331,12 +331,23 @@ export function buildFundamentalsPayload(
     forwardHeuristic,
   ]
 
-  const vol = annualizedVolFromCloses(closes)
+  // Q-162 / DV-10b: null — never a default — unless the measured volatility is
+  // finite and positive (too few closes, an overflowing return, or a flat
+  // series are each refused, with the reason). The route maps a failed chart
+  // fetch to closes = [] while quote() can still supply the price, so this is
+  // the live failure path, not an edge.
+  const volMeasure = measureAnnualizedVol(closes)
+  const vol = volMeasure.annualized
+  /** Why there is no volatility (and so no band), when there is none (accountant S4: every null carries a reason). */
+  const volUnavailable = volMeasure.unavailableReason
   const price = currentPrice && currentPrice > 0 ? currentPrice : num(financialData?.currentPrice)
   // Accountant B5: a refused DCF must not reappear as buy/sell zones drawn
   // from the two remaining anchors (the forward heuristic is ~ the price).
+  // Q-162: nor is a band drawn without a measured volatility — the band's
+  // width IS the volatility, so a band on an imputed one is a made-up band.
+  // When volatility exists the band is computed exactly as before.
   const bands =
-    price && price > 0 && dcfNotApplicable === null
+    price && price > 0 && dcfNotApplicable === null && vol != null
       ? computeAdaptiveBands({
           currentPrice: price,
           anchors,
@@ -344,26 +355,6 @@ export function buildFundamentalsPayload(
           annualizedVol: vol,
         })
       : null
-
-  const balances = lastAnnualBalanceSheets(balanceHist, 5).map((b) => ({
-    endDate: yahooDateCell(b.endDate),
-    totalAssets: num(b.totalAssets),
-    totalLiab: num(b.totalLiab),
-    equity: num(b.totalStockholderEquity),
-    cash: num(b.cash),
-    longTermDebt: num(b.longTermDebt),
-    currentAssets: num(b.totalCurrentAssets),
-    currentLiab: num(b.totalCurrentLiab),
-  }))
-
-  const incomes = incomeHist
-    .slice(0, 5)
-    .map((r) => ({
-        endDate: yahooDateCell(r.endDate),
-        revenue: num(r.totalRevenue),
-        netIncome: num(r.netIncome),
-        grossProfit: num(r.grossProfit),
-      }))
 
   const health = {
     debtToEquity: num(financialData?.debtToEquity),
@@ -378,7 +369,7 @@ export function buildFundamentalsPayload(
   }
 
   const narrative = {
-    name: (profile?.longName || profile?.shortName || symbol) as string,
+    name: (profile?.longName || profile?.shortName || displayTicker(symbol)) as string,
     sector: classification.sector ?? undefined,
     industry: classification.industry ?? undefined,
     summary: (profile?.longBusinessSummary || '') as string,
@@ -386,13 +377,27 @@ export function buildFundamentalsPayload(
     website: profile?.website as string | undefined,
   }
 
+  const sameCurrency = reportingCurrency !== null && currencyOf(quoteCurrency) === reportingCurrency
+  const priceToBook = readPriceToBook({
+    quoteType: quoteRow?.quoteType,
+    preferred,
+    priceToBook: num(quoteRow?.priceToBook),
+    trailingPE: num(quoteRow?.trailingPE),
+    returnOnEquity: health.returnOnEquity,
+    sameCurrency,
+  })
+  // Yahoo adds debt to market value without converting: up to 76 times the figure of the home
+  // listing (25 companies, 2026-12-24).
+  const enterpriseValue = num(keyStats?.enterpriseValue)
+  const evUsable = sameCurrency && !priceToBook.misfit && !preferred
+
   const market = {
     trailingPE: trailingPe,
     forwardPE: forwardPe,
     peg: num(keyStats?.pegRatio),
-    priceToBook: num(keyStats?.priceToBook),
+    priceToBook: priceToBook.value,
     beta: num(keyStats?.beta),
-    enterpriseValue: num(keyStats?.enterpriseValue),
+    enterpriseValue: evUsable ? enterpriseValue : null,
     bookValue: num(keyStats?.bookValue),
     targetMeanPrice: targetMean,
     targetHigh: num(financialData?.targetHighPrice),
@@ -439,12 +444,14 @@ export function buildFundamentalsPayload(
   const lrA = logReturns(aligned.a)
   const lrB = logReturns(aligned.b)
   const nRet = Math.min(lrA.length, lrB.length)
-  const corrSpy =
-    nRet >= 30 ? correlation(lrA.slice(-126), lrB.slice(-126)) : null
+  const refusal = timing ? whyNoSpyFigures({ own: closes.length, spy: spyCloses.length }, nRet, timing.endsWithNewYork) : null
+  const corrSpy = timing && !refusal ? correlation(lrA.slice(-126), lrB.slice(-126)) : null
+  const correlationUnavailable = timing && corrSpy === null ? refusal ?? flatPrice(Math.min(126, nRet)) : null
   const excess20 =
     aligned.a.length > 25 ? excessReturn(aligned.a, aligned.b, 20) : null
   const excess60 =
     aligned.a.length > 65 ? excessReturn(aligned.a, aligned.b, 60) : null
+  const currencyNote = excess20 === null ? null : currencyGap(quoteCurrency)
 
   const bPos =
     price != null && bands?.fairValueMid != null
@@ -461,21 +468,24 @@ export function buildFundamentalsPayload(
     trendScore,
     pctB: bb.pctB,
     excessVsSpy60d: excess60,
+    excessNote: currencyNote,
     bandPosition: bPos,
   })
 
-  // Floor-trader pivots: derive from the most-recent COMPLETED session's HLC.
-  // priorSessionBar inspects dates to distinguish "last bar is today's intraday"
-  // (use length-2) from "last bar IS yesterday/the prior complete session"
-  // (use length-1). Previous code always took length-2 and silently returned
-  // 2-day-old data on weekends, holidays, and pre-market hits.
-  let pivots: ReturnType<typeof classicPivots> | null = null
-  const prior = priorSessionBar(ohlc, dates)
-  if (prior) {
-    pivots = classicPivots(prior.high, prior.low, prior.close)
-  }
+  // Floor-trader pivots come from the last finished session (Murphy 1999, p. 290).
+  // They carry its date: Yahoo can lack a session, and then this is an older one. It can also
+  // have one price for a whole session (Hong Kong's half days, mutual funds).
+  const finished = timing ? closes.length - (timing.running ? 2 : 1) : -1
+  const prior = finished >= 0 ? ohlc[finished] : null
+  const flat = prior !== null && prior.high === prior.low
+  const pivots = prior && !flat ? { ...classicPivots(prior.high, prior.low, prior.close), session: dates[finished] } : null
+  const pivotsUnavailable = flat
+    ? `No pivots: they need a session's high and low, and our data has a single price for ${dates[finished]}.`
+    : timing && !prior
+      ? `No pivots: ${closes.length ? 'our price history has no finished session' : 'the price history of this symbol did not load'}.`
+      : null
 
-  const earnings = parseEarningsSnapshot(quoteSummary as Record<string, unknown>)
+  const earnings = parseEarningsSnapshot(quoteSummary as Record<string, unknown>, new Date())
 
   const slice52 = closes.length >= 60 ? closes.slice(-Math.min(252, closes.length)) : closes
   const high52w = slice52.length ? Math.max(...slice52) : null
@@ -516,8 +526,6 @@ export function buildFundamentalsPayload(
     narrative,
     market,
     health,
-    balances,
-    incomes,
     dcf: {
       /** Q-086: Yahoo's free cash flow, treated as cash to equity, at a cost of equity — no debt bridge. */
       model: 'FCFE' as const,
@@ -543,9 +551,16 @@ export function buildFundamentalsPayload(
       analystTarget: targetMean,
       forwardEarningsHeuristic: forwardHeuristic,
     },
-    volatility: { annualized: vol, sampleDays: closes.length },
+    volatility: {
+      /** Q-162: null unless finite and positive — then `bands` is null and `unavailableReason` says why. */
+      annualized: vol,
+      sampleDays: closes.length,
+      unavailableReason: volUnavailable,
+    },
     bands,
     price,
+    currency: quoteCurrency,
+    reportingCurrency,
     signal,
     technicals: {
       sma20,
@@ -567,13 +582,25 @@ export function buildFundamentalsPayload(
     },
     relative: {
       correlationVsSpy: corrSpy,
+      correlationUnavailable,
       excessReturn20dVsSpy: excess20,
       excessReturn60dVsSpy: excess60,
+      currencyNote,
       alignedSessions: aligned.a.length,
     },
     researchScore,
     earnings,
     pivots,
+    pivotsUnavailable,
+    /** Why a figure in `market` is missing although Yahoo sent one. */
+    marketGaps: [
+      priceToBook.unavailable,
+      enterpriseValue !== null && !evUsable
+        ? preferred
+          ? "No enterprise value: this looks like a preferred share or a warrant, and Yahoo's figure sets its price against the whole company's debt."
+          : "No enterprise value: Yahoo's debt and market value for this share are in different currencies or count different shares."
+        : null,
+    ].filter((gap): gap is string => gap !== null),
     ma200Regime: ma200RegimeVal,
     range52w: {
       high: high52w,
@@ -583,7 +610,8 @@ export function buildFundamentalsPayload(
     fibRetracement: fib,
     dataLineage: {
       sources: [
-        'Yahoo Finance quoteSummary: profile, financialData, defaultKeyStatistics, statements (balance, income, cash flow), calendarEvents, earningsHistory, recommendations.',
+        'Yahoo Finance quoteSummary: profile, financialData, defaultKeyStatistics, calendarEvents, earningsHistory, recommendations.',
+        'Yahoo Finance fundamentals-timeseries: annual balance sheets and income statements.',
         'Yahoo Finance daily chart (~800 sessions) for volatility, technicals, 52-week range, and SPY alignment for relative strength.',
       ],
       refresh:

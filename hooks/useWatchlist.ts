@@ -12,7 +12,8 @@ function safeParse(raw: string | null): string[] {
   try {
     const v = JSON.parse(raw) as unknown
     if (!Array.isArray(v)) return []
-    return v.filter((x): x is string => typeof x === 'string').map((s) => canonicalizeTickerCase(s))
+    // A list saved before Q-186 can hold one security under two spellings.
+    return Array.from(new Set(v.filter((x): x is string => typeof x === 'string').map((s) => canonicalizeTickerCase(s))))
   } catch (err) {
     // Phase 14 wave 24: corrupted localStorage entry. Logging makes the
     // condition diagnosable instead of silently resetting the watchlist.

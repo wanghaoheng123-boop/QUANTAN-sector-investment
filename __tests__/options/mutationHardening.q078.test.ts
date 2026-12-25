@@ -168,17 +168,22 @@ describe('impliedVolatility — Newton-Raphson round trips', () => {
 
 const row = (o: Partial<CallOrPut>): CallOrPut => o as CallOrPut
 
-describe('putCallRatio — finite-guard sums and the PCR_MAX sentinel', () => {
+describe('putCallRatio — finite-guard sums; a zero denominator is null with a reason (Q-165, was PCR_MAX = 99)', () => {
   it('sums only finite non-negative fields', () => {
     const calls = [row({ volume: 10, openInterest: 0 }), row({ volume: NaN }), row({ volume: -5 })]
     const puts = [row({ volume: 25, openInterest: 7 })]
     const r = putCallRatio(calls, puts)
     expect(r.volumeRatio).toBeCloseTo(2.5, 12) // 25 / 10 — NaN and −5 ignored
-    expect(r.oiRatio).toBe(99) // puts have OI, calls none → sentinel, not null
+    // Q-165 (DV-4): puts have OI, calls none → undefined ratio, not the 99 sentinel.
+    expect(r.oiRatio).toBeNull()
+    expect(r.oiRatioReason).toBe('no_call_oi')
   })
 
-  it('null only when BOTH sides are silent', () => {
-    expect(putCallRatio([], [])).toEqual({ volumeRatio: null, oiRatio: null })
+  it('both sides silent → null with the both-silent reason', () => {
+    expect(putCallRatio([], [])).toEqual({
+      volumeRatio: null, volumeRatioReason: 'no_volume',
+      oiRatio: null, oiRatioReason: 'no_open_interest',
+    })
     const r = putCallRatio([row({ volume: 4 })], [])
     expect(r.volumeRatio).toBe(0) // calls active, puts zero → 0, not null
   })

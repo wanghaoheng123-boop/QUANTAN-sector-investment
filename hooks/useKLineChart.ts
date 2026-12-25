@@ -26,6 +26,7 @@ import {
   CHART_EMA_PERIODS,
   type ChartEmaPeriod,
 } from '@/lib/chartEma'
+import { priceDigits } from '@/lib/format'
 import {
   emaFull,
   rsiArray,
@@ -33,7 +34,8 @@ import {
   bollingerArray,
   atrArray,
   smaArray,
-  vwapArray,
+  rollingVwapArray,
+  VWAP_BARS,
   type OhlcBar,
 } from '@/lib/quant/indicators'
 import { chartTimeKey, sortChartCandles } from '@/lib/sortChartCandles'
@@ -87,7 +89,7 @@ function calcVWAP(candles: Candle[]): { time: Time; value: number }[] {
   const lows = candles.map((c) => c.low)
   const closes = candles.map((c) => c.close)
   const volumes = candles.map((c) => c.volume)
-  const values = vwapArray(highs, lows, closes, volumes)
+  const values = rollingVwapArray(highs, lows, closes, volumes, VWAP_BARS)
   return candles.map((c, i) => ({ time: c.time as Time, value: values[i] }))
 }
 
@@ -142,6 +144,7 @@ export interface UseKLineChartParams {
   macdRef: React.RefObject<HTMLDivElement | null>
   atrRef: React.RefObject<HTMLDivElement | null>
   candles: Candle[]
+  ticker: string
   color: string
   showRSI: boolean
   indicatorsProp: Required<KLineIndicatorFlags>
@@ -177,6 +180,7 @@ export function useKLineChart({
   macdRef,
   atrRef,
   candles,
+  ticker,
   color,
   showRSI,
   indicatorsProp,
@@ -719,6 +723,16 @@ export function useKLineChart({
     })) as CandlestickData<Time>[]
 
     const closes = sortedCandles.map((c) => c.close)
+
+    // The library prints two decimals on every axis unless told otherwise.
+    const digits = priceDigits(closes[len - 1], ticker)
+    const axis = (precision: number) => ({ priceFormat: { type: 'price' as const, precision, minMove: 10 ** -precision } })
+    for (const series of [candleRef, vwapRef, bbUpperRef, bbMidRef, bbLowerRef]) series.current?.applyOptions(axis(digits))
+    for (const series of Object.values(emaLineRefs.current)) series.applyOptions(axis(digits))
+    for (const series of [macdLineRef, macdSignalRef, macdHistRef, macdZeroRef, atrLineRef]) {
+      series.current?.applyOptions(axis(digits > 2 ? digits + 1 : 2))
+    }
+
     const volumes = sortedCandles.map((c) => c.volume)
     const volSMA = calcVolumeSMA(volumes, 20)
 
@@ -739,17 +753,12 @@ export function useKLineChart({
     }) as HistogramData<Time>[]
 
     if (touchLast) {
-      const c = sortedCandles[len - 1]
       try {
-        candleRef.current.update({
-          time: c.time as Time,
-          open: c.open,
-          high: c.high,
-          low: c.low,
-          close: c.close,
-        } as CandlestickData<Time>)
-        const lastVol = volArr[volArr.length - 1]
-        volumeRef.current?.update(lastVol)
+        // With a new bar, the one before it may have been corrected too.
+        for (let i = prevLen - 1; i < len; i++) {
+          candleRef.current.update(candleArr[i])
+          volumeRef.current?.update(volArr[i])
+        }
       } catch {
         candleRef.current.setData(candleArr)
         volumeRef.current?.setData(volArr)
@@ -759,11 +768,16 @@ export function useKLineChart({
       volumeRef.current?.setData(volArr)
     }
 
-    // Volume SMA(20) line — only push data when visible (the SMA itself is
-    // still computed above for the unusual-volume bar colouring).
-    if (volSmaRef.current && indicatorsProp.volSma !== false) {
-      volSmaRef.current.setData(lineData(volSMA))
+    // Only a visible line is computed. A hidden one is emptied: the library puts
+    // its times on the axis too, and after a timeframe change those are old bars.
+    const fill = (series: ISeriesApi<'Line'> | null | undefined, shown: boolean, points: () => LineData<Time>[]) => {
+      if (!series) return
+      if (shown) series.setData(points())
+      else if (series.data().length > 0) series.setData([])
     }
+
+    // The SMA itself is computed above for the unusual-volume bar colouring.
+    fill(volSmaRef.current, indicatorsProp.volSma !== false, () => lineData(volSMA))
 
     // Fibonacci retracement — anchored to the visible swing high/low.
     fibVisibleRef.current = indicatorsProp.fibonacci === true
@@ -782,25 +796,16 @@ export function useKLineChart({
     // component's visibility sync — mirrors the volSma / vwap / bollingerBands
     // gating already used below.
     for (const p of CHART_EMA_PERIODS) {
-      const series = emaLineRefs.current[p]
-      if (!series) continue
-      if (!isEmaLineVisible(indicatorsProp, p)) continue
-      series.setData(lineData(calcEMA(closes, p)))
+      fill(emaLineRefs.current[p], isEmaLineVisible(indicatorsProp, p), () => lineData(calcEMA(closes, p)))
     }
 
     // Use `vis` (not props-only `indicators`) so in-chart legend toggles refresh series data.
-    if (vis.vwap && vwapRef.current) {
-      const vwapData = calcVWAP(sortedCandles)
-      vwapRef.current.setData(vwapData.filter((d) => !isNaN(d.value)) as LineData<Time>[])
-    }
+    fill(vwapRef.current, vis.vwap, () => calcVWAP(sortedCandles).filter((d) => !isNaN(d.value)) as LineData<Time>[])
 
-    if (vis.bollingerBands && bbUpperRef.current && bbMidRef.current && bbLowerRef.current) {
-      const bb = calcBollingerBands(closes)
-      bbUpperRef.current.setData(lineData(bb.map((b) => b.upper)))
-      bbMidRef.current.setData(lineData(bb.map((b) => b.mid)))
-      bbLowerRef.current.setData(lineData(bb.map((b) => b.lower)))
-    }
-
+    const bb = vis.bollingerBands ? calcBollingerBands(closes) : []
+    fill(bbUpperRef.current, vis.bollingerBands, () => lineData(bb.map((b) => b.upper)))
+    fill(bbMidRef.current, vis.bollingerBands, () => lineData(bb.map((b) => b.mid)))
+    fill(bbLowerRef.current, vis.bollingerBands, () => lineData(bb.map((b) => b.lower)))
 
     if (showRSI && rsiLineRef.current && rsiChartRef.current) {
       const rsiVals = calcRSI(closes)
@@ -867,7 +872,7 @@ export function useKLineChart({
     // `vis` is tracked through `visSerialised` (its JSON.stringify), so a new
     // object with identical flags does not re-run this effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [candles, showRSI, indicatorsProp, visSerialised, chartReadyGen, renderFib])
+  }, [candles, ticker, showRSI, indicatorsProp, visSerialised, chartReadyGen, renderFib])
 
   return {
     chartReadyGen,

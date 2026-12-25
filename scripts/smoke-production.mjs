@@ -119,7 +119,7 @@ async function main() {
 
   const btcM = await getJson('/api/crypto/btc/metrics')
   if (btcM.status === 502 || btcM.status === 503) {
-    console.log('  ⚠ /api/crypto/btc/metrics unavailable (Bybit/OKX — optional)')
+    console.log('  ⚠ /api/crypto/btc/metrics unavailable (OKX — optional)')
   } else {
     passed &= ok(btcM.ok && btcM.status === 200, `GET /api/crypto/btc/metrics → ${btcM.status}`)
     const fj = btcM.json
@@ -127,7 +127,6 @@ async function main() {
       fj &&
       (fj.fundingRate != null ||
         fj.openInterest != null ||
-        fj.accountBuyRatio != null ||
         fj.longShortRatio != null)
     passed &= ok(hasData, 'BTC metrics has at least one numeric field')
   }
@@ -138,9 +137,14 @@ async function main() {
     const fund = await getJson(fundPath)
     passed &= ok(fund.ok && fund.status === 200, `GET /api/fundamentals/AAPL → ${fund.status}`)
     const rs = fund.json?.researchScore
+    // Q-162: a total is null (never an imputed number) when too few pillars have
+    // a score — a CORRECT refusal, accepted only when it carries its reason.
+    const totalInRange = typeof rs?.total === 'number' && rs.total >= 0 && rs.total <= 100
+    const refusedWithReason =
+      rs?.total === null && typeof rs?.totalUnavailableReason === 'string' && rs.totalUnavailableReason.trim() !== ''
     passed &= ok(
-      rs && typeof rs.total === 'number' && rs.total >= 0 && rs.total <= 100,
-      `fundamentals researchScore.total in [0,100] (${rs?.total})`
+      Boolean(rs) && (totalInRange || refusedWithReason),
+      `fundamentals researchScore.total in [0,100], or null with a reason (${rs?.total ?? rs?.totalUnavailableReason})`
     )
     const hasRubric = Array.isArray(rs?.rubricLines) && rs.rubricLines.length >= 1
     const hasPillars = Array.isArray(rs?.pillars) && rs.pillars.length >= 1

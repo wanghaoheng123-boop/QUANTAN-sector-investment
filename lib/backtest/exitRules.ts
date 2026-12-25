@@ -70,9 +70,13 @@ export const LABEL_MATCHED_EXIT_CONFIG: ExitConfig = {
  * is 60 bars — same time-only family as LABEL_MATCHED_EXIT_CONFIG, longer
  * horizon. Pre-registered D3-style acceptance
  * (`npm run experiment:hold-horizon`,
- * workspace/optimization-runs/hold-horizon-decision.json): H60 beat the H20
- * incumbent on BOTH Sharpe and MAR in 4/4 OOS segments (2023/2024/2025/
- * 2026H1) — including 2024, the regime year that killed every other
+ * workspace/optimization-runs/hold-horizon-decision.json): decided on MAR —
+ * H60 beat the H20 incumbent on MAR in 4/4 OOS segments (2023/2024/2025/
+ * 2026H1). The record also said "and on Sharpe"; that leg was
+ * exposure-confounded (the pre-Q-143 Sharpe charged rf on idle cash, so it
+ * rose with exposure, and H60 held more in every segment — Q-143/EX-5). The
+ * 2026-12-05 re-run on the excess construction also gives 4/4, and the
+ * decision does not flip — including 2024, the regime year that killed every other
  * candidate (H60 +3.34% vs H20 −5.61%); H=40 underperformed both (not a
  * monotonic-holding artifact). Corroborated by C7 (rotation walk-forward
  * prefers H=60) and the Q-076 purged grid (H60 = only positive IS Sharpe;
@@ -327,49 +331,4 @@ export function updatePosition(position: OpenPosition, currentPrice: number): Op
     return { ...position, highestPrice: currentPrice }
   }
   return position
-}
-
-/**
- * Compute exit statistics across closed trades.
- */
-export interface ExitStats {
-  totalExits: number
-  byReason: Record<ExitReason, number>
-  avgPnLByReason: Record<ExitReason, number>
-  stopLossPct: number    // fraction of exits that were stop losses
-  profitTakePct: number  // fraction that were profit takes
-  timeExitPct: number    // fraction that were time exits
-}
-
-export function computeExitStats(
-  trades: Array<{ exitReason: ExitReason; pnlPct: number }>,
-): ExitStats {
-  const byReason: Record<ExitReason, number> = {
-    signal: 0, stop_loss: 0, time_exit: 0,
-    profit_target: 0, panic_exit: 0, max_drawdown: 0, end_of_data: 0,
-  }
-  const pnlByReason: Record<ExitReason, number[]> = {
-    signal: [], stop_loss: [], time_exit: [],
-    profit_target: [], panic_exit: [], max_drawdown: [], end_of_data: [],
-  }
-
-  for (const trade of trades) {
-    byReason[trade.exitReason]++
-    pnlByReason[trade.exitReason].push(trade.pnlPct)
-  }
-
-  const avg = (arr: number[]) => arr.length > 0 ? arr.reduce((s, x) => s + x, 0) / arr.length : 0
-  const avgPnLByReason = Object.fromEntries(
-    Object.entries(pnlByReason).map(([k, v]) => [k, avg(v)]),
-  ) as Record<ExitReason, number>
-
-  const n = trades.length
-  return {
-    totalExits: n,
-    byReason,
-    avgPnLByReason,
-    stopLossPct: n > 0 ? byReason.stop_loss / n : 0,
-    profitTakePct: n > 0 ? byReason.profit_target / n : 0,
-    timeExitPct: n > 0 ? byReason.time_exit / n : 0,
-  }
 }

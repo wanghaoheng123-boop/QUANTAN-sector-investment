@@ -1,9 +1,11 @@
 'use client'
 
+import { slopeState, slopeText } from '@/lib/quant/technicals'
 import { halfKelly } from '@/lib/quant/kelly'
-import { fmtB, fmtPct } from '@/components/stock/quantlab/formatters'
+import { fmtB, fmtPct, pricePrinter } from '@/components/stock/quantlab/formatters'
 import type { QuantLabAdvMetrics } from '@/components/stock/quantlab/hooks/useQuantLabFundamentals'
 import type { QuantLabPayload } from '@/components/stock/quantlab/types'
+import { formatSignedPoints, priceDigits } from '@/lib/format'
 
 export function TechnicalsTab({
   data,
@@ -33,22 +35,26 @@ export function TechnicalsTab({
     return <p className="text-sm text-slate-400">Technicals could not be computed for this symbol.</p>
   }
 
+  const money = pricePrinter(data)
+  /** Differences of prices need one more decimal than the price. */
+  const fine = Math.max(3, priceDigits(data.price, data.symbol) + 1)
+
   return (
     <div className="space-y-6">
             <p className="text-xs text-slate-400">
-              Indicators use daily closes (~2y+ when available). ATR stops are <strong className="text-slate-400">2×ATR</strong> offsets — not a trade recommendation.
+              Indicators use daily closes (~2y+ when available). The ±2×ATR(14) levels are distances from the last close, not stop placement.
             </p>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
               {[
-                ['SMA20', data.technicals.sma20?.toFixed(2) ?? '—'],
-                ['SMA50', data.technicals.sma50?.toFixed(2) ?? '—'],
-                ['SMA200', data.technicals.sma200?.toFixed(2) ?? '—'],
+                ['SMA20', money(data.technicals.sma20)],
+                ['SMA50', money(data.technicals.sma50)],
+                ['SMA200', money(data.technicals.sma200)],
                 ['RSI(14)', data.technicals.rsi14?.toFixed(1) ?? '—'],
-                ['MACD', data.technicals.macd.histogram?.toFixed(3) ?? '—'],
-                ['MACD sig', data.technicals.macd.signal?.toFixed(3) ?? '—'],
+                ['MACD', data.technicals.macd.histogram?.toFixed(fine) ?? '—'],
+                ['MACD sig', data.technicals.macd.signal?.toFixed(fine) ?? '—'],
                 ['Boll %B', data.technicals.bollinger.pctB?.toFixed(2) ?? '—'],
-                ['ATR(14)', data.technicals.atr14?.toFixed(3) ?? '—'],
+                ['ATR(14)', data.technicals.atr14?.toFixed(fine) ?? '—'],
               ].map(([k, v]) => (
                 <div key={k} className="rounded-lg border border-slate-800 bg-slate-900/40 p-2.5">
                   <div className="text-slate-400 text-[10px]">{k}</div>
@@ -68,101 +74,58 @@ export function TechnicalsTab({
               </div>
             </div>
 
-            {/* 200-day MA deviation regime — buy-the-dip / falling-knife signal */}
+            {/* 200-day MA deviation regime: distance and slope, described (Q-153).
+                Q153-C1/C5/C6: no class badge (its labels were not true of the
+                classes), no "Risk: low/high" (an unmeasured claim, rendered in
+                green), and one neutral colour — red/green is kept only for a measured
+                slope beyond +0.5% / below −0.5%. */}
             {data.ma200Regime && (
-              <div
-                className="rounded-xl border p-4"
-                style={{ borderColor: data.ma200Regime.color + '55', backgroundColor: data.ma200Regime.color + '0d' }}
-              >
-                <div className="flex items-start justify-between flex-wrap gap-3">
-                  <div>
-                    <div className="text-[10px] uppercase tracking-widest mb-1" style={{ color: data.ma200Regime.color }}>
-                      200-Day MA Regime
-                    </div>
-                    <div className="text-xl font-bold" style={{ color: data.ma200Regime.color }}>
-                      {data.ma200Regime.label}
-                    </div>
-                    <div className="text-xs text-slate-400 mt-0.5">
-                      {data.technicals.sma200 != null
-                        ? `200DMA: $${data.technicals.sma200.toFixed(2)}`
-                        : ''}
-                      {data.ma200Regime.deviationPct != null
-                        ? ` · Deviation: ${data.ma200Regime.deviationPct >= 0 ? '+' : ''}${data.ma200Regime.deviationPct.toFixed(1)}%`
-                        : ''}
-                    </div>
-                  </div>
-                  <div
-                    className={`text-sm font-bold px-3 py-1 rounded-full border ${
-                      data.ma200Regime.dipSignal === 'STRONG_DIP'
-                        ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-300'
-                        : data.ma200Regime.dipSignal === 'FALLING_KNIFE'
-                          ? 'bg-red-950/60 border-red-500/50 text-red-300'
-                          : data.ma200Regime.dipSignal === 'WATCH_DIP'
-                            ? 'bg-yellow-950/60 border-yellow-500/50 text-yellow-300'
-                            : 'bg-slate-900/60 border-slate-700 text-slate-300'
-                    }`}
-                  >
-                    {data.ma200Regime.dipSignal === 'STRONG_DIP'
-                      ? '✓ BUY THE DIP'
-                      : data.ma200Regime.dipSignal === 'FALLING_KNIFE'
-                        ? '✗ FALLING KNIFE'
-                        : data.ma200Regime.dipSignal === 'WATCH_DIP'
-                          ? '⚠ WATCH — NO ADD'
-                          : data.ma200Regime.dipSignal === 'OVERBOUGHT'
-                            ? '⚠ OVERBOUGHT'
-                            : data.ma200Regime.dipSignal === 'IN_TREND'
-                              ? '→ IN TREND'
-                              : data.ma200Regime.dipSignal}
-                  </div>
+              <div className="rounded-xl border border-slate-800 p-4">
+                <div className="text-[10px] uppercase tracking-widest mb-1 text-slate-400">200-day average: distance and slope</div>
+                <div className="text-xl font-bold text-slate-200">{data.ma200Regime.label}</div>
+                <div className="text-xs text-slate-400 mt-0.5">
+                  {data.technicals.sma200 != null
+                    ? `200DMA: ${money(data.technicals.sma200)}`
+                    : ''}
+                  {data.ma200Regime.deviationPct != null
+                    ? ` · Deviation: ${formatSignedPoints(data.ma200Regime.deviationPct, 1)}`
+                    : ''}
                 </div>
                 <p className="text-xs text-slate-400 mt-2 leading-relaxed">
                   {data.ma200Regime.dipSignalExplained}
                 </p>
-                <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                  {data.ma200Regime.forwardReturnContext}
-                </p>
-                <div className="mt-2 grid grid-cols-2 sm:grid-cols-3 gap-2 text-[10px] text-slate-400">
-                  <div>
-                    <span className="uppercase tracking-wide mr-1">Risk: </span>
-                    <span
-                      className={
-                        data.ma200Regime.riskLevel === 'low'
-                          ? 'text-green-400'
-                          : data.ma200Regime.riskLevel === 'medium'
-                            ? 'text-yellow-400'
-                            : 'text-red-400'
-                      }
-                    >
-                      {data.ma200Regime.riskLevel}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="uppercase tracking-wide mr-1">200MA slope: </span>
-                    {data.ma200Regime.slopePct != null
-                      ? `${data.ma200Regime.slopePct > 0 ? '↗' : '↘'} ${data.ma200Regime.slopePositive ? 'Rising' : 'Declining'} (${data.ma200Regime.slopePct > 0 ? '+' : ''}${(data.ma200Regime.slopePct * 100).toFixed(4)}%/bar)`
-                      : data.ma200Regime.slopePositive === true
-                        ? '↗ Rising'
-                        : data.ma200Regime.slopePositive === false
-                          ? '↘ Declining'
-                          : '—'}
-                  </div>
+                <div className="mt-2 text-[10px] text-slate-400">
+                  <span className="uppercase tracking-wide mr-1">200MA slope: </span>
+                  <span
+                    className={
+                      slopeState(data.ma200Regime.slopePct) === 'rising'
+                        ? 'text-emerald-400'
+                        : slopeState(data.ma200Regime.slopePct) === 'falling'
+                          ? 'text-red-400'
+                          : 'text-slate-300'
+                    }
+                  >
+                    {slopeText(data.ma200Regime.slopePct)}
+                  </span>
                 </div>
               </div>
             )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="rounded-xl border border-slate-800 p-4">
-                <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2">ATR reference stops</h3>
+                {/* Q-153: levels, not stops — "reference stops" / "long risk" was
+                    stop-placement copy of the kind removed from the sector page (S1). */}
+                <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2">Last close ± 2 × ATR(14)</h3>
                 <div className="text-xs space-y-1 font-mono text-slate-300">
-                  <div>Long risk ~2 ATR below: {data.technicals.atrStopLong?.toFixed(2) ?? '—'}</div>
-                  <div>Short risk ~2 ATR above: {data.technicals.atrStopShort?.toFixed(2) ?? '—'}</div>
+                  <div>2 ATR below: {money(data.technicals.atrStopLong)}</div>
+                  <div>2 ATR above: {money(data.technicals.atrStopShort)}</div>
                 </div>
               </div>
               <div className="rounded-xl border border-slate-800 p-4">
                 <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2">52-week range</h3>
                 <div className="text-xs space-y-1 font-mono text-slate-300">
-                  <div>High: {data.range52w?.high?.toFixed(2) ?? '—'}</div>
-                  <div>Low: {data.range52w?.low?.toFixed(2) ?? '—'}</div>
+                  <div>High: {money(data.range52w?.high)}</div>
+                  <div>Low: {money(data.range52w?.low)}</div>
                   <div>Position in range: {data.range52w?.position != null ? fmtPct(data.range52w.position) : '—'}</div>
                 </div>
               </div>
@@ -172,34 +135,35 @@ export function TechnicalsTab({
               <div className="rounded-xl border border-slate-800 p-4">
                 <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2">Fib retracement (52w high → low)</h3>
                 <div className="flex flex-wrap gap-3 text-xs font-mono text-slate-300">
-                  <span>38.2%: {data.fibRetracement.fib382.toFixed(2)}</span>
-                  <span>50%: {data.fibRetracement.fib500.toFixed(2)}</span>
-                  <span>61.8%: {data.fibRetracement.fib618.toFixed(2)}</span>
+                  <span>38.2%: {money(data.fibRetracement.fib382)}</span>
+                  <span>50%: {money(data.fibRetracement.fib500)}</span>
+                  <span>61.8%: {money(data.fibRetracement.fib618)}</span>
                 </div>
               </div>
             )}
 
+            {data.pivotsUnavailable && <p className="text-xs text-slate-400">{data.pivotsUnavailable}</p>}
             {data.pivots && (
               <div className="rounded-xl border border-slate-800 p-4 overflow-x-auto">
-                <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2">Classic pivots (prior session)</h3>
+                <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2">{`Classic pivots (session of ${data.pivots.session})`}</h3>
                 <table className="w-full text-xs font-mono text-slate-300">
                   <tbody>
                     <tr className="border-b border-slate-800/60">
                       <td className="py-1 text-slate-400">P</td>
-                      <td className="text-right">{data.pivots.pivot.toFixed(2)}</td>
+                      <td className="text-right">{money(data.pivots.pivot)}</td>
                       <td className="pl-4 text-slate-400">R1</td>
-                      <td className="text-right">{data.pivots.r1.toFixed(2)}</td>
+                      <td className="text-right">{money(data.pivots.r1)}</td>
                       <td className="pl-4 text-slate-400">S1</td>
-                      <td className="text-right">{data.pivots.s1.toFixed(2)}</td>
+                      <td className="text-right">{money(data.pivots.s1)}</td>
                     </tr>
                     <tr>
                       <td className="py-1 text-slate-400">R2</td>
-                      <td className="text-right">{data.pivots.r2.toFixed(2)}</td>
+                      <td className="text-right">{money(data.pivots.r2)}</td>
                       <td className="pl-4 text-slate-400">S2</td>
-                      <td className="text-right">{data.pivots.s2.toFixed(2)}</td>
+                      <td className="text-right">{money(data.pivots.s2)}</td>
                       <td className="pl-4 text-slate-400">R3/S3</td>
                       <td className="text-right">
-                        {data.pivots.r3.toFixed(2)} / {data.pivots.s3.toFixed(2)}
+                        {money(data.pivots.r3)} / {money(data.pivots.s3)}
                       </td>
                     </tr>
                   </tbody>
@@ -216,18 +180,21 @@ export function TechnicalsTab({
                   <div>Excess 60d: {data.relative.excessReturn60dVsSpy != null ? fmtPct(data.relative.excessReturn60dVsSpy) : '—'}</div>
                   <div>Aligned days: {data.relative.alignedSessions}</div>
                 </div>
+                {data.relative.correlationUnavailable && <p className="mt-2 text-[10px] text-slate-400">{data.relative.correlationUnavailable}</p>}
+                {data.relative.currencyNote && <p className="mt-2 text-[10px] text-slate-400">{data.relative.currencyNote}</p>}
               </div>
             )}
 
             <div className="rounded-xl border border-slate-700 p-4 space-y-3">
               <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Extended analytics (5y history)</h3>
-              {advLoading && <p className="text-xs text-slate-400">Loading win rate & beta proxy…</p>}
+              {advLoading && <p className="text-xs text-slate-400">Loading up-day share & beta proxy…</p>}
               {!advLoading && advError && (
                 <p role="status" data-testid="adv-error" className="text-xs text-amber-400">Extended analytics failed to load ({advError}).</p>
               )}
               {adv && (
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-xs font-mono text-slate-300">
-                  <div>Win rate (~252d): {adv.winRate252d != null ? fmtPct(adv.winRate252d) : '—'}</div>
+                  {/* Q153-C16: the share of UP DAYS, not the win rate of any strategy. */}
+                  <div>Up days (~252d): {adv.winRate252d != null ? fmtPct(adv.winRate252d) : '—'}</div>
                   <div>Beta* (vs SPY logs): {adv.betaVsSpyLogReturns?.toFixed(2) ?? '—'}</div>
                   <div>ρ 1y: {adv.correlationVsSpy1y?.toFixed(2) ?? '—'}</div>
                   <div>Div. yield: {adv.dividendYield != null ? fmtPct(adv.dividendYield) : '—'}</div>

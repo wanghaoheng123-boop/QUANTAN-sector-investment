@@ -1,7 +1,41 @@
-/** Align two close series by trading day key (YYYY-MM-DD). */
-
+import { currencyOf } from '@/lib/format'
 import { pearsonCorrelation } from './correlation'
 
+/** Why a stock whose day ends at another time than SPY's has no beta or correlation to it (Q-203). */
+export const SPY_DAY_MISMATCH =
+  "No beta or correlation to SPY: they need daily closes from about New York's closing time. We show them only for exchanges in the Americas and for crypto."
+
+/** Returns that two series must share before a correlation is shown. */
+const MIN_SHARED_RETURNS = 30
+
+/** Why a price that did not move over these returns has no correlation. */
+export const flatPrice = (returns: number) => `No correlation to SPY: the price did not change in the last ${returns} sessions.`
+
+/** Why a stock has neither beta nor correlation to SPY; null when it can have them. What a reload cannot cure comes before what it can. */
+export function whyNoSpyFigures(days: { own: number; spy: number }, sharedReturns: number, endsWithNewYork: boolean): string | null {
+  const notLoaded = (name: string) => `No beta or correlation to SPY: the price history of ${name} did not load.`
+  if (!days.own) return notLoaded('this symbol')
+  if (!endsWithNewYork) return SPY_DAY_MISMATCH
+  if (!days.spy) return notLoaded('SPY')
+  return sharedReturns < MIN_SHARED_RETURNS
+    ? `No beta or correlation to SPY: they need at least ${MIN_SHARED_RETURNS} shared daily returns, and there are ${sharedReturns}.`
+    : null
+}
+
+/**
+ * What every comparison with SPY leaves out when the price is not in US dollars; null when
+ * nothing (Q-208). Measured on eight companies listed both ways, three years: the 60-day
+ * figure differs by 1.6 to 3.6 points (median) and has the other sign in 3% to 12% of windows.
+ */
+export function currencyGap(priceUnit: string | null | undefined): string | null {
+  const currency = currencyOf(priceUnit)
+  if (currency === 'USD') return null
+  return currency
+    ? `Quoted in ${currency}, SPY in US dollars; the change of the exchange rate is left out.`
+    : 'Yahoo did not say which currency this price is in. If it is not US dollars, the change of the exchange rate is left out.'
+}
+
+/** Align two close series by trading day key (YYYY-MM-DD). */
 export function alignCloses(
   datesA: string[],
   closesA: number[],
@@ -97,59 +131,4 @@ export function excessReturn(
   return rs - rb
 }
 
-export interface RelativeStrengthRow {
-  ticker: string
-  ratio: number              // last close / SPY last close, raw scale
-  ratio1mAgo: number | null  // ratio 21 trading days ago
-  pct1m: number | null       // % change in ratio over 1m (positive = outperforming)
-  pct3m: number | null       // % change in ratio over 3m (~63 trading days)
-  pct6m: number | null       // % change in ratio over 6m (~126 trading days)
-  rank: number
-}
 
-/**
- * Compute relative-strength rows for each ticker vs SPY (the benchmark).
- * Uses ratio = price / SPY_price; positive % change in ratio = outperformance.
- *
- * @param tickerCloses  Map of ticker → daily closes (oldest → newest)
- * @param spyCloses     SPY daily closes (oldest → newest), same date alignment expected
- * @returns Sorted by 1-month relative strength descending, with rank assigned
- */
-export function relativeStrengthVsBenchmark(
-  tickerCloses: Record<string, number[]>,
-  spyCloses: number[],
-): RelativeStrengthRow[] {
-  if (spyCloses.length < 22) return []
-
-  const spyLast = spyCloses[spyCloses.length - 1]
-  const spy1mAgo = spyCloses[spyCloses.length - 22] ?? null
-  const spy3mAgo = spyCloses[spyCloses.length - 64] ?? null
-  const spy6mAgo = spyCloses[spyCloses.length - 127] ?? null
-
-  if (!(spyLast > 0)) return []
-
-  const rows: Omit<RelativeStrengthRow, 'rank'>[] = []
-  for (const [ticker, closes] of Object.entries(tickerCloses)) {
-    if (!closes || closes.length < 22) continue
-    const last = closes[closes.length - 1]
-    if (!(last > 0)) continue
-
-    const ratio = last / spyLast
-
-    const computeRatio = (priceAgo: number | null | undefined, spyAgo: number | null) =>
-      priceAgo != null && priceAgo > 0 && spyAgo != null && spyAgo > 0 ? priceAgo / spyAgo : null
-
-    const ratio1m = computeRatio(closes[closes.length - 22], spy1mAgo)
-    const ratio3m = computeRatio(closes[closes.length - 64], spy3mAgo)
-    const ratio6m = computeRatio(closes[closes.length - 127], spy6mAgo)
-
-    const pct1m = ratio1m != null ? (ratio - ratio1m) / ratio1m : null
-    const pct3m = ratio3m != null ? (ratio - ratio3m) / ratio3m : null
-    const pct6m = ratio6m != null ? (ratio - ratio6m) / ratio6m : null
-
-    rows.push({ ticker, ratio, ratio1mAgo: ratio1m, pct1m, pct3m, pct6m })
-  }
-
-  rows.sort((a, b) => (b.pct1m ?? -Infinity) - (a.pct1m ?? -Infinity))
-  return rows.map((r, i) => ({ ...r, rank: i + 1 }))
-}

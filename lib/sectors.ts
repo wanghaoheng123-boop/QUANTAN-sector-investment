@@ -156,8 +156,6 @@ export const SECTORS: Sector[] = [
   }
 ]
 
-export const SECTOR_ETFS = SECTORS.map(s => s.etf)
-
 export function getSectorBySlug(slug: string): Sector | undefined {
   return SECTORS.find(s => s.slug === slug)
 }
@@ -165,31 +163,3 @@ export function getSectorBySlug(slug: string): Sector | undefined {
 // Signal types
 // Q-135: PriceSignal / SignalDirection / PriceSignalSource removed — the only
 // producer was a session move typed as a trade signal (see lib/sessionMoves.ts).
-
-// Dark pool print type
-export interface DarkPoolPrint {
-  time: string
-  ticker: string
-  size: number // shares
-  price: number
-  premium: number // % vs VWAP
-  type: 'BLOCK' | 'SWEEP' | 'CROSS'
-  sentiment: 'BULLISH' | 'BEARISH' | 'NEUTRAL'
-}
-
-// Market Brief type
-export interface Brief {
-  id: number
-  title: string
-  summary: string
-  sector: string
-  timestamp: string
-  readTime: number
-  tags: string[]
-  content: string
-  signals: {
-    key: string
-    value: string
-    impact: 'positive' | 'negative' | 'neutral'
-  }[]
-}
