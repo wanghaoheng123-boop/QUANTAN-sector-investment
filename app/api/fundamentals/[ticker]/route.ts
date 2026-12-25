@@ -29,6 +29,9 @@ const MODULES = [
   'earningsHistory',
 ] as const
 
+/** Yahoo's answer for futures, currency pairs and money market funds. An unknown symbol gets another one. */
+const NO_FUNDAMENTALS = /^No fundamentals data found/
+
 export async function GET(req: NextRequest, { params }: { params: Promise<{ ticker: string }> }) {
   const { ticker: tickerParam } = await params
   const rateLimited = await applyRateLimit(req, 'fundamentals', FUNDAMENTALS_RATE_LIMIT)
@@ -67,7 +70,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
     const [summary, chart, spyChart, quoteRow, statements] = await Promise.all([
       withRetry(
         // validateResult:false: one new word from Yahoo in one row would cost the whole answer (Q-215).
-        () => yahooFinance.quoteSummary(symbol, { modules: [...MODULES] }, { validateResult: false }) as Promise<Record<string, unknown>>,
+        () => (yahooFinance.quoteSummary(symbol, { modules: [...MODULES] }, { validateResult: false }) as Promise<Record<string, unknown>>)
+          .catch((err: unknown) => {
+            if (err instanceof Error && NO_FUNDAMENTALS.test(err.message)) return null
+            throw err
+          }),
         { attempts: 2, timeoutMs: 10_000, retryLabel: 'fundamentals summary' }
       ),
       // Phase 14 wave 8: replace silent .catch(() => null) with diagnostic logging.
@@ -99,6 +106,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
     ])
 
     const candles = dailyCandles(chart?.quotes ?? [], chart?.meta).candles.filter((c) => c.close > 0)
+    // No company figures and no prices: there is nothing to show.
+    if (!summary && candles.length === 0) throw new Error('no fundamentals and no price history')
     const closes = candles.map((c) => c.close)
     const dates = candles.map((c) => c.time)
 
@@ -125,7 +134,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
 
     const payload = buildFundamentalsPayload(
       symbol,
-      summary,
+      summary ?? {},
       closes,
       dates,
       candles,
@@ -150,7 +159,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
     return NextResponse.json(
       {
         ...payload,
-        ...annualTables(statements, summary.incomeStatementHistory),
+        ...annualTables(statements, summary?.incomeStatementHistory),
+        noFundamentals: summary === null,
         priceSources: {
           display: displayPrice,
           yahoo: livePrice,

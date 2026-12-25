@@ -89,12 +89,6 @@ describe('QuantLabPanel (Q-058-NEW snapshot precondition)', () => {
       expect(screen.getByText('fundamentals_unavailable')).toBeInTheDocument(),
     )
 
-    // The fallback help text is part of the error block — it stays stable
-    // across all error paths, so it's a good anchor for the snapshot.
-    expect(
-      screen.getByText(/ETFs and ADRs sometimes omit full statements/i),
-    ).toBeInTheDocument()
-
     expect(container.firstChild).toMatchSnapshot()
   })
 

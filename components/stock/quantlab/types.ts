@@ -10,6 +10,8 @@ export interface DcfScenario {
 
 export type QuantLabPayload = {
   symbol: string
+  /** Yahoo has prices and no company figures: a future, a currency pair, a money market fund. */
+  noFundamentals?: boolean
   fetchedAt: string
   narrative: {
     name: string
