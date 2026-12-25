@@ -516,18 +516,18 @@ describe('KLineChart price unit (Q-195)', () => {
     ...c, open: close, close, high: close + spread / 2, low: close - spread / 2,
   }))
 
-  async function legend(currency: string | null, close = 1250.5, spread = 3) {
+  async function legend(currency: string | null, close = 1250.5, spread = 3, ticker = 'TEST') {
     const utils = render(
-      <KLineChart currency={currency} missingDay={null} interval={null} candles={flat(close, spread)} color="#3b82f6" ticker="TEST" showRSI indicators={flags()} />,
+      <KLineChart currency={currency} missingDay={null} interval={null} candles={flat(close, spread)} color="#3b82f6" ticker={ticker} showRSI indicators={flags()} />,
     )
     await waitFor(() => expect(utils.container.textContent).toContain('ATR(14)'))
-    return utils.container.textContent
+    return `${utils.container.textContent} ${utils.container.querySelector('[role=img]')?.getAttribute('aria-label')}`
   }
 
   it.each([
-    ['USD', '▲ $1,250.50', 'H $1,252 L $1,249', 'ATR(14) $3.00'],
-    ['GBp', '▲ 1,250.50 GBp', 'H 1,252 GBp L 1,249 GBp', 'ATR(14) 3.00 GBp'],
-    [null, '▲ 1,250.50', 'H 1,252 L 1,249', 'ATR(14) 3.00'],
+    ['USD', '▲ $1,250.50', 'H $1,252.00 L $1,249.00', 'ATR(14) $3.00'],
+    ['GBp', '▲ 1,250.50 GBp', 'H 1,252.00 GBp L 1,249.00 GBp', 'ATR(14) 3.00 GBp'],
+    [null, '▲ 1,250.50', 'H 1,252.00 L 1,249.00', 'ATR(14) 3.00'],
   ])('%s: last price, high, low and ATR', async (currency, last, range, atr) => {
     const text = await legend(currency)
     expect(text).toContain(last)
@@ -546,8 +546,19 @@ describe('KLineChart price unit (Q-195)', () => {
     expect(await legend('USD', 5.25, 0.5)).toContain('H $5.50 L $5.00')
   })
 
-  it.each([[0.000003, 9, 10], [1250.5, 2, 2]])('the axis of a price of %s has %i decimals, and %i under MACD and ATR', async (close, price, difference) => {
-    await legend('USD', close, close / 100)
+  it('a currency pair has four decimals everywhere (Q-245)', async () => {
+    const text = await legend('USD', 1.23456, 0.02, 'AAABBB=X')
+    for (const shown of ['▲ $1.2346', 'H $1.2446 L $1.2246', 'Latest close $1.2346', 'range $1.2246–$1.2446']) expect(text).toContain(shown)
+    await waitFor(() => expect(lwc.charts[0].crosshairHandlers.length).toBeGreaterThan(0))
+    const candle = lwc.charts[0].series.find((s) => s.kind === 'candle')
+    act(() => { lwc.charts[0].crosshairHandlers[0]({ time: '2024-01-10', seriesData: new Map([[candle, { open: 1.23456, high: 1.24456, low: 1.22456, close: 1.23654 }]]) }) })
+    expect(document.body.textContent).toContain('O 1.2346H 1.2446L 1.2246C 1.2365')
+  })
+
+  it.each([
+    ['TEST', 0.000003, 9, 10], ['TEST', 1250.5, 2, 2], ['TEST', 1.23456, 2, 2], ['AAABBB=X', 1.23456, 4, 5],
+  ])('the axis of %s at %s has %i decimals, and %i under MACD and ATR', async (ticker, close, price, difference) => {
+    await legend('USD', close, close / 100, ticker)
     const decimals = (s: { applyOptionsCalls: Record<string, unknown>[] }) =>
       s.applyOptionsCalls.map((o) => (o.priceFormat as { precision: number; minMove: number } | undefined)).filter((f) => f)
     const [main, , macd, atr] = await waitFor(() => {
@@ -560,6 +571,32 @@ describe('KLineChart price unit (Q-195)', () => {
       expect(decimals(s).at(-1)).toEqual({ type: 'price', precision: price, minMove: 10 ** -price })
     }
     for (const s of [...macd.series, ...atr.series]) expect(decimals(s).at(-1)?.precision).toBe(difference)
+  })
+
+  it('the axis follows the newest price and the security (Q-245)', async () => {
+    const candles = flat(1.2, 0.01).map((c, i) => (i === 0 ? { ...c, open: 12, high: 12, low: 12, close: 12 } : c))
+    const indicators = flags() // the same object both times: only the ticker changes
+    const chart = (ticker: string) => <KLineChart currency="USD" missingDay={null} interval={null} candles={candles} color="#3b82f6" ticker={ticker} showRSI indicators={indicators} />
+    const { rerender } = render(chart('AAABBB=X'))
+    const precision = () => {
+      const candle = lwc.charts.flatMap((c) => c.series).filter((s) => s.kind === 'candle').at(-1)
+      const formats = candle?.applyOptionsCalls.map((o) => o.priceFormat as { precision: number } | undefined).filter((f) => f)
+      return formats?.at(-1)?.precision
+    }
+    await waitFor(() => expect(precision()).toBe(4))
+    rerender(chart('TEST'))
+    await waitFor(() => expect(precision()).toBe(2))
+  })
+
+  // Rounded to whole dollars this low read 124, above the price.
+  it('high and low from 100 up are not rounded to whole units (Q-245)', async () => {
+    expect(await legend('USD', 123.75, 0.4)).toContain('H $123.95 L $123.55')
+  })
+
+  it.each([
+    ['XX=F', 67.89, 2.31, '$2.31'], ['AAABBB=X', 1.23456, 0.02, '$0.02000'], ['TEST', 12.5, 0.4, '$0.4000'],
+  ])('the ATR of %s at %s has the decimals of the price or more (Q-245)', async (ticker, close, spread, atr) => {
+    expect(/ATR\(14\) (\$[\d.]+)/.exec(await legend('USD', close, spread, ticker))?.[1]).toBe(atr)
   })
 
   it('an ATR of 1,000 or more gets the thousands separator the other prices have', async () => {

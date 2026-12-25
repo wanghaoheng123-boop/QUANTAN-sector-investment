@@ -163,6 +163,8 @@ describe('what the shared components render', () => {
     }
     expect(renderToStaticMarkup(<QuoteChangeLine change={1.23} changePct={0.5} />)).toMatch(/▲<\/span> \+1\.23 \(\+0\.50%\)/)
     expect(renderToStaticMarkup(<QuoteChangeLine change={-2} changePct={-1.25} />)).toMatch(/▼<\/span> −2\.00 \(−1\.25%\)/)
+    // Never fewer decimals than the price beside it.
+    expect(renderToStaticMarkup(<QuoteChangeLine change={0.000001} changePct={0.5} digits={8} />)).toMatch(/ \+0\.00000100 /)
     // A percent without an absolute change shows the percent and "—" for the change.
     expect(renderToStaticMarkup(<QuoteChangeLine change={null} changePct={0.5} />)).toContain('— (+0.50%)')
     // A currency pair moves by less than a cent; the arrow never stands beside a plain zero.

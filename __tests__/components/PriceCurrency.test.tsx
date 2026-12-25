@@ -87,6 +87,17 @@ describe('/stock/[ticker] — the header and the chart each print the unit of th
     await waitFor(() => expect(screen.getByTestId('chart-currency').textContent).toBe(chart))
   })
 
+  // One hundredth is a large step for a currency pair; for a share it is the smallest one.
+  it.each([
+    ['AAABBB=X', 1.23456, 0.01234, '$1.2346', '+0.0123'], ['TEST', 0.45678, 0.01234, '$0.4568', '+0.0123'],
+    ['TEST', 1.23456, 0.01234, '$1.23', '+0.01'], ['TEST', 512.25, 0.0021, '$512.25', '+0.0021'],
+  ])('%s at %s: the change has the decimals of the price (Q-245)', async (ticker, price, change, header, line) => {
+    stubNetwork({ quotes: [{ ticker, price, change, changePct: 0.8, marketCap: 'N/A', currency: 'USD' }], unpriced: [] }, 'USD')
+    await mountStock(ticker)
+    await waitFor(() => expect(screen.getByText(header)).toBeInTheDocument())
+    expect(document.body.textContent).toContain(` ${line} (+0.80%)`)
+  })
+
   it('the chart keeps its unit when no quote ever arrives', async () => {
     stubNetwork(null, 'USD')
     await mountStock('AAPL')

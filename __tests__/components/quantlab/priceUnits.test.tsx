@@ -13,11 +13,11 @@ import type { QuantLabPayload } from '@/components/stock/quantlab/types'
 const Q = { wacc: 0.09, terminalGrowth: 0.025, gBear: 0.02, gBase: 0.06, gBull: 0.1 }
 const noop = () => {}
 
-function payload(currency: string | null, scale = 1): QuantLabPayload {
+function payload(currency: string | null, scale = 1, symbol = 'X'): QuantLabPayload {
   const closes = Array.from({ length: 320 }, (_, i) => scale * (100 + i * 0.2 + Math.sin(i * 0.7)))
   const dates = closes.map((_, i) => new Date(Date.UTC(2024, 0, 1) + i * 86400_000).toISOString().slice(0, 10))
   const ohlc = closes.map((c) => ({ open: c, high: c * 1.01, low: c * 0.99, close: c }))
-  return buildFundamentalsPayload('X', {
+  return buildFundamentalsPayload(symbol, {
     summaryProfile: { sector: 'Technology', industry: 'Software' },
     financialData: { freeCashflow: 8e9 * scale, targetMeanPrice: 180 * scale, financialCurrency: currency ?? undefined },
     defaultKeyStatistics: { sharesOutstanding: 1e9, forwardEps: 8 * scale, forwardPE: 20 },
@@ -57,6 +57,13 @@ describe('Quant Lab prices', () => {
   it.each(PRICES)('%s, %s: a price of 0.0000016 shows four figures', (tab, words) => {
     const shown = after(words, text(tab, payload('USD', 1e-8))) ?? ''
     expect(shown.replace(/^\$0\.0+/, '')).toMatch(/^[1-9]\d{3}$/)
+  })
+  it.each(PRICES)('%s, %s: a currency pair near 1.63 shows four decimals', (tab, words) => {
+    expect(after(words, text(tab, payload('USD', 0.01, 'AAABBB=X')))).toMatch(/^\$\d\.\d{4}$/)
+  })
+  it('MACD and ATR of a currency pair show five', () => {
+    const t = text('Technicals', payload('USD', 0.01, 'AAABBB=X'))
+    for (const name of ['MACD', 'MACD sig', 'ATR(14)']) expect(t).toMatch(new RegExp(`${name.replace(/[()]/g, '\\$&')} -?\\d\\.\\d{5} `))
   })
   it('MACD and ATR of a tiny price are not zero', () => {
     const t = text('Technicals', payload('USD', 1e-8))

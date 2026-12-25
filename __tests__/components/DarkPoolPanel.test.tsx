@@ -61,9 +61,9 @@ function analysis(hasData: boolean): DarkPoolAnalysis {
   }
 }
 
-const render = (apiData: DarkPoolAnalysis | null) =>
+const render = (apiData: DarkPoolAnalysis | null, ticker = 'ABCD') =>
   renderToStaticMarkup(
-    <DarkPoolPanel prints={PRINTS} ticker="ABCD" color="#3b82f6" apiData={apiData} />,
+    <DarkPoolPanel prints={PRINTS} ticker={ticker} color="#3b82f6" apiData={apiData} />,
   )
 
 /**
@@ -96,6 +96,10 @@ describe('DarkPoolPanel — the real price names its unit, the invented ones hav
     expect(text(currency)).toContain(last)
     expect(text(currency)).toMatch(/K 100\.07 [+−]/) // between the size and the premium: a figure, no unit
     if (currency !== 'USD') expect(text(currency)).not.toContain('$')
+  })
+  it('a currency pair has four decimals (Q-245)', () => {
+    const a = analysis(true)
+    expect(render({ ...a, quote: { ...a.quote, price: 1.23456 } }, 'AAABBB=X')).toContain('$1.2346')
   })
 })
 
