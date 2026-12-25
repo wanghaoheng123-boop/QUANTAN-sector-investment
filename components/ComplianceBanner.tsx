@@ -48,7 +48,7 @@ export default function ComplianceBanner() {
             <ShieldAlert className="w-4 h-4 text-amber-500/90 shrink-0" />
             <span>
               <strong className="text-slate-300">Professional disclaimer:</strong> Not investment advice.
-              Signals, dark pool panels, and briefs are illustrative or simulated where labeled — verify all data with your OMS, vendor feeds, and compliance workflow.
+              The portfolio risk alerts and stress scenarios use example inputs, not your positions. Verify all data with your OMS, vendor feeds, and compliance workflow.
             </span>
           </div>
           {open ? <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" /> : <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />}

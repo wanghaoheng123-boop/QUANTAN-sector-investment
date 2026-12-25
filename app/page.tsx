@@ -573,7 +573,7 @@ export default function HomePage() {
               // risk/reward that no producer supplies; the first promised dark-pool
               // markers and news pins Q-096 removed from the chart.
               { icon: '📊', title: 'K-Line Chart', desc: 'Candlestick charts with EMA overlays, volume, and RSI, MACD and ATR panels.' },
-              { icon: '🔵', title: 'Dark-Pool Tab', desc: 'Volume and short-interest fields from Yahoo Finance where it publishes them. For sector ETFs it mostly does not, and the tab shows — rather than a number. Its block-print table is illustrative, and labelled so.' },
+              { icon: '🔵', title: 'Short Interest Tab', desc: 'Volume and short-interest fields from Yahoo Finance where it publishes them. For sector ETFs it mostly does not, and the tab shows — rather than a number.' },
               { icon: '⚡', title: 'Session Moves', desc: 'Each sector ETF\u2019s move versus the prior close, with its quote time — a measurement, not a trade signal.' },
             ].map((item, i) => (
               <div key={i} className="text-center space-y-2 p-4 rounded-xl border border-slate-800 hover:border-amber-800/40 hover:bg-amber-500/5 transition-all">

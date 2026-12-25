@@ -1,19 +1,7 @@
 // @vitest-environment jsdom
 /**
- * UX-6 — the ILLUSTRATIVE badge on the dark-pool block prints.
- *
- * `prints` are ALWAYS synthetic: every consumer feeds them from
- * `lib/mockData.ts` -> `generateDarkPoolPrints()`, a mulberry32 PRNG seeded on
- * the ticker's char codes and priced from a small seed table (unknown tickers
- * fall back to about $100). The badge used to be gated on a flag that described
- * the Yahoo metrics loaded from /api/darkpool/[ticker], which are a different
- * dataset from the prints. So the label disappeared exactly when those metrics
- * loaded, i.e. on every liquid instrument, and fabricated prints sat beside a
- * real quote at a very different price with no badge.
- *
- * These tests pin the disclosure to the DATA, not to an unrelated call's
- * success: the badge, the footnote and the flow-gauge label render in every
- * state of the metrics request, loaded or not.
+ * The short-interest panel: what it prints from /api/darkpool/[ticker], and what
+ * it says it does not have.
  *
  * Every figure in this file is invented (design invariant I8).
  */
@@ -22,16 +10,6 @@ import { describe, it, expect } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import DarkPoolPanel from '@/components/DarkPoolPanel'
 import type { DarkPoolAnalysis, DarkPoolMetric } from '@/lib/darkpool'
-import type { DarkPoolPrint } from '@/lib/sectors'
-import { markSynthetic } from '@/lib/synthetic'
-
-// Q-088: `prints` is a `Synthetic<DarkPoolPrint[]>` wrapper, so real market
-// data cannot be assigned to it. A fixture is synthetic by definition, so it
-// goes through the sanctioned constructor rather than a cast.
-const PRINTS = markSynthetic<DarkPoolPrint[]>([
-  { time: '14:58:00', ticker: 'ABCD', size: 334_000, price: 100.07, premium: 0.54, type: 'BLOCK', sentiment: 'BULLISH' },
-  { time: '14:30:00', ticker: 'ABCD', size: 114_000, price: 100.59, premium: 0.63, type: 'SWEEP', sentiment: 'BEARISH' },
-])
 
 // Invented figures (Q149-D6, I8): digit runs that no issuer reports, so none can
 // be read as, or derived from, a vendor figure.
@@ -63,15 +41,9 @@ function analysis(hasData: boolean): DarkPoolAnalysis {
 
 const render = (apiData: DarkPoolAnalysis | null, ticker = 'ABCD') =>
   renderToStaticMarkup(
-    <DarkPoolPanel prints={PRINTS} ticker={ticker} color="#3b82f6" apiData={apiData} />,
+    <DarkPoolPanel ticker={ticker} apiData={apiData} />,
   )
 
-/**
- * Markup from the "Block Prints" header onwards. The flow gauge above it now
- * carries an ILLUSTRATIVE badge too, so a bare `toContain('ILLUSTRATIVE')`
- * against the whole document would pass even with the prints badge deleted —
- * scoping the assertion to this section is what makes it a real guard.
- */
 /** The markup between a card's label and the next card's label. */
 function card(html: string, label: string, nextLabel: string): string {
   const i = html.indexOf(label)
@@ -81,20 +53,13 @@ function card(html: string, label: string, nextLabel: string): string {
   return html.slice(i, j)
 }
 
-function printsSection(html: string): string {
-  const i = html.indexOf('Block Prints')
-  expect(i).toBeGreaterThan(-1)
-  return html.slice(i)
-}
-
-describe('DarkPoolPanel — the real price names its unit, the invented ones have none (Q-233)', () => {
+describe('DarkPoolPanel — the price names its unit (Q-233)', () => {
   const text = (currency: string | null) => {
     const a = analysis(true)
     return render({ ...a, quote: { ...a.quote, currency } }).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
   }
   it.each([['USD', 'Last: $250.00'], ['GBp', 'Last: 250.00 GBp'], [null, 'Last: 250.00 ']])('%s', (currency, last) => {
     expect(text(currency)).toContain(last)
-    expect(text(currency)).toMatch(/K 100\.07 [+−]/) // between the size and the premium: a figure, no unit
     if (currency !== 'USD') expect(text(currency)).not.toContain('$')
   })
   it('a currency pair has four decimals (Q-245)', () => {
@@ -103,54 +68,26 @@ describe('DarkPoolPanel — the real price names its unit, the invented ones hav
   })
 })
 
-describe('DarkPoolPanel — the prints table is disclosed unconditionally (UX-6)', () => {
-  it('shows ILLUSTRATIVE when the real metrics DID load (the regression case)', () => {
-    const section = printsSection(render(analysis(true)))
-    expect(section).toContain('ILLUSTRATIVE')
-    expect(section).toContain('Illustrative block prints')
+describe('DarkPoolPanel — loading and failed requests', () => {
+  it('shows a placeholder while loading, and the error once the request failed', () => {
+    const loading = renderToStaticMarkup(<DarkPoolPanel ticker="ABCD" apiLoading />)
+    expect(loading).toContain('animate-pulse')
+    const failed = renderToStaticMarkup(<DarkPoolPanel ticker="ABCD" apiError="Request failed." />)
+    expect(failed).toContain('role="status"')
+    expect(failed).toContain('Request failed.')
+    expect(failed).not.toContain('animate-pulse')
   })
 
-  it('shows ILLUSTRATIVE when the real metrics did not load', () => {
-    const section = printsSection(render(analysis(false)))
-    expect(section).toContain('ILLUSTRATIVE')
-    expect(section).toContain('Illustrative block prints')
-  })
-
-  it('shows ILLUSTRATIVE before any metrics request resolves', () => {
-    const section = printsSection(render(null))
-    expect(section).toContain('ILLUSTRATIVE')
-    expect(section).toContain('Illustrative block prints')
-  })
-
-  it('renders the prints table in every one of those states', () => {
-    for (const state of [analysis(true), analysis(false), null]) {
-      expect(render(state)).toContain('Block Prints')
-    }
-  })
-})
-
-describe('DarkPoolPanel — the synthetic flow gauge carries its own label', () => {
-  it('labels the Off-Exchange Flow gauge as illustrative even with real metrics', () => {
-    const html = render(analysis(true))
-    expect(html).toContain('Off-Exchange Flow')
-    // Two badges: one on the gauge, one on the prints table.
-    expect(html.match(/ILLUSTRATIVE/g)?.length).toBe(2)
-    expect(html).toContain('Off-exchange flow sentiment (illustrative)')
-  })
-
-  it('renders the gauge without a dead always-true conditional', () => {
-    // The gauge used to be gated on an always-true conditional. Its presence in
-    // both branches is what that tautology was silently doing.
-    expect(render(analysis(true))).toContain('Off-Exchange Flow')
-    expect(render(analysis(false))).toContain('Off-Exchange Flow')
+  it('marks a degraded answer as unavailable', () => {
+    expect(render({ ...analysis(false), degraded: true })).toContain('Unavailable: ')
+    expect(render(analysis(false))).toContain('Note: ')
   })
 })
 
 describe('DarkPoolPanel — the Yahoo attribution is scoped to the metrics', () => {
-  it('names what the source covers and disclaims what it does not', () => {
+  it('names what the source covers', () => {
     const html = render(analysis(true))
     expect(html).toContain('Source for the figures above: Yahoo Finance (short interest, share counts, 10-day average')
-    expect(html).toContain('The flow gauge and the block prints below are not from this source.')
     // The unscoped phrasing must not come back.
     expect(html).not.toContain('Source: Yahoo Finance aggregate off-exchange trading data.')
   })
@@ -223,12 +160,6 @@ describe('DarkPoolPanel — says what this source does not publish (Q-149)', () 
   it('a settlement date past a missed cycle reads STALE with its age (Q149-D12)', () => {
     const html = render({ ...analysis(true), metrics: { ...METRICS, shortInterestAsOf: '2026-06-30', shortInterestAgeDays: 46, shortInterestStale: true } })
     expect(html).toContain('as of 2026-06-30 · STALE (46 days)')
-  })
-
-  it('the screen-reader caption says the prints are illustrative, not trades (Q149-D13)', () => {
-    const html = render(analysis(true))
-    expect(html).toContain('Illustrative dark pool prints — generated examples, not real trades')
-    expect(html).not.toContain('recent off-exchange block trades')
   })
 })
 

@@ -29,6 +29,8 @@ export interface Toast {
   ttl: number
 }
 
+let toastCount = 0
+
 export function useErrorToast() {
   const [toasts, setToasts] = useState<Toast[]>([])
   // Phase 14: track pending auto-dismiss timers so we can clear them on
@@ -39,7 +41,7 @@ export function useErrorToast() {
   const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
 
   const showToast = useCallback((message: string, level: ToastLevel = 'error', ttl = 6000) => {
-    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    const id = `toast-${++toastCount}`
     const toast: Toast = { id, message, level, ttl }
     setToasts(prev => [...prev.slice(-4), toast])  // keep at most 5 toasts
     if (ttl > 0) {

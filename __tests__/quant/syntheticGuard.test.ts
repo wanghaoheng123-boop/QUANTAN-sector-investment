@@ -8,7 +8,6 @@
  * being carried at runtime.
  */
 import { describe, it, expect } from 'vitest'
-import { generateDarkPoolPrints } from '@/lib/mockData'
 import {
   isSynthetic,
   markSynthetic,
@@ -17,8 +16,8 @@ import {
 } from '@/lib/synthetic'
 
 describe('the synthetic marker exists at runtime, not just in the type system', () => {
-  it('generateDarkPoolPrints returns a value carrying __SYNTHETIC__', () => {
-    const wrapped = generateDarkPoolPrints('XLK')
+  it('markSynthetic returns a value carrying __SYNTHETIC__', () => {
+    const wrapped = markSynthetic([{ close: 1 }])
     // The previous type-only brand was erased at build time — Object.keys on
     // the old output contained no marker at all. This is the regression guard.
     expect(Object.keys(wrapped)).toContain('__SYNTHETIC__')
@@ -26,7 +25,7 @@ describe('the synthetic marker exists at runtime, not just in the type system', 
   })
 
   it('the marker survives a JSON round-trip', () => {
-    const revived = JSON.parse(JSON.stringify(generateDarkPoolPrints('XLK')))
+    const revived = JSON.parse(JSON.stringify(markSynthetic([{ close: 1 }])))
     expect(isSynthetic(revived)).toBe(true)
   })
 
@@ -44,12 +43,12 @@ describe('unwrapSynthetic — fires on real data, which is the whole point', () 
     const realLookingPrints = [
       { time: '14:58:00', ticker: 'AAPL', size: 334_000, price: 305.4 },
     ] as never
-    expect(() => unwrapSynthetic(realLookingPrints, 'DarkPoolPanel.prints')).toThrow(/\[I3\]/)
+    expect(() => unwrapSynthetic(realLookingPrints, 'chart.candles')).toThrow(/\[I3\]/)
   })
 
   it('names the surface so the failure is actionable', () => {
-    expect(() => unwrapSynthetic(null as never, 'DarkPoolPanel.prints')).toThrow(
-      /DarkPoolPanel\.prints/,
+    expect(() => unwrapSynthetic(null as never, 'chart.candles')).toThrow(
+      /chart\.candles/,
     )
   })
 
@@ -64,7 +63,7 @@ describe('unwrapSynthetic — fires on real data, which is the whole point', () 
 
 describe('assertNotSynthetic — guards chart/signal/backtest boundaries', () => {
   it('throws when synthetic data reaches a real-data-only surface', () => {
-    expect(() => assertNotSynthetic(generateDarkPoolPrints('XLK'), 'KLineChart.candles')).toThrow(
+    expect(() => assertNotSynthetic(markSynthetic([{ close: 1 }]), 'KLineChart.candles')).toThrow(
       /\[I3\]/,
     )
   })
@@ -77,28 +76,5 @@ describe('assertNotSynthetic — guards chart/signal/backtest boundaries', () =>
 
   it('passes real data through untouched', () => {
     expect(() => assertNotSynthetic([{ close: 305.4 }], 'KLineChart.candles')).not.toThrow()
-  })
-})
-
-describe('generateDarkPoolPrints — determinism (house style)', () => {
-  it('is deterministic: same ticker produces identical output', () => {
-    // Seeded Mulberry32. If this fails, SSR and client render disagree and
-    // React throws a hydration mismatch.
-    expect(generateDarkPoolPrints('XLK')).toEqual(generateDarkPoolPrints('XLK'))
-  })
-
-  it('differs across tickers (the seed is actually used)', () => {
-    // Without this, a degenerate seed returning one series for every input
-    // would make the determinism test above pass vacuously.
-    expect(generateDarkPoolPrints('XLK')).not.toEqual(generateDarkPoolPrints('XLE'))
-  })
-
-  it('honours the count argument', () => {
-    expect(unwrapSynthetic(generateDarkPoolPrints('XLK', 5), 'test')).toHaveLength(5)
-  })
-
-  it('returns prints sorted by time descending', () => {
-    const times = unwrapSynthetic(generateDarkPoolPrints('XLK'), 'test').map((p) => p.time)
-    expect(times).toEqual([...times].sort((a, b) => b.localeCompare(a)))
   })
 })
