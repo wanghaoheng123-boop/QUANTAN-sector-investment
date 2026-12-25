@@ -573,6 +573,26 @@ describe('KLineChart price unit (Q-195)', () => {
     for (const s of [...macd.series, ...atr.series]) expect(decimals(s).at(-1)?.precision).toBe(difference)
   })
 
+  it('the axis follows the newest price and the security (Q-245)', async () => {
+    const candles = flat(1.2, 0.01).map((c, i) => (i === 0 ? { ...c, open: 12, high: 12, low: 12, close: 12 } : c))
+    const chart = (ticker: string) => <KLineChart currency="USD" missingDay={null} interval={null} candles={candles} color="#3b82f6" ticker={ticker} showRSI indicators={flags()} />
+    const { rerender } = render(chart('AAABBB=X'))
+    const precision = () => {
+      const candle = lwc.charts.flatMap((c) => c.series).filter((s) => s.kind === 'candle').at(-1)
+      const formats = candle?.applyOptionsCalls.map((o) => o.priceFormat as { precision: number } | undefined).filter((f) => f)
+      return formats?.at(-1)?.precision
+    }
+    await waitFor(() => expect(precision()).toBe(4))
+    rerender(chart('TEST'))
+    await waitFor(() => expect(precision()).toBe(2))
+  })
+
+  it.each([
+    ['XX=F', 67.89, 2.31, '$2.31'], ['AAABBB=X', 1.23456, 0.02, '$0.02000'], ['TEST', 12.5, 0.4, '$0.4000'],
+  ])('the ATR of %s at %s has the decimals of the price or more (Q-245)', async (ticker, close, spread, atr) => {
+    expect(/ATR\(14\) (\$[\d.]+)/.exec(await legend('USD', close, spread, ticker))?.[1]).toBe(atr)
+  })
+
   it('an ATR of 1,000 or more gets the thousands separator the other prices have', async () => {
     expect(await legend('USD', 60_000, 1500)).toContain('ATR(14) $1,500.00')
   })
