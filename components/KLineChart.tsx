@@ -297,14 +297,15 @@ export default function KLineChart({
     const emaDefs = CHART_EMA_PERIODS.map((p) => ({
       key: `ema${p}` as ChartEmaKey,
       label: `EMA ${p}`,
+      bars: p,
       color: EMA_LEGEND_TAILWIND[p],
     }))
     return [
       ...emaDefs,
-      { key: 'vwap' as const, label: 'VWAP 20', color: 'bg-cyan-500' },
-      { key: 'bollingerBands' as const, label: 'BB(20,2)', color: 'bg-amber-400/60' },
-      { key: 'fibonacci' as const, label: 'Fib', color: 'bg-rose-400/60' },
-      { key: 'volSma' as const, label: 'Vol SMA(20)', color: 'bg-indigo-400/60' },
+      { key: 'vwap' as const, label: 'VWAP 20', bars: 20, color: 'bg-cyan-500' },
+      { key: 'bollingerBands' as const, label: 'BB(20,2)', bars: 20, color: 'bg-amber-400/60' },
+      { key: 'fibonacci' as const, label: 'Fib', bars: 0, color: 'bg-rose-400/60' },
+      { key: 'volSma' as const, label: 'Vol SMA(20)', bars: 20, color: 'bg-indigo-400/60' },
     ]
   }, [])
 
@@ -450,7 +451,9 @@ export default function KLineChart({
           {activeIndicators.map((d) => (
             <span key={d.key} className="flex items-center gap-1 shrink-0">
               <span className={`w-4 h-0.5 ${d.color} inline-block rounded`} />
-              <span className="text-slate-400">{d.label}</span>
+              <span className="text-slate-400">
+                {d.label}{sortedCandlesPreview.length <= d.bars && `: needs more than ${d.bars} bars`}
+              </span>
             </span>
           ))}
         </span>

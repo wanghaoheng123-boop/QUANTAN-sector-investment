@@ -24,10 +24,10 @@ import { formatStressResults, type StressTestResult } from '@/lib/portfolio/stre
 // ─── VWAP ────────────────────────────────────────────────────────────────────
 
 describe('rollingVwapArray — exact hand-computed pins (Q-250)', () => {
-  // Typical prices (h+l+c)/3 = 101, 104, 98
-  const highs = [102, 105, 99]
-  const lows = [100, 103, 97]
-  const closes = [101, 104, 98]
+  // Typical prices (h+l+c)/3 = 101, 104, 98: none is the close, so a VWAP of closes fails.
+  const highs = [104, 106, 99]
+  const lows = [100, 103, 95]
+  const closes = [99, 103, 100]
   const volumes = [10, 20, 30]
 
   it('weights each bar of the window by its volume, NaN before the window is full', () => {
