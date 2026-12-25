@@ -69,7 +69,7 @@ const files = [...SCAN_DIRS, ...STATIC_DIRS].flatMap((d) => walk(join(ROOT, d)))
  * Skill words. `outperform` needs its inflections: the first version used
  * `outperforms?`, which sailed past a live "Outperforming SPY in window".
  */
-const BANNED = /\b(alpha|outperform(?:s|ed|ing)?|outperformance)\b/i
+const BANNED = /\b(alpha|outperform(?:s|ed|ing)?|outperformance)\b|α/i
 
 // `renderedPhrases` lives in ./sourceText so other copy guards can share it
 // without importing (and re-registering) this test file.
@@ -114,6 +114,10 @@ describe('I5 — the skill-wording ban is REACHABLE (the guard must visit the te
   it('catches the -ing and -ed inflections the first matcher missed', () => {
     expect(BANNED.test('Outperforming SPY')).toBe(true)
     expect(BANNED.test('outperformed the benchmark')).toBe(true)
+  })
+
+  it('catches the Greek letter: a column of the backtest page was headed "vs B&H α" (Q-243)', () => {
+    expect(renderedPhrases("['Sector', 'vs B&H α', 'Rank']").some((p) => BANNED.test(p))).toBe(true)
   })
 
   it('does NOT flag legitimate statistical identifiers', () => {
