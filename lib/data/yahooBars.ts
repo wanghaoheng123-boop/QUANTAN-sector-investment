@@ -173,9 +173,9 @@ export function periodCandles(
  * of the next row is the price the day ended with (1 to 3). Open, high and low are the day's
  * own, and weekly and monthly rows are right.
  *
- * Limit: a Friday gets Monday's open, so the move of the weekend lands in its candle. The error is
- * then 7 to 11 basis points (99 Fridays of five pairs against the last hourly price, 2026-12-25), still
- * less than with Yahoo's close.
+ * Limit: a Friday gets Monday's open, so the move of the weekend lands in its candle. Its median error is
+ * 7 to 11 basis points, on other days 1 to 3; with Yahoo's close it is 18 to 26 (five pairs, 99 Fridays,
+ * against the last hourly price of the day, 2026-12-25).
  */
 function closedByTheNextOpen(candles: DailyCandle[], lastPrice: unknown, lastTradeDay: string | null): DailyCandle[] {
   return candles.map((bar, i) => {
