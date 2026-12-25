@@ -99,7 +99,7 @@ export function quoteMarket(
   const open = OPEN_BY_STATE.get(row.marketState) ?? null
   const traded = lastTrade(row.regularMarketTime, now)
   // An index is published, not traded: on a half day its stamp proves nothing.
-  const published = row.quoteType === 'INDEX' && calendar === 'unknown' && isHolidayEve(now)
+  const published = row.quoteType === 'INDEX' && isHolidayEve(now)
   const proven = traded !== null && !published && now - Date.parse(traded) < OPEN_PROOF_MS
   const unproven = calendar === 'us-equity' ? isMarketOpen(new Date(now)) : null
   return {
