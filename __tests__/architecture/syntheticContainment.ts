@@ -50,8 +50,7 @@
  * makes that forgery a type error — rule 3 is the static backstop for it.
  *
  * None of this misclassifies a CONSUMER that merely holds a `Synthetic<…>` prop
- * or calls `assertNotSynthetic` (`components/DarkPoolPanel.tsx`,
- * `components/KLineChart.tsx`, `lib/backtest/core.ts`): importing a guard is not
+ * or calls `assertNotSynthetic` (`components/KLineChart.tsx`, `lib/backtest/core.ts`): importing a guard is not
  * importing the constructor.
  *
  * RESIDUAL LIMITS, stated rather than papered over:
@@ -92,15 +91,12 @@ export interface AnalyseOptions {
   allowlist: ReadonlySet<string>
   /** Directories whose contents ship or run as production/research code. */
   productionDirs: readonly string[]
-  /** Paths where fabricated values would reach a chart, signal, or backtest. */
-  liveDataPaths: readonly RegExp[]
   /** The brand's own definition module, which is machinery, not synthetic data. */
   brandModule: string
 }
 
 export const DEFAULT_OPTIONS: Omit<AnalyseOptions, 'allowlist'> = {
   productionDirs: ['app', 'components', 'lib', 'hooks', 'scripts'],
-  liveDataPaths: [/^app\/api\//, /^lib\/data\//, /^lib\/backtest\//, /^lib\/quant\//, /^scripts\//],
   brandModule: 'lib/synthetic.ts',
 }
 
@@ -328,7 +324,7 @@ export function parseClause(clause: string): {
  * Matching `Math.sin` would have been the same defect a third time — it is a
  * name, and `Math.sin` is legitimate in indicator maths. The PROPERTY is that
  * the element expression reads the index instead of input data. Verified against
- * the whole tree: exactly two matches, the offending route and `lib/mockData.ts`
+ * the whole tree: exactly two matches, the offending route and the since-deleted `lib/mockData.ts`
  * (already synthetic, so exempt by classification rather than by exception).
  */
 const MATH_FNS = new Set([
@@ -566,15 +562,16 @@ export function analyse(files: readonly VirtualFile[], opts: AnalyseOptions): Vi
       }
     }
 
-    // Fabrication in a path that feeds a chart, signal or backtest. The
+    // Fabrication anywhere outside the fixtures. This used to name five folders,
+    // and a module at the root of lib/ passed (Q-089). The
     // allowlist deliberately does NOT apply: it governs which files may IMPORT
     // the fixture module, and must not also excuse them from fabricating in
     // place. Conflating the two is what let M4 through during Q-088.
-    if (opts.liveDataPaths.some((re) => re.test(f.path)) && /\bMath\s*\.\s*random\s*\(/.test(code)) {
+    if (!SYNTHETIC_DIR.test(f.path) && /\bMath\s*\.\s*random\s*\(/.test(code)) {
       violations.push({
         rule: 'inline-fabrication',
         file: f.path,
-        detail: 'Math.random() in a live data path — values reaching a chart, signal or backtest must be measured, not generated',
+        detail: 'Math.random() in production code — values reaching a chart, signal or backtest must be measured, not generated',
       })
     }
 

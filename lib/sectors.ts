@@ -166,17 +166,6 @@ export function getSectorBySlug(slug: string): Sector | undefined {
 // Q-135: PriceSignal / SignalDirection / PriceSignalSource removed — the only
 // producer was a session move typed as a trade signal (see lib/sessionMoves.ts).
 
-// Dark pool print type
-export interface DarkPoolPrint {
-  time: string
-  ticker: string
-  size: number // shares
-  price: number
-  premium: number // % vs VWAP
-  type: 'BLOCK' | 'SWEEP' | 'CROSS'
-  sentiment: 'BULLISH' | 'BEARISH' | 'NEUTRAL'
-}
-
 // Market Brief type
 export interface Brief {
   id: number

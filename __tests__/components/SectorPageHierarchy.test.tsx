@@ -161,15 +161,6 @@ describe('/sector/[slug] tooltips are the guarded glossary definitions (Q-171)',
     expect(offenders.some((o) => o.includes('strong buy'))).toBe(true)
     expect(offenders.some((o) => o.includes('aria-label'))).toBe(true)
   })
-
-  it('the dark-pool tile says the tag is simulated and random, in a neutral colour', async () => {
-    await mountSector()
-    const label = Array.from(document.querySelectorAll('div')).find((d) => d.textContent === 'Simulated prints tagged BULLISH (random)')
-    expect(label).toBeTruthy()
-    const value = label!.nextElementSibling!
-    expect(value.className).toContain('text-slate-200')
-    expect(value.className).not.toContain('green')
-  })
 })
 
 describe('/sector/[slug] information order (Q-171)', () => {

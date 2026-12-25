@@ -39,6 +39,7 @@ import { join, relative, sep } from 'path'
 import {
   analyse,
   indexGeneratedSeries,
+  stripComments,
   isSyntheticModule,
   classifySynthetic,
   SCANNABLE,
@@ -52,11 +53,11 @@ import { markSynthetic, assertNotSynthetic, unwrapSynthetic } from '@/lib/synthe
 const ROOT = join(__dirname, '../..')
 
 /**
- * The ONLY files permitted to import a synthetic module. Adding a row here is a
- * deliberate, reviewable act. It grants IMPORT permission only — it never
- * exempts a file from the fabrication, re-export or cast rules.
+ * The ONLY files permitted to import a synthetic module: none (Q-089). Adding a
+ * row here is a deliberate, reviewable act. It grants IMPORT permission only —
+ * it never exempts a file from the fabrication, re-export or cast rules.
  */
-const ALLOWLIST = new Set(['app/stock/[ticker]/page.tsx', 'app/sector/[slug]/page.tsx'])
+const ALLOWLIST = new Set<string>()
 
 function walk(dir: string, out: string[] = []): string[] {
   if (!existsSync(dir)) return out
@@ -179,8 +180,8 @@ describe('I3 — the guard is not vacuous', () => {
     expect(dirs.size).toBeGreaterThan(DEFAULT_OPTIONS.productionDirs.length)
   })
 
-  it('every allowlisted file exists — no stale row hiding a gap', () => {
-    for (const f of ALLOWLIST) expect(existsSync(join(ROOT, f))).toBe(true)
+  it('nothing in production may import synthetic data', () => {
+    expect([...ALLOWLIST]).toEqual([])
   })
 
   it('the virtual baseline is clean, so mutation failures mean the mutation', () => {
@@ -286,10 +287,12 @@ describe('I3 — the seven Q-079 mutations (six of these escaped the old guard)'
     expect(v.map((x) => x.rule)).toContain('synthetic-reexport')
   })
 
-  it('M-E: inline Math.random() OHLC in a live route, returned as real', () => {
+  it.each([
+    'app/api/chart/[ticker]/route.ts', 'lib/prices.ts', 'lib/options/chain.ts', 'components/KLineChart.tsx', 'hooks/useLivePrices.ts',
+  ])('M-E: inline Math.random() OHLC returned as real, in %s', (path) => {
     const v = run(
       mutate({
-        path: 'app/api/chart/[ticker]/route.ts',
+        path,
         source: `export async function GET() {
                    const candles = Array.from({ length: 250 }, () => ({ close: 100 + Math.random() * 5 }))
                    return Response.json({ candles, source: 'yahoo' })
@@ -686,19 +689,26 @@ describe('I3 — the real repository is contained', () => {
     expect(analyse(realFiles, opts)).toEqual([])
   })
 
-  it('the fixture module is still detected as synthetic in the real tree', () => {
-    // Guards against the analyser passing because it found NOTHING synthetic.
-    const mock = realFiles.find((f) => f.path === 'lib/mockData.ts')
-    expect(mock).toBeDefined()
-    expect(classifySynthetic(mock!, realFiles, DEFAULT_OPTIONS.brandModule)).toBe(true)
-  })
-
-  it('removing the allowlist makes the real tree FAIL — the allowlist is load-bearing', () => {
-    // If this passed with an empty allowlist, the allowlist would be decorative
-    // and the whole rule vacuous.
-    const v = analyse(realFiles, { ...opts, allowlist: new Set() })
-    expect(v.length).toBeGreaterThan(0)
-    expect(v.every((x) => x.rule === 'synthetic-import')).toBe(true)
+  // Positive control. Production holds no synthetic module, so one is added to
+  // the REAL file list and imported from real files: a scan that skipped them,
+  // or could not resolve the edge, would report nothing.
+  it.each([
+    'app/api/chart/[ticker]/route.ts',
+    'app/stock/[ticker]/page.tsx',
+    'app/sector/[slug]/page.tsx',
+    'components/KLineChart.tsx',
+    'lib/backtest/core.ts',
+  ])('a synthetic module imported by the real %s is reported', (path) => {
+    const planted = BASE.find((f) => f.path === 'lib/mockData.ts')!
+    expect(realFiles.some((f) => f.path === planted.path)).toBe(false)
+    expect(realFiles.some((f) => f.path === path)).toBe(true)
+    const files = realFiles.map((f) =>
+      f.path === path
+        ? { path, source: `import { generateDarkPoolPrints } from '@/lib/mockData'\n${f.source}` }
+        : f,
+    )
+    const v = analyse([...files, planted], opts)
+    expect(v.map((x) => [x.rule, x.file])).toEqual([['synthetic-import', path]])
   })
 })
 
@@ -756,20 +766,14 @@ describe('I3 — the removed synthetic paths stay removed', () => {
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/(^|[^:])\/\/.*$/gm, '$1')
 
-  it('no chart-marker generator', () => {
-    expect(readCode('lib/mockData.ts')).not.toMatch(/generateDarkPoolMarkers/)
-  })
-
-  it('no fabricated news generator or corpus', () => {
-    expect(readCode('lib/mockData.ts')).not.toMatch(/export\s+function\s+getNewsForSector/)
-    expect(readCode('lib/mockData.ts')).not.toMatch(/SECTOR_NEWS\s*[:=]/)
-  })
-
-  it('no fabricated article data attributed to real publishers', () => {
-    const src = readCode('lib/mockData.ts')
-    expect(src).not.toMatch(/source:\s*['"]/)
-    expect(src).not.toMatch(/url:\s*['"]https?:/)
-    expect(src).not.toMatch(/title:\s*['"]/)
+  it('the fixture module is gone, and no production file names its generators', () => {
+    expect(existsSync(join(ROOT, 'lib/mockData.ts'))).toBe(false)
+    const production = realFiles.filter((f) => !/(^|\/)(__tests__|tests)\//.test(f.path))
+    expect(production.length).toBeGreaterThan(100)
+    const named = production.filter((f) =>
+      /generateDarkPoolPrints|generateDarkPoolMarkers|getNewsForSector|SECTOR_NEWS/.test(stripComments(f.source)),
+    )
+    expect(named.map((f) => f.path)).toEqual([])
   })
 
   it('the chart API route returns no synthetic marker field', () => {

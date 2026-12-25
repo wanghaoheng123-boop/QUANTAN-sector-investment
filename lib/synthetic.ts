@@ -1,9 +1,9 @@
 /**
  * Synthetic-data containment (design invariant I3).
  *
- * Lives OUTSIDE `lib/mockData.ts` deliberately: the architecture guard forbids
- * production code from importing the fixture module, so the brand had to move
- * or every consumer of the guard would trip the guard (finding Q088-8).
+ * No production code calls `markSynthetic` or imports a synthetic module
+ * (Q-089). Tests do, and `assertNotSynthetic` stops a marked value at the chart,
+ * fetch and backtest boundaries.
  *
  * ---------------------------------------------------------------------------
  * WHY THIS IS A WRAPPER AND NOT AN INTERSECTION
@@ -60,9 +60,8 @@ export interface Synthetic<T> {
 }
 
 /**
- * The single sanctioned way to create synthetic data. Anything that produces
- * fixture/demo/generated values for production rendering must route through
- * this, so `unwrapSynthetic` has something to verify.
+ * The single sanctioned way to create synthetic data. Fixture and generated
+ * values must route through this, so the guards have something to verify.
  */
 export function markSynthetic<T>(value: T): Synthetic<T> {
   // The single sanctioned cast, and the reason it is sanctioned: SYNTHETIC_TAG

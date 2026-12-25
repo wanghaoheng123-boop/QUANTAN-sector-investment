@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   // Q153-C13 / Q149-D11: this said "Institutional-grade … real-time prices …
   // dark pool data … curated signal briefs" — marketing language CLAUDE.md
   // forbids, "real-time" for vendor-delayed feeds, and "dark pool data" for a
-  // source that publishes none (the dark-pool prints are illustrative).
+  // source that publishes none.
   // Q153-R2-13: not "delayed prices" either — some feeds are vendor-delayed and
   // others stream live (ComplianceBanner), and each surface labels its own.
   description: 'Research tooling for sector and single-name market data: prices (freshness labelled on each surface), charts, indicators and news briefs.',
@@ -125,7 +125,7 @@ export default function RootLayout({
                   <span>Market Intelligence Platform</span>
                 </div>
                 <p className="text-center sm:text-right max-w-lg">
-                  Data for informational purposes only — not investment advice. Dark pool panels and some signals are simulated for demonstration purposes.
+                  Data for informational purposes only — not investment advice. The portfolio risk alerts and stress scenarios use example inputs, not your positions.
                 </p>
               </div>
             </div>

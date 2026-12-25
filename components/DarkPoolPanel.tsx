@@ -1,26 +1,13 @@
 'use client'
 
 import { LocalTime } from '@/components/LocalTime'
-import { DarkPoolPrint } from '@/lib/sectors'
 import type { DarkPoolAnalysis } from '@/lib/darkpool'
-import { unwrapSynthetic, type Synthetic } from '@/lib/synthetic'
 import { formatPrice, formatQuoteAge, formatSignedPoints, priceDigits } from '@/lib/format'
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
 interface DarkPoolPanelProps {
-  /**
-   * Illustrative block prints — SYNTHETIC (design invariant I3, Q-088).
-   *
-   * The type is branded, so this prop can only be fed by
-   * `generateDarkPoolPrints()`; real market data will not typecheck into it,
-   * and conversely this value cannot be passed to a chart or signal prop.
-   * There is no real per-print data source in the current stack — whether this
-   * surface should exist at all is a product decision tracked as Q-089.
-   */
-  prints: Synthetic<DarkPoolPrint[]>
   ticker: string
-  color: string
   /** Short interest and share counts loaded from /api/darkpool/[ticker] */
   apiData?: DarkPoolAnalysis | null
   /** True while fetching apiData */
@@ -47,19 +34,11 @@ function fmtPct(n: number | null | undefined, decimals = 2): string {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function DarkPoolPanel({
-  prints: printsWrapped,
   ticker,
-  color,
   apiData,
   apiLoading = false,
   apiError = null,
 }: DarkPoolPanelProps) {
-  // Runtime half of the I3 guard. This INSPECTS THE VALUE rather than taking a
-  // caller-supplied boolean: if real data is ever rewired into this prop the
-  // __SYNTHETIC__ marker is absent and this throws, which a hardcoded
-  // `assert(true, …)` could never do.
-  const prints = unwrapSynthetic(printsWrapped, 'DarkPoolPanel.prints')
-
   const metrics = apiData?.metrics
   const statusNote = apiData?.statusNote ?? null
   const shortPct = metrics?.shortFloatPct ?? null
@@ -97,13 +76,6 @@ export default function DarkPoolPanel({
           ? `${floatWithheldSub} · short % is on Yahoo's own denominator`
           : floatWithheldSub
         : 'Float not reported'
-
-  // ── Bullish print ratio (illustrative) ────────────────────────────────
-  const bullishPrints = prints.filter((p) => p.sentiment === 'BULLISH')
-  const totalPrintSize = prints.reduce((s, p) => s + p.size, 0)
-  const bullishPct = totalPrintSize > 0
-    ? (bullishPrints.reduce((s, p) => s + p.size, 0) / totalPrintSize) * 100
-    : 50
 
   return (
     <div className="space-y-4">
@@ -209,148 +181,17 @@ export default function DarkPoolPanel({
             </div>
           )}
 
-          {/* Data source line.
-              UX-6: this said "Source: Yahoo Finance …" and then the illustrative
-              flow gauge and the illustrative prints table rendered directly
-              beneath it, with nothing marking where the attribution stopped. It
-              now names the metrics it actually covers and disclaims the rest. */}
+          {/* Data source line. */}
           <div className="text-[10px] text-slate-400 leading-relaxed">
             Source for the figures above: Yahoo Finance (short interest, share counts, 10-day average
             volume).{' '}
             {apiData.fetchedAt && (
-              <>Fetched: <LocalTime value={apiData.fetchedAt} withDate />. </>
+              <>Fetched: <LocalTime value={apiData.fetchedAt} withDate />.</>
             )}
-            The flow gauge and the block prints below are not from this source.
           </div>
         </>
       )}
 
-      {/* ── Off-exchange flow gauge (ILLUSTRATIVE) ────────────────────
-          UX-6: `bullishPct` is derived from `prints`, which are always
-          synthetic, so this gauge is synthetic too — it was gated on the
-          tautology `(hasRealData || true)` (a flag since removed), i.e. always rendered, immediately
-          under the real Yahoo provenance line and with no label of its own. The
-          dead conditional is gone and the badge is now part of the header. */}
-      <div className="bg-slate-900/60 rounded-xl p-4 border border-slate-800" role="region" aria-label="Off-exchange flow sentiment (illustrative)">
-        <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
-          <span aria-label="Bearish sentiment">BEARISH</span>
-          <span className="text-slate-300 font-medium flex items-center gap-2">
-            Off-Exchange Flow
-            <span className="px-2 py-0.5 rounded bg-amber-900/30 text-amber-400 border border-amber-500/30 text-[10px]">
-              ILLUSTRATIVE
-            </span>
-          </span>
-          <span aria-label="Bullish sentiment">BULLISH</span>
-        </div>
-        <div className="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden" role="progressbar" aria-valuenow={Math.round(bullishPct)} aria-valuemin={0} aria-valuemax={100} aria-label={`${bullishPct.toFixed(0)}% bullish flow (illustrative)`}>
-          <div
-            className="h-full rounded-full transition-all duration-700"
-            style={{
-              width: `${bullishPct}%`,
-              background: `linear-gradient(90deg, #ff6b7a 0%, ${color} 100%)`,
-            }}
-          />
-        </div>
-        <div className="flex justify-between text-xs mt-1.5">
-          <span className="text-red-400">{(100 - bullishPct).toFixed(0)}%</span>
-          <span style={{ color }}>{bullishPct.toFixed(0)}%</span>
-        </div>
-      </div>
-
-      {/* ── Block prints table (illustrative demo) ───────────────── */}
-      <div className="bg-slate-900/60 rounded-xl border border-slate-800 overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between flex-wrap gap-2">
-          <span className="text-sm font-semibold text-white">
-            Block Prints — {ticker}
-          </span>
-          <div className="flex items-center gap-2 text-xs text-slate-400">
-            {/* UX-6: unconditional. `prints` come from lib/mockData.ts's
-                mulberry32 generator on EVERY render path. The badge used to be
-                gated on a flag (`hasRealData`, since removed) that described the
-                Yahoo figures above, not this table, so it vanished exactly on the
-                liquid tickers a professional trades — fabricated prints near $100
-                beside a real quote three times higher, with no badge. */}
-            <span className="px-2 py-0.5 rounded bg-amber-900/30 text-amber-400 border border-amber-500/30 text-[10px]">
-              ILLUSTRATIVE
-            </span>
-            <span className="w-2 h-2 rounded-full bg-blue-400 inline-block" /> Bullish
-            <span className="w-2 h-2 rounded-full bg-purple-400 inline-block ml-1" /> Bearish
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <caption className="sr-only">Illustrative dark pool prints — generated examples, not real trades</caption>
-            <thead>
-              <tr className="text-slate-400 border-b border-slate-800">
-                <th scope="col" className="text-left px-4 py-2 font-medium">Time</th>
-                <th scope="col" className="text-right px-3 py-2 font-medium">Size</th>
-                <th scope="col" className="text-right px-3 py-2 font-medium">Price</th>
-                <th scope="col" className="text-right px-3 py-2 font-medium">vs VWAP</th>
-                <th scope="col" className="text-center px-3 py-2 font-medium">Type</th>
-                <th scope="col" className="text-center px-3 py-2 font-medium">Signal</th>
-              </tr>
-            </thead>
-            <tbody>
-              {prints.slice(0, 10).map((print, i) => (
-                <tr
-                  key={i}
-                  className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors"
-                >
-                  <td className="px-4 py-2.5 font-mono text-slate-400">{print.time}</td>
-                  <td className="px-3 py-2.5 text-right font-mono text-white">
-                    {(print.size / 1000).toFixed(0)}K
-                  </td>
-                  <td className="px-3 py-2.5 text-right font-mono text-white">
-                    {formatPrice(print.price, null) /* invented: no currency makes it look real */}
-                  </td>
-                  <td
-                    className={`px-3 py-2.5 text-right font-mono ${
-                      print.premium > 0 ? 'text-green-400' : 'text-red-400'
-                    }`}
-                  >
-                    {formatSignedPoints(print.premium)}
-                  </td>
-                  <td className="px-3 py-2.5 text-center">
-                    <span
-                      className={`px-1.5 py-0.5 rounded text-xs font-medium ${
-                        print.type === 'SWEEP'
-                          ? 'bg-yellow-900/40 text-yellow-400'
-                          : print.type === 'BLOCK'
-                            ? 'bg-blue-900/40 text-blue-400'
-                            : 'bg-slate-800 text-slate-400'
-                      }`}
-                    >
-                      {print.type}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2.5 text-center">
-                    <span
-                      className={`w-2 h-2 rounded-full inline-block ${
-                        print.sentiment === 'BULLISH'
-                          ? 'bg-blue-400 shadow-sm shadow-blue-400'
-                          : print.sentiment === 'BEARISH'
-                            ? 'bg-purple-400 shadow-sm shadow-purple-400'
-                            : 'bg-slate-500'
-                      }`}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* UX-6: same reasoning as the badge — the footnote was suppressed by
-            the success of an unrelated call. It describes this table, so it
-            renders whenever this table does. */}
-        <div className="px-4 py-2.5 text-xs text-slate-400 text-center border-t border-slate-800">
-          <span className="text-amber-400/80">
-            ⚠ Illustrative block prints — not from a proprietary data feed.
-          </span>
-          {' '}No data source for individual off-exchange prints is connected.
-        </div>
-      </div>
     </div>
   )
 }

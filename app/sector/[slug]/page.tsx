@@ -10,7 +10,7 @@ import { PanelSpinner } from '@/components/PanelSpinner'
 import SessionMoveCard from '@/components/SessionMoveCard'
 const DarkPoolPanel = dynamic(() => import('@/components/DarkPoolPanel'), {
   ssr: false,
-  loading: () => <PanelSpinner label="dark pool" />,
+  loading: () => <PanelSpinner label="short interest" />,
 })
 const NewsFeed = dynamic(() => import('@/components/NewsFeed'), {
   ssr: false,
@@ -18,10 +18,7 @@ const NewsFeed = dynamic(() => import('@/components/NewsFeed'), {
 })
 import WatchlistButton from '@/components/WatchlistButton'
 import { SECTORS, getSectorBySlug } from '@/lib/sectors'
-import { generateDarkPoolPrints } from '@/lib/mockData'
-import SimulatedDarkPoolSummary from '@/components/SimulatedDarkPoolSummary'
-import { markSynthetic, assertNotSynthetic, type Synthetic } from '@/lib/synthetic'
-import { DarkPoolPrint } from '@/lib/sectors'
+import { assertNotSynthetic } from '@/lib/synthetic'
 import type { DarkPoolAnalysis } from '@/lib/darkpool'
 import { sessionMoveFor } from '@/lib/sessionMoves'
 import { tradingDefaultEmaFlags } from '@/lib/chartEma'
@@ -44,7 +41,7 @@ interface Candle {
 
 const SECTOR_MAIN_TABS = [
   ['chart', 'Chart'],
-  ['darkpool', 'Dark Pool'],
+  ['darkpool', 'Short Interest'],
   ['news', 'News'],
 ] as const
 
@@ -60,7 +57,6 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
   const [quote, setQuote] = useState<SectorQuoteState | null>(null)
   // Q-145 (red-team R2): why there is no price, when the boot fetch says so.
   const [quoteMissing, setQuoteMissing] = useState<string | null>(null)
-  const [darkPoolPrints, setDarkPoolPrints] = useState<Synthetic<DarkPoolPrint[]>>(() => markSynthetic([]))
   const [darkPoolApiData, setDarkPoolApiData] = useState<DarkPoolAnalysis | null>(null)
   const [darkPoolApiLoading, setDarkPoolApiLoading] = useState(false)
   const [darkPoolApiError, setDarkPoolApiError] = useState<string | null>(null)
@@ -201,10 +197,6 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
   }, [live.quote])
 
   useEffect(() => {
-    setDarkPoolPrints(generateDarkPoolPrints(sector.etf))
-  }, [sector.etf])
-
-  useEffect(() => {
     if (activeTab !== 'darkpool') return
     const controller = new AbortController()
     setDarkPoolApiLoading(true)
@@ -223,7 +215,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
         if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) return
         // Phase 13 S2 fix (F5.4): dark-pool fetch failure now diagnosable.
         console.warn('[sector] dark-pool fetch failed for', sector.etf, err)
-        setDarkPoolApiError('Dark-pool data failed to load; try again shortly.')
+        setDarkPoolApiError('Short-interest data failed to load; try again shortly.')
         setDarkPoolApiLoading(false)
       })
     return () => controller.abort()
@@ -459,13 +451,11 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
               </div>
             )}
 
-            {/* Dark Pool tab */}
+            {/* Short Interest tab */}
             {activeTab === 'darkpool' && (
               <div role="tabpanel" id="panel-darkpool" aria-labelledby="tab-darkpool">
                 <DarkPoolPanel
-                  prints={darkPoolPrints}
                   ticker={sector.etf}
-                  color={sector.color}
                   apiData={darkPoolApiData}
                   apiLoading={darkPoolApiLoading}
                   apiError={darkPoolApiError}
@@ -484,7 +474,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
             )}
           </div>
 
-          {/* Right: session move + illustrative dark-pool summary */}
+          {/* Right: session move + other sectors */}
           <div className="space-y-6">
             {/* Session move (Q-135: a measurement, not a signal) */}
             {move && (
@@ -495,8 +485,6 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
                 <SessionMoveCard move={move} />
               </div>
             )}
-
-            <SimulatedDarkPoolSummary prints={darkPoolPrints} />
 
             {/* Related Sectors */}
             <div>
@@ -541,13 +529,11 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
               ),
             },
             {
-              // Red-team S2 (2026-10-17): this called the simulated prints
-              // "institutional flow" and read accumulation into them.
-              title: 'Dark Pool tab — what is measured and what is not',
+              title: 'Short Interest tab — what is measured and what is not',
               body: (
                 <p>
                   <strong>Measured:</strong> average daily volume, and short interest, days to cover and float where Yahoo publishes them. For sector ETFs it usually does not, so those fields show &mdash;.
-                  {' '}<strong>Not measured:</strong> the block-print table and the flow gauge are simulated for illustration and say nothing about this ETF.
+                  {' '}<strong>Not measured:</strong> off-exchange (dark-pool) volume and trades. This data source does not publish them.
                 </p>
               ),
             },
