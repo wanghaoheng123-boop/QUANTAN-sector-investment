@@ -34,7 +34,7 @@ it('says so on a page that was opened without a connection', () => {
 it('stays in view when the page is scrolled', () => {
   online = false
   render(<OfflineNotice />)
-  expect(screen.getByText(TEXT)).toHaveClass('fixed', 'bottom-0')
+  expect(screen.getByRole('status')).toHaveClass('sticky', 'bottom-0')
 })
 
 it('is not in the page the server sends', () => {
@@ -42,6 +42,6 @@ it('is not in the page the server sends', () => {
   expect(renderToString(<OfflineNotice />)).not.toMatch(TEXT)
 })
 
-it('is on every page', () => {
-  expect(readFileSync('app/layout.tsx', 'utf8')).toMatch(/<\/header>\s*<OfflineNotice \/>\s*<main/)
+it('is on every page, after the footer, so that it covers none of it', () => {
+  expect(readFileSync('app/layout.tsx', 'utf8')).toMatch(/<\/footer>\s*<OfflineNotice \/>/)
 })

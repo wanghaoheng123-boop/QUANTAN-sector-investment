@@ -110,7 +110,6 @@ export default function RootLayout({
               <SiteNavMobile />
             </div>
           </header>
-          <OfflineNotice />
           <main id="main-content" tabIndex={-1} className="focus:outline-none">
             {children}
           </main>
@@ -131,6 +130,7 @@ export default function RootLayout({
               </div>
             </div>
           </footer>
+          <OfflineNotice />
         </Providers>
       </body>
     </html>
