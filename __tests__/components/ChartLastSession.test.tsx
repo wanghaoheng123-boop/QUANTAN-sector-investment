@@ -32,7 +32,7 @@ vi.mock('@/hooks/useKLineChart', () => {
 const bar = (time: string, close: number, day?: string) => ({ time, day, open: 500, high: 510, low: 490, close, volume: 7 })
 const CANDLES = [bar('2026-12-21', 500), bar('2026-12-22', 505)]
 const chart = (candles: typeof CANDLES, missingDay: string | null = null, interval: string | null = '1d') =>
-  render(<KLineChart candles={candles} missingDay={missingDay} interval={interval} currency="USD" color="#3b82f6" ticker="TEST" />)
+  render(<KLineChart candles={candles} missingDay={missingDay} interval={interval} range="1M" currency="USD" color="#3b82f6" ticker="TEST" />)
 const text = () => document.body.textContent ?? ''
 const label = () => screen.getByRole('img', { name: /Price chart for/ }).getAttribute('aria-label')
 

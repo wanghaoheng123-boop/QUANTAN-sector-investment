@@ -144,6 +144,8 @@ export interface UseKLineChartParams {
   atrRef: React.RefObject<HTMLDivElement | null>
   candles: Candle[]
   ticker: string
+  /** The timeframe on the page. Its bars arrive later than its name. */
+  range: string
   color: string
   showRSI: boolean
   indicatorsProp: Required<KLineIndicatorFlags>
@@ -180,6 +182,7 @@ export function useKLineChart({
   atrRef,
   candles,
   ticker,
+  range,
   color,
   showRSI,
   indicatorsProp,
@@ -218,15 +221,15 @@ export function useKLineChart({
   /** LineStyle.Dashed captured at init (enum lives in the lazily-imported lib). */
   const lineStyleDashedRef = useRef<LineStyle>(2 as LineStyle)
 
-  const prevCandlesLenRef = useRef(0)
-  const firstBarTimeRef = useRef<string | number | null>(null)
+  /** The bars on the chart, their times, and the security and timeframe they belong to. */
+  const drawnRef = useRef<{ view: string; candles: Candle[]; times: number[] } | null>(null)
 
   /**
    * UX-7: true while the chart is in a programmatically-fitted state, i.e. the
    * user has not zoomed or panned the time scale since the last fitContent().
-   * A container resize re-fits only while this holds — so a chart initialised
-   * before its grid cell settled at its final width gets repaired, and a chart
-   * the user has scaled themselves is left alone.
+   * A container resize or a refresh re-fits only while this holds — so a chart
+   * initialised before its grid cell settled at its final width gets repaired,
+   * and a chart the user has scaled themselves is left alone.
    *
    * The interaction signal is pointer/wheel/touch input rather than the
    * visible-range subscription, because fitContent() itself moves the visible
@@ -634,8 +637,7 @@ export function useKLineChart({
 
     return () => {
       mounted = false
-      prevCandlesLenRef.current = 0
-      firstBarTimeRef.current = null
+      drawnRef.current = null
       resizeRef.current?.disconnect()
       resizeRef.current = null
       chartRef.current?.remove()
@@ -677,41 +679,26 @@ export function useKLineChart({
     const sortedCandles = sortChartCandles(candles)
     if (!candleRef.current || sortedCandles.length === 0) return
 
-    const chart = chartRef.current
-    const prevLen = prevCandlesLenRef.current
-    const len = sortedCandles.length
-    const firstTime = sortedCandles[0]?.time ?? null
+    // A page names the new timeframe before it has its bars, so other bars must have come too.
+    const view = `${ticker} ${range}`
+    const drawn = drawnRef.current
+    const newView = drawn === null || (drawn.view !== view && drawn.candles !== candles)
+    if (newView) autoFitRef.current = true
 
-    const fullReset =
-      prevLen === 0 ||
-      len < prevLen ||
-      len > prevLen + 1 ||
-      (firstBarTimeRef.current !== null &&
-        firstTime !== null &&
-        String(firstBarTimeRef.current) !== String(firstTime))
-
-    /** If the series is still empty, never use incremental `update` — fixes "one bar" after remount / async init. */
-    let barsInSeries = 0
-    let lastSeriesTimeKey: number | null = null
-    try {
-      const seriesData = candleRef.current.data()
-      barsInSeries = seriesData.length
-      const last = seriesData[seriesData.length - 1]
-      if (last?.time != null) lastSeriesTimeKey = chartTimeKey(last.time as string | number)
-    } catch {
-      barsInSeries = 0
-    }
-
-    const newLastKey = chartTimeKey(sortedCandles[len - 1].time)
-    const touchLast =
-      !fullReset &&
-      len > 0 &&
-      barsInSeries > 0 &&
-      lastSeriesTimeKey !== null &&
-      ((len === prevLen && newLastKey === lastSeriesTimeKey) ||
-        (len === prevLen + 1 && newLastKey > lastSeriesTimeKey))
-
-    const saveRange = chart?.timeScale().getVisibleLogicalRange() ?? null
+    const times = sortedCandles.map((c) => chartTimeKey(c.time))
+    const panes = [chartRef, rsiChartRef, macdChartRef, atrChartRef].flatMap((ref) => ref.current?.timeScale() ?? [])
+    /** Where the reader's view of each pane has to be after the redraw. */
+    const kept = panes.map((scale) => {
+      const position = scale.getVisibleLogicalRange()
+      const bars = scale.getVisibleRange()
+      if (drawn === null || !position || !bars) return null
+      // The newest bar stays in view if it was. Otherwise the same dates do, although older bars may have gone.
+      const last = chartTimeKey(bars.to as string | number)
+      const newest = last === drawn.times[drawn.times.length - 1]
+      const at = newest ? -1 : times.findIndex((time) => time >= last)
+      const shift = (at < 0 ? times.length - 1 : at) - drawn.times.indexOf(last)
+      return { from: position.from + shift, to: position.to + shift }
+    })
 
     const candleArr = sortedCandles.map((c) => ({
       time: c.time as Time,
@@ -724,7 +711,7 @@ export function useKLineChart({
     const closes = sortedCandles.map((c) => c.close)
 
     // The library prints two decimals on every axis unless told otherwise.
-    const digits = priceDigits(closes[len - 1], ticker)
+    const digits = priceDigits(closes[closes.length - 1], ticker)
     const axis = (precision: number) => ({ priceFormat: { type: 'price' as const, precision, minMove: 10 ** -precision } })
     for (const series of [candleRef, vwapRef, bbUpperRef, bbMidRef, bbLowerRef]) series.current?.applyOptions(axis(digits))
     for (const series of Object.values(emaLineRefs.current)) series.applyOptions(axis(digits))
@@ -751,21 +738,8 @@ export function useKLineChart({
       }
     }) as HistogramData<Time>[]
 
-    if (touchLast) {
-      try {
-        // With a new bar, the one before it may have been corrected too.
-        for (let i = prevLen - 1; i < len; i++) {
-          candleRef.current.update(candleArr[i])
-          volumeRef.current?.update(volArr[i])
-        }
-      } catch {
-        candleRef.current.setData(candleArr)
-        volumeRef.current?.setData(volArr)
-      }
-    } else {
-      candleRef.current.setData(candleArr)
-      volumeRef.current?.setData(volArr)
-    }
+    candleRef.current.setData(candleArr)
+    volumeRef.current?.setData(volArr)
 
     // Only a visible line is computed. A hidden one is emptied: the library puts
     // its times on the axis too, and after a timeframe change those are old bars.
@@ -839,39 +813,18 @@ export function useKLineChart({
     if (showRSI && atrLineRef.current && atrChartRef.current) {
       const atrVals = calcATR(sortedCandles, 14)
       atrLineRef.current.setData(lineData(atrVals))
-      if (!touchLast) {
-        try { atrChartRef.current.timeScale().fitContent() } catch { /* ignore */ }
-      }
     }
 
-    firstBarTimeRef.current = firstTime
-    prevCandlesLenRef.current = len
-
-    // First paint / timeframe change: ensure bars are visible (logical range was often empty before data).
-    if (!touchLast && chart) {
-      try {
-        chart.timeScale().fitContent()
-        rsiChartRef.current?.timeScale().fitContent()
-        macdChartRef.current?.timeScale().fitContent()
-        // UX-7: the view is programmatically fitted again (a new timeframe, or
-        // a fresh series), so resize-driven re-fits resume until the user
-        // scales the time scale. Deliberately NOT set in the else-branch below,
-        // which exists precisely to restore a range the user may have chosen.
-        autoFitRef.current = true
-      } catch {
-        /* ignore */
-      }
-    } else if (saveRange !== null && chart) {
-      try {
-        chart.timeScale().setVisibleLogicalRange(saveRange)
-      } catch {
-        /* ignore */
-      }
-    }
+    drawnRef.current = { view: newView ? view : drawn.view, candles, times }
+    panes.forEach((scale, i) => {
+      const position = kept[i]
+      if (autoFitRef.current) scale.fitContent()
+      else if (position) scale.setVisibleLogicalRange(position)
+    })
     // `vis` is tracked through `visSerialised` (its JSON.stringify), so a new
     // object with identical flags does not re-run this effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [candles, ticker, showRSI, indicatorsProp, visSerialised, chartReadyGen, renderFib])
+  }, [candles, ticker, range, showRSI, indicatorsProp, visSerialised, chartReadyGen, renderFib])
 
   return {
     chartReadyGen,
