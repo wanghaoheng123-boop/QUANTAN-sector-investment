@@ -42,6 +42,7 @@ const SCAN_DIRS = ['app', 'components', 'lib', 'hooks'] as const
  * buy a dip and described features that were gone. So none may come back.
  */
 const STATIC_DIRS = ['public'] as const
+const PAGE = /\.x?html?$/i
 
 function walk(dir: string, out: string[] = []): string[] {
   if (!existsSync(dir)) return out
@@ -49,7 +50,7 @@ function walk(dir: string, out: string[] = []): string[] {
     if (entry === 'node_modules' || entry === '.next' || entry.startsWith('.')) continue
     const full = join(dir, entry)
     if (statSync(full).isDirectory()) walk(full, out)
-    else if (/\.(tsx?|html)$/.test(entry)) out.push(full)
+    else if (/\.tsx?$/.test(entry) || PAGE.test(entry)) out.push(full)
   }
   return out
 }
@@ -83,7 +84,8 @@ describe('I5 — the skill-wording ban is REACHABLE (the guard must visit the te
   })
 
   it('public/ holds no page of its own', () => {
-    expect(files.filter((f) => f.path.endsWith('.html')).map((f) => f.path)).toEqual([])
+    expect(files.filter((f) => PAGE.test(f.path)).map((f) => f.path)).toEqual([])
+    expect(['a.html', 'a.htm', 'a.xhtml', 'A.HTML', 'a.tsx', 'a.png'].filter((name) => PAGE.test(name))).toHaveLength(4)
   })
 
   it('EXTRACTS long JSX text — the sr-only captions the first version skipped', () => {
