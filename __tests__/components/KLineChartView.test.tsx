@@ -166,11 +166,14 @@ describe('the bars in view (Q-254)', () => {
     expect(view()).toEqual([100, 160])
   })
 
-  it('a drag that began before the bars of a new timeframe came is kept', async () => {
+  it.each([
+    ['the mouse', (chart: HTMLElement) => fireEvent.mouseMove(chart, { buttons: 1 })],
+    ['a finger', (chart: HTMLElement) => fireEvent.touchMove(chart)],
+  ])('a drag with %s that began before the bars of a new timeframe came is kept', async (_name, move) => {
     const { zoom, refresh, getByRole } = await mount(bars(0, 499))
     fireEvent.mouseDown(getByRole('img'))
     await refresh(bars(0, 499, 4 * HOUR), '4h')
-    await zoom(100, 160, () => fireEvent.mouseMove(getByRole('img'), { buttons: 1 }))
+    await zoom(100, 160, () => move(getByRole('img')))
     await refresh(bars(0, 500, 4 * HOUR), '4h')
     expect(view(0, 4 * HOUR)).toEqual([100, 160])
   })
