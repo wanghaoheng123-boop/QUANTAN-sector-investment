@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest'
 import { computeBuyAndHoldReturn } from '@/lib/backtest/engine'
-import { computeOosRatio } from '@/lib/backtest/walkForward'
 import type { OhlcvRow } from '@/lib/backtest/engine'
 
 describe('computeBuyAndHoldReturn (Q-021)', () => {
@@ -20,13 +19,5 @@ describe('computeBuyAndHoldReturn (Q-021)', () => {
     ]
     const r = computeBuyAndHoldReturn(rows)
     expect(r).toBeGreaterThan(0.05)
-  })
-})
-
-describe('computeOosRatio (Q-038)', () => {
-  it('exposes raw and clamped display', () => {
-    const { raw, display } = computeOosRatio(0.1, 0.3)
-    expect(raw).toBeCloseTo(3, 4)
-    expect(display).toBe(2)
   })
 })

@@ -321,19 +321,6 @@ export function bollingerLatest(closes: number[], period = 20, mult = 2): {
 
 // ─── Average True Range (Wilder) ────────────────────────────────────────────
 
-/** True Range series (length = bars.length, first bar uses H-L). */
-export function trueRange(bars: OhlcBar[]): number[] {
-  return bars.map((b, i) => {
-    if (i === 0) return b.high - b.low
-    const prev = bars[i - 1]
-    return Math.max(
-      b.high - b.low,
-      Math.abs(b.high - prev.close),
-      Math.abs(b.low - prev.close),
-    )
-  })
-}
-
 /** ATR returning full-length array (Wilder smoothing, NaN before period). */
 export function atrArray(bars: OhlcBar[], period = 14): number[] {
   const out = new Array<number>(bars.length).fill(NaN)
@@ -374,30 +361,6 @@ export function atrLatest(bars: OhlcBar[], period = 14): number | null {
 }
 
 // ─── Additional indicators (from btc-indicators) ───────────────────────────
-
-/**
- * On-Balance Volume.
- *
- * Phase 13 S2 (F2.6): silent length-mismatch fallback removed. Mismatched
- * input is now an explicit error — silent truncation hid alignment bugs.
- *
- * @throws Error when closes.length !== volumes.length.
- */
-export function obvArray(closes: number[], volumes: number[]): number[] {
-  if (closes.length !== volumes.length) {
-    throw new Error(
-      `obvArray: closes (${closes.length}) and volumes (${volumes.length}) length mismatch`,
-    )
-  }
-  if (closes.length === 0) return []
-  let cum = 0
-  return closes.map((c, i) => {
-    if (i === 0) return 0
-    if (c > closes[i - 1]) cum += volumes[i]
-    else if (c < closes[i - 1]) cum -= volumes[i]
-    return cum
-  })
-}
 
 /**
  * Volume-Weighted Average Price (cumulative from `anchorIndex`).
@@ -457,58 +420,6 @@ export function vwapArrayWindow(
   }
   const anchor = Math.max(0, closes.length - windowBars)
   return vwapArray(highs, lows, closes, volumes, anchor)
-}
-
-/**
- * Stochastic RSI returning K and D lines (full-length, NaN-padded).
- *
- * Phase 13 S2 (F2.5): added optional `smoothing` param to choose between
- * SMA (Chande & Kroll 1994 original convention; matches TradingView /
- * ThinkOrSwim defaults) and EMA (legacy default for backward compat).
- *
- * SMA-smoothed StochRSI signals fire ~1-2 bars later than EMA-smoothed,
- * trading earlier action for fewer false signals.
- *
- * Reference: Chande, T. S. & Kroll, S. (1994). The New Technical Trader.
- *            Wiley. p93-104.
- */
-export function stochRsiArray(
-  closes: number[],
-  rsiPeriod = 14,
-  kSmooth = 3,
-  dSmooth = 3,
-  smoothing: 'ema' | 'sma' = 'ema',
-): { k: number[]; d: number[] } {
-  const rsi = rsiArray(closes, rsiPeriod)
-  const stoch = new Array<number>(closes.length).fill(NaN)
-  if (rsiPeriod <= 0 || kSmooth <= 0 || dSmooth <= 0 || closes.length < rsiPeriod * 2) return { k: stoch, d: stoch }
-  for (let i = rsiPeriod; i < closes.length; i++) {
-    const window = rsi.slice(i - rsiPeriod + 1, i + 1)
-    const min = Math.min(...window)
-    const max = Math.max(...window)
-    stoch[i] = max - min > 0 ? ((rsi[i] - min) / (max - min)) * 100 : 50
-  }
-  const smoothFn = smoothing === 'sma' ? smaArray : emaFull
-  // NaN-prefix-safe smoothing. The stoch series is NaN through the RSI
-  // warmup, and emaFull seeds its EMA from the mean of the FIRST `period`
-  // values — NaN here — which propagated NaN through the ENTIRE k/d output:
-  // the default-EMA StochRSI returned all-NaN for every input (found
-  // 2026-07-16 via Q-074 direct tests; the prior test only asserted array
-  // lengths). k itself is NaN-padded by its own smoothing warmup, so d needs
-  // the same treatment. Smooth the finite tail only and re-pad. The SMA path
-  // is unchanged by this (its windows already cleared the NaN prefix at the
-  // same offset).
-  const smoothFinite = (values: number[], period: number): number[] => {
-    const out = new Array<number>(values.length).fill(NaN)
-    const first = values.findIndex(Number.isFinite)
-    if (first < 0) return out
-    const tail = smoothFn(values.slice(first), period)
-    for (let i = 0; i < tail.length; i++) out[first + i] = tail[i]
-    return out
-  }
-  const k = smoothFinite(stoch, kSmooth)
-  const d = smoothFinite(k, dSmooth)
-  return { k, d }
 }
 
 /**
