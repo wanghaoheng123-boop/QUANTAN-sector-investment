@@ -214,3 +214,18 @@ Earlier checks of the funding card (Q-174, #322) used a local preview, where Byb
 new wording is correct but nobody sees it yet. Q-247.
 
 **Next:** the owner's second instruction, dead, slow and inaccurate code.
+
+## 25 December, from 09:15 UTC: dead, slow and inaccurate code
+
+| Step | Result |
+|---|---|
+| #278, the faster backtest, brought up to `main` | VERIFIED: 5,278 tests, benchmark unchanged, the whole backtest answer the same on `main`, on the branch and on the live site; 8.1 to 9.6 s before, 0.9 to 1.2 s after. Pushed, still a draft |
+| Q-248, dead code | Cut with a script that removes whole functions and the tests that belong to them; four tests of living code were put back after reading the list of removed tests. Checks are running |
+
+- **Decision:** one draft for code that nobody can miss, a second one for the parked portfolio
+  modules (Q-249). Reason: the owner may want to keep those, and can then decline that draft alone.
+- **Decision:** the Python files that are started by hand are not deleted, only listed for the owner.
+- **Mistake found:** the first comparison of the backtest ran on the research path (60 trades),
+  because the route looks at `NODE_ENV`. It was repeated as production computes it (246 trades).
+- The trial run of the mutation tool stopped at one test that took longer than 60 s while the
+  computer was busy. It is being repeated on `main` and on #278, on a quiet computer.

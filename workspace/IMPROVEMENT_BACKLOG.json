@@ -5710,5 +5710,99 @@
       "curl https://quantan.vercel.app/api/crypto/btc/metrics"
     ],
     "notes_2026_12_25": "Measured: 4 of 4 calls from iad1 come back without Bybit; OKX answers in the same call."
+  },
+  {
+    "id": "Q-248",
+    "title": "Remove code that only tests reach, and the SQLite store that nothing ever filled",
+    "domain": "maintainability",
+    "priority": "P2",
+    "status": "in_progress",
+    "owner_role": "platform-architect",
+    "files": [
+      "lib/data/warehouse.ts",
+      "lib/backtest/walkForward.ts",
+      "lib/backtest/dataLoader.ts",
+      "lib/quant/btc-indicators.ts",
+      "lib/crypto.ts",
+      "package.json"
+    ],
+    "acceptance_criteria": [
+      "No removed file or function is named by code, a script or a workflow",
+      "The answer of /api/backtest and the benchmark are unchanged",
+      "No test of code that is still used is lost"
+    ],
+    "verify_commands": [
+      "npx vitest run",
+      "npm run benchmark"
+    ],
+    "notes_2026_12_25": "Branch chore/q248-remove-dead-code. Four tests of living code went with the first cut and were put back."
+  },
+  {
+    "id": "Q-249",
+    "title": "Parked portfolio modules and intermarket.ts: remove, or connect to a page",
+    "domain": "maintainability",
+    "priority": "P3",
+    "status": "pending",
+    "owner_role": "platform-architect",
+    "files": [
+      "lib/portfolio/diversification.ts",
+      "lib/portfolio/factorAttribution.ts",
+      "lib/portfolio/greeks.ts",
+      "lib/portfolio/stressTest.ts",
+      "lib/portfolio/tracker.ts",
+      "lib/portfolio/var.ts",
+      "lib/quant/intermarket.ts"
+    ],
+    "acceptance_criteria": [
+      "The list TEST_ONLY_PENDING in no-orphan-modules.test.ts is empty",
+      "No page names a removed file"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/architecture/no-orphan-modules.test.ts"
+    ],
+    "notes_2026_12_25": "Own draft, so the owner can keep these modules and still merge Q-248."
+  },
+  {
+    "id": "Q-250",
+    "title": "The Bitcoin VWAP card depends on how many bars are loaded",
+    "domain": "crypto",
+    "priority": "P1",
+    "status": "pending",
+    "owner_role": "quant-validator",
+    "files": [
+      "components/crypto/BtcQuantLab.tsx",
+      "lib/crypto.ts",
+      "lib/quant/indicators.ts"
+    ],
+    "acceptance_criteria": [
+      "The card names the period of the VWAP",
+      "The figure does not change when more history is loaded",
+      "A test fails when the whole history is summed again"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/quant/cryptoIndicators.test.ts"
+    ],
+    "notes_2026_12_25": "Measured on one day's bars: the price is 7.2% above the VWAP over 20 bars and 24.6% below it over 300 bars."
+  },
+  {
+    "id": "Q-251",
+    "title": "Some first calls after a deploy take about 12 seconds",
+    "domain": "performance",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "sre-devops",
+    "files": [
+      "lib/api/reliability.ts",
+      "app/api/options/[ticker]/route.ts",
+      "app/api/chart/[ticker]/route.ts"
+    ],
+    "acceptance_criteria": [
+      "The cause is proven by a measurement, or recorded as not proven",
+      "No first call waits longer than the time limit its route states"
+    ],
+    "verify_commands": [
+      "curl -w '%{time_total}' https://quantan.vercel.app/api/options/AAPL"
+    ],
+    "notes_2026_12_25": "Seen once each on three addresses in the first burst after a deploy (11.7 to 12.5 s), 0.1 to 2.5 s afterwards. A 10-second connection timeout is a guess, not measured."
   }
 ]

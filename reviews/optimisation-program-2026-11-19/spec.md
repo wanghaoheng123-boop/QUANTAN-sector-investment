@@ -47,12 +47,34 @@ instruction of the owner is added under "Instructions, in order". Progress is in
 | 2026-12-23 | Codebase quality in three phases: audit, one approved item at a time, proof. Item 1 approved, then the checked entry point for Yahoo data, starting with prices and the streams. Items 3 to 5 are not approved yet. |
 | 2026-12-24 | Working method: restate the goal and the smallest change; keep `spec.md` and `progress.md`; settle questions by running something; fix root causes; after two failed attempts test the assumption they share; mark results VERIFIED, NOT VERIFIED or INCONCLUSIVE; a separate agent checks the result against this file. |
 | 2026-12-25 | The same working method again, word for word in substance. No new task. Applied to #318 to #322. |
-
 | 2026-12-25 | "do it, close them": the go-ahead to merge #297, #317 and #318 to #322 in the order given. It covers these seven only. |
 | 2026-12-25 | "kill the dead codes or codes that interrupts the performance and accuracy": audit item 5 is approved, together with code that slows the site down or makes a figure wrong. Still by draft PR, not merged without a go-ahead. |
 
 The task, context and limits were left blank both times. The text is therefore applied to the
 work in progress.
+
+## Phase "dead, slow and inaccurate code" (from 25 December 2026)
+
+**Baseline, measured on `main` 9574cd7 and on the live site, 25 December 2026**
+
+| What | Before |
+|---|---|
+| First call of `/api/backtest` | 8.1 to 9.6 s on this computer, about 13 s live |
+| Answer of `/api/backtest` as production computes it | 246 trades, 1,671,429 characters |
+| Modules that only tests reach, on the guard's list | 8, plus the SQLite store that nothing ever filled |
+| Funding rate and open interest on the live Bitcoin page | empty in 4 of 4 calls |
+| Bitcoin VWAP card | the same price is 7% above or 25% below "the VWAP", depending on how many bars are loaded |
+| Simulated dark-pool trades | shown on stock and sector pages |
+
+**Done means, and each line can be proven false**
+
+1. The first backtest call takes under 3 s on this computer, and its answer is the same, character for character.
+2. No file or function that was removed is named by code, a script or a workflow. Tests, types, lint, build and benchmark pass, and the backtest answer is the same as before.
+3. No test of code that is still used is lost.
+4. The Bitcoin page shows a funding rate that comes from a source the live servers reach, with the source's name.
+5. The VWAP card names its period, and its figure does not change when more history is loaded.
+6. The cause of the 12-second calls is proven by a measurement, or it is recorded as not proven.
+7. Every change is a draft of its own. None is merged without the owner's word.
 
 ## Waiting for the owner
 
