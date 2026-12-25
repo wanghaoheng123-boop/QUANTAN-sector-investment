@@ -236,7 +236,17 @@ describe('whether the security\'s own market is open (Q-198)', () => {
     expect(read({ marketState: 'POSTPOST', market: 'us24_market', regularMarketTime: new Date(NOW - 60_000) })).toMatchObject({ marketOpen: false })
   })
 
-  // Q-246: on Christmas morning Yahoo said CLOSED for all of these while they traded.
+  // Q-246: what CME trades around the clock, by Yahoo's symbols. BCH is scrap steel.
+  it.each<[string, boolean]>([
+    ...'BTC ETH SOL XRP ADA LNK XLM AVA SUI MBT MET MSL MXP MCA MLN MXL MAV MSU EBM EEM QBTC QETH QSOL QXRP 1OZ SIC'.split(' ').map((root): [string, boolean] => [`${root}=F`, true]),
+    ['BTCF27.CME', true], ['1OZG27.CMX', true],
+    ['BCH=F', false], ['GC=F', false], ['MGCG27.CMX', false], ['ESH27.CME', false],
+  ])('%s, CLOSED at Yahoo, traded 5 minutes ago: open is %s', (symbol, marketOpen) => {
+    const row = __SYNTHETIC__row(symbol, { market: 'us24_market', marketState: 'CLOSED', regularMarketTime: new Date(NOW - 5 * 60_000) })
+    expect(parseYahooQuotes([row], [symbol], NOW).quotes.get(symbol)).toMatchObject({ marketOpen })
+  })
+
+  // On Christmas morning Yahoo said CLOSED for these while they traded.
   it.each([
     ['BTC=F', 'CLOSED', 5, true], ['MSU=F', 'CLOSED', 44, true], ['BTC=F', 'REGULAR', 5, true], ['BTC=F', undefined, 5, true],
     ['BTC=F', 'CLOSED', 46, null], ['BTC=F', 'REGULAR', 46, null],

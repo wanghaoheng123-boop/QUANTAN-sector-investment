@@ -14,6 +14,7 @@ import { yahooOptions } from '@/lib/data/yahooOptions'
 import { z } from 'zod'
 import { isMarketOpen } from '@/lib/api/marketHours'
 import type { QuoteMarket } from '@/lib/data/freshness'
+import { futuresRoot } from '@/lib/data/securityId'
 import { parseQuoteTime } from '@/lib/format'
 import { normalizedChangePercent } from '@/lib/yahooQuoteFields'
 
@@ -68,14 +69,15 @@ const OPEN_BY_STATE = new Map<unknown, boolean>([
 const US_SESSION_MARKETS = new Set<unknown>(['us_market', 'cboe_market', 'usir_market'])
 
 /**
- * CME's futures on nine coins, large and micro. They trade around the clock since 2026-05-29,
- * with a break of 2 minutes on weekdays and 2 hours on Saturday. Yahoo gives them the state of
- * the other CME futures (CLOSED while they traded, 2026-12-25), and nothing in the row tells
- * them apart. So only a recent trade says that one is open.
+ * CME trades these around the clock, by its own notices: every crypto future since 2026-05-29,
+ * the 1-ounce gold (1OZ) since 2026-07-24 and the 100-ounce silver (SIC) since 2026-09-11. The
+ * breaks are 2 minutes on weekdays and 2 hours on Saturday. Yahoo gives them the state of the other
+ * CME futures (CLOSED while they traded, 2026-12-25), so only a recent trade says that one is open.
  */
-const TRADES_AROUND_THE_CLOCK = new Set<unknown>([
-  'BTC=F', 'ETH=F', 'SOL=F', 'XRP=F', 'ADA=F', 'LNK=F', 'XLM=F', 'AVA=F', 'SUI=F',
-  'MBT=F', 'MET=F', 'MSL=F', 'MXP=F', 'MCA=F', 'MLN=F', 'MXL=F', 'MAV=F', 'MSU=F',
+const TRADES_AROUND_THE_CLOCK = new Set<string | null>([
+  'BTC', 'ETH', 'SOL', 'XRP', 'ADA', 'LNK', 'XLM', 'AVA', 'SUI',
+  'MBT', 'MET', 'MSL', 'MXP', 'MCA', 'MLN', 'MXL', 'MAV', 'MSU',
+  'EBM', 'EEM', 'QBTC', 'QETH', 'QSOL', 'QXRP', '1OZ', 'SIC',
 ])
 
 /**
@@ -109,7 +111,7 @@ export function quoteMarket(
 ): QuoteMarket {
   const zone = row.exchangeTimezoneName
   const calendar = US_SESSION_MARKETS.has(row.market) ? 'us-equity' : 'unknown'
-  const open = TRADES_AROUND_THE_CLOCK.has(row.symbol) || (OPEN_BY_STATE.get(row.marketState) ?? null)
+  const open = TRADES_AROUND_THE_CLOCK.has(futuresRoot(String(row.symbol))) || (OPEN_BY_STATE.get(row.marketState) ?? null)
   const traded = lastTrade(row.regularMarketTime, now)
   // An index is published, not traded: on a half day its stamp proves nothing.
   const published = row.quoteType === 'INDEX' && isHolidayEve(now)

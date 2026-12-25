@@ -129,8 +129,8 @@
  *   T6b-honest-phrase-is-not-banned                      app/ma-deviation/page.tsx SURVIVED (0 failing) 
  *   T11-new-advice-in-a-pinned-file                      lib/quant/researchScore.ts KILLED (1 failing) what the surfaces say today no surface gives trade instructi
  *   T12-stale-pin                                        lib/quant/priceBands.ts KILLED (1 failing) what the surfaces say today no surface gives trade instructi
- *   T7a-restore-funding-grid-colour                      components/crypto/BtcQuantLab.tsx KILLED (2 failing) BtcQuantLab — funding is described, not colour-coded crowded; BtcQuantLab — funding is described, not colour-coded crowded
- *   T7b-restore-funding-card-colour                      components/crypto/BtcQuantLab.tsx KILLED (2 failing) BtcQuantLab — funding is described, not colour-coded crowded; BtcQuantLab — funding is described, not colour-coded crowded
+ *   T7a-restore-funding-grid-colour                      components/crypto/BtcQuantLab.tsx KILLED (2 failing) BtcQuantLab: the funding rate, who pays and the year, no direction and no colour
+ *   T7b-restore-funding-card-colour                      components/crypto/BtcQuantLab.tsx KILLED (2 failing) BtcQuantLab: the funding rate, who pays and the year, no direction and no colour
  *   T8a-intraday-slope-gets-the-daily-band               components/crypto/BtcQuantLab.tsx KILLED (1 failing) BtcQuantLab — labels follow the candle interval the 200-bar 
  *   T8b-intraday-slope-gets-the-daily-colour             components/crypto/BtcQuantLab.tsx KILLED (1 failing) BtcQuantLab — labels follow the candle interval off daily ba
  *   T9a-no-extra-decimals                                lib/quant/technicals.ts KILLED (4 failing) formatSlopePct — a value is never printed AS the threshold f; formatSlopePct — a value is never printed AS the threshold f

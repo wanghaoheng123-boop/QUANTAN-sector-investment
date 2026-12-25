@@ -14,6 +14,7 @@ import {
   calcATR,
   calcStochastic,
   describeFunding,
+  FUNDING_CLAMP,
 } from '@/lib/crypto'
 import { barLabel, isDailyInterval } from '@/lib/barInterval'
 import { ma200Regime, slopeSignText, slopeState, slopeText } from '@/lib/quant/technicals'
@@ -163,6 +164,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
   const vwapData = calcVWAP(candles)
   const latestVWAP = vwapData[vwapData.length - 1]?.value ?? latestClose
   const funding = describeFunding(metrics?.fundingRate, metrics?.fundingIntervalHours)
+  const paymentOver = metrics?.nextFundingTime != null && Date.parse(metrics.nextFundingTime) < Date.now()
   const fundingColor = metrics?.fundingRate == null ? 'text-slate-400' : 'text-slate-300'
 
   const atrSeries = calcATR(candles, 14)
@@ -244,7 +246,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
       color: !stochOk ? 'text-slate-400' : 'text-slate-300',
     },
     {
-      label: 'Funding Rate',
+      label: 'Funding Rate (est.)',
       value: formatSignedPercent(metrics?.fundingRate, 4),
       signal: funding.side,
       color: fundingColor,
@@ -341,7 +343,12 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
               value={formatSignedPercent(metrics?.fundingRate, 4)}
               sub={
                 <>
-                  {metrics?.nextFundingTime && <div>Next payment: <LocalTime value={metrics.nextFundingTime} /></div>}
+                  {funding.side !== 'N/A' && (
+                    <div>
+                      Estimate for the {metrics?.nextFundingTime ? <>payment at <LocalTime value={metrics.nextFundingTime} withDate={paymentOver} /></> : 'next payment'}
+                      {paymentOver ? ', which is over' : '; it can still change sides'}
+                    </div>
+                  )}
                   {FUNDING_SENTENCE[funding.side] && (
                     <div>
                       {FUNDING_SENTENCE[funding.side]}
@@ -478,8 +485,9 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
       <div className="text-center text-[10px] text-slate-400 max-w-2xl mx-auto space-y-1">
         <p>
           Indicators are simplified heuristics — not validated trading signals, not execution logic, and can disagree with other venues or
-          professional systems. Funding is Bybit&apos;s estimate for its next payment, in percent per interval.
-          While the contract trades close to its index, the exchange&apos;s formula gives the resting rate, not zero.
+          professional systems. Funding is Bybit&apos;s running estimate for its next payment, in percent per interval;
+          early in an interval it often changes sides.
+          {funding.resting != null && ` The exchange's formula gives the resting rate, not zero, while the contract trades on average between ${formatSignedPercent(funding.resting - FUNDING_CLAMP, 3)} and ${formatSignedPercent(funding.resting + FUNDING_CLAMP, 3)} from its index.`}
         </p>
         <p>Not financial advice.</p>
       </div>
