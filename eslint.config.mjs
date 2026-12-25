@@ -39,8 +39,12 @@ const SIGN_HAS_ONE_HOME = {
   selector: [
     'ConditionalExpression:matches([consequent.value=/^[+−-]$/], [alternate.value=/^[+−-]$/])',
     'LogicalExpression[right.value=/^[+−-]$/]',
-    'TemplateLiteral > TemplateElement.quasis:first-child[value.raw=/^[+−-]$/]',
-    'JSXText[value=/(^|\\s)[+−-]$/]',
+    // At the start, after a space or bracket, before a currency sign (Q-239). `${year}-${month}` is a join.
+    'TemplateLiteral > TemplateElement.quasis:first-child[tail=false][value.raw=/^[+−-]\\$?$/]',
+    'TemplateElement[tail=false][value.raw=/[\\s(][+−-]\\$?$/]',
+    'BinaryExpression[operator="+"] > Literal.left[value=/^[+−-]\\$?$/]',
+    'BinaryExpression[operator="+"] > Literal[value=/[\\s(][+−-]\\$?$/]',
+    'JSXText[value=/(^|[\\s(])[+−-]\\$?$/]',
   ].join(', '),
   message: 'Use formatSignedPercent (0.05), formatSignedPoints (5), formatSignedNumber or formatSignedCurrency from @/lib/format: they own the sign, also of zero.',
 }

@@ -59,7 +59,7 @@ function hypothetical(id: string, spotPct: number, volPts: number, rateBps = 0):
   const rates = rateBps === 0 ? '' : `, rates ${formatSignedNumber(rateBps, 0)} bp`
   return {
     id,
-    label: `Hypothetical: equity ${formatSignedPercent(spotPct, 0)}, vol +${volPts} pts${rates}`,
+    label: `Hypothetical: equity ${formatSignedPercent(spotPct, 0)}, vol ${formatSignedNumber(volPts, 0)} pts${rates}`,
     spotPct,
     volPts,
     rateBps,
