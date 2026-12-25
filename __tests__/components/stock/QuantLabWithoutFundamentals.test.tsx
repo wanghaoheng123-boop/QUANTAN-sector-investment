@@ -76,6 +76,11 @@ it('a security without company figures keeps its technicals, and the panel says 
   await waitFor(() => expect(screen.queryByText(note)).toBeNull())
 })
 
+it('a security with company figures does not get the note', async () => {
+  yahoo({ summary: { status: 200, body: { quoteSummary: { error: null, result: [{ summaryProfile: { sector: 'Technology', maxAge: 86400, companyOfficers: [] } }] } } } })
+  expect(await (await answer()).json()).toMatchObject({ noFundamentals: false, narrative: { sector: 'Technology' } })
+})
+
 it('without prices either there is nothing to show: the load fails', async () => {
   yahoo({ bars: 0 })
   expect((await answer()).status).toBe(502)
