@@ -16,6 +16,7 @@ import {
   describeFunding,
 } from '@/lib/crypto'
 import { barLabel, isDailyInterval } from '@/lib/barInterval'
+import { VWAP_BARS } from '@/lib/quant/indicators'
 import { ma200Regime, slopeSignText, slopeState, slopeText } from '@/lib/quant/technicals'
 import { fetchJsonSafe } from '@/lib/fetchJsonSafe'
 import { LiquidationsPanel } from '@/components/crypto/LiquidationsPanel'
@@ -160,8 +161,8 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
     Number.isFinite(bbRange) && bbRange > 0
       ? ((latestClose - Number(latestBB.lower)) / bbRange) * 100
       : null
-  const vwapData = calcVWAP(candles)
-  const latestVWAP = vwapData[vwapData.length - 1]?.value ?? latestClose
+  const latestVWAP = calcVWAP(candles).at(-1) ?? NaN
+  const vwapOk = Number.isFinite(latestVWAP)
   const funding = describeFunding(metrics?.fundingRate, metrics?.fundingIntervalHours)
   const paymentOver = metrics?.nextFundingTime != null && Date.parse(metrics.nextFundingTime) < Date.now()
   const fundingColor = metrics?.fundingRate == null ? 'text-slate-400' : 'text-slate-300'
@@ -211,10 +212,10 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
       color: !emaOk ? 'text-slate-400' : latestEMA20 > latestEMA50 ? 'text-green-400' : 'text-red-400',
     },
     {
-      label: 'VWAP',
-      value: `$${latestVWAP.toLocaleString('en-US', { maximumFractionDigits: 0 })}`,
-      signal: latestClose > latestVWAP ? 'ABOVE VWAP ↑' : 'BELOW VWAP ↓',
-      color: latestClose > latestVWAP ? 'text-green-400' : 'text-red-400',
+      label: `VWAP (${VWAP_BARS} bars)`,
+      value: vwapOk ? `$${latestVWAP.toLocaleString('en-US', { maximumFractionDigits: 0 })}` : '—',
+      signal: !vwapOk ? 'INSUFFICIENT DATA' : latestClose > latestVWAP ? 'ABOVE VWAP ↑' : 'BELOW VWAP ↓',
+      color: !vwapOk ? 'text-slate-400' : latestClose > latestVWAP ? 'text-green-400' : 'text-red-400',
     },
     {
       label: 'BB Position',

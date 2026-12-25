@@ -44,12 +44,12 @@ describe('lib/crypto adapters delegate to canonical indicators', () => {
     expect(a).toEqual(b)
   })
 
-  it('calcVWAP shape adapter has time + value', () => {
+  it('calcVWAP is the 20-bar VWAP, whatever history is loaded before it (Q-250)', () => {
     const candles = makeCandles(prices)
-    const out = calcVWAP(candles)
-    expect(out).toHaveLength(prices.length)
-    expect(typeof out[0].time).toBe('number')
-    expect(typeof out[0].value).toBe('number')
+    const latest = calcVWAP(candles).at(-1)!
+    expect(calcVWAP(candles.slice(-20)).at(-1)).toBe(latest)
+    expect(calcVWAP(candles.slice(-19)).at(-1)).toBeNaN()
+    expect(calcVWAP(candles)).toHaveLength(prices.length)
   })
 
   it('calcMACD shape adapter exposes macd/signal/histogram per bar', () => {

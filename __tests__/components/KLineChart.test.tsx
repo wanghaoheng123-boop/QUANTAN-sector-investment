@@ -491,6 +491,34 @@ describe('KLineChart crosshair OHLCV readout (UX-37)', () => {
 // ─── Q-170 (UX-8/UX-10): legend honesty + phone layout ───────────────────────
 
 describe('KLineChart legend (Q-170)', () => {
+  // On the ranges 1D to 1M a stock has 9 to 24 daily bars.
+  it('says why a chosen line is not there (Q-250)', async () => {
+    const lines = flags({ ema9: true, vwap: true, bollingerBands: true })
+    const { getByTestId, unmount } = await mountChart(lines, CANDLES.slice(0, 20))
+    const legend = getByTestId('kline-legend').textContent
+    expect(legend).toContain('EMA 9VWAP 20: needs more than 20 barsBB(20,2): needs more than 20 barsVol SMA(20): needs more than 20 bars')
+    unmount()
+    const more = await mountChart(lines, CANDLES.slice(0, 21))
+    expect(more.getByTestId('kline-legend').textContent).not.toContain('needs more')
+    const typical = (c: (typeof CANDLES)[number]) => (c.high + c.low + c.close) / 3
+    const vwap = (bars: typeof CANDLES) => bars.reduce((sum, c) => sum + typical(c) * c.volume, 0) / bars.reduce((sum, c) => sum + c.volume, 0)
+    const points = vwapSeries(more.chart).data()
+    expect(points.map((p) => p.time)).toEqual(CANDLES.slice(19, 21).map((c) => c.time))
+    expect(points[0].value).toBeCloseTo(vwap(CANDLES.slice(0, 20)), 9)
+    expect(points[1].value).toBeCloseTo(vwap(CANDLES.slice(1, 21)), 9)
+  })
+
+  // An index or a currency pair has bars without any volume (Q-250).
+  it('says that there is no volume when a line needs it', async () => {
+    const lines = flags({ ema20: true, vwap: true })
+    const still = CANDLES.map((c, i) => (i < CANDLES.length - 20 ? c : { ...c, volume: 0 }))
+    const { getByTestId, unmount } = await mountChart(lines, still)
+    expect(getByTestId('kline-legend').textContent).toMatch(/EMA 20VWAP 20: no volumeVol SMA\(20\)$/)
+    unmount()
+    const last = await mountChart(lines, still.map((c, i) => (i === still.length - 1 ? { ...c, volume: 5 } : c)))
+    expect(last.getByTestId('kline-legend').textContent).toMatch(/EMA 20VWAP 20Vol SMA\(20\)$/)
+  })
+
   it('does not advertise markers that no longer exist (Dark Pool / News)', async () => {
     const { getByTestId } = await mountChart(flags())
     const text = getByTestId('kline-legend').textContent ?? ''

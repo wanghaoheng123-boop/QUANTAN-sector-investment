@@ -5,12 +5,12 @@
  * Of the 24 flagged exports, 9 gained direct references via
  * __tests__/backtest/mutationHardening.golden.test.ts (Q-075 wave) and
  * signalHelpers.test.ts / frameworks.test.ts. This file covers these:
- * vwapArray, vwapArrayWindow,
+ * rollingVwapArray (it replaced vwapArray and vwapArrayWindow, Q-250),
  * alignCloses, logReturns, trailingReturn, listPortfolioIds,
  * appendClosedTrade, loadClosedTrades, marginalVaR, formatStressResults.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { vwapArray, vwapArrayWindow } from '@/lib/quant/indicators'
+import { rollingVwapArray } from '@/lib/quant/indicators'
 import { alignCloses, logReturns, trailingReturn } from '@/lib/quant/relativeStrength'
 import {
   listPortfolioIds,
@@ -23,43 +23,30 @@ import { formatStressResults, type StressTestResult } from '@/lib/portfolio/stre
 
 // ─── VWAP ────────────────────────────────────────────────────────────────────
 
-describe('vwapArray / vwapArrayWindow — exact hand-computed pins', () => {
-  // Bar typical prices: (h+l+c)/3 = 101, 104, 98
-  const highs = [103, 106, 100]
-  const lows = [99, 102, 96]
-  const closes = [101, 104, 98]
-  const volumes = [100, 200, 300]
+describe('rollingVwapArray — exact hand-computed pins (Q-250)', () => {
+  // Typical prices (h+l+c)/3 = 101, 104, 98: none is the close, so a VWAP of closes fails.
+  const highs = [104, 106, 99]
+  const lows = [100, 103, 95]
+  const closes = [99, 103, 100]
+  const volumes = [10, 20, 30]
 
-  it('anchored at 0: cumulative TPV/vol at each bar', () => {
-    const v = vwapArray(highs, lows, closes, volumes)
-    expect(v[0]).toBeCloseTo(101, 10)
-    expect(v[1]).toBeCloseTo((101 * 100 + 104 * 200) / 300, 10) // 103
-    expect(v[2]).toBeCloseTo((101 * 100 + 104 * 200 + 98 * 300) / 600, 10) // 100.5
+  it('weights each bar of the window by its volume, NaN before the window is full', () => {
+    const v = rollingVwapArray(highs, lows, closes, volumes, 2)
+    expect(v[0]).toBeNaN()
+    expect(v[1]).toBeCloseTo((101 * 10 + 104 * 20) / 30, 12)
+    expect(v[2]).toBeCloseTo((104 * 20 + 98 * 30) / 50, 12)
   })
 
-  it('anchored mid-series: NaN before the anchor, restart after', () => {
-    const v = vwapArray(highs, lows, closes, volumes, 1)
-    expect(Number.isNaN(v[0])).toBe(true)
-    expect(v[1]).toBeCloseTo(104, 10)
-    expect(v[2]).toBeCloseTo((104 * 200 + 98 * 300) / 500, 10) // 100.4
+  it('does not move when older bars are added', () => {
+    const more = rollingVwapArray([900, ...highs], [800, ...lows], [850, ...closes], [1e6, ...volumes], 2)
+    expect(more.slice(2)).toEqual(rollingVwapArray(highs, lows, closes, volumes, 2).slice(1))
   })
 
-  it('out-of-range anchor or zero volume yields NaN', () => {
-    expect(vwapArray(highs, lows, closes, volumes, 3).every(Number.isNaN)).toBe(true)
-    expect(vwapArray(highs, lows, closes, volumes, -1).every(Number.isNaN)).toBe(true)
-    const v = vwapArray(highs, lows, closes, [0, 0, 0])
-    expect(v.every(Number.isNaN)).toBe(true)
-  })
-
-  it('window wrapper anchors to the last N bars (and clamps to 0)', () => {
-    expect(vwapArrayWindow(highs, lows, closes, volumes, 2)).toEqual(
-      vwapArray(highs, lows, closes, volumes, 1),
-    )
-    expect(vwapArrayWindow(highs, lows, closes, volumes, 10)).toEqual(
-      vwapArray(highs, lows, closes, volumes, 0),
-    )
-    expect(vwapArrayWindow(highs, lows, closes, volumes, 0).every(Number.isNaN)).toBe(true)
-    expect(vwapArrayWindow([], [], [], [], 5)).toEqual([])
+  it('gives no value without volume, without enough bars or for a period of 0', () => {
+    expect(rollingVwapArray(highs, lows, closes, [10, 0, 0], 2)[2]).toBeNaN()
+    expect(rollingVwapArray(highs, lows, closes, volumes, 4).every(Number.isNaN)).toBe(true)
+    expect(rollingVwapArray(highs, lows, closes, volumes, 0).every(Number.isNaN)).toBe(true)
+    expect(rollingVwapArray([], [], [], [], 2)).toEqual([])
   })
 })
 
