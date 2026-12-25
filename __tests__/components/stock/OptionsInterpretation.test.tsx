@@ -168,21 +168,20 @@ describe('/stock/[ticker] Options tab — what the page renders', () => {
 })
 
 describe('stock page options tab — a security without options (Q-233)', () => {
-  it('says so, instead of an empty table, a total of 0 and a price in dollars', async () => {
-    // What Yahoo answers for a London share.
-    optionsMock.mockResolvedValue({ underlyingSymbol: 'TEST.L', quote: { regularMarketPrice: 300, currency: 'GBp' }, expirationDates: [], options: [] })
-    const res = await GET(new Request('http://localhost/api/options/TEST.L'), { params: Promise.resolve({ ticker: 'TEST.L' }) })
-    const payload = await res.json()
-    expect(payload.calls).toEqual([])
+  it.each(['TEST.L', '^TEST'])('%s: says so, instead of an empty table, a total of 0, a price in dollars or an error', async (ticker) => {
+    // What Yahoo answers for a London share. For an index we do not ask.
+    optionsMock.mockResolvedValue({ underlyingSymbol: ticker, quote: { regularMarketPrice: 300, currency: 'GBp' }, expirationDates: [], options: [] })
     vi.stubGlobal('localStorage', memoryStorage())
     vi.stubGlobal('EventSource', SilentEventSource)
-    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(String(url).startsWith('/api/options/') ? json(payload) : json({}))))
+    vi.stubGlobal('fetch', vi.fn((url: string) => String(url).startsWith('/api/options/')
+      ? GET(new Request(`http://localhost${url}`), { params: Promise.resolve({ ticker }) })
+      : Promise.resolve(json({}))))
     const { default: StockPage } = await import('@/app/stock/[ticker]/page')
     await act(async () => {
-      render(<Suspense fallback={null}><StockPage params={Promise.resolve({ ticker: 'TEST.L' })} /></Suspense>)
+      render(<Suspense fallback={null}><StockPage params={Promise.resolve({ ticker })} /></Suspense>)
     })
     fireEvent.click(screen.getByRole('tab', { name: 'Options' }))
-    await waitFor(() => expect(screen.getByText('No options data available for TEST.L.')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(`No options data available for ${ticker}.`)).toBeInTheDocument())
     expect(document.body.textContent).not.toMatch(/Spot:|Gamma Exposure|Max Pain/)
   })
 })
@@ -194,10 +193,10 @@ describe('stock page options tab — choosing an expiry (Q-237)', () => {
   const vendor = (_symbol: string, { date }: { date?: Date } = {}) => {
     const expiration = date ?? EXPIRIES[0]
     const i = EXPIRIES.findIndex((d) => d.getTime() === expiration.getTime())
-    const row = { contractSymbol: `X${i}`, strike: 200 + i, lastPrice: 1, volume: 5, openInterest: 50, bid: 1, ask: 1.1, expiration, impliedVolatility: 0.3 }
+    const row = { contractSymbol: `C${i}`, strike: 200 + i, lastPrice: 1, volume: 500, openInterest: 50, bid: 1, ask: 1.1, expiration, impliedVolatility: 0.3 }
     return Promise.resolve({
-      underlyingSymbol: 'TEST', quote: { regularMarketPrice: 200 }, expirationDates: EXPIRIES,
-      options: [{ expirationDate: expiration, calls: i < 0 ? [] : [row], puts: i < 0 ? [] : [{ ...row, openInterest: 20 }] }],
+      underlyingSymbol: 'TEST', quote: { regularMarketPrice: 190 }, expirationDates: EXPIRIES,
+      options: [{ expirationDate: expiration, calls: i < 0 ? [] : [row], puts: i < 0 ? [] : [{ ...row, contractSymbol: `P${i}`, openInterest: 20 }] }],
     })
   }
   const ask = (query: string) => GET(new Request(`http://localhost/api/options/TEST${query}`), { params: Promise.resolve({ ticker: 'TEST' }) })
@@ -236,6 +235,20 @@ describe('stock page options tab — choosing an expiry (Q-237)', () => {
     const panel = document.getElementById('panel-options')!.textContent!
     expect(panel).toMatch(/GEX for the expiry chosen above only/)
     expect(panel).not.toMatch(/front expiry/)
+  })
+
+  it('gamma, max pain and unusual volume follow the chosen expiry too', async () => {
+    await openTab()
+    const cards = (strike: number) => {
+      const card = (title: string) => screen.getByRole('heading', { name: title }).parentElement!.textContent
+      expect(card('Gamma Exposure (GEX)')).toContain(`Spot:$190.00${strike}+`)
+      expect(card('Max Pain')).toContain(`Max Pain$${strike}.00`)
+      expect(card('Unusual Flow Scanner')).toContain(`CALL$${strike}`)
+    }
+    cards(200)
+    await choose(3)
+    await waitFor(() => expect(strikes()).toContain('203'))
+    cards(203)
   })
 
   it('says that it is loading, and keeps the old contracts under their own date until then', async () => {
@@ -288,5 +301,11 @@ describe('stock page options tab — choosing an expiry (Q-237)', () => {
   it.each([['?date=tomorrow', 400], ['?date=2040-13-45', 400], ['?date=', 200], ['', 200], ['?date=2040-01-16', 404], [`?date=2041-01-15`, 200]])('/api/options%s answers %i', async (query, status) => {
     optionsMock.mockImplementation(vendor)
     expect((await ask(query)).status).toBe(status)
+  })
+
+  it('a listed expiry without contracts keeps its date', async () => {
+    optionsMock.mockResolvedValue({ underlyingSymbol: 'TEST', quote: { regularMarketPrice: 190 }, expirationDates: EXPIRIES, options: [] })
+    expect(await (await ask(`?date=${day(2)}`)).json()).toMatchObject({ currentExpiry: EXPIRIES[2].toISOString(), calls: [], puts: [] })
+    expect(await (await ask('')).json()).toMatchObject({ currentExpiry: null })
   })
 })
