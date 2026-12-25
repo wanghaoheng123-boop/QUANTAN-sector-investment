@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { calcRSI, calcEMA, calcATR, calcVWAP, describeFunding, type BtcCandle } from '@/lib/crypto'
+import { calcRSI, calcEMA, calcMACD, calcBollingerBands, calcATR, calcVWAP, describeFunding, type BtcCandle } from '@/lib/crypto'
 
 const SECONDS_PER_DAY = 86400
 const T0 = Math.floor(Date.UTC(2024, 0, 1) / 1000)
@@ -34,8 +34,6 @@ describe('lib/crypto adapters delegate to canonical indicators', () => {
     expect(a).toEqual(b)
   })
 
-  
-  
   it('calcATR returns Wilder-smoothed values (canonical match)', async () => {
     const { atrArray } = await import('@/lib/quant/indicators')
     const candles = makeCandles(prices, 5)
@@ -53,11 +51,23 @@ describe('lib/crypto adapters delegate to canonical indicators', () => {
     expect(typeof out[0].time).toBe('number')
     expect(typeof out[0].value).toBe('number')
   })
+
+  it('calcMACD shape adapter exposes macd/signal/histogram per bar', () => {
+    const out = calcMACD(prices)
+    expect(out).toHaveLength(prices.length)
+    expect(typeof out[40].macd).toBe('number')
+    expect(typeof out[40].signal).toBe('number')
+    expect(typeof out[40].histogram).toBe('number')
+  })
+
+  it('calcBollingerBands shape adapter has mid/upper/lower per bar', () => {
+    const out = calcBollingerBands(prices)
+    expect(out).toHaveLength(prices.length)
+    const last = out[out.length - 1]
+    expect(last.upper).toBeGreaterThan(last.mid)
+    expect(last.lower).toBeLessThan(last.mid)
+  })
 })
-
-// ─── On-chain models ────────────────────────────────────────────────────────
-
-// ─── Volume helpers ─────────────────────────────────────────────────────────
 
 // ─── Funding rate ───────────────────────────────────────────────────────────
 
