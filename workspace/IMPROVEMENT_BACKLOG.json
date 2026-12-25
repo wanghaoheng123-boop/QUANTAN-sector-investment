@@ -3979,7 +3979,7 @@
     "owner_role": "Implementer",
     "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites.",
     "notes_2026_12_25": "Draft #322. The blocker is gone (#249 is part of #297). The words BULLISH and BEARISH are gone for funding; the text of the draft says so, because an earlier review left them to the owner. The resting rate is measured: 40 of 40 payments follow the formula with 0.01% per 8 hours; 0.005% on 4 hours for 325 of 395 contracts.",
-    "notes_2026_12_25b": "Independent check of #322: accepted. The card stated a running estimate as fact: an hour into the interval the other side paid in the end in 21 of 90 intervals (32 after two minutes, 16 after four hours; counted twice, by the checking agent and again here). It says so now, and says when the payment it names is over. The resting rate holds while the average premium is between -0.04% and +0.06%, not 'close to the index'."
+    "notes_2026_12_25b": "Independent check of #322: accepted. The card stated a running estimate as fact: an hour into the interval the other side paid in the end in 21 of 90 intervals (32 after two minutes, 16 after four hours; counted twice, by the checking agent and again here). It says so now, and says when the payment it names is over. The resting rate holds while the average premium is between -0.04% and +0.06%, not 'close to the index'. The second independent check doubted the range for 4-hour contracts; measured on 540 payments of 90 contracts, a 4-hour rate is half of the 8-hour one, so the range is the same for 8 and 4 hours. Other intervals were not measured; the page shows only BTCUSDT, which is on 8."
   },
   {
     "id": "Q-175",
@@ -5680,6 +5680,6 @@
     ],
     "notes_2026_12_25": "Seen by the second check of #297 on 2026-12-25 between 00:04 and 00:13 UTC, and on main too. First ask whether Yahoo's state or its time is right: the exchange was closed for Christmas Eve. The same check: on 24 December ^TNX and ^TYX read CLOSED for their last hour (main said open; next on such a day in 2029), and ^VIX on 24 and 31 December before 14:30 UTC (main too).",
     "notes_2026_12_25b": "Draft #322 (after #321) for the crypto futures: Yahoo's state is wrong, not its time. CME trades them around the clock since 2026-05-29; 16 of 18 traded after the S&P future had stopped, and all read CLOSED. For these 18 only a recent trade counts. Left: ^TNX, ^TYX and ^VIX for an hour or more on half days.",
-    "notes_2026_12_25c": "Independent check of #322: the 18 symbols became 22 products by CME's notices: micro Bitcoin and Ether in euro, 1-ounce gold (since 2026-07-24), 100-ounce silver (since 2026-09-11). A dated contract counts as its product. The spot-quoted futures (QBTC and three others) are NOT traded around the clock: CME's FAQ and Yahoo's hourly bars agree. BCH=F is scrap steel."
+    "notes_2026_12_25c": "Independent check of #322: the 18 symbols became 20 products by CME's notices: plus 1-ounce gold (since 2026-07-24) and 100-ounce silver (since 2026-09-11). Yahoo's hourly bars since then: all 20 traded on weekends; the four spot-quoted and the two euro contracts never did, so they are not on the list. A dated contract counts as its product. BCH=F is scrap steel."
   }
 ]
