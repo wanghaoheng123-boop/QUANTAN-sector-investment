@@ -229,3 +229,79 @@ new wording is correct but nobody sees it yet. Q-247.
   because the route looks at `NODE_ENV`. It was repeated as production computes it (246 trades).
 - The trial run of the mutation tool stopped at one test that took longer than 60 s while the
   computer was busy. It is being repeated on `main` and on #278, on a quiet computer.
+
+## 25 December, from 10:30 UTC: nine drafts, looked at in a browser, checked by others
+
+| Draft | What it changes | Tests |
+|---|---|---|
+| #323 (Q-248) | code that only tests reach, and the SQLite store that nothing filled | 4,896 |
+| #324 (Q-247) | the Bitcoin funding rate, open interest and long/short ratio come from OKX | 5,015 |
+| #325 (Q-251) | one log line for each Yahoo request that is not answered within 2 s | 4,999 |
+| #326 (Q-250) | the VWAP covers the last 20 bars, on the card and in the chart; the legend says when a line has too few bars or no volume | 4,899 |
+| #327 (Q-252) | the buttons EMA, VWAP, BB, Fib and All of the Bitcoin chart work; hidden lines leave no old bars on the axis | 5,001 |
+| #328 (Q-089) | the invented dark-pool trades are gone | 4,897 |
+| #329 (Q-249) | seven modules that only their own tests used | 4,740 |
+| #330 (Q-190) | exchange holidays no longer count as trading days in the effective sample | 5,005 |
+| #331 (Q-253) | the static page `/launcher.html`, which told visitors what action to take | 4,996 |
+
+Types, lint and build pass on each. All ten open drafts of this phase merged together in a
+throwaway copy (with #278): no conflict; types, lint, 5,061 tests and the build pass.
+Merge order: #323 before #326, #328 and #329; #326 before #329. The others stand alone.
+
+**Measured**
+- *Slow first calls (Q-251):* six addresses of a fresh preview, first call each: about a second. The
+  12 seconds did not come back. Likely cause, NOT PROVEN: two of the three slow addresses were asked
+  while `/api/backtest` ran (12.7 s), and it lets its server answer nobody else until it is done
+  (4.4 to 4.8 s on this computer, 0.55 s with #278). Against it: on the warm live site a full
+  backtest slowed nobody in two clean trials. Not tried right after a deploy.
+- *The weekly mutation run would stop before its first mutant.* The trial found three tests that
+  end it: one asks git for a file list and gets an empty one in Stryker's copy; two simulate
+  portfolios for minutes when the code is instrumented. The fix is in #278. The next run is on
+  Sunday, 27 December, 08:00 UTC, and it uses `main`: the fix helps only if #278 is merged before.
+- *Node 25 crashed in the trial, four times.* With Node 22 and without the native database add-on
+  it did not. GitHub runs Node 20.
+
+**Found by looking at the pages, not by a test**
+- The VWAP line of the Bitcoin chart stood 48% above the price.
+- The five chart buttons changed their colour and nothing else (Q-252).
+
+**Decisions and why**
+- *The invented trades are deleted, not labelled better.* The owner asked to remove what makes the
+  site less accurate, and no source for real ones exists here. It is a draft of its own, because
+  the backlog calls it a product decision.
+- *The guard against invented data looks at every JavaScript and TypeScript file of the site.* Its rule
+  against `Math.random()` knew five folders, so a module at the root of `lib/` passed.
+- *VWAP over 20 bars.* A sum over everything that is loaded is no VWAP a reader can name.
+
+**What the independent reviews found.** Four agents that had not written the code. All findings are
+in `reviews/findings-ledger.csv`; these are the high and medium ones.
+
+| Finding | Severity | What was done |
+|---|---|---|
+| A page could mark its own invented prices and pass every check | HIGH | fixed in #328, planted in three real files |
+| Lines that were switched off kept old bars on the axis: the candles filled half the chart | HIGH | fixed in #327, checked with the real chart library on five click paths |
+| The resting rate was shown for 8 hours whatever the interval | MEDIUM | fixed in #324. My earlier evidence ("211 of 213 contracts have the same 0.01%") counted the published field, not the rate that was paid |
+| The time that OKX gives with a figure was ignored | MEDIUM | fixed in #324, limit 30 minutes; normal is up to 6 minutes, measured |
+| The VWAP line is missing on short ranges, and for an index or a currency pair, and the legend did not say why | MEDIUM | fixed in #326 |
+| The log of slow requests does not see a slow body | MEDIUM | open; the text says so |
+| `/launcher.html` gives trading advice and describes features that do not exist | MEDIUM | #331 |
+| The benchmark could go back to the old list of trading days and no test noticed | MEDIUM | a test in #330; two more faults that nobody noticed have one too |
+
+**The done list in `spec.md`, marked by an agent that did not do the work** (before the last
+corrections)
+
+| Statement | Mark |
+|---|---|
+| 1 faster backtest, same answer | VERIFIED: 0.48 to 0.60 s against 4.2 to 4.5 s, same answer except run id and times |
+| 2 nothing uses what was removed | FALSE as it was worded: comments and tests still name it. No code, script or workflow uses it; the sentence in `spec.md` is corrected |
+| 3 no test of living code is lost | VERIFIED |
+| 4 funding rate from a source the live servers reach | NOT VERIFIED then. VERIFIED at 14:38 UTC: the last version (625f64a) on a Vercel preview in the US gives every figure |
+| 5 the VWAP names its period and does not depend on what is loaded | VERIFIED |
+| 6 the 12 seconds are proven or recorded as not proven | VERIFIED: recorded as not proven |
+| 7 drafts only | VERIFIED |
+
+**Mistakes worth remembering**
+- A field name is not its meaning. I read `interestRate` as "per payment", because most contracts
+  published the same value. Only the rate that was paid could settle it.
+- The computer restarted at 14:17 UTC and the scratch folder was gone. Every draft had been pushed, so
+  nothing was lost there; the unpublished records had to be written again. Publish records earlier.
