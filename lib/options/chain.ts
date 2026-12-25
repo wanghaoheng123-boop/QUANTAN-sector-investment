@@ -8,7 +8,7 @@ import { yahooOptions } from '@/lib/data/yahooOptions'
 import { greeks } from './greeks'
 import type { Greeks } from './greeks'
 import { withRetry } from '@/lib/api/reliability'
-import { calendarDaysUntil, sessionEndInstant } from '@/lib/api/marketHours'
+import { sessionEndInstant } from '@/lib/api/marketHours'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -124,7 +124,8 @@ function dividendYieldOf(quote: Record<string, unknown> | undefined): number {
  * Yahoo counts the time to expiry in whole days, today included: an option that ends today has a
  * full day left, all session long. Measured on 2026-12-23 and 24 with volatilities of our own, from
  * the middle of bid and ask and the forward that put-call parity gives: 1.04, 4.86, 7.79 and 29.07
- * days for expiries 0, 4, 7 and 29 days ahead, over 1,000 contracts.
+ * days for expiries 0, 4, 7 and 29 days ahead, over 1,000 contracts. Its day changes at midnight
+ * UTC, in the evening of New York: from 23:50 to 00:20 UTC on 2026-12-25 each time fell by one day.
  *
  * A price fixes the volatility times the root of the time, so the volatility for the time that is
  * really left is Yahoo's times the root of Yahoo's time over ours: twice as high with six hours to go.
@@ -134,7 +135,7 @@ function forTimeLeft(iv: number, expiry: Date, now: number, years: number): numb
 }
 
 function yahooYears(expiry: Date, now: number): number {
-  return (calendarDaysUntil(expiry, new Date(now)) + 1) / 365
+  return (Math.floor(expiry.getTime() / DAY_MS) - Math.floor(now / DAY_MS) + 1) / 365
 }
 
 function normaliseContract(raw: Record<string, unknown>): CallOrPut {
@@ -205,6 +206,8 @@ function enrichContract(
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────
+
+const DAY_MS = 24 * 60 * 60_000
 
 /** In its last hour an option's gamma says little: at the strike it grows without limit. */
 const LAST_HOUR_MS = 60 * 60_000
