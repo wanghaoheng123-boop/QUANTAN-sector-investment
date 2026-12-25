@@ -4,7 +4,8 @@ import { LocalTime } from '@/components/LocalTime'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { SECTORS } from '@/lib/sectors'
-import { formatSignedPoints } from '@/lib/format'
+import { formatEtDateTime, formatSignedPoints } from '@/lib/format'
+import { newestTrade, tradeNote } from '@/lib/liveQuoteState'
 
 interface Quote {
   ticker: string
@@ -70,6 +71,7 @@ export default function HeatmapPage() {
     ...s,
     quote: quotes[s.etf]
   }))
+  const newest = newestTrade(Object.values(quotes))
 
   const getHeatmapColor = (changePct: number) => {
     if (changePct >= 2) return 'bg-green-600'
@@ -95,6 +97,7 @@ export default function HeatmapPage() {
           </div>
           <div className="text-sm text-slate-400 font-mono">
             {lastUpdate ? <>Poll · <LocalTime value={lastUpdate} /></> : fetchFailed ? 'Prices failed to load' : 'Connecting...'}
+            {newest && <div className="text-xs mt-1">{`Newest trade · ${formatEtDateTime(newest)}`}</div>}
             {fetchFailed && lastUpdate && (
               <div role="status" className="text-xs text-amber-400 mt-1">Latest poll failed — showing the last successful update.</div>
             )}
@@ -133,6 +136,7 @@ export default function HeatmapPage() {
                         <div className="text-2xl font-bold text-white tracking-tight drop-shadow-md">
                           {formatSignedPoints(pct)}
                         </div>
+                        {lastUpdate && <div className="text-[10px] text-white">{tradeNote(quote, newest)}</div>}
                       </>
                     )}
                   </div>
@@ -144,14 +148,14 @@ export default function HeatmapPage() {
         
         {/* Legend */}
         <div className="flex items-center justify-end gap-1 mt-6 overflow-x-auto pb-1 max-w-full">
-          <span className="text-xs text-slate-400 mr-2">Bearish</span>
+          <span className="text-xs text-slate-400 mr-2">Down</span>
           <div className="w-6 h-4 bg-red-600 rounded-sm"></div>
           <div className="w-6 h-4 bg-red-700 rounded-sm"></div>
           <div className="w-6 h-4 bg-red-900 rounded-sm"></div>
           <div className="w-6 h-4 bg-green-900 rounded-sm"></div>
           <div className="w-6 h-4 bg-green-700 rounded-sm"></div>
           <div className="w-6 h-4 bg-green-600 rounded-sm"></div>
-          <span className="text-xs text-slate-400 ml-2">Bullish</span>
+          <span className="text-xs text-slate-400 ml-2">Up</span>
         </div>
 
       </div>

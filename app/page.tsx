@@ -11,7 +11,7 @@ import { formatMovePct, sessionMovesFromQuotes, type SessionMove } from '@/lib/s
 import { useErrorToast } from '@/hooks/useErrorToast'
 import { ErrorToastList } from '@/components/ErrorToastList'
 import { useLiveQuotes } from '@/hooks/useLiveQuotes'
-import { mergeLandingTick, type LandingQuote } from '@/lib/liveQuoteState'
+import { mergeLandingTick, newestTrade, tradeNote, type LandingQuote } from '@/lib/liveQuoteState'
 import { sessionState } from '@/lib/data/freshness'
 import { formatEtDateTime } from '@/lib/format'
 
@@ -32,9 +32,6 @@ interface NewsBrief {
 }
 
 // Q-145: change fields are null when the vendor supplied none; "—", never 0.00%.
-// No `quoteTime`. See the note at the merge site: it was written and read by
-// nobody, and a declared-but-unread data-state field is the shape Q-101 exists
-// to remove. Re-add it together with a consumer, never before one.
 type Quote = LandingQuote
 
 function formatUtcDateTime(ts: string): string {
@@ -62,6 +59,8 @@ const PILL = {
 export default function HomePage() {
   const { toasts, showToast, dismissToast } = useErrorToast()
   const [quotes, setQuotes] = useState<Record<string, Quote>>({})
+  /** The first price request is over: a fund without a price has none, it is not loading. */
+  const [asked, setAsked] = useState(false)
   const [newsBriefs, setNewsBriefs] = useState<NewsBrief[]>([])
   const [newsLoading, setNewsLoading] = useState(true)
   /** Q-140: /api/briefs said the feed failed or is incomplete. */
@@ -92,6 +91,7 @@ export default function HomePage() {
       if (signal?.aborted || (e instanceof DOMException && e.name === 'AbortError')) return
       showToast(`Price refresh failed: ${e instanceof Error ? e.message : 'Network error'}`, 'warn', 4000)
     }
+    setAsked(true)
   }, [showToast])
 
   // Phase 14 wave 38 — REAL-TIME DASHBOARD via useLiveQuotes (replaces 15 s polling).
@@ -121,14 +121,16 @@ export default function HomePage() {
   // instead of recomputing the same `.some()` five times in the badge below.
   const streamConnected = Object.values(live.connections).some(Boolean)
 
-  // The funds trade in one market, so the newest trade among them dates the page. One fund
-  // that stops alone does not show here (Q-188).
-  const newest = Object.values(live.quotes).reduce((a, b) => (b && (b.quoteTime ?? '') >= (a?.quoteTime ?? '') ? b : a), null)
+  // Q-188: the funds trade in one market, so the time most of them have reached dates the page.
+  // The newest one did, and twelve of thirteen could stop under a page that said LIVE.
+  const sent = Object.values(live.quotes).filter((q) => q !== null)
+  const tradedAt = (q: { quoteTime: string | null }) => Date.parse(q.quoteTime ?? '') || 0
+  const typical = sent.sort((a, b) => tradedAt(b) - tradedAt(a))[Math.floor(liveTickers.length / 2)]
   // LIVE by the rule of the stock page: an open market and a trade of the last two minutes.
   const pill = PILL[
     live.error ? 'degraded'
       : !streamConnected ? 'connecting'
-        : newest ? sessionState({ ...newest, marketOpen: live.marketOpen }) : 'connecting'
+        : typical ? sessionState({ ...typical, marketOpen: live.marketOpen }) : 'connecting'
   ]
 
   // Merge live updates into the `quotes` state map. We don't replace the
@@ -157,8 +159,7 @@ export default function HomePage() {
         // Q-145: the whole transition is mergeLandingTick — a tick with no
         // change is "—", never 0 and never the previous change.
         //
-        // `quoteTime` is not carried: the pill reads it from `live.quotes`, and no
-        // card shows an age.
+        // `quoteTime` is not carried: the pill and the cards read it from `live.quotes`.
         next[ticker] = mergeLandingTick(ticker, q)
         touched = true
       }
@@ -213,6 +214,7 @@ export default function HomePage() {
   // change has no move either, and its card shows the price. What the count
   // measures is sectors without change data.
   const noChangeData = SECTORS.length - moves.length
+  const newest = newestTrade(liveTickers.map((t) => live.quotes[t] ?? quotes[t]))
 
   // Spread before sort: sort mutates, and these arrays are memoised.
   const largestMoves = useMemo(() => [
@@ -256,8 +258,9 @@ export default function HomePage() {
               <span className={`w-1.5 h-1.5 rounded-full ${pill.dot}`} aria-hidden="true" />
               {pill.label}
               <span className="text-slate-400">·</span>
-              {!newest ? 'Awaiting first tick…'
-                : newest.quoteTime ? `last trade ${formatEtDateTime(newest.quoteTime)}` : 'trade time not reported'}
+              {!sent.length ? 'Awaiting first tick…'
+                : !typical ? `${sent.length} of ${liveTickers.length} funds have sent a price`
+                  : typical.quoteTime ? `last trade ${formatEtDateTime(typical.quoteTime)}` : 'trade time not reported'}
             </div>
             {live.error && <p className="text-amber-400">{live.error}</p>}
           </div>
@@ -452,6 +455,7 @@ export default function HomePage() {
                 sector={sector}
                 quote={quotes[sector.etf]}
                 move={moveMap[sector.etf]}
+                note={asked ? tradeNote(live.quotes[sector.etf] ?? quotes[sector.etf], newest) : null}
               />
             ))}
           </div>

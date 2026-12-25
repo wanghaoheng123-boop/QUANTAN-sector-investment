@@ -17,6 +17,8 @@ interface SectorCardProps {
   }
   /** Q-135: today's measured move; absent when Yahoo gave no usable quote. */
   move?: SessionMove | null
+  /** Q-188: what to say about the price's age, or that there is none (`tradeNote`). */
+  note?: string | null
 }
 
 const MOVE_CONFIG = {
@@ -28,7 +30,7 @@ const MOVE_CONFIG = {
 // R5-H-2 (Phase 14 S1): wrap with React.memo so SectorCard only re-renders when its props
 // change. The dashboard grid renders one card per sector — without memo, a parent state
 // update (e.g. a live-quote tick for a single sector) re-renders all N cards.
-function SectorCard({ sector, quote, move }: SectorCardProps) {
+function SectorCard({ sector, quote, move, note }: SectorCardProps) {
   const pct = quote?.changePct ?? null
   const isUp = pct != null && pct >= 0
   const sparkData =
@@ -103,12 +105,13 @@ function SectorCard({ sector, quote, move }: SectorCardProps) {
                   </div>
                 )}
               </>
-            ) : (
+            ) : !note && (
               <div className="space-y-1">
                 <div className="h-5 w-20 bg-slate-800 rounded animate-pulse" />
                 <div className="h-3 w-12 bg-slate-800 rounded animate-pulse" />
               </div>
             )}
+            {note && <div className="text-[10px] mt-1 text-amber-400">{note}</div>}
           </div>
           {sparkData.length >= 2 ? (
             <div className="flex flex-col items-end gap-0.5 relative group/sparkline">
