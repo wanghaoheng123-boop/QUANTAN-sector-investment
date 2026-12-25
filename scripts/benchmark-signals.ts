@@ -203,9 +203,8 @@ const baseRateAvgNet = baseBuys > 0 ? (baseSumNet / baseBuys) * 100 : 0
 // category error as counting 3394 overlapping trades over 345, one level up.
 //
 // Kish design effect: DEFF = 1 + (m̄ − 1)·ρ, n_eff = n / DEFF.
-const dateAxis = [
-  ...new Set(allData.flatMap(({ rows }) => rows.map((r) => new Date(r.time * 1000).toISOString().slice(0, 10)))),
-].sort()
+const calendars = allData.map(({ rows }) => rows.map((r) => new Date(r.time * 1000).toISOString().slice(0, 10)))
+const dateAxis = [...new Set(calendars.flat())].sort()
 
 // The axis MUST be trading days, not calendar days.
 //
@@ -228,7 +227,7 @@ const dateAxis = [
 // holdingPeriodBlockSizes), so /api/backtest's win-rate interval clusters on
 // the same definition. Behaviour is unchanged; `npm run benchmark` was diffed
 // byte-identical across the move.
-const ordByDate = tradingDayOrdinals(dateAxis)
+const ordByDate = tradingDayOrdinals(calendars)
 
 const BLOCK_BARS = LABEL_HOLD_DAYS + 1
 const { sizes: clusterSizes, unmapped: unmappedTrades } = holdingPeriodBlockSizes(

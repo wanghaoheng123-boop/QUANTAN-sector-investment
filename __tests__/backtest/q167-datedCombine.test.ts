@@ -434,6 +434,16 @@ describe('U3/U4 summary fields', () => {
     expect(ci.nEff!).toBeCloseTo(1, 9)
   })
 
+  it('Q-190: a weekday on which only a round-the-clock member has a bar does not lengthen the holding-period blocks', () => {
+    const holidays = [10, 20, 30, 40, 50]
+    const stockDays = weekdays(64, END).filter((_, i) => !holidays.includes(i)) // 59 sessions: one block of 61
+    const coinDays = calendarDays(90, END) // counts all 64 weekdays: two blocks
+    const t = { ticker: 'AAA', sector: 'Technology', action: 'BUY' as const, entryPrice: 100, exitPrice: 120, shares: 10, value: 1000, regime: 'x', dipSignal: 'x', confidence: 50, pnlPct: 0.2, reason: 'x', exitReason: 'time_exit' as const, exitDate: null, netPnl: null }
+    const stock = dated({ ticker: 'AAA', equityCurve: stockDays.map(() => 100_000), equityDates: stockDays, closedTrades: [{ ...t, date: stockDays[0] }, { ...t, date: stockDays[58] }] })
+    const coin = dated({ ticker: 'BTC', sector: 'Crypto', equityCurve: coinDays.map(() => 100_000), equityDates: coinDays })
+    expect(aggregatePortfolio([stock, coin]).winRateInterval!.clusters).toBe(1)
+  })
+
   it('F2: members sharing too few dates give NO portfolio figures and say why — not +0.00%', () => {
     const aD = weekdays(40, END)
     const bD = weekdays(80, END).filter((_, i) => i % 2 === 1) // 40 dates, 20 shared with aD

@@ -139,16 +139,36 @@ describe('deflatedSharpe — the effectiveT argument is load-bearing', () => {
 describe('tradingDayOrdinals / holdingPeriodBlockSizes — one holding period on the trading-day axis', () => {
   it('numbers weekdays only and carries a weekend date to the preceding trading day', () => {
     // 2026-01-02 Fri, 03 Sat, 04 Sun, 05 Mon
-    const ord = tradingDayOrdinals(['2026-01-05', '2026-01-03', '2026-01-02', '2026-01-04'])
+    const ord = tradingDayOrdinals([['2026-01-02', '2026-01-05'], ['2026-01-05', '2026-01-03', '2026-01-02', '2026-01-04']])
     expect(ord.get('2026-01-02')).toBe(0)
     expect(ord.get('2026-01-03')).toBe(0)
     expect(ord.get('2026-01-04')).toBe(0)
     expect(ord.get('2026-01-05')).toBe(1)
   })
 
+  // Q-190: 2026-01-19 (Martin Luther King Day) is a Monday on which only the round-the-clock series has a bar.
+  const stock = ['2026-01-15', '2026-01-16', '2026-01-20', '2026-01-21']
+  const coin = ['2026-01-15', '2026-01-16', '2026-01-17', '2026-01-18', '2026-01-19', '2026-01-20', '2026-01-21']
+
+  it('carries an exchange holiday to the preceding trading day when only a round-the-clock series has a bar', () => {
+    const ord = tradingDayOrdinals([coin, stock])
+    expect(coin.map((d) => ord.get(d))).toEqual([0, 1, 1, 1, 1, 2, 3])
+  })
+
+  it('a round-the-clock series does not change the trading days of the others', () => {
+    const alone = tradingDayOrdinals([stock])
+    const both = tradingDayOrdinals([coin, stock])
+    for (const d of stock) expect(both.get(d), d).toBe(alone.get(d))
+  })
+
+  it('with round-the-clock series only, every weekday counts', () => {
+    const ord = tradingDayOrdinals([coin])
+    expect(coin.map((d) => ord.get(d))).toEqual([0, 1, 1, 1, 2, 3, 4])
+  })
+
   it('groups trades by floor(ordinal / blockBars), and counts unmapped dates instead of dropping them', () => {
     const days = Array.from({ length: 10 }, (_, i) => new Date(Date.UTC(2026, 0, 5 + i)).toISOString().slice(0, 10))
-    const ord = tradingDayOrdinals(days) // Mon 5 … Wed 14: weekdays 0..7
+    const ord = tradingDayOrdinals([days]) // Mon 5 … Wed 14: weekdays 0..7
     const { sizes, unmapped } = holdingPeriodBlockSizes(
       ['2026-01-05', '2026-01-06', '2026-01-07', '2026-01-12', '2026-01-10', '1999-01-01'], ord, 3)
     // ords 0,1,2 → block 0; 01-12 → ord 5 → block 1; Sat 01-10 → carried ord 4 → block 1

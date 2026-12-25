@@ -109,30 +109,47 @@ export function meanPairwiseCorrelation(series: readonly (readonly number[])[]):
   return pairs === 0 ? null : total / pairs
 }
 
+/** Saturday or Sunday, for a UTC calendar day (YYYY-MM-DD). */
+export const isWeekendDay = (day: string): boolean => {
+  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay()
+  return weekday === 0 || weekday === 6
+}
+
+/**
+ * The calendars that say which days are trading days: those without a weekend
+ * date. A round-the-clock instrument (BTC) also has a bar on exchange holidays,
+ * so its dates cannot. When every instrument trades round the clock, all count.
+ */
+export function regularCalendars<T>(members: readonly T[], datesOf: (member: T) => readonly string[]): readonly T[] {
+  const regular = members.filter((member) => !datesOf(member).some(isWeekendDay))
+  return regular.length > 0 ? regular : members
+}
+
 /**
  * Ordinal of each date on the TRADING-DAY axis — the clustering axis for
  * `holdingPeriodBlockSizes`. Moved here from `scripts/benchmark-signals.ts`
  * (Q-167 F1) so the benchmark's DSR and /api/backtest's win-rate interval
  * cluster on one definition instead of two.
  *
- * Weekdays are numbered 0, 1, 2, … in date order. A weekend date (crypto
- * trades them) is CARRIED FORWARD to the preceding trading day's ordinal, not
- * skipped: skipping would drop those trades from the cluster-size denominator
- * while `n` stayed the same, inflating n_eff. And the axis must be trading
+ * Trading days are numbered 0, 1, 2, … in date order: the weekdays on which an
+ * instrument with regular hours has a bar. Any other date (a weekend, or an
+ * exchange holiday on which only crypto trades) is CARRIED FORWARD to the
+ * preceding trading day's ordinal, not skipped: skipping would drop those trades
+ * from the cluster-size denominator while `n` stayed the same, inflating n_eff.
+ * Until Q-190 a holiday with a BTC bar counted as a trading day: 52 of them in
+ * the fixtures, which made the blocks too short and n_eff too generous. And the axis must be trading
  * days, not calendar days: on a calendar axis a "61-bar" block spans ~42
  * trading days, clusters come out too small and n_eff too generous — the
  * benchmark's first implementation made exactly that error (70 blocks, n_eff
  * 134, against ~48 blocks and ~113 on the correct axis).
  *
- * The date strings are UTC calendar days (YYYY-MM-DD); weekday is taken in UTC.
+ * `calendars` holds the dates of each instrument, as UTC calendar days
+ * (YYYY-MM-DD); weekday is taken in UTC.
  */
-export function tradingDayOrdinals(dates: Iterable<string>): Map<string, number> {
-  const axis = [...new Set(dates)].sort()
-  const isWeekend = (d: string) => {
-    const wd = new Date(`${d}T00:00:00Z`).getUTCDay()
-    return wd === 0 || wd === 6
-  }
-  const tradingOrdinal = new Map(axis.filter((d) => !isWeekend(d)).map((d, i) => [d, i]))
+export function tradingDayOrdinals(calendars: readonly (readonly string[])[]): Map<string, number> {
+  const axis = [...new Set(calendars.flat())].sort()
+  const tradingDays = new Set(regularCalendars(calendars, (dates) => dates).flat())
+  const tradingOrdinal = new Map(axis.filter((d) => tradingDays.has(d) && !isWeekendDay(d)).map((d, i) => [d, i]))
   const ordByDate = new Map<string, number>()
   let carried = 0
   for (const d of axis) {
