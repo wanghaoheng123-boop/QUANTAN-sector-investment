@@ -2802,3 +2802,16 @@ Two independent reviewers looked at the option panel and the charts. Both accept
 - When Yahoo had no forward P/E, a value used 18. A passing test said that this was right.
 - The live comparison of old and new build caught a mistake the tests had not: a fund and a
   preferred share got a score from a P/E that does not rate a company. (#316)
+
+## 2026-12-25, morning (UTC): the vendor's "close" that was the day's start
+
+- Every daily candle of a currency pair was a flat line. Yahoo fills "close" with the price at
+  the start of the day. It passed for months because the chart looked calm, not broken. Lesson:
+  for each kind of security, compare one vendor field with a finer series once.
+- A time stamp proves that a value was published, not that the market is open. Indices abroad
+  went on for up to four and a half hours after an early close on 24 December.
+- I counted 33 indices where 26 had answered. A count names who answered, not who was asked.
+- The backlog said "pending" for six rows that were merged or built. A list nobody checks
+  against the repository is a memory, not a record.
+- The computer slept for five hours, and two watchers with it. Their logs say so; what they
+  missed is marked NOT VERIFIED instead of being filled in.

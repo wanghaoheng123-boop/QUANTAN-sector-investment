@@ -127,3 +127,43 @@ that wait for no decision: #297 (38 changes), then #317 (the twelve after it, #3
    #312 to #317. Then say in #297 whether it is ready.
 2. Watch the opening of Tokyo on 25 December: the label should change from unknown to open.
 3. Then Q-212, Q-216, Q-188, Q-184 and the small findings Q-239 to Q-243.
+
+## 2026-12-25, morning (UTC)
+
+**State.** Nothing is merged or deployed. #297 is ready for the owner; #317 follows it. Three
+drafts stand on #317: #318, #319 and #320.
+
+| What | Where | Result |
+|---|---|---|
+| Second check of #297 by an agent that did not do the work | #288, #297 | rejected for one fault, accepted after the fix |
+| Check of #312 to #316 and of the merges in #317 | same agent | accepted; its findings are fixed |
+| Benchmark on #297, #317 and #320 | newest code | the same figures as before |
+| Tokyo's opening on 25 December | built app | hours unknown until 00:14:53 UTC, open from 00:16:03 |
+| Tokyo's lunch break | not watched | the computer slept from 01:05 to 06:15 UTC. NOT VERIFIED live; calculated from earlier bars |
+| Yahoo's day count for options at midnight in New York | not watched | same reason. NOT VERIFIED; the change at midnight UTC is |
+| #318 to #320 | not checked by someone else | next |
+
+**Decisions and why**
+- *On the last weekday before Christmas and New Year the time stamp of an index proves nothing.*
+  On 24 December at least 8 of 27 indices went on for one to four and a half hours after an early
+  close. A list of half days for every exchange would be the complete answer, and one more thing
+  to keep up to date.
+- *Yahoo's daily row of a currency pair closes with the next row's open.* Over 494 days of five
+  pairs Yahoo's own close is the price at the start of the day.
+- *A hole in the live bars is seen by the page, not guessed from the time offline.* The first new
+  bar does not follow the last one.
+- *The offline page keeps its stored copy.* Every price on it has its own time now, and a line
+  says that there is no connection.
+
+**What went wrong, and what now stops it**
+- I counted 33 indices, but seven had no data that day, and one symbol did not exist. The count
+  stood in a comment, a test and two texts. A count now names the securities that answered.
+- The checks of one draft ran while I was still changing it, so their result did not count. They
+  ran again.
+- Two pushes hung: Google Drive had taken 7,663 files of the repository off the disk. Reading them
+  brings them back.
+
+**Next**
+1. An agent that did not do the work checks #318 to #320.
+2. Q-245 (decimals of currency pairs), Q-246, Q-220 to Q-222, Q-225, Q-191.
+3. ^GDAXI on 30 December after 13:00 UTC: does it stop with its shares?

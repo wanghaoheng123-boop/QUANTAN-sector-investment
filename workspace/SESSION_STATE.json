@@ -1377,18 +1377,20 @@
       "done": [
         "Drafts opened: #307 Q-229, #308 Q-208, #309 Q-213, #310 Q-230, #311 Q-231, #312 Q-232 and Q-233, #313 Q-234, #314 Q-236, #315 Q-237, #316 Q-238",
         "Second combined branch #317 holds #305 to #316: 4,763 tests, benchmark figures equal to those of #297, 14 pages opened with live data",
-        "Independent check of #306 to #311: four accepted, two needed corrected sentences; corrected"
+        "Independent check of #306 to #311: four accepted, two needed corrected sentences; corrected",
+        "Independent check of #312 to #317: accepted; its smaller findings are fixed (#312, #314, #315 and #317)",
+        "Second check of #297: one fault with indices abroad on half days, fixed. Accepted on 25 December.",
+        "Drafts opened: #318 Q-188; #319 Q-132, Q-211, Q-239, Q-240, Q-241, Q-243, Q-244; #320 Q-214, Q-242"
       ],
       "open": [
-        "Independent check of #297: one blocker (Q-235), fixed in #288; the fix still needs its own check",
-        "#312 to #317 not yet checked by someone else",
-        "Owner: merge #297 once it says ready, then #317; decide #283 (Q-083)"
+        "#318 to #320 not yet checked by someone else",
+        "Owner: merge #297, then #317; decide #283 (Q-083)"
       ],
       "combined_branches": {
-        "first": "integration/2026-12-23 at aea0179 (#297)",
-        "second": "integration/2026-12-25 at 6f5863c (#317)"
+        "first": "integration/2026-12-23 at 8a3dbcb (#297)",
+        "second": "integration/2026-12-25 at 2f5489e (#317)"
       },
-      "next_free_id": "Q-244"
+      "next_free_id": "Q-247"
     }
   }
 }
