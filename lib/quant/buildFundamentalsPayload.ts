@@ -1,6 +1,6 @@
 import { runDcf, type DcfResult } from './dcf'
 import { computeAdaptiveBands } from './priceBands'
-import { annualizedVolFromCloses } from './volatility'
+import { annualizedVolFromCloses, measureAnnualizedVol } from './volatility'
 import {
   sma,
   rsi,
@@ -16,10 +16,12 @@ import {
   type OhlcBar,
   type MA200Regime,
 } from './technicals'
-import { alignCloses, logReturns, correlation, excessReturn } from './relativeStrength'
+import type { DayTiming } from '@/lib/data/yahooBars'
+import { alignCloses, logReturns, correlation, excessReturn, whyNoSpyFigures, flatPrice } from './relativeStrength'
 import { bandPosition, computeResearchScore } from './researchScore'
-import { classicPivots, priorSessionBar } from './pivots'
+import { classicPivots } from './pivots'
 import { parseEarningsSnapshot } from './earningsParse'
+import { displayTicker } from '@/lib/tickerNormalize'
 
 type AnyRec = Record<string, unknown>
 
@@ -225,6 +227,8 @@ export function buildFundamentalsPayload(
    * currency refusal below could never fire in production.
    */
   quoteCurrencyIn?: string | null,
+  /** When the newest day of `closes` ends. Without it there are no pivots and no correlation. */
+  timing?: DayTiming,
 ) {
   // Narrative text only. Classification (sector, industry) is read field by
   // field below, because the DCF refusal depends on it.
@@ -331,12 +335,23 @@ export function buildFundamentalsPayload(
     forwardHeuristic,
   ]
 
-  const vol = annualizedVolFromCloses(closes)
+  // Q-162 / DV-10b: null — never a default — unless the measured volatility is
+  // finite and positive (too few closes, an overflowing return, or a flat
+  // series are each refused, with the reason). The route maps a failed chart
+  // fetch to closes = [] while quote() can still supply the price, so this is
+  // the live failure path, not an edge.
+  const volMeasure = measureAnnualizedVol(closes)
+  const vol = volMeasure.annualized
+  /** Why there is no volatility (and so no band), when there is none (accountant S4: every null carries a reason). */
+  const volUnavailable = volMeasure.unavailableReason
   const price = currentPrice && currentPrice > 0 ? currentPrice : num(financialData?.currentPrice)
   // Accountant B5: a refused DCF must not reappear as buy/sell zones drawn
   // from the two remaining anchors (the forward heuristic is ~ the price).
+  // Q-162: nor is a band drawn without a measured volatility — the band's
+  // width IS the volatility, so a band on an imputed one is a made-up band.
+  // When volatility exists the band is computed exactly as before.
   const bands =
-    price && price > 0 && dcfNotApplicable === null
+    price && price > 0 && dcfNotApplicable === null && vol != null
       ? computeAdaptiveBands({
           currentPrice: price,
           anchors,
@@ -378,7 +393,7 @@ export function buildFundamentalsPayload(
   }
 
   const narrative = {
-    name: (profile?.longName || profile?.shortName || symbol) as string,
+    name: (profile?.longName || profile?.shortName || displayTicker(symbol)) as string,
     sector: classification.sector ?? undefined,
     industry: classification.industry ?? undefined,
     summary: (profile?.longBusinessSummary || '') as string,
@@ -439,8 +454,9 @@ export function buildFundamentalsPayload(
   const lrA = logReturns(aligned.a)
   const lrB = logReturns(aligned.b)
   const nRet = Math.min(lrA.length, lrB.length)
-  const corrSpy =
-    nRet >= 30 ? correlation(lrA.slice(-126), lrB.slice(-126)) : null
+  const refusal = timing ? whyNoSpyFigures({ own: closes.length, spy: spyCloses.length }, nRet, timing.endsWithNewYork) : null
+  const corrSpy = timing && !refusal ? correlation(lrA.slice(-126), lrB.slice(-126)) : null
+  const correlationUnavailable = timing && corrSpy === null ? refusal ?? flatPrice(Math.min(126, nRet)) : null
   const excess20 =
     aligned.a.length > 25 ? excessReturn(aligned.a, aligned.b, 20) : null
   const excess60 =
@@ -464,18 +480,20 @@ export function buildFundamentalsPayload(
     bandPosition: bPos,
   })
 
-  // Floor-trader pivots: derive from the most-recent COMPLETED session's HLC.
-  // priorSessionBar inspects dates to distinguish "last bar is today's intraday"
-  // (use length-2) from "last bar IS yesterday/the prior complete session"
-  // (use length-1). Previous code always took length-2 and silently returned
-  // 2-day-old data on weekends, holidays, and pre-market hits.
-  let pivots: ReturnType<typeof classicPivots> | null = null
-  const prior = priorSessionBar(ohlc, dates)
-  if (prior) {
-    pivots = classicPivots(prior.high, prior.low, prior.close)
-  }
+  // Floor-trader pivots come from the last finished session (Murphy 1999, p. 290).
+  // They carry its date: Yahoo can lack a session, and then this is an older one. It can also
+  // have one price for a whole session (Hong Kong's half days, mutual funds).
+  const finished = timing ? closes.length - (timing.running ? 2 : 1) : -1
+  const prior = finished >= 0 ? ohlc[finished] : null
+  const flat = prior !== null && prior.high === prior.low
+  const pivots = prior && !flat ? { ...classicPivots(prior.high, prior.low, prior.close), session: dates[finished] } : null
+  const pivotsUnavailable = flat
+    ? `No pivots: they need a session's high and low, and our data has a single price for ${dates[finished]}.`
+    : timing && !prior
+      ? `No pivots: ${closes.length ? 'our price history has no finished session' : 'the price history of this symbol did not load'}.`
+      : null
 
-  const earnings = parseEarningsSnapshot(quoteSummary as Record<string, unknown>)
+  const earnings = parseEarningsSnapshot(quoteSummary as Record<string, unknown>, new Date())
 
   const slice52 = closes.length >= 60 ? closes.slice(-Math.min(252, closes.length)) : closes
   const high52w = slice52.length ? Math.max(...slice52) : null
@@ -543,7 +561,12 @@ export function buildFundamentalsPayload(
       analystTarget: targetMean,
       forwardEarningsHeuristic: forwardHeuristic,
     },
-    volatility: { annualized: vol, sampleDays: closes.length },
+    volatility: {
+      /** Q-162: null unless finite and positive — then `bands` is null and `unavailableReason` says why. */
+      annualized: vol,
+      sampleDays: closes.length,
+      unavailableReason: volUnavailable,
+    },
     bands,
     price,
     signal,
@@ -567,6 +590,7 @@ export function buildFundamentalsPayload(
     },
     relative: {
       correlationVsSpy: corrSpy,
+      correlationUnavailable,
       excessReturn20dVsSpy: excess20,
       excessReturn60dVsSpy: excess60,
       alignedSessions: aligned.a.length,
@@ -574,6 +598,7 @@ export function buildFundamentalsPayload(
     researchScore,
     earnings,
     pivots,
+    pivotsUnavailable,
     ma200Regime: ma200RegimeVal,
     range52w: {
       high: high52w,

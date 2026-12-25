@@ -33,7 +33,7 @@ interface SeriesStub {
   update: ReturnType<typeof vi.fn>
   applyOptions: ReturnType<typeof vi.fn>
   setMarkers: ReturnType<typeof vi.fn>
-  data: ReturnType<typeof vi.fn>
+  data: () => Record<string, number>[]
   priceScale: ReturnType<typeof vi.fn>
   createPriceLine: ReturnType<typeof vi.fn>
   removePriceLine: ReturnType<typeof vi.fn>
@@ -78,7 +78,12 @@ const lwc = vi.hoisted(() => {
       applyOptionsCalls,
       priceLines,
       setData: vi.fn((d: Record<string, number>[]) => { stored = d }),
-      update: vi.fn(),
+      // As the library does: the last bar is replaced, a later one is added, an earlier one throws.
+      update: vi.fn((bar: Record<string, number>) => {
+        const last = stored[stored.length - 1]
+        if (last && bar.time < last.time) throw new Error('Cannot update oldest data')
+        stored = last?.time === bar.time ? [...stored.slice(0, -1), bar] : [...stored, bar]
+      }),
       applyOptions: vi.fn((o: Record<string, unknown>) => { applyOptionsCalls.push(o) }),
       setMarkers: vi.fn(),
       data: vi.fn(() => stored),
@@ -171,9 +176,11 @@ function flags(overrides: Flags = {}): Flags {
 }
 
 /** Renders the chart and resolves once the async init + first data effect ran. */
-async function mountChart(indicators: Flags, candles: typeof CANDLES = CANDLES) {
+async function mountChart(indicators: Flags, candles: typeof CANDLES = CANDLES, currency: string | null = 'USD') {
   const utils = render(
     <KLineChart
+      currency={currency}
+      lastTradeDay={null} missingDay={null}
       candles={candles}
       color="#3b82f6"
       ticker="TEST"
@@ -290,7 +297,7 @@ describe('KLineChart render smoke (KL-10)', () => {
     })
 
     const utils = render(
-      <KLineChart candles={CANDLES} color="#3b82f6" ticker="TEST" showRSI={false} indicators={flags()} />,
+      <KLineChart currency="USD" lastTradeDay={null} missingDay={null} candles={CANDLES} color="#3b82f6" ticker="TEST" showRSI={false} indicators={flags()} />,
     )
 
     // The hook's init().catch sets initError → the component renders an alert
@@ -478,5 +485,77 @@ describe('KLineChart crosshair OHLCV readout (UX-37)', () => {
     act(() => { chart.crosshairHandlers[0]({ seriesData: new Map() }) })
     expect(summary()).toBeInTheDocument()
     expect(getByText('Vol 1.29M')).toBeInTheDocument() // last bar volume is back
+  })
+})
+
+// ─── Q-170 (UX-8/UX-10): legend honesty + phone layout ───────────────────────
+
+describe('KLineChart legend (Q-170)', () => {
+  it('does not advertise markers that no longer exist (Dark Pool / News)', async () => {
+    const { getByTestId } = await mountChart(flags())
+    const text = getByTestId('kline-legend').textContent ?? ''
+    expect(text).not.toMatch(/Dark Pool/i)
+    expect(text).not.toMatch(/News/i)
+  })
+
+  it('is in normal flow on phones: absolute positioning only from the sm breakpoint', async () => {
+    const { getByTestId } = await mountChart(flags())
+    const tokens = getByTestId('kline-legend').className.split(/\s+/)
+    // A bare `absolute` would overlay the 280-420px canvas on a phone.
+    expect(tokens).not.toContain('absolute')
+    expect(tokens).toContain('sm:absolute')
+    expect(tokens).toContain('relative')
+  })
+})
+
+// ─── Q-195: last price, H, L and ATR carry the unit of the candles ───────────
+
+describe('KLineChart price unit (Q-195)', () => {
+  /** Every bar identical, so last price, H, L and ATR(14) = high − low are known. */
+  const flat = (close: number, spread: number) => CANDLES.map((c) => ({
+    ...c, open: close, close, high: close + spread / 2, low: close - spread / 2,
+  }))
+
+  async function legend(currency: string | null, close = 1250.5, spread = 3) {
+    const utils = render(
+      <KLineChart currency={currency} lastTradeDay={null} missingDay={null} candles={flat(close, spread)} color="#3b82f6" ticker="TEST" showRSI indicators={flags()} />,
+    )
+    await waitFor(() => expect(utils.container.textContent).toContain('ATR(14)'))
+    return utils.container.textContent
+  }
+
+  it.each([
+    ['USD', '▲ $1,250.50', 'H $1,252 L $1,249', 'ATR(14) $3.00'],
+    ['GBp', '▲ 1,250.50 GBp', 'H 1,252 GBp L 1,249 GBp', 'ATR(14) 3.00 GBp'],
+    [null, '▲ 1,250.50', 'H 1,252 L 1,249', 'ATR(14) 3.00'],
+  ])('%s: last price, high, low and ATR', async (currency, last, range, atr) => {
+    const text = await legend(currency)
+    expect(text).toContain(last)
+    expect(text).toContain(range)
+    expect(text).toContain(atr)
+    if (currency !== 'USD') expect(text).not.toContain('$')
+  })
+
+  it('an ATR of 1,000 or more gets the thousands separator the other prices have', async () => {
+    expect(await legend('USD', 60_000, 1500)).toContain('ATR(14) $1,500.00')
+  })
+})
+
+describe('KLineChart refresh (Q-197)', () => {
+  const later = (i: number, close: number) => ({ ...CANDLES[29], time: `2024-02-0${i}`, close, volume: close })
+  const props = { currency: 'USD', lastTradeDay: null, missingDay: null, color: '#3b82f6', ticker: 'TEST', showRSI: false, indicators: flags() }
+
+  it.each([
+    ['one new bar, and the bar before it was corrected', [later(1, 128), later(2, 131)]],
+    ['one new bar, nothing else changed', [later(1, 127), later(2, 131)]],
+    ['the last bar moved', [later(1, 129)]],
+    ['two new bars', [later(1, 128), later(2, 131), later(3, 132)]],
+  ])('%s: the canvas shows the bars of the last answer', async (_name, tail) => {
+    const { chart, candle, rerender } = await mountChart(flags(), [...CANDLES, later(1, 127)])
+    const volume = chart.series.find((s) => s.kind === 'histogram')!
+    rerender(<KLineChart {...props} candles={[...CANDLES, ...tail]} />)
+    await waitFor(() => expect(candle.data()).toHaveLength(30 + tail.length))
+    expect(candle.data().slice(30).map((b) => b.close)).toEqual(tail.map((b) => b.close))
+    expect(volume.data().slice(30).map((b) => b.value)).toEqual(tail.map((b) => b.volume))
   })
 })

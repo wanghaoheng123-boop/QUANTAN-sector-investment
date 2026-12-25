@@ -27,8 +27,8 @@ describe('sessionMoves', () => {
   })
 
   it('carries only measured fields — no confidence, entry, stop or target', () => {
-    const m = sessionMoveFor('XLK', { price: 250, changePct: 1.2, quoteTime: '2026-10-16T20:00:00.000Z' })
-    expect(m).toEqual({ sector: 'Technology', etf: 'XLK', direction: 'UP', changePct: 1.2, price: 250, quoteTime: '2026-10-16T20:00:00.000Z' })
+    const m = sessionMoveFor('XLK', { price: 250, changePct: 1.2, quoteTime: '2026-10-16T20:00:00.000Z', marketOpen: false })
+    expect(m).toEqual({ sector: 'Technology', etf: 'XLK', direction: 'UP', changePct: 1.2, price: 250, quoteTime: '2026-10-16T20:00:00.000Z', marketOpen: false })
   })
 
   it('skips sectors without a quote', () => {

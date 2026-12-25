@@ -118,7 +118,7 @@ afterEach(() => { warn.mockRestore() })
 // ─── buildSectorBrief ─────────────────────────────────────────────────────────
 
 describe('buildSectorBrief — happy path', () => {
-  it('builds a live brief from healthy upstream data', async () => {
+  it('builds a complete brief from healthy upstream data', async () => {
     const brief = await buildSectorBrief('technology', healthyFetchers()) as SectorBrief
     expect(brief).not.toBeNull()
     expect(brief.sector).toBe('technology')
@@ -128,9 +128,21 @@ describe('buildSectorBrief — happy path', () => {
     expect(brief.high52w).toBe(260)
     expect(brief.peRatio).toBe(31.2)
     expect(brief.dividendYield).toBe(0.0062)
-    expect(brief.dataQuality).toBe('live')
+    expect(brief.dataQuality).toBe('complete')
     expect(brief.dataQualityNote).toBeNull()
     expect(brief.source).toBe('Yahoo Finance')
+  })
+
+  it('the summary dates its move by the last trade, and calls nothing live or of today (Q-219)', async () => {
+    const at = async (regularMarketTime: unknown) => {
+      const fetchers = healthyFetchers()
+      const { quote } = fetchers
+      return (await buildSectorBrief('technology', { ...fetchers, quote: async (s: string) => ({ ...(await quote(s) as object), regularMarketTime }) }))!.summary
+    }
+    const summary = await at(new Date('2026-12-22T21:00:00Z'))
+    expect(summary).toMatch(/^Technology sector \(XLK\) at \$250\.50, up 1\.01% on the day \(last trade Dec 22, 4:00 PM EST\)\. /)
+    expect(await at(undefined)).toMatch(/\$250\.50, up 1\.01% on the day \(time of the last trade not reported\)\. /)
+    expect(summary).not.toMatch(/live|today/i)
   })
 
   it('asks Yahoo only for the summary module it answers for an ETF', async () => {
@@ -139,9 +151,9 @@ describe('buildSectorBrief — happy path', () => {
     expect(fetchers.quoteSummary).toHaveBeenCalledWith('XLK', { modules: ['defaultKeyStatistics'] })
   })
 
-  it('B1: a healthy day reads LIVE — P/E comes from the quote, where Yahoo puts it for an ETF', async () => {
+  it('B1: a healthy day is complete — P/E comes from the quote, where Yahoo puts it for an ETF', async () => {
     const brief = await buildSectorBrief('technology', healthyFetchers()) as SectorBrief
-    expect(brief.dataQuality).toBe('live')
+    expect(brief.dataQuality).toBe('complete')
     expect(brief.dataQualityNote).toBeNull()
     expect(brief.signals.find(s => s.key === 'Trailing P/E')?.impact).toBe('neutral')
   })
@@ -203,7 +215,7 @@ describe('buildSectorBrief — unknown sector vs dead upstream', () => {
     fetchers.search = async () => ({ news: [] })
     const brief = await buildSectorBrief('technology', fetchers) as SectorBrief
     expect(brief.news).toEqual([])
-    expect(brief.dataQuality).toBe('live')
+    expect(brief.dataQuality).toBe('complete')
     expect(brief.dataQualityNote).toBeNull()
   })
 
@@ -288,15 +300,15 @@ describe('aggregateDataQuality — what the header pill renders', () => {
   const at = (q: SectorBrief['dataQuality']) => ({ dataQuality: q }) as SectorBrief
 
   it('is live only when every brief is live', () => {
-    expect(aggregateDataQuality([at('live'), at('live')])).toBe('live')
+    expect(aggregateDataQuality([at('complete'), at('complete')])).toBe('complete')
   })
 
   it('degrades to partial on any partial brief', () => {
-    expect(aggregateDataQuality([at('live'), at('partial')])).toBe('partial')
+    expect(aggregateDataQuality([at('complete'), at('partial')])).toBe('partial')
   })
 
   it('degrades to unavailable on any unavailable brief', () => {
-    expect(aggregateDataQuality([at('live'), at('partial'), at('unavailable')])).toBe('unavailable')
+    expect(aggregateDataQuality([at('complete'), at('partial'), at('unavailable')])).toBe('unavailable')
   })
 
   it('treats an empty list as unavailable — never as live', () => {
@@ -308,15 +320,15 @@ describe('briefsHealth — the pill reads BOTH failure axes', () => {
   const at = (q: SectorBrief['dataQuality']) => ({ dataQuality: q }) as SectorBrief
 
   it('is live only when everything built and every brief is live', () => {
-    expect(briefsHealth([at('live'), at('live')], [])).toBe('live')
+    expect(briefsHealth([at('complete'), at('complete')], [])).toBe('complete')
   })
 
   it('is NEVER live while any brief failed to build', () => {
     // The trap: aggregateDataQuality only sees briefs that SUCCEEDED, so five
     // live briefs plus six builder throws would render the green "Live data
     // from Yahoo Finance" pill directly above "6 briefs could not be built".
-    expect(briefsHealth([at('live'), at('live')], ['energy'])).toBe('internal')
-    expect(briefsHealth([at('live')], ['energy', 'utilities'])).not.toBe('live')
+    expect(briefsHealth([at('complete'), at('complete')], ['energy'])).toBe('internal')
+    expect(briefsHealth([at('complete')], ['energy', 'utilities'])).not.toBe('complete')
   })
 
   it('reports an internal failure rather than blaming the provider', () => {
@@ -331,7 +343,7 @@ describe('briefsHealth — the pill reads BOTH failure axes', () => {
   })
 
   it('falls through to provider quality when everything built', () => {
-    expect(briefsHealth([at('live'), at('partial')], [])).toBe('partial')
+    expect(briefsHealth([at('complete'), at('partial')], [])).toBe('partial')
     expect(briefsHealth([at('unavailable')], [])).toBe('unavailable')
   })
 })

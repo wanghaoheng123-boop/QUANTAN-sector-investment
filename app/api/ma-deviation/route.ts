@@ -1,12 +1,14 @@
 import { NextResponse } from 'next/server'
 import YahooFinance from 'yahoo-finance2'
+import { yahooOptions } from '@/lib/data/yahooOptions'
 import { SECTORS } from '@/lib/sectors'
+import { dailyCandles } from '@/lib/data/yahooBars'
 import { sma, rsi, ma200Regime } from '@/lib/quant/technicals'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 import { sanitizeError } from '@/lib/api/sanitize'
 import { withRetry, DEGRADED_CACHE_CONTROL } from '@/lib/api/reliability'
 
-const yahooFinance = new YahooFinance()
+const yahooFinance = new YahooFinance(yahooOptions)
 
 // 5-minute server-side cache — balances freshness vs Yahoo rate limits
 const _cache = new Map<string, { data: unknown; expiresAt: number; storedAt: number }>()
@@ -90,11 +92,10 @@ export async function GET(request: Request) {
         }
       }
 
-      const quotes = result.value?.quotes?.filter(
-        (c: { close?: number | null }) => c.close != null && c.close > 0
-      ) ?? []
+      const candles = dailyCandles(result.value?.quotes ?? [], result.value?.meta).candles.filter((c) => c.close > 0)
+      const closes = candles.map((c) => c.close)
 
-      if (quotes.length < 10) {
+      if (closes.length < 10) {
         return {
           ticker: meta.ticker,
           name: meta.name,
@@ -108,7 +109,6 @@ export async function GET(request: Request) {
         }
       }
 
-      const closes: number[] = quotes.map((c: { close?: number | null }) => c.close as number)
       const price = closes[closes.length - 1]
       const sma200val = sma(closes, 200)
       const rsi14val = rsi(closes, 14)
@@ -125,6 +125,8 @@ export async function GET(request: Request) {
         sma50: sma(closes, 50),
         rsi14: rsi14val,
         tradingDays: closes.length,
+        /** The day of `price`. Yahoo can have one fund's newest session later than another's. */
+        session: candles[candles.length - 1].time,
         regime,
       }
     })
@@ -136,6 +138,12 @@ export async function GET(request: Request) {
     // FETCH failures is degraded: not module-cached, and CDN-cached for 30 s
     // only. `insufficient_data` is a short series, not a failed fetch, so it
     // does not count (red-team L1).
+    // Q-153: this claimed the zones and "forward return context" rested on a
+    // 1990–2024 historical analysis. No such analysis exists in this repo, and
+    // the forward-return text is gone. Q153-C12: the degraded answer carries the
+    // same classified rows, so it carries the disclaimer too.
+    const disclaimer =
+      'Deviation zones describe the distance of price from its 200-day simple moving average. They are not a forecast, and forward returns for them have not been measured. Not investment advice.'
     const failedRows = rows.filter((r) => 'error' in r && r.error === 'fetch_failed').length
     const degraded = failedRows * 2 > rows.length
     if (degraded) {
@@ -143,6 +151,7 @@ export async function GET(request: Request) {
         rows,
         computedAt: new Date().toISOString(),
         degraded: true,
+        disclaimer,
         error: { code: 'ma_deviation_unavailable', message: `Price data failed for ${failedRows} of ${rows.length} instruments; the board is incomplete.` },
         _cached: false,
         _cachedAt: now,
@@ -152,8 +161,7 @@ export async function GET(request: Request) {
     const payload = {
       rows,
       computedAt: new Date().toISOString(),
-      disclaimer:
-        'Deviation zones and forward return context are based on historical analysis of S&P 500 / sector ETF daily data (1990–2024). Not investment advice. Past performance is not indicative of future results.',
+      disclaimer,
     }
 
     _cache.set('ma-deviation', { data: payload, expiresAt: now + CACHE_TTL_MS, storedAt: now })

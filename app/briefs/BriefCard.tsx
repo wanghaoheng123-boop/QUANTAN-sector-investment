@@ -30,7 +30,7 @@ export default function BriefCard({ brief }: { brief: SectorBrief }) {
               >
                 {sector.name}
               </span>
-              {brief.dataQuality !== 'live' && (
+              {brief.dataQuality !== 'complete' && (
                 <span
                   className="text-xs px-2 py-0.5 rounded"
                   style={{ backgroundColor: 'rgba(251,191,36,0.15)', color: '#fbbf24' }}

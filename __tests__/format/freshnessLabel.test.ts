@@ -12,7 +12,7 @@
  * for. It is replaced by assertions of the capability, not deleted.
  */
 import { describe, it, expect } from 'vitest'
-import { formatFreshness } from '@/lib/format'
+import { formatFreshness, formatQuoteAge } from '@/lib/format'
 
 describe('formatFreshness', () => {
   const isoAgo = (sec: number) => new Date(Date.now() - sec * 1000).toISOString()
@@ -76,5 +76,37 @@ describe('formatFreshness', () => {
     const now = Date.UTC(2026, 5, 14, 15, 0, 0)
     const friClose = Date.UTC(2026, 5, 12, 20, 0, 0)
     expect(formatFreshness(new Date(friClose).toISOString(), { now, stamp: 'vendor' })).toMatch(/ago$/)
+  })
+})
+
+describe('formatQuoteAge — judged by the security\'s own market (Q-198)', () => {
+  const NIGHT_IN_NEW_YORK = Date.parse('2026-12-23T04:30:00Z')
+  const US = { calendar: 'us-equity', timeZone: 'America/New_York' } as const
+  const TOKYO = { calendar: 'unknown', timeZone: 'Asia/Tokyo' } as const
+  const LONDON = { calendar: 'unknown', timeZone: 'Europe/London' } as const
+
+  it.each([
+    ['open, delayed by its exchange', { ...TOKYO, marketOpen: true, quoteTime: '2026-12-23T04:15:00Z' }, '15m 00s ago'],
+    ['open, just traded', { ...TOKYO, marketOpen: true, quoteTime: '2026-12-23T04:29:55Z' }, 'live'],
+    ['closed abroad: the day and time there, never "at close"', { ...LONDON, marketOpen: false, quoteTime: '2026-12-22T16:48:00Z' }, 'last trade Dec 22, 16:48 GMT'],
+    ['closed abroad, already the next day there', { ...TOKYO, marketOpen: false, quoteTime: '2026-12-22T15:30:00Z' }, 'last trade Dec 23, 00:30 GMT+9'],
+    ['not known to be open or closed', { ...TOKYO, marketOpen: null, quoteTime: '2026-12-23T04:15:00Z' }, 'last trade Dec 23, 13:15 GMT+9'],
+    ['a zone this browser does not know', { ...TOKYO, timeZone: 'Mars/Olympus', marketOpen: false, quoteTime: '2026-12-22T15:30:00Z' }, 'last trade Dec 22, 15:30 UTC'],
+    ['a trade from another year says so', { ...TOKYO, marketOpen: false, quoteTime: '2024-03-08T06:00:00Z' }, 'last trade Mar 8, 2024, 15:00 GMT+9'],
+    ['no zone', { ...TOKYO, timeZone: null, marketOpen: false, quoteTime: '2026-12-22T15:30:00Z' }, 'last trade Dec 22, 15:30 UTC'],
+    ['US after the close', { ...US, marketOpen: false, quoteTime: '2026-12-22T21:00:00Z' }, 'at close'],
+    ['US after an early close, while our clock still says open', { ...US, marketOpen: false, quoteTime: '2026-12-24T18:00:00Z', now: '2026-12-24T19:00:00Z' }, 'at close'],
+    ['US after the close, but a session was missed', { ...US, marketOpen: false, quoteTime: '2026-12-21T21:00:00Z' }, '31h 30m ago'],
+    ['US, Yahoo says open although our clock says closed', { ...US, marketOpen: true, quoteTime: '2026-12-23T04:20:00Z' }, '10m 00s ago'],
+    ['US, Yahoo does not say: our clock decides', { ...US, marketOpen: null, quoteTime: '2026-12-22T21:00:00Z' }, 'at close'],
+    ['no trade time', { ...LONDON, marketOpen: false, quoteTime: null }, '—'],
+    ['an answer from before the market fields existed', { quoteTime: '2026-12-23T04:15:00Z' }, '15m 00s ago'],
+  ])('%s', (_name, { now, ...quote }: Parameters<typeof formatQuoteAge>[0] & { now?: string }, text) => {
+    expect(formatQuoteAge(quote, now ? Date.parse(now) : NIGHT_IN_NEW_YORK)).toBe(text)
+  })
+
+  it('LIMIT: on a closure decided at short notice the last session still reads as an age', () => {
+    // 2025-01-09, a day of mourning. Regular holidays need the calendar of Q-202.
+    expect(formatQuoteAge({ ...US, marketOpen: false, quoteTime: '2025-01-08T21:00:00Z' }, Date.parse('2025-01-09T15:00:00Z'))).toBe('18h 00m ago')
   })
 })

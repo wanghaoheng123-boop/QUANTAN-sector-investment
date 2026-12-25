@@ -11,6 +11,7 @@
  */
 
 import { normalizeTicker } from '@/lib/api/sanitize'
+import type { QuoteMarket } from '@/lib/data/freshness'
 
 export interface TickLike {
   price: number
@@ -62,29 +63,44 @@ export function tickChange(tick: TickLike): SessionChange {
 }
 
 /** A live tick as the single-ticker stream delivers it (hooks/useLiveQuote). */
-export interface LiveTick extends TickLike {
+export interface LiveTick extends TickLike, QuoteMarket {
+  currency: string | null
   volume?: number
   /** The VENDOR's stamp (Q-101), never the stream's emit time. */
   quoteTime: string | null
 }
 
-export interface StockQuoteState extends SessionChange {
+export interface StockQuoteState extends SessionChange, QuoteMarket {
   price: number
+  currency: string | null
   marketCap: string
   quoteTime?: string | null
 }
+
+/** The tick's own market: open or closed describes the price it came with (Q-198). */
+const marketOf = ({ marketOpen, calendar, timeZone }: QuoteMarket): QuoteMarket => ({ marketOpen, calendar, timeZone })
 
 /** /stock/[ticker]: a tick replaces price and change; market cap comes only from the REST boot. */
 export function mergeStockTick(prev: StockQuoteState | null, tick: LiveTick): StockQuoteState {
   return {
     price: tick.price,
+    currency: tick.currency,
     ...tickChange(tick),
     marketCap: prev?.marketCap || '—',
     quoteTime: tick.quoteTime,
+    ...marketOf(tick),
   }
 }
 
-export interface SectorQuoteState extends SessionChange {
+/**
+ * The REST answer. A quote already on screen came from the stream, and this one may
+ * be a stored copy from before the close, so it adds only what a tick never carries.
+ */
+export function mergeStockBoot(prev: StockQuoteState | null, boot: StockQuoteState): StockQuoteState {
+  return prev ? { ...prev, marketCap: boot.marketCap } : boot
+}
+
+export interface SectorQuoteState extends SessionChange, QuoteMarket {
   price: number
   volume: number | null
   high52w: number | null
@@ -103,7 +119,15 @@ export function mergeSectorTick(prev: SectorQuoteState | null, tick: LiveTick): 
     low52w: prev?.low52w ?? null,
     pe: prev?.pe ?? null,
     quoteTime: tick.quoteTime,
+    ...marketOf(tick),
   }
+}
+
+/** As mergeStockBoot, for /sector/[slug]. */
+export function mergeSectorBoot(prev: SectorQuoteState | null, boot: SectorQuoteState): SectorQuoteState {
+  return prev
+    ? { ...prev, volume: prev.volume ?? boot.volume, high52w: boot.high52w, low52w: boot.low52w, pe: boot.pe }
+    : boot
 }
 
 export interface LandingQuote extends SessionChange {

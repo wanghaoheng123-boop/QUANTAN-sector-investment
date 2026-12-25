@@ -56,7 +56,8 @@ export type QuantLabPayload = {
     }
   }
   anchors: Record<string, number | null>
-  volatility: { annualized: number; sampleDays: number }
+  /** Q-162: `annualized` is null below the minimum sample; then there is no band, and `unavailableReason` says why. */
+  volatility: { annualized: number | null; sampleDays: number; unavailableReason: string | null }
   bands: {
     fairValueMid: number | null
     buyZoneHigh: number | null
@@ -85,14 +86,30 @@ export type QuantLabPayload = {
   }
   relative?: {
     correlationVsSpy: number | null
+    /** Why there is no correlation, when the reason is the market's hours. */
+    correlationUnavailable: string | null
     excessReturn20dVsSpy: number | null
     excessReturn60dVsSpy: number | null
     alignedSessions: number
   }
   researchScore?: {
-    total: number
+    /** Q-162: null when the pillars with a score carry less than `minObservedWeight`. Never imputed. */
+    total: number | null
+    /** Why `total` is null, naming every pillar without a score; null when there is a total. */
+    totalUnavailableReason: string | null
+    observedPillars: number
+    /** Declared weight (0–1) carried by the pillars with a score; the total is rescaled over it. */
+    observedWeight: number
+    minObservedWeight: number
     weights: string
-    pillars: { name: string; score: number; detail: string }[]
+    pillars: {
+      name: string
+      /** Null when the pillar's inputs are absent or not meaningful (a negative P/E). */
+      score: number | null
+      weight: number
+      state: 'observed' | 'missing' | 'not_meaningful'
+      detail: string
+    }[]
     rubricLines?: string[]
     benchmarkNote?: string
   }
@@ -103,12 +120,14 @@ export type QuantLabPayload = {
   }
   earnings?: {
     nextEarningsDate: string | null
+    nextEarningsIsEstimate?: boolean
     lastQuarterEnd: string | null
     lastEPSActual: number | null
     lastEPSEstimate: number | null
     lastSurprisePct: number | null
   }
-  pivots?: { pivot: number; r1: number; s1: number; r2: number; s2: number; r3: number; s3: number } | null
+  pivots?: { pivot: number; r1: number; s1: number; r2: number; s2: number; r3: number; s3: number; session: string } | null
+  pivotsUnavailable?: string | null
   ma200Regime?: {
     zone: string
     deviationPct: number | null
@@ -118,7 +137,6 @@ export type QuantLabPayload = {
     color: string
     riskLevel: 'low' | 'medium' | 'high' | 'extreme'
     interpretation: string
-    forwardReturnContext: string
     dipSignal: 'STRONG_DIP' | 'WATCH_DIP' | 'FALLING_KNIFE' | 'OVERBOUGHT' | 'IN_TREND' | 'INSUFFICIENT_DATA'
     dipSignalExplained: string
   } | null

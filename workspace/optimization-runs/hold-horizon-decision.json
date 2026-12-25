@@ -159,5 +159,236 @@
     }
   ],
   "segmentsWhereH60Beats": 4,
-  "verdict": "ADOPT H=60"
+  "verdict": "ADOPT H=60",
+  "q143ReRun": {
+    "timestamp": "2026-12-05T10:19:05.849Z",
+    "why": "Q-143 / EX-5: the 2026-07-16 Sharpe leg was the idle-cash hurdle, which rises with exposure; H60 held more in every segment. Re-run on the current fixtures with both constructions.",
+    "fixturesLastBarDate": "2026-11-28",
+    "decisionRule": "PRE-REGISTERED (unchanged): adopt H=60 iff H60 beats H20 on Sharpe OR MAR in >= 3 of 4 OOS segments (2023, 2024, 2025, 2026). H=40 is context only.",
+    "constructions": {
+      "sharpeLegacyHurdle": "(mean(r) − rf)/sd(r)·√q on the mostly-cash ledger — the 2026-07-16 construction, recomputed from the engine daily returns",
+      "sharpeExcess": "D_t = r_t − w_{t−1}·rf (Sharpe 1994), headline min(iid, Lo 2002) — lib/quant/excessSharpe.ts",
+      "comparatorSharpe": "equal-weight price-only buy-and-hold of the segment universe, same construction, w = 1",
+      "avgGrossExposurePct": "mean over marks of position value / equity"
+    },
+    "signalPath": "QUANTAN_USE_ENHANCED_SIGNAL=0 (production path)",
+    "segments": [
+      {
+        "year": "2023",
+        "bars": {
+          "universe": 56
+        },
+        "byHold": {
+          "H20": {
+            "totalReturnPct": 6.51,
+            "sharpeLegacyHurdle": -0.409,
+            "sharpeExcess": 0.423,
+            "comparatorSharpe": 0.452,
+            "sharpeDiffZ": -0.042,
+            "maxDrawdownPct": 4.36,
+            "mar": 0.506,
+            "trades": 70,
+            "winRatePct": 57.14,
+            "avgGrossExposurePct": 25.61,
+            "avgExposureProxy": 3.36
+          },
+          "H60": {
+            "totalReturnPct": 9.14,
+            "sharpeLegacyHurdle": -0.126,
+            "sharpeExcess": 0.542,
+            "comparatorSharpe": 0.452,
+            "sharpeDiffZ": 0.157,
+            "maxDrawdownPct": 4.79,
+            "mar": 0.641,
+            "trades": 38,
+            "winRatePct": 57.89,
+            "avgGrossExposurePct": 33.38,
+            "avgExposureProxy": 4.89
+          },
+          "H40": {
+            "totalReturnPct": 1.59,
+            "sharpeLegacyHurdle": -0.902,
+            "sharpeExcess": -0.136,
+            "comparatorSharpe": 0.452,
+            "sharpeDiffZ": -0.842,
+            "maxDrawdownPct": 5.48,
+            "mar": 0.1,
+            "trades": 46,
+            "winRatePct": 52.17,
+            "avgGrossExposurePct": 29.19,
+            "avgExposureProxy": 4.19
+          }
+        },
+        "h60BeatsH20LegacySharpe": true,
+        "h60BeatsH20ExcessSharpe": true,
+        "h60BeatsH20Mar": true,
+        "h60BeatsLegacy": true,
+        "h60BeatsExcess": true
+      },
+      {
+        "year": "2024",
+        "bars": {
+          "universe": 56
+        },
+        "byHold": {
+          "H20": {
+            "totalReturnPct": -5.61,
+            "sharpeLegacyHurdle": -1.557,
+            "sharpeExcess": -0.825,
+            "comparatorSharpe": 0.964,
+            "sharpeDiffZ": -2.8,
+            "maxDrawdownPct": 7.25,
+            "mar": -0.272,
+            "trades": 68,
+            "winRatePct": 50,
+            "avgGrossExposurePct": 28.03,
+            "avgExposureProxy": 3.18
+          },
+          "H60": {
+            "totalReturnPct": 3.34,
+            "sharpeLegacyHurdle": -0.611,
+            "sharpeExcess": -0.005,
+            "comparatorSharpe": 0.964,
+            "sharpeDiffZ": -1.647,
+            "maxDrawdownPct": 4.58,
+            "mar": 0.249,
+            "trades": 37,
+            "winRatePct": 51.35,
+            "avgGrossExposurePct": 35.42,
+            "avgExposureProxy": 4.68
+          },
+          "H40": {
+            "totalReturnPct": -1.19,
+            "sharpeLegacyHurdle": -1.05,
+            "sharpeExcess": -0.394,
+            "comparatorSharpe": 0.964,
+            "sharpeDiffZ": -2.188,
+            "maxDrawdownPct": 4.61,
+            "mar": -0.089,
+            "trades": 45,
+            "winRatePct": 46.67,
+            "avgGrossExposurePct": 32.15,
+            "avgExposureProxy": 4.02
+          }
+        },
+        "h60BeatsH20LegacySharpe": true,
+        "h60BeatsH20ExcessSharpe": true,
+        "h60BeatsH20Mar": true,
+        "h60BeatsLegacy": true,
+        "h60BeatsExcess": true
+      },
+      {
+        "year": "2025",
+        "bars": {
+          "universe": 56
+        },
+        "byHold": {
+          "H20": {
+            "totalReturnPct": 0.51,
+            "sharpeLegacyHurdle": -0.652,
+            "sharpeExcess": -0.175,
+            "comparatorSharpe": 0.283,
+            "sharpeDiffZ": -0.926,
+            "maxDrawdownPct": 10.91,
+            "mar": 0.016,
+            "trades": 78,
+            "winRatePct": 51.28,
+            "avgGrossExposurePct": 29.52,
+            "avgExposureProxy": 3.79
+          },
+          "H60": {
+            "totalReturnPct": 11.36,
+            "sharpeLegacyHurdle": 0.068,
+            "sharpeExcess": 0.432,
+            "comparatorSharpe": 0.283,
+            "sharpeDiffZ": 0.304,
+            "maxDrawdownPct": 8.11,
+            "mar": 0.468,
+            "trades": 37,
+            "winRatePct": 59.46,
+            "avgGrossExposurePct": 39.41,
+            "avgExposureProxy": 4.85
+          },
+          "H40": {
+            "totalReturnPct": 2.1,
+            "sharpeLegacyHurdle": -0.425,
+            "sharpeExcess": -0.078,
+            "comparatorSharpe": 0.283,
+            "sharpeDiffZ": -0.766,
+            "maxDrawdownPct": 11.68,
+            "mar": 0.062,
+            "trades": 50,
+            "winRatePct": 54,
+            "avgGrossExposurePct": 35.7,
+            "avgExposureProxy": 4.64
+          }
+        },
+        "h60BeatsH20LegacySharpe": true,
+        "h60BeatsH20ExcessSharpe": true,
+        "h60BeatsH20Mar": true,
+        "h60BeatsLegacy": true,
+        "h60BeatsExcess": true
+      },
+      {
+        "year": "2026",
+        "bars": {
+          "universe": 56
+        },
+        "byHold": {
+          "H20": {
+            "totalReturnPct": -0.32,
+            "sharpeLegacyHurdle": -0.737,
+            "sharpeExcess": -0.263,
+            "comparatorSharpe": 0.501,
+            "sharpeDiffZ": -1.211,
+            "maxDrawdownPct": 8.17,
+            "mar": -0.014,
+            "trades": 91,
+            "winRatePct": 49.45,
+            "avgGrossExposurePct": 34.64,
+            "avgExposureProxy": 4.52
+          },
+          "H60": {
+            "totalReturnPct": 1.71,
+            "sharpeLegacyHurdle": -0.508,
+            "sharpeExcess": -0.105,
+            "comparatorSharpe": 0.501,
+            "sharpeDiffZ": -0.952,
+            "maxDrawdownPct": 10.32,
+            "mar": 0.06,
+            "trades": 38,
+            "winRatePct": 55.26,
+            "avgGrossExposurePct": 37.72,
+            "avgExposureProxy": 4.98
+          },
+          "H40": {
+            "totalReturnPct": 3.44,
+            "sharpeLegacyHurdle": -0.463,
+            "sharpeExcess": 0.024,
+            "comparatorSharpe": 0.501,
+            "sharpeDiffZ": -0.739,
+            "maxDrawdownPct": 8.63,
+            "mar": 0.144,
+            "trades": 55,
+            "winRatePct": 63.64,
+            "avgGrossExposurePct": 36.41,
+            "avgExposureProxy": 4.92
+          }
+        },
+        "h60BeatsH20LegacySharpe": true,
+        "h60BeatsH20ExcessSharpe": true,
+        "h60BeatsH20Mar": true,
+        "h60BeatsLegacy": true,
+        "h60BeatsExcess": true
+      }
+    ],
+    "segmentsWhereH60Beats": {
+      "legacySharpeOrMar": 4,
+      "excessSharpeOrMar": 4,
+      "marOnly": 4,
+      "excessSharpeOnly": 4
+    },
+    "verdictUnderExcessConstruction": "ADOPT H=60",
+    "flipsTheShippedDecision": false
+  }
 }

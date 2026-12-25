@@ -7,6 +7,33 @@ import { FlatCompat } from '@eslint/eslintrc'
 
 const compat = new FlatCompat({ baseDirectory: dirname(fileURLToPath(import.meta.url)) })
 
+// Q-185: Yahoo rows are read in lib/data/yahooQuotes.ts. These files still call
+// yahoo-finance2 themselves. When one moves, delete its line; do not add any.
+// __tests__/architecture/yahoo-entry-point.test.ts keeps this list exact.
+const YAHOO_NOT_MOVED_YET = [
+  'app/api/analytics/[ticker]/route.ts',
+  'app/api/briefs/route.ts',
+  'app/api/chart/[ticker]/route.ts',
+  'app/api/darkpool/[ticker]/route.ts',
+  'app/api/fundamentals/[ticker]/route.ts',
+  'app/api/ma-deviation/route.ts',
+  'app/api/news/[sector]/route.ts',
+  'app/api/news/ticker/[ticker]/route.ts',
+  'app/api/options/[ticker]/route.ts',
+  'app/api/search/route.ts',
+  'app/api/sector-rotation/route.ts',
+  'lib/briefs/sectorBrief.ts',
+  'lib/options/chain.ts',
+]
+const USE_YAHOO_ENTRY_POINT = 'Yahoo data is unchecked here. Call fetchYahooQuotes from @/lib/data/yahooQuotes, or add a checked reader in that file.'
+
+// Q-210: a client without these options has no time limit, and four silent requests then block all others.
+const YAHOO_CLIENT_NEEDS_LIMIT = {
+  // The import counts too: under another name the client would not be seen.
+  selector: "NewExpression[callee.name='YahooFinance']:not([arguments.0.name='yahooOptions']), ImportDeclaration[source.value='yahoo-finance2'] > :matches(ImportDefaultSpecifier[local.name!='YahooFinance'], ImportSpecifier, ImportNamespaceSpecifier)",
+  message: 'Build Yahoo clients as new YahooFinance(yahooOptions), with yahooOptions from @/lib/data/yahooOptions: it ends requests that Yahoo never answers.',
+}
+
 const config = [
   {
     ignores: [
@@ -30,6 +57,19 @@ const config = [
         argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_',
         ignoreRestSiblings: true,
       }],
+    },
+  },
+  {
+    files: ['app/**', 'components/**', 'hooks/**', 'lib/**'],
+    rules: { 'no-restricted-syntax': ['error', YAHOO_CLIENT_NEEDS_LIMIT] },
+  },
+  {
+    files: ['app/**', 'components/**', 'hooks/**', 'lib/**'],
+    // `[ticker]` is a folder name here, not a glob character class.
+    ignores: ['lib/data/yahooQuotes.ts', ...YAHOO_NOT_MOVED_YET.map((f) => f.replace(/[[\]]/g, '\\$&'))],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [{ group: ['yahoo-finance2', 'yahoo-finance2/*'], message: USE_YAHOO_ENTRY_POINT }] }],
+      'no-restricted-syntax': ['error', YAHOO_CLIENT_NEEDS_LIMIT, { selector: 'ImportExpression[source.value=/^yahoo-finance2/]', message: USE_YAHOO_ENTRY_POINT }],
     },
   },
 ]

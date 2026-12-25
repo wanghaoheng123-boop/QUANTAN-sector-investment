@@ -1,4 +1,4 @@
-import { classifyFreshness, formatAge, type TradingCalendar } from '@/lib/data/freshness'
+import { classifyFreshness, formatAge, type FreshnessInput, type QuoteMarket } from '@/lib/data/freshness'
 /**
  * Safe numeric formatter — returns a placeholder for null / undefined /
  * NaN / ±Infinity instead of letting `.toFixed()` emit "NaN"/"Infinity"
@@ -29,6 +29,18 @@ export function formatCurrency(value: number | null | undefined, digits = 2): st
   return `$${value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
 }
 
+/**
+ * Signed currency with thousands separators: "+$1,234" / "−$1,234" (U+2212).
+ * Rounds FIRST, then picks the sign, so 0 and -0.4 both render "$0".
+ * `formatCurrency` renders a negative as "$-1,234", which reads as a typo.
+ */
+export function formatSignedCurrency(value: number | null | undefined, digits = 0): string {
+  if (value == null || !Number.isFinite(value)) return '—'
+  const r = Number(value.toFixed(digits))
+  const body = Math.abs(r).toLocaleString(UI_LOCALE, { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  return `${r === 0 ? '' : r < 0 ? '−' : '+'}$${body}`
+}
+
 export function formatPercent(value: number | null | undefined, digits = 2, signed = false): string {
   if (value == null || !Number.isFinite(value)) return '—'
   const sign = signed && value > 0 ? '+' : ''
@@ -41,12 +53,68 @@ export function formatSignedNumber(value: number | null | undefined, digits = 2)
   return `${sign}${value.toFixed(digits)}`
 }
 
+/**
+ * A signed percentage, with the sign owned in ONE place.
+ *
+ * Q-161 (diag-ux UX-6, 2026-11-19): components/backtest/SectorHeatmap.tsx
+ * prefixed '−' and then printed `toFixed`, which carries its own '-', so a
+ * live surface rendered "−-0.04%". A call site that has to supply a sign will
+ * eventually supply a second one; this helper takes the sign away from it.
+ *
+ * Input is a FRACTION, like `formatPercent`: 0.05 -> "+5.00%".
+ *
+ * - Negatives use U+2212 MINUS SIGN, never ASCII hyphen-minus (Unicode
+ *   Standard §6.2 / Unicode TR #25: U+2212 is the mathematical minus; it also
+ *   has the width of '+', so signed columns align in tabular figures).
+ * - Positives get exactly one '+'.
+ * - ZERO IS NEUTRAL, AND "ZERO" MEANS THE DIGITS SHOWN: the sign is taken from
+ *   the ROUNDED magnitude, so 0, -0 and -0.00001 all render "0.00%". A sign on a
+ *   displayed zero asserts a direction the printed digits do not carry, and
+ *   `(-0.001).toFixed(2)` is "-0.00". Ask for more `digits` to see the sign.
+ * - null, undefined, NaN, ±Infinity, and a finite input whose percentage
+ *   overflows to Infinity, render "—" (I1: no number without one).
+ *
+ * Digits are grouped in UI_LOCALE (en-US), so 12.345 -> "+1,234.50%".
+ */
+export function formatSignedPercent(value: number | null | undefined, digits = 2): string {
+  if (value == null || !Number.isFinite(value)) return '—'
+  // A finite fraction can still overflow when scaled (1e307 * 100 = Infinity),
+  // which Intl prints as an unsigned "∞".
+  const pct = value * 100
+  if (!Number.isFinite(pct)) return '—'
+  const magnitude = new Intl.NumberFormat(UI_LOCALE, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(Math.abs(pct))
+  // Every digit shown is zero → neutral, whatever the raw sign was.
+  if (!/[1-9]/.test(magnitude)) return `${magnitude}%`
+  return `${value < 0 ? '−' : '+'}${magnitude}%`
+}
+
 export function formatCompactNumber(value: number | null | undefined, digits = 1): string {
   if (value == null || !Number.isFinite(value)) return '—'
   return new Intl.NumberFormat('en-US', {
     notation: 'compact',
     maximumFractionDigits: digits,
   }).format(value)
+}
+
+/** A price with the unit it is in. `currency` null: points, or unit unknown. */
+export function formatPrice(value: number | null | undefined, currency: string | null, digits = 2): string {
+  if (value == null || !Number.isFinite(value)) return '—'
+  if (currency === 'USD') return formatCurrency(value, digits)
+  const n = value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  // Falsy, not just null: an unvalidated payload may lack the field.
+  return currency ? `${n} ${currency}` : n
+}
+
+/** Price unit to market-cap unit, where Yahoo prices in hundredths (KWF: thousandths). */
+const FULL_UNIT = new Map([['GBp', 'GBP'], ['ZAc', 'ZAR'], ['ILA', 'ILS'], ['KWF', 'KWD'], ['USX', 'USD']])
+
+export function formatMarketCap(value: number, currency: string | null): string {
+  const unit = currency && (FULL_UNIT.get(currency) ?? currency)
+  const n = formatCompactNumber(value)
+  return unit && unit !== 'USD' ? `${n} ${unit}` : n
 }
 
 /**
@@ -82,17 +150,20 @@ export function formatFreshness(
     stamp?: 'vendor' | 'ours'
     cached?: boolean
     delayedMinutes?: number | null
-    calendar?: TradingCalendar
+    calendar?: FreshnessInput['calendar']
+    marketOpen?: boolean | null
+    /** The exchange's, for a last trade shown as a date. */
+    timeZone?: string | null
     /** Injected in tests; real callers use the wall clock. */
     now?: number
   } = {},
 ): string {
-  const { stamp = 'ours', cached = false, delayedMinutes = null, calendar = 'always-open', now = Date.now() } = opts
+  const { stamp = 'ours', cached = false, delayedMinutes = null, calendar = 'always-open', marketOpen, timeZone, now = Date.now() } = opts
   if (!iso) return '—'
   const ts = new Date(iso).getTime()
   if (!Number.isFinite(ts)) return '—'
 
-  const f = classifyFreshness({ quoteTime: ts, now, cached, delayedMinutes, calendar })
+  const f = classifyFreshness({ quoteTime: ts, now, cached, delayedMinutes, calendar, marketOpen })
   switch (f.kind) {
     case 'unknown':
       return '—'
@@ -102,12 +173,33 @@ export function formatFreshness(
       return `delayed ${f.delayedMinutes}m`
     case 'atClose':
       return 'at close'
+    case 'lastTrade':
+      return `last trade ${formatInZone(ts, timeZone, now)}`
     case 'live':
       // The one place the two stamp kinds diverge, and the reason `stamp` exists.
       return stamp === 'vendor' ? 'live' : 'just now'
     default:
       return `${formatAge(f.ageSec as number)} ago`
   }
+}
+
+/** "Dec 22, 16:48 GMT", with the year when it is not this one. A zone the runtime does not know reads in UTC. */
+function formatInZone(ts: number, timeZone: string | null | undefined, now: number): string {
+  const year = new Date(ts).getUTCFullYear() === new Date(now).getUTCFullYear() ? undefined : 'numeric'
+  const inZone = (zone: string) => new Intl.DateTimeFormat('en-US', {
+    timeZone: zone, year, month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short',
+  }).format(ts)
+  try {
+    return inZone(timeZone || 'UTC')
+  } catch {
+    return inZone('UTC')
+  }
+}
+
+/** The text beside a price: its age, judged by the market it trades on (Q-198). */
+export function formatQuoteAge(quote: Partial<QuoteMarket> & { quoteTime?: string | null }, now?: number): string {
+  const { quoteTime, marketOpen, calendar, timeZone } = quote
+  return formatFreshness(quoteTime, { stamp: 'vendor', marketOpen, calendar, timeZone, now })
 }
 
 /**

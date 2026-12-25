@@ -7,6 +7,7 @@
 
 import { timingSafeEqual } from 'crypto'
 import { fromBloombergSecurity } from './toBloombergSecurity'
+import { displayTicker } from '@/lib/tickerNormalize'
 import { formatCompactNumber } from '@/lib/format'
 import { sanitizeError } from '@/lib/api/sanitize'
 import { parseQuoteTime } from '@/lib/format'
@@ -132,6 +133,10 @@ export function isBloombergBridgeConfigured(): boolean {
 /**
  * POST JSON { tickers: string[] } to bridge; expect { quotes: [...] }.
  * Each row: flexible keys (last/LAST_PRICE/pxLast, etc.).
+ *
+ * A hosted bridge turns the dot of BRK.B into Bloomberg's slash, so symbols are
+ * posted as `displayTicker` spells them. A row is keyed by the symbol the caller
+ * passed, or by its own name if nobody asked for it.
  */
 export async function fetchBloombergQuotesViaBridge(
   tickers: string[]
@@ -141,6 +146,8 @@ export async function fetchBloombergQuotesViaBridge(
 
   const timeout = Math.min(30_000, Math.max(500, parseInt(process.env.BLOOMBERG_BRIDGE_TIMEOUT_MS || '4000', 10)))
   const secret = process.env.BLOOMBERG_BRIDGE_SECRET?.trim()
+
+  const askedAs = new Map(tickers.map((ticker) => [displayTicker(ticker), ticker]))
 
   const controller = new AbortController()
   const t = setTimeout(() => controller.abort(), timeout)
@@ -154,7 +161,7 @@ export async function fetchBloombergQuotesViaBridge(
       // Custom secret headers can be forwarded across origins by redirects.
       redirect: 'error',
       headers,
-      body: JSON.stringify({ tickers }),
+      body: JSON.stringify({ tickers: [...askedAs.keys()] }),
       signal: controller.signal,
     })
 
@@ -170,8 +177,9 @@ export async function fetchBloombergQuotesViaBridge(
     for (const raw of rows) {
       if (!raw || typeof raw !== 'object') continue
       const row = raw as Record<string, unknown>
-      const ticker = pickSymbol(row)
-      if (!ticker) continue
+      const named = pickSymbol(row)
+      if (!named) continue
+      const ticker = askedAs.get(displayTicker(named)) ?? named
 
       // Q-128: a malformed price is a missing price. Dropping the row leaves the
       // Yahoo quote standing rather than overwriting it with a parsed prefix.

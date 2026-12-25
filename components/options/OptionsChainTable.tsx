@@ -121,6 +121,8 @@ function OptionsChainTableImpl({ chain }: Props) {
     ? chain.underlyingPrice
     : 0
 
+  const withoutIv = [...calls, ...puts].filter((c) => c.impliedVolatility === null).length
+
   return (
     <div className="space-y-3">
       {/* Expiry selector */}
@@ -215,6 +217,12 @@ function OptionsChainTableImpl({ chain }: Props) {
       <p className="text-xs text-gray-400">
         Spot: ${fmtNum(spot)} · {calls.length} calls · {puts.length} puts · ITM highlighted
       </p>
+      {withoutIv > 0 && (
+        <p className="text-xs text-gray-400">
+          IV is blank for {withoutIv} of {calls.length + puts.length} contracts: the option of that strike that is
+          out of the money has no bid and ask to take it from, or Yahoo&apos;s figure cannot be right. Outside US trading hours many contracts have no quote.
+        </p>
+      )}
     </div>
   )
 }

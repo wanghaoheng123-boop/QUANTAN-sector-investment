@@ -79,8 +79,9 @@ const MEASURED_OVER = [
  * and pasting it into OBSERVED_RAW would make the oracle a copy of the model
  * (F5). Named, dated, and stripped from the historical derivation only.
  *   lint — Q-093, 2026-10-17
+ *   build — Q-097, 2026-12-23
  */
-const ADDED_SINCE_SNAPSHOT = ['lint']
+const ADDED_SINCE_SNAPSHOT = ['lint', 'build']
 
 /** The sources as they stood before this package renamed anything. */
 const preFix: WorkflowFile[] = files.map((f) => ({
@@ -231,7 +232,7 @@ describe('Q107-O4 — what is SAFE to require when Q-097 lands', () => {
    * and requiring the latter blocks every pull request permanently, because
    * nothing on a PR head will ever report it.
    */
-  const SAFE_TO_REQUIRE = ['benchmark', 'coverage', 'lint', 'pytest', 'smoke', 'test', 'typecheck', 'workflows']
+  const SAFE_TO_REQUIRE = ['benchmark', 'build', 'coverage', 'lint', 'pytest', 'smoke', 'test', 'typecheck', 'workflows']
 
   it('is exactly the ci.yml job set', () => {
     expect(requirable(files)).toEqual(SAFE_TO_REQUIRE.sort())

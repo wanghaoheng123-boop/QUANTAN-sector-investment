@@ -21,7 +21,7 @@ type Listener = (evt: { data: string }) => void
 
 class ControlledEventSource {
   static last: ControlledEventSource | null = null
-  onmessage = null; onerror = null; onopen = null; readyState = 1
+  onmessage = null; onerror = null; onopen: (() => void) | null = null; readyState = 1
   private listeners = new Map<string, Listener[]>()
   constructor(public url: string) { ControlledEventSource.last = this }
   addEventListener(type: string, fn: Listener) { this.listeners.set(type, [...(this.listeners.get(type) ?? []), fn]) }
@@ -64,5 +64,71 @@ describe('landing page — a live tick with no change', () => {
     expect(count(stats, 'Sectors up today')).toMatch(/^0\//)
     expect(count(stats, 'Flat (0.00%)')).toMatch(/^0\//)
     expect(count(stats, 'Sectors down today')).toMatch(/^1\//)
+  })
+})
+
+describe('landing page — what the status pill may claim (Q-209)', () => {
+  const NOW = Date.parse('2026-12-23T15:30:00Z')
+  async function pill() {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] })
+    vi.stubGlobal('EventSource', ControlledEventSource)
+    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(json(String(url).startsWith('/api/prices') ? { quotes: [] } : { briefs: [] }))))
+    const { default: Page } = await import('@/app/page')
+    render(<Page />)
+    await waitFor(() => expect(ControlledEventSource.last).not.toBeNull())
+    const es = ControlledEventSource.last as ControlledEventSource | null
+    if (!es) throw new Error('the page opened no stream')
+    act(() => es.onopen?.())
+    const quote = (ticker: string, secondsAgo: number | null, marketOpen: boolean | null) => act(() => es.emit('quote', {
+      ticker, price: 250, change: 1, changePct: 0.4, marketOpen, timestamp: new Date(NOW).toISOString(), quoteTime: secondsAgo === null ? null : new Date(NOW - secondsAgo * 1000).toISOString(),
+    }))
+    return { es, quote, drop: () => act(() => (es as unknown as { onerror: () => void }).onerror()), text: () => screen.getAllByRole('status')[0].textContent }
+  }
+  afterEach(() => { vi.useRealTimers() })
+
+  it('LIVE needs a trade of the last two minutes, from any of the funds, and a connection', async () => {
+    const { quote, drop, text } = await pill()
+    expect(text()).toBe('CONNECTING·Awaiting first tick…')
+    quote('XLK', 121, true)
+    expect(text()).toMatch(/^MARKET OPEN.*last trade Dec 23, 10:27 AM EST/)
+    quote('XLE', 30, true)
+    expect(text()).toMatch(/^LIVE.*last trade Dec 23, 10:29 AM EST/)
+    quote('XLF', 3_600, true)
+    expect(text()).toMatch(/^LIVE/)
+    drop()
+    expect(text()).toMatch(/^CONNECTING.*last trade/)
+  })
+
+  it('an outage reads DEGRADED with its reason, through a reconnect, until the next price', async () => {
+    const { es, quote, drop, text } = await pill()
+    quote('XLK', 5, true)
+    act(() => es.emit('degraded', { message: 'The last two price updates failed.' }))
+    expect(text()).toMatch(/^DEGRADED·last trade Dec 23, 10:29 AM ESTThe last two price updates failed\.$/)
+    drop()
+    expect(text()).toMatch(/^DEGRADED/)
+    expect(screen.getAllByRole('status')[0].outerHTML).not.toMatch(/emerald|pulse/)
+    quote('XLK', 2, true)
+    expect(text()).toMatch(/^CONNECTING/)
+    act(() => es.onopen?.())
+    expect(text()).toMatch(/^LIVE.*EST$/)
+  })
+
+  it('says what a quote leaves out: the trade time, or whether its market is open', async () => {
+    const { quote, text } = await pill()
+    quote('XLK', null, true)
+    expect(text()).toBe('MARKET OPEN·trade time not reported')
+    cleanup()
+    const other = await pill()
+    other.quote('XLK', 5, null)
+    expect(other.text()).toMatch(/^HOURS UNKNOWN/)
+  })
+
+  it('a closed market reads MARKET CLOSED, also when only the stream says so', async () => {
+    const { es, quote, text } = await pill()
+    quote('XLK', 5, false)
+    expect(text()).toMatch(/^MARKET CLOSED/)
+    quote('XLK', 5, true)
+    act(() => es.emit('market_state', { open: false }))
+    expect(text()).toMatch(/^MARKET CLOSED/)
   })
 })

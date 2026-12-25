@@ -34,6 +34,8 @@ export default function HeatmapPage() {
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         const data = await res.json()
         if (signal.aborted) return
+        // Q-185: no price for any ticker is a failed refresh; keep the last good ones.
+        if (!data.quotes?.length) throw new Error('no ticker was priced')
         setFetchFailed(false)
         if (data.quotes) {
           const map: Record<string, Quote> = {}
