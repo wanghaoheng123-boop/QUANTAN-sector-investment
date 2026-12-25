@@ -588,7 +588,9 @@ export function analyse(files: readonly VirtualFile[], opts: AnalyseOptions): Vi
       violations.push({
         rule: 'inline-fabrication',
         file: f.path,
-        detail: 'Math.random in production code — values reaching a chart, signal or backtest must be measured, not generated',
+        detail:
+          'Math.random in production code — values reaching a chart, signal or backtest must be measured, not generated. ' +
+          `For an id use useId() or crypto.randomUUID(); for a pause between two tries use withRetry in ${RETRY_PAUSE}`,
       })
     }
 
