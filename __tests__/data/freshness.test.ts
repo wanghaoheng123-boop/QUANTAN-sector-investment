@@ -273,6 +273,9 @@ describe('age formatting', () => {
     [3599, '59m 59s'],
     [3600, '1h 00m'],
     [151223, '42h 00m'],
+    [7 * 86400 - 1, '167h 59m'],
+    [7 * 86400, '7 days'],
+    [730 * 86400 + 5, '730 days'], // a share that left the exchange: it said "17520h 00m"
   ])('%s seconds renders as %s', (sec, expected) => {
     expect(formatAge(sec as number)).toBe(expected)
   })
@@ -287,6 +290,9 @@ describe('short age formatting (compact badges)', () => {
     [3599, '59m'],
     [3600, '1h'],
     [67 * 3600 + 59 * 60, '67h'],
+    [7 * 86400 - 1, '167h'],
+    [7 * 86400, '7d'],
+    [730 * 86400 + 5, '730d'],
   ])('%s seconds renders as %s (floored, one unit)', (sec, expected) => {
     expect(formatAgeShort(sec as number)).toBe(expected)
   })

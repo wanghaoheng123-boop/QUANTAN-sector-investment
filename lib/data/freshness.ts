@@ -226,19 +226,24 @@ export function sessionState(
   return kind === 'live' || kind === 'recent' ? 'live' : 'open'
 }
 
-/** Human age, e.g. "42s", "3m 05s", "2h 11m". Used in labels and aria text. */
+/** From this age on hours are no use to a reader: a share that left the exchange said "17520h 00m ago". */
+const WEEK_SEC = 7 * 86_400
+
+/** Human age, e.g. "42s", "3m 05s", "2h 11m", "12 days". Used in labels and aria text. */
 export function formatAge(ageSec: number): string {
+  if (ageSec >= WEEK_SEC) return `${Math.floor(ageSec / 86_400)} days`
   if (ageSec < 60) return `${ageSec}s`
   if (ageSec < 3600) return `${Math.floor(ageSec / 60)}m ${String(ageSec % 60).padStart(2, '0')}s`
   return `${Math.floor(ageSec / 3600)}h ${String(Math.floor((ageSec % 3600) / 60)).padStart(2, '0')}m`
 }
 
 /**
- * Short age, ONE unit, floored: "42s", "3m", "67h". For compact badges, where
+ * Short age, ONE unit, floored: "42s", "3m", "67h", "12d". For compact badges, where
  * the full "3m 05s" does not fit but the age must still be visible (I2:
  * "STALE with age"). Floored so it never claims a datum is older than it is.
  */
 export function formatAgeShort(ageSec: number): string {
+  if (ageSec >= WEEK_SEC) return `${Math.floor(ageSec / 86_400)}d`
   if (ageSec < 60) return `${ageSec}s`
   if (ageSec < 3600) return `${Math.floor(ageSec / 60)}m`
   return `${Math.floor(ageSec / 3600)}h`
