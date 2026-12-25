@@ -3979,7 +3979,8 @@
     "owner_role": "Implementer",
     "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites.",
     "notes_2026_12_25": "Draft #322. The blocker is gone (#249 is part of #297). The words BULLISH and BEARISH are gone for funding; the text of the draft says so, because an earlier review left them to the owner. The resting rate is measured: 40 of 40 payments follow the formula with 0.01% per 8 hours; 0.005% on 4 hours for 325 of 395 contracts.",
-    "notes_2026_12_25b": "Independent check of #322: accepted. The card stated a running estimate as fact: an hour into the interval the other side paid in the end in 21 of 90 intervals (32 after two minutes, 16 after four hours; counted twice, by the checking agent and again here). It says so now, and says when the payment it names is over. The resting rate holds while the average premium is between -0.04% and +0.06%, not 'close to the index'. The second independent check doubted the range for 4-hour contracts; measured on 540 payments of 90 contracts, a 4-hour rate is half of the 8-hour one, so the range is the same for 8 and 4 hours. Other intervals were not measured; the page shows only BTCUSDT, which is on 8."
+    "notes_2026_12_25b": "Independent check of #322: accepted. The card stated a running estimate as fact: an hour into the interval the other side paid in the end in 21 of 90 intervals (32 after two minutes, 16 after four hours; counted twice, by the checking agent and again here). It says so now, and says when the payment it names is over. The resting rate holds while the average premium is between -0.04% and +0.06%, not 'close to the index'. The second independent check doubted the range for 4-hour contracts; measured on 540 payments of 90 contracts, a 4-hour rate is half of the 8-hour one, so the range is the same for 8 and 4 hours. Other intervals were not measured; the page shows only BTCUSDT, which is on 8.",
+    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322)."
   },
   {
     "id": "Q-175",
@@ -4338,7 +4339,8 @@
     "notes_2026_12_23": "Same shape as the I2 cache flag nobody read. From the #281 review.",
     "notes_2026_12_23_b": "Part of this now has a reader: the landing page shows the stream's degraded reason (Q-209). Still open, reproduced by the Q-209 review: when 12 of the 13 funds stop and one goes on, nothing is reported and the page reads LIVE.",
     "notes_2026_12_25": "Draft #318 (after #317). The landing page is LIVE only when at least 7 of 13 funds traded in the last two minutes; a price five minutes behind the newest shows its own time. Four full sessions of one-minute bars: no sector fund was ever more than one minute behind. Desk page: Q-212.",
-    "notes_2026_12_25b": "Independent check of #318: accepted. Three planted faults had gone unnoticed and have tests now. A connected page without prices says WAITING FOR PRICES. Corrected: on the commodities page at least one of 12 funds is five minutes behind in 83% of the minutes (12% was the share of all fund-minutes), so a time will usually stand there."
+    "notes_2026_12_25b": "Independent check of #318: accepted. Three planted faults had gone unnoticed and have tests now. A connected page without prices says WAITING FOR PRICES. Corrected: on the commodities page at least one of 12 funds is five minutes behind in 83% of the minutes (12% was the share of all fund-minutes), so a time will usually stand there.",
+    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322)."
   },
   {
     "id": "Q-189",
@@ -4951,7 +4953,8 @@
     ],
     "notes_2026_12_23": "Seen on production 2026-12-23: VMFXX answers 502, although its price history is there.",
     "notes_2026_12_25": "Draft #320 (after #317). Opens for futures, currency pairs and money market funds. Also: a series without any spread had a Sharpe of minus three quadrillion; five old tests had recorded such figures as right.",
-    "notes_2026_12_25b": "Independent check of #320: rejected, then fixed. Yahoo sends 0 for the open, high and low of the newest day of five money market funds (one of them only at times); the ATR took them for prices and showed a daily range of 7% for a price that never moves. A zero is no price in daily rows now, as in weekly ones. The same agent accepted the fix: 156 series of ordinary symbols are the same before and after it."
+    "notes_2026_12_25b": "Independent check of #320: rejected, then fixed. Yahoo sends 0 for the open, high and low of the newest day of five money market funds (one of them only at times); the ATR took them for prices and showed a daily range of 7% for a price that never moves. A zero is no price in daily rows now, as in weekly ones. The same agent accepted the fix: 156 series of ordinary symbols are the same before and after it.",
+    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322)."
   },
   {
     "id": "Q-215",
@@ -5546,7 +5549,8 @@
     ],
     "notes_2026_12_25": "Found by the check of #311. Happens for months when the bars come from Coinbase.",
     "notes_2026_12_25b": "Draft #319.",
-    "notes_2026_12_25c": "Independent check of #319: accepted."
+    "notes_2026_12_25c": "Independent check of #319: accepted.",
+    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322)."
   },
   {
     "id": "Q-241",
@@ -5568,7 +5572,8 @@
     ],
     "notes_2026_12_25": "Found by the check of #311.",
     "notes_2026_12_25b": "Draft #319. Kraken's stream opens with ten bars (measured). The page asks for the missing bars when the first new bar does not follow its last one.",
-    "notes_2026_12_25c": "Independent check of #319: the request after a gap is now tested through the page itself."
+    "notes_2026_12_25c": "Independent check of #319: the request after a gap is now tested through the page itself.",
+    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322)."
   },
   {
     "id": "Q-242",
@@ -5590,7 +5595,8 @@
     ],
     "notes_2026_12_25": "Seen on EURUSD=X during the check of #297. Cause not looked for.",
     "notes_2026_12_25b": "Cause: Yahoo closes the daily row of a currency pair at the price its day started with. Measured over 494 days of five pairs: 1 to 3 basis points from the first hour, 13 to 27 from the last. The next row's open is right to 1 to 3. So about 60 of the last 66 candles were flat lines. Weekly and monthly rows are right. Fixed in draft #320.",
-    "notes_2026_12_25c": "A Friday closes at Monday's open: median error 7 to 11 basis points, largest 150 (99 Fridays of five pairs); with Yahoo's close 18 to 26, largest 459. Other days 1 to 3."
+    "notes_2026_12_25c": "A Friday closes at Monday's open: median error 7 to 11 basis points, largest 150 (99 Fridays of five pairs); with Yahoo's close 18 to 26, largest 459. Other days 1 to 3.",
+    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322)."
   },
   {
     "id": "Q-243",
@@ -5658,7 +5664,8 @@
     ],
     "notes_2026_12_25": "Seen on EURUSD=X: the price has two decimals and its change five. Yahoo sends the right number with every quote and chart (priceHint: 4 for currency pairs, 2 to 6 for futures).",
     "notes_2026_12_25b": "Draft #321 (after #320). By symbol and size: four decimals for a pair or a future from 1 to 10. All 13 of these among 66 securities have Yahoo's hint 4. Above 10 two decimals stay, although Yahoo names more for some.",
-    "notes_2026_12_25c": "Independent check of #321: accepted. Fixed: dated contracts (HGH27.CMX) kept two decimals, and the ATR in the chart legend showed four beside a price with two. The rule agrees with Yahoo's hint for 72 of 74 pairs and futures between 1 and 10; AVA=F and LNK=F have three. Also fixed there: high and low in the chart legend were rounded to whole units from 100 up (on main too), so a low could read higher than the price."
+    "notes_2026_12_25c": "Independent check of #321: accepted. Fixed: dated contracts (HGH27.CMX) kept two decimals, and the ATR in the chart legend showed four beside a price with two. The rule agrees with Yahoo's hint for 72 of 74 pairs and futures between 1 and 10; AVA=F and LNK=F have three. Also fixed there: high and low in the chart legend were rounded to whole units from 100 up (on main too), so a low could read higher than the price.",
+    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322)."
   },
   {
     "id": "Q-246",
@@ -5680,6 +5687,28 @@
     ],
     "notes_2026_12_25": "Seen by the second check of #297 on 2026-12-25 between 00:04 and 00:13 UTC, and on main too. First ask whether Yahoo's state or its time is right: the exchange was closed for Christmas Eve. The same check: on 24 December ^TNX and ^TYX read CLOSED for their last hour (main said open; next on such a day in 2029), and ^VIX on 24 and 31 December before 14:30 UTC (main too).",
     "notes_2026_12_25b": "Draft #322 (after #321) for the crypto futures: Yahoo's state is wrong, not its time. CME trades them around the clock since 2026-05-29; 16 of 18 traded after the S&P future had stopped, and all read CLOSED. For these 18 only a recent trade counts. Left: ^TNX, ^TYX and ^VIX for an hour or more on half days.",
-    "notes_2026_12_25c": "Independent check of #322: the 18 symbols became 20 products by CME's notices: plus 1-ounce gold (since 2026-07-24) and 100-ounce silver (since 2026-09-11). Yahoo's hourly bars since then: all 20 traded on weekends; the four spot-quoted and the two euro contracts never did, so they are not on the list. A dated contract counts as its product. BCH=F is scrap steel."
+    "notes_2026_12_25c": "Independent check of #322: the 18 symbols became 20 products by CME's notices: plus 1-ounce gold (since 2026-07-24) and 100-ounce silver (since 2026-09-11). Yahoo's hourly bars since then: all 20 traded on weekends; the four spot-quoted and the two euro contracts never did, so they are not on the list. A dated contract counts as its product. BCH=F is scrap steel.",
+    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322)."
+  },
+  {
+    "id": "Q-247",
+    "title": "Funding rate and open interest never load on the live site: Bybit does not answer servers in the US",
+    "domain": "crypto",
+    "priority": "P1",
+    "status": "pending",
+    "owner_role": "data-integrity",
+    "files": [
+      "app/api/crypto/btc/metrics/route.ts",
+      "components/crypto/BtcQuantLab.tsx"
+    ],
+    "acceptance_criteria": [
+      "On the live site the Bitcoin page shows a funding rate, its payment time and the open interest, with the name of the source",
+      "No call to a source that never answers from the servers in use",
+      "The words about the resting rate and the range hold for the source shown, by measurement"
+    ],
+    "verify_commands": [
+      "curl https://quantan.vercel.app/api/crypto/btc/metrics"
+    ],
+    "notes_2026_12_25": "Measured: 4 of 4 calls from iad1 come back without Bybit; OKX answers in the same call."
   }
 ]

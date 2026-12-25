@@ -48,6 +48,9 @@ instruction of the owner is added under "Instructions, in order". Progress is in
 | 2026-12-24 | Working method: restate the goal and the smallest change; keep `spec.md` and `progress.md`; settle questions by running something; fix root causes; after two failed attempts test the assumption they share; mark results VERIFIED, NOT VERIFIED or INCONCLUSIVE; a separate agent checks the result against this file. |
 | 2026-12-25 | The same working method again, word for word in substance. No new task. Applied to #318 to #322. |
 
+| 2026-12-25 | "do it, close them": the go-ahead to merge #297, #317 and #318 to #322 in the order given. It covers these seven only. |
+| 2026-12-25 | "kill the dead codes or codes that interrupts the performance and accuracy": audit item 5 is approved, together with code that slows the site down or makes a figure wrong. Still by draft PR, not merged without a go-ahead. |
+
 The task, context and limits were left blank both times. The text is therefore applied to the
 work in progress.
 
@@ -55,4 +58,4 @@ work in progress.
 
 - #283: remove the fair value, zone labels and band score, or keep them under new names with
   their limits shown (Q-083).
-- Audit items 3 (one refresh hook), 4 (one copy of each formula) and 5 (dead code, free guards).
+- Audit items 3 (one refresh hook) and 4 (one copy of each formula).

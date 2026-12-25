@@ -193,3 +193,24 @@ drafts stand on #317: #318, #319 and #320.
 1. No new drafts on top of #322 before the owner has merged #297. Measuring and reading go on:
    Q-191, Q-147, Q-220 to Q-222, Q-225.
 2. ^GDAXI on 30 December after 13:00 UTC: does it stop with its shares?
+
+## 25 December, 08:55 to 09:12 UTC: merged and live
+
+The owner gave the go-ahead ("do it, close them") for the seven drafts in the order given.
+
+| Draft | Merge commit | Checked after the deploy |
+|---|---|---|
+| #297 | 9d7c84f | VERIFIED: 22 of 22 addresses answer, `main` equals the tested code |
+| #317 | 6c3b68f | VERIFIED: the same |
+| #318 to #322 | 2b67ab7, fc4c03d, 6e8cc19, a601316, 9574cd7 | VERIFIED: the same after the last one; `main` equals the tested combination (4,996 tests) |
+
+- GitHub marked #305 to #316 as merged by itself. #300 is closed: merging it would have changed nothing.
+- No new errors in Vercel's log after each deploy. The missing `NEXTAUTH_SECRET` is still reported.
+- Way back: `git revert -m 1 <merge commit>`.
+
+**Found on the live site: the funding rate and the open interest never load there.** The site's
+servers are in the US (`iad1`), and Bybit does not answer them: 4 of 4 calls. OKX does answer.
+Earlier checks of the funding card (Q-174, #322) used a local preview, where Bybit answers. So the
+new wording is correct but nobody sees it yet. Q-247.
+
+**Next:** the owner's second instruction, dead, slow and inaccurate code.
