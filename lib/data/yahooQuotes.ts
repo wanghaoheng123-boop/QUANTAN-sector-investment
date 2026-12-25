@@ -69,15 +69,16 @@ const OPEN_BY_STATE = new Map<unknown, boolean>([
 const US_SESSION_MARKETS = new Set<unknown>(['us_market', 'cboe_market', 'usir_market'])
 
 /**
- * CME trades these around the clock, by its own notices: every crypto future since 2026-05-29,
- * the 1-ounce gold (1OZ) since 2026-07-24 and the 100-ounce silver (SIC) since 2026-09-11. The
- * breaks are 2 minutes on weekdays and 2 hours on Saturday. Yahoo gives them the state of the other
+ * CME trades these around the clock, by its own notices: since 2026-05-29 every crypto future but
+ * the spot-quoted ones (QBTC, QETH, QSOL, QXRP), the 1-ounce gold (1OZ) since 2026-07-24 and the
+ * 100-ounce silver (SIC) since 2026-09-11. The breaks are 2 minutes on weekdays and 2 hours on
+ * Saturday. Yahoo gives them the state of the other
  * CME futures (CLOSED while they traded, 2026-12-25), so only a recent trade says that one is open.
  */
 const TRADES_AROUND_THE_CLOCK = new Set<string | null>([
   'BTC', 'ETH', 'SOL', 'XRP', 'ADA', 'LNK', 'XLM', 'AVA', 'SUI',
   'MBT', 'MET', 'MSL', 'MXP', 'MCA', 'MLN', 'MXL', 'MAV', 'MSU',
-  'EBM', 'EEM', 'QBTC', 'QETH', 'QSOL', 'QXRP', '1OZ', 'SIC',
+  'EBM', 'EEM', '1OZ', 'SIC',
 ])
 
 /**
