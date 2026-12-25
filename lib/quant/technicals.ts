@@ -77,6 +77,7 @@ export function trendLabel(sma50: number | null, sma200: number | null, price: n
   // state with a direction and as if it were an event; the order is the fact.
   if (price > sma50 && sma50 > sma200) return 'Price > SMA50 > SMA200'
   if (price < sma50 && sma50 < sma200) return 'Price < SMA50 < SMA200'
+  if (sma50 === sma200) return 'SMA50 equals SMA200'
   if (sma50 > sma200) return 'SMA50 above SMA200'
   return 'SMA50 below SMA200'
 }

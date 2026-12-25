@@ -239,7 +239,7 @@ describe('buildLiveInstrumentSignal — alternate-branch payloads', () => {
     expect(live.bbPctB).toBeNull()          // flat series ⇒ zero band width ⇒ non-finite %B
     expect(live.changePct).toBe(0)          // prev==price
     expect(live.macdHist).toBe(0)
-    expect(live.rsi14).toBe(100)            // no down-moves ⇒ RSI pinned at 100
+    expect(live.rsi14).toBeNull()           // no moves at all ⇒ neither gains nor losses (Q-214)
     expect(live.atrPct).toBeCloseTo(1, 10)  // ATR≈1 on the ±0.5 range, price 100
     expect(live.regimeColor).toBe(REGIME_COLORS.HEALTHY_BULL)
     expect(live.regimeColor).toBe('#22c55e')
