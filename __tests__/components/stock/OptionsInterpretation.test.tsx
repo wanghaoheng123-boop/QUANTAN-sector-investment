@@ -168,7 +168,10 @@ describe('/stock/[ticker] Options tab — what the page renders', () => {
 })
 
 describe('stock page options tab — a security without options (Q-233)', () => {
-  it.each(['TEST.L', '^TEST'])('%s: says so, instead of an empty table, a total of 0, a price in dollars or an error', async (ticker) => {
+  // Yahoo has options for ^SPX, ^NDX and ^VIX, so an index is not said to have none.
+  it.each([
+    ['TEST.L', 'No options data available for TEST.L.'], ['^TEST', 'This page does not show options for an index.'],
+  ])('%s: "%s", instead of an empty table, a total of 0, a price in dollars or an error', async (ticker, says) => {
     // What Yahoo answers for a London share. For an index we do not ask.
     optionsMock.mockResolvedValue({ underlyingSymbol: ticker, quote: { regularMarketPrice: 300, currency: 'GBp' }, expirationDates: [], options: [] })
     vi.stubGlobal('localStorage', memoryStorage())
@@ -181,7 +184,7 @@ describe('stock page options tab — a security without options (Q-233)', () => 
       render(<Suspense fallback={null}><StockPage params={Promise.resolve({ ticker })} /></Suspense>)
     })
     fireEvent.click(screen.getByRole('tab', { name: 'Options' }))
-    await waitFor(() => expect(screen.getByText(`No options data available for ${ticker}.`)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(says)).toBeInTheDocument())
     expect(document.body.textContent).not.toMatch(/Spot:|Gamma Exposure|Max Pain/)
   })
 })
