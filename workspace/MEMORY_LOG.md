@@ -2815,3 +2815,8 @@ Two independent reviewers looked at the option panel and the charts. Both accept
   against the repository is a memory, not a record.
 - The computer slept for five hours, and two watchers with it. Their logs say so; what they
   missed is marked NOT VERIFIED instead of being filled in.
+
+- "14 of 63" was a count by eye; a script said 13 of 66. No number goes into a text without the
+  script that counts it.
+- Before copying a formula from a help page I could not open, I tested it on the exchange's own
+  data: 40 of 40 payments fit. That is better proof than the page would have been.

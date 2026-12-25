@@ -3335,7 +3335,7 @@
     "title": "Verify what Yahoo's financialData.freeCashflow deducts before any copy calls it levered/after-interest",
     "domain": "Data/Integrity",
     "priority": "P2",
-    "status": "pending",
+    "status": "done",
     "owner_role": "Owner (PM)",
     "files": [
       "lib/quant/buildFundamentalsPayload.ts"
@@ -3347,7 +3347,8 @@
     "verify_commands": [
       "npm run test"
     ],
-    "notes_2026_10_17": "Accountant gate on #240, Q1: UNVERIFIED. yahoo-finance2 3.13.2 types the field with no doc; the repo's 'levered' claim had no source."
+    "notes_2026_10_17": "Accountant gate on #240, Q1: UNVERIFIED. yahoo-finance2 3.13.2 types the field with no doc; the repo's 'levered' claim had no source.",
+    "notes_2026_12_25": "Answered by measurement: reviews/q148-yahoo-free-cash-flow-2026-12-25.md. It is a provider's levered free cash flow with a fixed tax of about 37.5%, median 0.81 of operating cash flow less investment. Calling it after-interest is right; calling it the company's free cash flow is not."
   },
   {
     "id": "Q-149",
@@ -3973,9 +3974,10 @@
       "npm run lint"
     ],
     "human_blocker": "Edits files in open PR #249; any directional label needs Q-083.",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
-    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites."
+    "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites.",
+    "notes_2026_12_25": "Draft #322. The blocker is gone (#249 is part of #297). The words BULLISH and BEARISH are gone for funding; the text of the draft says so, because an earlier review left them to the owner. The resting rate is measured: 40 of 40 payments follow the formula with 0.01% per 8 hours; 0.005% on 4 hours for 325 of 395 contracts."
   },
   {
     "id": "Q-175",
@@ -4157,7 +4159,7 @@
     "title": "Dark Pool panel turns a missing short-interest figure into a NEUTRAL \"Short interest is moderate\" alert, and its other branches infer who traded and forecast selling pressure",
     "domain": "Data/Integrity",
     "priority": "P1",
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Implementer",
     "files": [
       "components/DarkPoolPanel.tsx"
@@ -4173,7 +4175,8 @@
       "npm run lint"
     ],
     "human_blocker": "DarkPoolPanel.tsx is in open PR #251 (Q-149): do this on top of #251 or after it merges.",
-    "notes_2026_12_05": "Found by the Q-171 red-team (ledger Q171-R1); production /api/darkpool/XLK returned hasRealData true with shortFloatPct null, so this is the normal path for sector ETFs."
+    "notes_2026_12_05": "Found by the Q-171 red-team (ledger Q171-R1); production /api/darkpool/XLK returned hasRealData true with shortFloatPct null, so this is the normal path for sector ETFs.",
+    "notes_2026_12_25": "The panel itself was already corrected in #251 (part of #297): no signal, no alert, no forecast. Left: the wording rules miss two sentences and flag a plain 'Size' heading (Q171-R6)."
   },
   {
     "id": "Q-183",
@@ -4407,7 +4410,8 @@
       "npx vitest run __tests__/quant",
       "npm run typecheck"
     ],
-    "notes_2026_12_23": "Found while measuring #283: in 21 of 25 companies the base value was 2% to 81% of the price. Doubling every DCF leaves 13 of the 21 below the price, so the default rate and growth alone do not explain it. Accountant gate, recomputed: at the defaults (9% rate, 5% growth, 2.5% terminal, 5 years) the base value is 17.56 x Yahoo's free cash flow for every company, 74.5% of it terminal value, so it is below the price whenever basic market value exceeds that multiple. The open question is whether one default suits every company."
+    "notes_2026_12_23": "Found while measuring #283: in 21 of 25 companies the base value was 2% to 81% of the price. Doubling every DCF leaves 13 of the 21 below the price, so the default rate and growth alone do not explain it. Accountant gate, recomputed: at the defaults (9% rate, 5% growth, 2.5% terminal, 5 years) the base value is 17.56 x Yahoo's free cash flow for every company, 74.5% of it terminal value, so it is below the price whenever basic market value exceeds that multiple. The open question is whether one default suits every company.",
+    "notes_2026_12_25": "Part of the answer: the starting cash flow is Yahoo's own figure with a fixed tax of about 37.5%, median 0.81 of the statement's (Q-148)."
   },
   {
     "id": "Q-192",
@@ -5472,7 +5476,8 @@
       "npm run test"
     ],
     "notes_2026_12_25": "Draft #315 (after #312); live today. Yahoo answers with one expiry per request. 4,538 tests.",
-    "notes_2026_12_25b": "Second check: an index said \"server error 422\" instead of \"no options\"; no test failed when gamma, max pain or unusual volume kept the old date. Both done in #315 (582b938). For an index the page now says that it does not show options: Yahoo has them for ^SPX, ^NDX and ^VIX."
+    "notes_2026_12_25b": "Second check: an index said \"server error 422\" instead of \"no options\"; no test failed when gamma, max pain or unusual volume kept the old date. Both done in #315 (582b938). For an index the page now says that it does not show options: Yahoo has them for ^SPX, ^NDX and ^VIX.",
+    "notes_2026_12_25c": "Midnight in New York checked at 06:59 UTC: the same figures as at 00:20. Yahoo's day count for options changes at midnight UTC only."
   },
   {
     "id": "Q-238",
@@ -5625,7 +5630,7 @@
     "title": "A currency pair and some futures show too few decimals",
     "domain": "UI",
     "priority": "P3",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "lib/format.ts",
@@ -5643,14 +5648,15 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_25": "Seen on EURUSD=X: the price has two decimals and its change five. Yahoo sends the right number with every quote and chart (priceHint: 4 for currency pairs, 2 to 6 for futures)."
+    "notes_2026_12_25": "Seen on EURUSD=X: the price has two decimals and its change five. Yahoo sends the right number with every quote and chart (priceHint: 4 for currency pairs, 2 to 6 for futures).",
+    "notes_2026_12_25b": "Draft #321 (after #320). By symbol and size: four decimals for a pair or a future from 1 to 10. All 13 of these among 66 securities have Yahoo's hint 4. Above 10 two decimals stay, although Yahoo names more for some."
   },
   {
     "id": "Q-246",
     "title": "Some US futures and indices read CLOSED while they move",
     "domain": "Data/Sessions",
     "priority": "P3",
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Implementer",
     "files": [
       "lib/data/yahooQuotes.ts"
@@ -5663,6 +5669,7 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_25": "Seen by the second check of #297 on 2026-12-25 between 00:04 and 00:13 UTC, and on main too. First ask whether Yahoo's state or its time is right: the exchange was closed for Christmas Eve. The same check: on 24 December ^TNX and ^TYX read CLOSED for their last hour (main said open; next on such a day in 2029), and ^VIX on 24 and 31 December before 14:30 UTC (main too)."
+    "notes_2026_12_25": "Seen by the second check of #297 on 2026-12-25 between 00:04 and 00:13 UTC, and on main too. First ask whether Yahoo's state or its time is right: the exchange was closed for Christmas Eve. The same check: on 24 December ^TNX and ^TYX read CLOSED for their last hour (main said open; next on such a day in 2029), and ^VIX on 24 and 31 December before 14:30 UTC (main too).",
+    "notes_2026_12_25b": "Draft #322 (after #321) for the crypto futures: Yahoo's state is wrong, not its time. CME trades them around the clock since 2026-05-29; 16 of 18 traded after the S&P future had stopped, and all read CLOSED. For these 18 only a recent trade counts. Left: ^TNX, ^TYX and ^VIX for an hour or more on half days."
   }
 ]

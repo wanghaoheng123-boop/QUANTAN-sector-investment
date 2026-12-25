@@ -140,8 +140,11 @@ drafts stand on #317: #318, #319 and #320.
 | Benchmark on #297, #317 and #320 | newest code | the same figures as before |
 | Tokyo's opening on 25 December | built app | hours unknown until 00:14:53 UTC, open from 00:16:03 |
 | Tokyo's lunch break | not watched | the computer slept from 01:05 to 06:15 UTC. NOT VERIFIED live; calculated from earlier bars |
-| Yahoo's day count for options at midnight in New York | not watched | same reason. NOT VERIFIED; the change at midnight UTC is |
-| #318 to #320 | not checked by someone else | next |
+| Yahoo's day count for options at midnight in New York | measured at 06:59 UTC | VERIFIED: it changes at midnight UTC only; the figures of 00:20 stood |
+| #318 to #320 | an agent that did not do the work | the check is running |
+| Decimals of currency pairs and futures (Q-245) | #321 | built, looked at live; not yet checked by someone else |
+| Bitcoin funding rate, crypto futures (Q-174, Q-246) | #322 | built, looked at live; not yet checked by someone else |
+| What Yahoo's free cash flow contains (Q-148) | `reviews/q148-yahoo-free-cash-flow-2026-12-25.md` | answered; nothing changed in the product |
 
 **Decisions and why**
 - *On the last weekday before Christmas and New Year the time stamp of an index proves nothing.*
@@ -165,5 +168,6 @@ drafts stand on #317: #318, #319 and #320.
 
 **Next**
 1. An agent that did not do the work checks #318 to #320.
-2. Q-245 (decimals of currency pairs), Q-246, Q-220 to Q-222, Q-225, Q-191.
+2. No new drafts on top of #322 before the owner has merged #297. Measuring and reading go on:
+   Q-191, Q-147, Q-220 to Q-222, Q-225.
 3. ^GDAXI on 30 December after 13:00 UTC: does it stop with its shares?
