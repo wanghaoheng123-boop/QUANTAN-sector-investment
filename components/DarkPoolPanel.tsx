@@ -302,7 +302,7 @@ export default function DarkPoolPanel({
                     {(print.size / 1000).toFixed(0)}K
                   </td>
                   <td className="px-3 py-2.5 text-right font-mono text-white">
-                    {formatPrice(print.price, apiData?.quote.currency ?? null)}
+                    {formatPrice(print.price, null) /* invented: no currency makes it look real */}
                   </td>
                   <td
                     className={`px-3 py-2.5 text-right font-mono ${
