@@ -30,7 +30,7 @@ describe('slopeState / slopeText', () => {
   it('says the state, the measured value and the band', () => {
     expect(slopeText(0.0078)).toBe('▲ rising +0.78% / 20d')
     expect(slopeText(0.0019)).toBe('● flat +0.19% / 20d (within ±0.5%)')
-    expect(slopeText(-0.0081)).toBe('▼ falling -0.81% / 20d')
+    expect(slopeText(-0.0081)).toBe('▼ falling −0.81% / 20d')
     expect(slopeText(0.0019, '20 bars')).toBe('● flat +0.19% / 20 bars (within ±0.5%)')
     expect(slopeText(null)).toBe('—')
   })
@@ -41,7 +41,7 @@ describe('slopeState / slopeText', () => {
 describe('formatSlopePct — a value is never printed AS the threshold from the wrong side of it', () => {
   it('two decimals away from the threshold, and the sign only where there is one', () => {
     expect(formatSlopePct(0.0078)).toBe('+0.78%')
-    expect(formatSlopePct(-0.0081)).toBe('-0.81%')
+    expect(formatSlopePct(-0.0081)).toBe('−0.81%')
     expect(formatSlopePct(0)).toBe('0.00%')
     expect(formatSlopePct(0.0019)).toBe('+0.19%')
   })
@@ -49,8 +49,8 @@ describe('formatSlopePct — a value is never printed AS the threshold from the 
   it('adds the decimals that tell a value from the threshold it rounds onto', () => {
     expect(slopeText(0.00504)).toBe('▲ rising +0.504% / 20d')
     expect(slopeText(0.00496)).toBe('● flat +0.496% / 20d (within ±0.5%)')
-    expect(slopeText(-0.00504)).toBe('▼ falling -0.504% / 20d')
-    expect(slopeText(-0.00496)).toBe('● flat -0.496% / 20d (within ±0.5%)')
+    expect(slopeText(-0.00504)).toBe('▼ falling −0.504% / 20d')
+    expect(slopeText(-0.00496)).toBe('● flat −0.496% / 20d (within ±0.5%)')
     // Three decimals still collide for these two, so it goes on.
     expect(formatSlopePct(0.0050004)).toBe('+0.50004%')
     expect(formatSlopePct(0.0049996)).toBe('+0.49996%')
@@ -59,7 +59,7 @@ describe('formatSlopePct — a value is never printed AS the threshold from the 
   it('a value exactly at the threshold is flat and keeps two decimals', () => {
     expect(slopeState(0.005)).toBe('flat')
     expect(slopeText(0.005)).toBe('● flat +0.50% / 20d (within ±0.5%)')
-    expect(slopeText(-0.005)).toBe('● flat -0.50% / 20d (within ±0.5%)')
+    expect(slopeText(-0.005)).toBe('● flat −0.50% / 20d (within ±0.5%)')
   })
 
   it('across the threshold, no printed number belongs to two states', () => {
@@ -94,7 +94,7 @@ describe('formatSlopePct — a value is never printed AS the threshold from the 
 describe('slopeSignText — bars that are not daily get the sign and the value, and no state', () => {
   it('prints the glyph for the sign, the value and the window', () => {
     expect(slopeSignText(0.003, '20 bars')).toBe('▲ +0.30% / 20 bars')
-    expect(slopeSignText(-0.0081, '20 bars')).toBe('▼ -0.81% / 20 bars')
+    expect(slopeSignText(-0.0081, '20 bars')).toBe('▼ −0.81% / 20 bars')
     expect(slopeSignText(0, '20 bars')).toBe('0.00% / 20 bars')
     expect(slopeSignText(null, '20 bars')).toBe('—')
     expect(slopeSignText(Number.NaN, '20 bars')).toBe('—')

@@ -55,7 +55,7 @@ function BtcHeader({ btcPrice, feed }: BtcHeaderProps) {
               </div>
               <h1 className="text-2xl font-bold text-white tracking-wide">Bitcoin (BTC)</h1>
               <p className="text-sm text-slate-400 mt-0.5">
-                BTC/USD · OHLC: CoinGecko → Kraken → Coinbase · Live ticker: Coinbase · Candle stream: Kraken
+                BTC/USD · Price bars: Kraken, or Coinbase when Kraken fails · Live price: Coinbase
               </p>
             </div>
           </div>

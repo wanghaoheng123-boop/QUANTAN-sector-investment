@@ -5,6 +5,7 @@
  * (the full component suite is heavy on this workspace's FUSE mount).
  */
 
+import { formatSignedNumber } from '@/lib/format'
 import type { SharpeFields } from './sharpeReport'
 import { CLAIM_Z } from '@/lib/quant/excessSharpe'
 
@@ -78,7 +79,7 @@ export function pairedSharpe(r: SharpePairFields): number | null {
 /** "+0.09 ± 0.32" — the difference of the unadjusted pair and its SE; "—" when unpaired. */
 export function formatSharpeDiff(r: SharpePairFields): string {
   if (pairedSharpe(r) == null || r.sharpeDiff == null || r.sharpeDiffSE == null) return '—'
-  return `${r.sharpeDiff >= 0 ? '+' : '−'}${Math.abs(r.sharpeDiff).toFixed(2)} ± ${r.sharpeDiffSE.toFixed(2)}`
+  return `${formatSignedNumber(r.sharpeDiff)} ± ${r.sharpeDiffSE.toFixed(2)}`
 }
 
 /**

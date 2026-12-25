@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import YahooFinance from 'yahoo-finance2'
 import { yahooOptions } from '@/lib/data/yahooOptions'
 import { aggregateMinuteQuotesToN } from '@/lib/chartYahoo'
-import { dailyCandles, type YahooChartRow } from '@/lib/data/yahooBars'
+import { dailyCandles, periodCandles, type YahooChartRow } from '@/lib/data/yahooBars'
 import { priceUnit } from '@/lib/data/yahooQuotes'
 import { sortChartCandles } from '@/lib/sortChartCandles'
 import { applyRateLimit } from '@/lib/api/rateLimit'
@@ -19,11 +19,13 @@ interface ServedCandle {
   low: number
   close: number
   volume: number
+  /** Set on a weekly or monthly bar that holds one day so far, see `PeriodCandle`. */
+  day?: string
 }
 
 const _chartCache = new Map<
   string,
-  { candles: ServedCandle[]; currency: string | null; lastTradeDay: string | null; missingDay: string | null; expiresAt: number; range: string; interval: string }
+  { candles: ServedCandle[]; currency: string | null; missingDay: string | null; expiresAt: number; range: string; interval: string }
 >()
 const CHART_CACHE_TTL_MS = 30_000
 const CHART_CACHE_MAX_SIZE = 500
@@ -69,7 +71,6 @@ export async function GET(
         ticker,
         candles: cached.candles,
         currency: cached.currency,
-        lastTradeDay: cached.lastTradeDay,
         missingDay: cached.missingDay,
         range: cached.range,
         interval: cached.interval,
@@ -127,14 +128,13 @@ export async function GET(
         _chartCache.set(cacheKey, {
           candles,
           currency,
-          lastTradeDay: null,
           missingDay: null,
           expiresAt: now + CHART_CACHE_TTL_MS,
           range,
           interval: '3m (from 1m)',
         })
         return NextResponse.json(
-          { ticker, candles, currency, lastTradeDay: null, missingDay: null, range, interval: '3m (from 1m)', _cached: false },
+          { ticker, candles, currency, missingDay: null, range, interval: '3m (from 1m)', _cached: false },
           {
             headers: {
               'Cache-Control': 'public, max-age=30, stale-while-revalidate=60',
@@ -201,6 +201,12 @@ export async function GET(
         break
     }
 
+    if (interval === '1wk') {
+      // Yahoo cuts the first week off at the day asked for: ask from its Monday on.
+      period1.setUTCDate(period1.getUTCDate() - ((period1.getUTCDay() + 6) % 7))
+      period1.setUTCHours(0, 0, 0, 0)
+    }
+
     const result = await withRetry(
       () => yahooFinance.chart(ticker, { period1, interval }),
       { attempts: 2, timeoutMs: 7000, retryLabel: `chart ${ticker}` },
@@ -210,7 +216,6 @@ export async function GET(
       return NextResponse.json({ error: 'No historical data found for ticker' }, { status: 404 })
     }
 
-    const isIntraday = ['1m', '2m', '5m', '15m', '1h', '2h', '4h'].includes(interval)
     // Phase 13 S2 hardening:
     //   1. Filter ALL non-finite closes — `c.close !== null` previously
     //      let undefined / NaN / Infinity through, which serialise to
@@ -219,7 +224,7 @@ export async function GET(
     //   2. Defensive Date coercion — Yahoo occasionally returns a number
     //      or string for `c.date` (older library versions, schema drift).
     //      Use new Date(...) which accepts Date | number | string.
-    const bars = (): ServedCandle[] => sortChartCandles(
+    const intraday = (): ServedCandle[] => sortChartCandles(
       result.quotes
         .filter(
           (c: YahooChartRow) =>
@@ -230,11 +235,8 @@ export async function GET(
         )
         .map((c: YahooChartRow): ServedCandle => {
           const d = c.date instanceof Date ? c.date : new Date(c.date)
-          const timeVal = isIntraday
-            ? Math.floor(d.getTime() / 1000)
-            : d.toISOString().split('T')[0]
           return {
-            time: timeVal,
+            time: Math.floor(d.getTime() / 1000),
             // Finite by the filter above.
             open: c.open as number,
             high: c.high as number,
@@ -246,14 +248,14 @@ export async function GET(
     )
 
     // Only daily bars are sessions; a weekly bar has no day to complete or to be behind.
-    const { candles, lastTradeDay, missingDay }: { candles: ServedCandle[]; lastTradeDay: string | null; missingDay: string | null } =
-      interval === '1d' ? dailyCandles(result.quotes, result.meta) : { candles: bars(), lastTradeDay: null, missingDay: null }
+    const { candles, missingDay }: { candles: ServedCandle[]; missingDay: string | null } =
+      interval === '1d' ? dailyCandles(result.quotes, result.meta)
+        : { candles: interval === '1wk' || interval === '1mo' ? periodCandles(result.quotes, result.meta, interval) : intraday(), missingDay: null }
     const currency = priceUnit(result.meta?.currency, result.meta?.instrumentType)
     evictCacheIfNeeded()
     _chartCache.set(cacheKey, {
       candles,
       currency,
-      lastTradeDay,
       missingDay,
       expiresAt: now + CHART_CACHE_TTL_MS,
       range,
@@ -261,7 +263,7 @@ export async function GET(
     })
 
     return NextResponse.json(
-      { ticker, candles, currency, lastTradeDay, missingDay, range, interval, _cached: false },
+      { ticker, candles, currency, missingDay, range, interval, _cached: false },
       {
         headers: {
           'Cache-Control': 'public, max-age=30, stale-while-revalidate=60',

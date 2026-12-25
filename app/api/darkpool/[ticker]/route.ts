@@ -15,7 +15,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { yahooOptions } from '@/lib/data/yahooOptions'
 import YahooFinance from 'yahoo-finance2'
-import { quoteMarket } from '@/lib/data/yahooQuotes'
+import { priceUnit, quoteMarket } from '@/lib/data/yahooQuotes'
 import { parseQuoteTime } from '@/lib/format'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 import { DEGRADED_CACHE_CONTROL } from '@/lib/api/reliability'
@@ -132,6 +132,7 @@ export async function GET(
       rawPrice != null && Number.isFinite(rawPrice) && rawPrice > 0
         ? {
             price: rawPrice,
+            currency: priceUnit(q.currency, q.quoteType),
             change: finiteOrNull(rawChange),
             // Red-team Q145-R5: the percent was taken raw, so a decimal-form
             // row (0.016 meaning 1.6%) rendered +0.02%. It goes through the
@@ -144,6 +145,7 @@ export async function GET(
           }
         : {
             price: null,
+            currency: null,
             change: null,
             changePct: null,
             quoteTime: null,

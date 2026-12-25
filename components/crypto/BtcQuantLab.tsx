@@ -1,7 +1,7 @@
 'use client'
 
 import { LocalTime } from '@/components/LocalTime'
-import { formatLocalTime } from '@/lib/format'
+import { formatLocalTime, formatSignedPercent, formatSignedPoints } from '@/lib/format'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
 import {
@@ -236,7 +236,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
     },
     {
       label: 'Funding Rate',
-      value: metrics?.fundingRate != null ? `${(metrics.fundingRate * 100).toFixed(4)}%` : 'N/A',
+      value: formatSignedPercent(metrics?.fundingRate, 4),
       signal: fundingInfo?.signal ?? 'N/A',
       // Q153-R2-1: funding's BULLISH/BEARISH is a CONTRARIAN lean (crowded shorts
       // read BULLISH — lib/crypto.ts interpretFundingRate), the same shape as an
@@ -256,7 +256,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
     },
     {
       label: '200MA Deviation',
-      value: regime.deviationPct != null ? `${regime.deviationPct > 0 ? '+' : ''}${regime.deviationPct.toFixed(1)}%` : '—',
+      value: formatSignedPoints(regime.deviationPct, 1),
       // Red-team R2-241-1/-3: the zones are defined for daily candles; on any
       // other bars they are not shown at all. Q153-C1/C6: the side of the
       // average, not a class label, in one neutral colour.
@@ -265,10 +265,13 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
     },
   ]
 
-  if (candles.length < 30) {
+  // The longer indicators say themselves that they lack bars.
+  if (candles.length < 20) {
     return (
       <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-4 text-sm text-slate-400">
-        Not enough BTC history loaded yet. The indicators need at least 30 candles.
+        {candles.length === 0
+          ? 'No price bars are loaded yet.'
+          : `The indicators need at least 20 bars; ${candles.length} ${bars} bars are loaded. The Chart tab has shorter timeframes with more bars.`}
       </div>
     )
   }
@@ -329,7 +332,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <MetricCard
               label="Funding Rate (8h)"
-              value={metrics?.fundingRate != null ? `${(metrics.fundingRate * 100).toFixed(4)}%` : '—'}
+              value={formatSignedPercent(metrics?.fundingRate, 4)}
               sub={metrics?.nextFundingTime ? <>Next: <LocalTime value={metrics.nextFundingTime} /></> : undefined}
               color={fundingInfo == null ? 'text-slate-400' : 'text-slate-300'}
             />
@@ -422,7 +425,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
                 </div>
                 <div className="text-xs text-slate-400 mt-0.5">
                   {ma200 != null ? `${daily ? '200DMA' : '200-bar MA'}: $${ma200.toLocaleString('en-US', { maximumFractionDigits: 0 })}` : ''}
-                  {regime.deviationPct != null ? ` · Deviation: ${regime.deviationPct > 0 ? '+' : ''}${regime.deviationPct.toFixed(1)}%` : ''}
+                  {regime.deviationPct != null ? ` · Deviation: ${formatSignedPoints(regime.deviationPct, 1)}` : ''}
                   {regime.slopePct != null && (
                     // Q153-C11: three states with the classifier's threshold
                     // (lib/quant/technicals.ts slopeText) — on DAILY bars only.

@@ -38,6 +38,8 @@
  * §17.3 (Taylor-series approximation of position value).
  */
 
+import { formatSignedNumber, formatSignedPercent } from '@/lib/format'
+
 /** Where a shock's magnitudes came from. Only `hypothetical` exists today. */
 export type ShockSource = { kind: 'hypothetical' }
 
@@ -52,16 +54,12 @@ export interface ScenarioShock {
   source: ShockSource
 }
 
-/** Exact percent (no rounding to an integer, so the label equals spotPct). */
-const fmtPct = (x: number): string =>
-  `${x < 0 ? '−' : '+'}${Number((Math.abs(x) * 100).toFixed(6))}%`
-
-/** Label generated from the numbers, so it cannot overstate them. */
+/** Label generated from the numbers, so it cannot overstate them. Every shock is a whole percentage; a test compares the two. */
 function hypothetical(id: string, spotPct: number, volPts: number, rateBps = 0): ScenarioShock {
-  const rates = rateBps === 0 ? '' : `, rates ${rateBps < 0 ? '−' : '+'}${Math.abs(rateBps)} bp`
+  const rates = rateBps === 0 ? '' : `, rates ${formatSignedNumber(rateBps, 0)} bp`
   return {
     id,
-    label: `Hypothetical: equity ${fmtPct(spotPct)}, vol +${volPts} pts${rates}`,
+    label: `Hypothetical: equity ${formatSignedPercent(spotPct, 0)}, vol +${volPts} pts${rates}`,
     spotPct,
     volPts,
     rateBps,

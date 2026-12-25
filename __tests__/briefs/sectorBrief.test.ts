@@ -246,6 +246,19 @@ describe('buildSectorBrief — unknown sector vs dead upstream', () => {
     const pe = brief.signals.find(s => s.key === 'Trailing P/E')
     expect(pe?.value).toBe('31.2×')
   })
+
+  it.each([
+    [210, '19.2% below its 52-week high'],
+    [250.5, '3.7% below its 52-week high'],
+    [259.95, 'at its 52-week high'],
+    [260, 'at its 52-week high'],
+    [261, 'at its 52-week high'],
+  ])('at %d under a high of 260 the range reads "%s"', async (regularMarketPrice, text) => {
+    const fetchers = { ...healthyFetchers(), quote: vi.fn(async () => ({ ...QUOTE, regularMarketPrice })) }
+    const brief = await buildSectorBrief('technology', fetchers) as SectorBrief
+    expect(brief.signals.find((s) => s.key === '52W Range Position')?.value).toBe(text)
+    expect(brief.summary).toContain(`Trading ${text}.`)
+  })
 })
 
 // ─── getSectorBriefSafe ───────────────────────────────────────────────────────

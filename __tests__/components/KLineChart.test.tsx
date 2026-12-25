@@ -180,7 +180,7 @@ async function mountChart(indicators: Flags, candles: typeof CANDLES = CANDLES, 
   const utils = render(
     <KLineChart
       currency={currency}
-      lastTradeDay={null} missingDay={null}
+      missingDay={null} interval={null}
       candles={candles}
       color="#3b82f6"
       ticker="TEST"
@@ -297,7 +297,7 @@ describe('KLineChart render smoke (KL-10)', () => {
     })
 
     const utils = render(
-      <KLineChart currency="USD" lastTradeDay={null} missingDay={null} candles={CANDLES} color="#3b82f6" ticker="TEST" showRSI={false} indicators={flags()} />,
+      <KLineChart currency="USD" missingDay={null} interval={null} candles={CANDLES} color="#3b82f6" ticker="TEST" showRSI={false} indicators={flags()} />,
     )
 
     // The hook's init().catch sets initError → the component renders an alert
@@ -435,7 +435,7 @@ describe('KLineChart legend change % (UX-8)', () => {
     const { getByText } = await mountChart(flags(), GAP_DOWN_CANDLES)
 
     // −5.00 %, not the +5.56 % candle body the old formula produced.
-    const chg = getByText('-5.00%')
+    const chg = getByText('−5.00%')
     expect(chg).toBeInTheDocument()
     expect(chg.className).toContain('text-red-400')
     // The glyph reads from the same basis as the number it colours.
@@ -518,7 +518,7 @@ describe('KLineChart price unit (Q-195)', () => {
 
   async function legend(currency: string | null, close = 1250.5, spread = 3) {
     const utils = render(
-      <KLineChart currency={currency} lastTradeDay={null} missingDay={null} candles={flat(close, spread)} color="#3b82f6" ticker="TEST" showRSI indicators={flags()} />,
+      <KLineChart currency={currency} missingDay={null} interval={null} candles={flat(close, spread)} color="#3b82f6" ticker="TEST" showRSI indicators={flags()} />,
     )
     await waitFor(() => expect(utils.container.textContent).toContain('ATR(14)'))
     return utils.container.textContent
@@ -536,6 +536,32 @@ describe('KLineChart price unit (Q-195)', () => {
     if (currency !== 'USD') expect(text).not.toContain('$')
   })
 
+  it('hovered prices below 1 keep their figures', async () => {
+    const { chart, candle, container } = await mountChart(flags())
+    act(() => { chart.crosshairHandlers[0]({ time: '2024-01-10', seriesData: new Map([[candle, { open: 0.000001, high: 0.000004, low: 0.0000005, close: 0.000003 }]]) }) })
+    expect(container.textContent).toContain('O 0.000001000H 0.000004000L 0.0000005000C 0.000003000')
+  })
+
+  it('a high and low below 100 keep their decimals', async () => {
+    expect(await legend('USD', 5.25, 0.5)).toContain('H $5.50 L $5.00')
+  })
+
+  it.each([[0.000003, 9, 10], [1250.5, 2, 2]])('the axis of a price of %s has %i decimals, and %i under MACD and ATR', async (close, price, difference) => {
+    await legend('USD', close, close / 100)
+    const decimals = (s: { applyOptionsCalls: Record<string, unknown>[] }) =>
+      s.applyOptionsCalls.map((o) => (o.priceFormat as { precision: number; minMove: number } | undefined)).filter((f) => f)
+    const [main, , macd, atr] = await waitFor(() => {
+      expect(lwc.charts.length).toBeGreaterThan(3)
+      const four = lwc.charts.slice(-4)
+      expect(four[0].series[0].setData).toHaveBeenCalled()
+      return four
+    })
+    for (const s of main.series.filter((x) => x.kind !== 'histogram' && x.opts.priceScaleId !== 'volume')) {
+      expect(decimals(s).at(-1)).toEqual({ type: 'price', precision: price, minMove: 10 ** -price })
+    }
+    for (const s of [...macd.series, ...atr.series]) expect(decimals(s).at(-1)?.precision).toBe(difference)
+  })
+
   it('an ATR of 1,000 or more gets the thousands separator the other prices have', async () => {
     expect(await legend('USD', 60_000, 1500)).toContain('ATR(14) $1,500.00')
   })
@@ -543,7 +569,7 @@ describe('KLineChart price unit (Q-195)', () => {
 
 describe('KLineChart refresh (Q-197)', () => {
   const later = (i: number, close: number) => ({ ...CANDLES[29], time: `2024-02-0${i}`, close, volume: close })
-  const props = { currency: 'USD', lastTradeDay: null, missingDay: null, color: '#3b82f6', ticker: 'TEST', showRSI: false, indicators: flags() }
+  const props = { currency: 'USD', missingDay: null, interval: null, color: '#3b82f6', ticker: 'TEST', showRSI: false, indicators: flags() }
 
   it.each([
     ['one new bar, and the bar before it was corrected', [later(1, 128), later(2, 131)]],

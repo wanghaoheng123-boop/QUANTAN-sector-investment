@@ -5,7 +5,7 @@ import type { BacktestResult } from '@/lib/backtest/engine'
 import { isUntradeable } from '@/lib/backtest/resultFlags'
 import { MetricTooltip } from '@/components/MetricTooltip'
 import { SortableTh, type SortDirection } from '@/components/ui/SortableTh'
-import { UI_LOCALE } from '@/lib/format'
+import { formatPercent, formatSignedPercent, UI_LOCALE } from '@/lib/format'
 import {
   SHARPE_DIFF_LABEL, formatHeadlineSharpe, formatSharpeDiff, headlineSharpeTitle, pairedSharpe, riskFreeNote, sharpeDiffTitle,
 } from '@/lib/backtest/formatMetrics'
@@ -18,8 +18,7 @@ interface Props {
 type SortKey = 'ticker' | 'sector' | 'totalReturn' | 'annualizedReturn' | 'sharpeRatio' | 'comparatorSharpe' | 'sharpeDiff' | 'avgGrossExposure' | 'maxDrawdown' | 'winRate' | 'totalTrades' | 'excessReturn'
 
 function fmtPct(v: number, sign = true): string {
-  const s = sign && v >= 0 ? '+' : ''
-  return `${s}${(v * 100).toFixed(2)}%`
+  return sign ? formatSignedPercent(v) : formatPercent(v)
 }
 
 function fmtRatio(v: number | null | undefined): string {
@@ -168,7 +167,7 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
                     {r.avgGrossExposure != null && Number.isFinite(r.avgGrossExposure) ? `${(r.avgGrossExposure * 100).toFixed(1)}%` : '—'}
                   </td>
                   <td className="px-3 py-2.5 font-mono text-right text-red-400">
-                    {r.maxDrawdown > 0 ? `−${(r.maxDrawdown * 100).toFixed(1)}%` : '—'}
+                    {r.maxDrawdown > 0 ? formatSignedPercent(-r.maxDrawdown, 1) : '—'}
                   </td>
                   {/* Q-167 (QV-2): winRate is null with no closed trades; the
                       sort above already puts nulls last. 

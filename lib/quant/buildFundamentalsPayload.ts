@@ -17,7 +17,9 @@ import {
   type MA200Regime,
 } from './technicals'
 import type { DayTiming } from '@/lib/data/yahooBars'
-import { alignCloses, logReturns, correlation, excessReturn, whyNoSpyFigures, flatPrice } from './relativeStrength'
+import { currencyOf } from '@/lib/format'
+import { readPriceToBook } from './priceToBook'
+import { alignCloses, logReturns, correlation, excessReturn, whyNoSpyFigures, flatPrice, currencyGap } from './relativeStrength'
 import { bandPosition, computeResearchScore } from './researchScore'
 import { classicPivots } from './pivots'
 import { parseEarningsSnapshot } from './earningsParse'
@@ -31,16 +33,6 @@ function num(x: unknown): number | null {
 }
 
 /** Yahoo `endDate`-style cells: `{ fmt, raw }`. */
-function yahooDateCell(x: unknown): string | number | null {
-  if (!x || typeof x !== 'object') return null
-  const o = x as AnyRec
-  const fmt = o.fmt
-  const raw = o.raw
-  if (typeof fmt === 'string' || typeof fmt === 'number') return fmt
-  if (typeof raw === 'string' || typeof raw === 'number') return raw
-  return null
-}
-
 function extractStatementRows(moduleObj: unknown, fallbacks: string[]): AnyRec[] {
   if (!moduleObj || typeof moduleObj !== 'object') return []
   const o = moduleObj as AnyRec
@@ -78,10 +70,6 @@ function pickFcf0(cashflowModule: unknown, financialData: AnyRec | null): { valu
     return v > 0 ? { value: v, source: 'statement.ocfLessCapex' } : null
   }
   return null
-}
-
-function lastAnnualBalanceSheets(rows: AnyRec[], max = 5): AnyRec[] {
-  return rows.slice(0, max)
 }
 
 function firstString(a: unknown, b: unknown, key: string): string | null {
@@ -229,20 +217,14 @@ export function buildFundamentalsPayload(
   quoteCurrencyIn?: string | null,
   /** When the newest day of `closes` ends. Without it there are no pivots and no correlation. */
   timing?: DayTiming,
+  /** The route's `quote()` row; null when that call failed. */
+  quoteRow?: { quoteType?: unknown; marketCap?: unknown; forwardPE?: unknown; trailingPE?: unknown; priceToBook?: unknown } | null,
 ) {
   // Narrative text only. Classification (sector, industry) is read field by
   // field below, because the DCF refusal depends on it.
   const profile = (quoteSummary.summaryProfile || quoteSummary.assetProfile) as AnyRec | null
   const financialData = quoteSummary.financialData as AnyRec | null
   const keyStats = quoteSummary.defaultKeyStatistics as AnyRec | null
-  const incomeHist = extractStatementRows(quoteSummary.incomeStatementHistory, [
-    'incomeStatementHistory',
-    'incomeStatements',
-  ])
-  const balanceHist = extractStatementRows(quoteSummary.balanceSheetHistory, [
-    'balanceSheetHistory',
-    'balanceSheets',
-  ])
   const cashModule = quoteSummary.cashflowStatementHistory
 
   // `ordinarySharesNumber` was a second fallback here; it is not a
@@ -318,15 +300,29 @@ export function buildFundamentalsPayload(
   /** Accountant S1: the bear/base/bull labels must describe the inputs actually used. */
   const scenarioNote = scenarioOrderNote(q, rates)
 
+  // Yahoo does not mark preferred shares. It has a market value for each of 177 common shares
+  // and for 2 of 32 preferred ones; those two are named the New York way, like BAC-PL (2026-12-24).
+  const preferred = !!quoteRow && (num(quoteRow.marketCap) === null || /-P[A-Z]$/.test(symbol))
   const forwardEps = num(keyStats?.forwardEps)
-  const trailingPe = num(keyStats?.trailingPE)
-  const forwardPe = num(keyStats?.forwardPE)
+  // Q-229: from the quote. defaultKeyStatistics divides the price by earnings in the reporting
+  // currency without converting: about 100 times too high for a price in pence. It has no trailing
+  // P/E at all (0 of 35 securities, Q-238).
+  // The quote converts too, except for Israeli shares that report in dollars: all 8 checked
+  // against their New York listing were 3 to 10 times too high (2026-12-24).
+  // A fund's P/E is that of what it holds, and a preferred share's sets its own price against the
+  // earnings of the common share: neither rates one company.
+  const quotePe = (pe: unknown) =>
+    quoteRow?.quoteType !== 'EQUITY' || preferred || (quoteCurrency === 'ILA' && reportingCurrency !== 'ILS') ? null : num(pe)
+  const trailingPe = quotePe(quoteRow?.trailingPE)
+  const forwardPe = quotePe(quoteRow?.forwardPE)
   const targetMean = num(financialData?.targetMeanPrice)
 
   let forwardHeuristic: number | null = null
-  if (forwardEps && forwardEps > 0) {
-    const peFair = forwardPe && forwardPe > 0 ? forwardPe : trailingPe && trailingPe > 0 ? trailingPe : 18
-    forwardHeuristic = forwardEps * peFair
+  // Q-229: earnings per share are in the reporting currency. In any other price unit, pence
+  // included, the product is not a price.
+  const pe = forwardPe ?? trailingPe
+  if (pe && pe > 0 && forwardEps && forwardEps > 0 && (reportingCurrency === null || quoteCurrency === null || quoteCurrency === reportingCurrency)) {
+    forwardHeuristic = forwardEps * pe
   }
 
   const anchors: (number | null)[] = [
@@ -360,26 +356,6 @@ export function buildFundamentalsPayload(
         })
       : null
 
-  const balances = lastAnnualBalanceSheets(balanceHist, 5).map((b) => ({
-    endDate: yahooDateCell(b.endDate),
-    totalAssets: num(b.totalAssets),
-    totalLiab: num(b.totalLiab),
-    equity: num(b.totalStockholderEquity),
-    cash: num(b.cash),
-    longTermDebt: num(b.longTermDebt),
-    currentAssets: num(b.totalCurrentAssets),
-    currentLiab: num(b.totalCurrentLiab),
-  }))
-
-  const incomes = incomeHist
-    .slice(0, 5)
-    .map((r) => ({
-        endDate: yahooDateCell(r.endDate),
-        revenue: num(r.totalRevenue),
-        netIncome: num(r.netIncome),
-        grossProfit: num(r.grossProfit),
-      }))
-
   const health = {
     debtToEquity: num(financialData?.debtToEquity),
     currentRatio: num(financialData?.currentRatio),
@@ -401,13 +377,27 @@ export function buildFundamentalsPayload(
     website: profile?.website as string | undefined,
   }
 
+  const sameCurrency = reportingCurrency !== null && currencyOf(quoteCurrency) === reportingCurrency
+  const priceToBook = readPriceToBook({
+    quoteType: quoteRow?.quoteType,
+    preferred,
+    priceToBook: num(quoteRow?.priceToBook),
+    trailingPE: num(quoteRow?.trailingPE),
+    returnOnEquity: health.returnOnEquity,
+    sameCurrency,
+  })
+  // Yahoo adds debt to market value without converting: up to 76 times the figure of the home
+  // listing (25 companies, 2026-12-24).
+  const enterpriseValue = num(keyStats?.enterpriseValue)
+  const evUsable = sameCurrency && !priceToBook.misfit && !preferred
+
   const market = {
     trailingPE: trailingPe,
     forwardPE: forwardPe,
     peg: num(keyStats?.pegRatio),
-    priceToBook: num(keyStats?.priceToBook),
+    priceToBook: priceToBook.value,
     beta: num(keyStats?.beta),
-    enterpriseValue: num(keyStats?.enterpriseValue),
+    enterpriseValue: evUsable ? enterpriseValue : null,
     bookValue: num(keyStats?.bookValue),
     targetMeanPrice: targetMean,
     targetHigh: num(financialData?.targetHighPrice),
@@ -461,6 +451,7 @@ export function buildFundamentalsPayload(
     aligned.a.length > 25 ? excessReturn(aligned.a, aligned.b, 20) : null
   const excess60 =
     aligned.a.length > 65 ? excessReturn(aligned.a, aligned.b, 60) : null
+  const currencyNote = excess20 === null ? null : currencyGap(quoteCurrency)
 
   const bPos =
     price != null && bands?.fairValueMid != null
@@ -477,6 +468,7 @@ export function buildFundamentalsPayload(
     trendScore,
     pctB: bb.pctB,
     excessVsSpy60d: excess60,
+    excessNote: currencyNote,
     bandPosition: bPos,
   })
 
@@ -534,8 +526,6 @@ export function buildFundamentalsPayload(
     narrative,
     market,
     health,
-    balances,
-    incomes,
     dcf: {
       /** Q-086: Yahoo's free cash flow, treated as cash to equity, at a cost of equity — no debt bridge. */
       model: 'FCFE' as const,
@@ -569,6 +559,8 @@ export function buildFundamentalsPayload(
     },
     bands,
     price,
+    currency: quoteCurrency,
+    reportingCurrency,
     signal,
     technicals: {
       sma20,
@@ -593,12 +585,22 @@ export function buildFundamentalsPayload(
       correlationUnavailable,
       excessReturn20dVsSpy: excess20,
       excessReturn60dVsSpy: excess60,
+      currencyNote,
       alignedSessions: aligned.a.length,
     },
     researchScore,
     earnings,
     pivots,
     pivotsUnavailable,
+    /** Why a figure in `market` is missing although Yahoo sent one. */
+    marketGaps: [
+      priceToBook.unavailable,
+      enterpriseValue !== null && !evUsable
+        ? preferred
+          ? "No enterprise value: this looks like a preferred share or a warrant, and Yahoo's figure sets its price against the whole company's debt."
+          : "No enterprise value: Yahoo's debt and market value for this share are in different currencies or count different shares."
+        : null,
+    ].filter((gap): gap is string => gap !== null),
     ma200Regime: ma200RegimeVal,
     range52w: {
       high: high52w,
@@ -608,7 +610,8 @@ export function buildFundamentalsPayload(
     fibRetracement: fib,
     dataLineage: {
       sources: [
-        'Yahoo Finance quoteSummary: profile, financialData, defaultKeyStatistics, statements (balance, income, cash flow), calendarEvents, earningsHistory, recommendations.',
+        'Yahoo Finance quoteSummary: profile, financialData, defaultKeyStatistics, calendarEvents, earningsHistory, recommendations.',
+        'Yahoo Finance fundamentals-timeseries: annual balance sheets and income statements.',
         'Yahoo Finance daily chart (~800 sessions) for volatility, technicals, 52-week range, and SPY alignment for relative strength.',
       ],
       refresh:

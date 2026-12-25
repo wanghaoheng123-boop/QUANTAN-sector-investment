@@ -12,7 +12,7 @@ describe('sessionMoves', () => {
     // disagree with the number beside it.
     for (const v of [0.01, 0.0149, 0.0051, -0.0051, 0.0049, -0.0049, -0.001]) {
       const shown = formatMovePct(v)
-      const want = shown.startsWith('+') ? 'UP' : shown.startsWith('-') ? 'DOWN' : 'FLAT'
+      const want = shown.startsWith('+') ? 'UP' : shown.startsWith('−') ? 'DOWN' : 'FLAT'
       expect(moveDirection(v), `${v} shows ${shown}`).toBe(want)
     }
     expect(formatMovePct(-0.001)).toBe('0.00%')

@@ -19,7 +19,7 @@ interface Props {
  * the open-interest distribution. All three are removed.
  */
 const DEFINITION =
-  "Max pain is the strike that minimises the total open-interest-weighted payout to option holders at expiry: the in-the-money amount × open interest × 100, summed over every call and put, if the underlying settled at that strike. Computed for the front expiry only; open interest as of the vendor's last update. It describes where open interest sits, not where the price will go."
+  "Max pain is the strike that minimises the total open-interest-weighted payout to option holders at expiry: the in-the-money amount × open interest × 100, summed over every call and put, if the underlying settled at that strike. Computed for the expiry chosen above only; open interest as of the vendor's last update. It describes where open interest sits, not where the price will go."
 
 export default function MaxPainGauge({ maxPain, spot }: Props) {
   // Phase 14 wave 7: defensive guard. Without this, spot=0 → range=0 →

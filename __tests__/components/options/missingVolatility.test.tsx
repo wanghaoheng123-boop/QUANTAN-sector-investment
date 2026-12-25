@@ -18,7 +18,7 @@ const __SYNTHETIC__contract = (iv: number | null): EnrichedContract => {
   }
 }
 const table = (call: number | null, put: number | null) => render(
-  <OptionsChainTable chain={{
+  <OptionsChainTable onExpiry={() => {}} loading={null} error={null} chain={{
     ticker: 'X', underlyingPrice: 200, expirationDates: [expiry], currentExpiry: new Date('2026-12-24T00:00:00Z'),
     calls: [__SYNTHETIC__contract(call)], puts: [__SYNTHETIC__contract(put)],
   }} />,
@@ -38,6 +38,14 @@ it('the table shows dashes, and how many contracts have no volatility', () => {
   cleanup()
   table(0.25, 0.25)
   expect(blank()).toBeUndefined()
+})
+
+it.each([[-0.001, '0.00'], [-0.412, '−0.41'], [0.412, '0.41']])('a delta of %s reads %s: a real minus sign, and none before zero', (delta, printed) => {
+  const put = { ...__SYNTHETIC__contract(0.25), delta }
+  const { container } = render(<OptionsChainTable onExpiry={() => {}} loading={null} error={null} chain={{
+    ticker: 'X', underlyingPrice: 200, expirationDates: [expiry], currentExpiry: new Date('2026-12-24T00:00:00Z'), calls: [], puts: [put],
+  }} />)
+  expect([...container.querySelectorAll('tbody td')].map((c) => c.textContent)).toContain(printed)
 })
 
 describe('the gamma panel', () => {
@@ -88,6 +96,18 @@ describe('the gamma panel', () => {
     const gex = { ...computeGex([__SYNTHETIC__contract(0.25)], [], 200, PRICING), zeroGammaLevel: null, zeroGammaReason: 'range_not_covered' as const, zeroGammaRange: { lo: 200, hi: 200.004 } }
     const { container } = render(<GexChart spot={200} gex={gex} />)
     expect(container.textContent).toContain("— (not searched: away from today's price less than 95% of the exposure is measured)")
+  })
+
+  it('the total carries its sign: + for calls, − for puts (Q-226)', () => {
+    const millions = [{ ...__SYNTHETIC__contract(0.25), gamma: 0.02, openInterest: 50_000 }]
+    const total = (calls: typeof millions, puts: typeof millions) => {
+      const { container, unmount } = render(<GexChart gex={computeGex(calls, puts, 200, PRICING)} spot={200} />)
+      const text = container.textContent ?? ''
+      unmount()
+      return text
+    }
+    expect(total(millions, [])).toMatch(/Total GEX:\D*\+[\d.]+M/)
+    expect(total([], millions)).toMatch(/Total GEX:\D*−[\d.]+M/)
   })
 
   it('strikes that cancel out are a chart with a total of zero', () => {

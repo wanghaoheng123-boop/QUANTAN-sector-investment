@@ -38,19 +38,25 @@ export function formatSignedCurrency(value: number | null | undefined, digits = 
   if (value == null || !Number.isFinite(value)) return '—'
   const r = Number(value.toFixed(digits))
   const body = Math.abs(r).toLocaleString(UI_LOCALE, { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  // eslint-disable-next-line no-restricted-syntax -- this file is where the sign is made
   return `${r === 0 ? '' : r < 0 ? '−' : '+'}$${body}`
 }
 
-export function formatPercent(value: number | null | undefined, digits = 2, signed = false): string {
-  if (value == null || !Number.isFinite(value)) return '—'
-  const sign = signed && value > 0 ? '+' : ''
-  return `${sign}${(value * 100).toFixed(digits)}%`
+export function formatPercent(value: number | null | undefined, digits = 2): string {
+  return formatSignedPercent(value, digits).replace('+', '')
 }
 
+/** The sign, the rounding and the missing value of `formatSignedPercent`, without the percent sign. */
 export function formatSignedNumber(value: number | null | undefined, digits = 2): string {
   if (value == null || !Number.isFinite(value)) return '—'
-  const sign = value > 0 ? '+' : ''
-  return `${sign}${value.toFixed(digits)}`
+  const magnitude = new Intl.NumberFormat(UI_LOCALE, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(Math.abs(value))
+  // Every digit shown is zero → neutral, whatever the raw sign was.
+  if (!/[1-9]/.test(magnitude)) return magnitude
+  // eslint-disable-next-line no-restricted-syntax -- this file is where the sign is made
+  return `${value < 0 ? '−' : '+'}${magnitude}`
 }
 
 /**
@@ -77,18 +83,14 @@ export function formatSignedNumber(value: number | null | undefined, digits = 2)
  * Digits are grouped in UI_LOCALE (en-US), so 12.345 -> "+1,234.50%".
  */
 export function formatSignedPercent(value: number | null | undefined, digits = 2): string {
-  if (value == null || !Number.isFinite(value)) return '—'
-  // A finite fraction can still overflow when scaled (1e307 * 100 = Infinity),
-  // which Intl prints as an unsigned "∞".
-  const pct = value * 100
-  if (!Number.isFinite(pct)) return '—'
-  const magnitude = new Intl.NumberFormat(UI_LOCALE, {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  }).format(Math.abs(pct))
-  // Every digit shown is zero → neutral, whatever the raw sign was.
-  if (!/[1-9]/.test(magnitude)) return `${magnitude}%`
-  return `${value < 0 ? '−' : '+'}${magnitude}%`
+  // A finite fraction can still overflow when scaled: 1e307 * 100 = Infinity.
+  return formatSignedPoints(value == null ? null : value * 100, digits)
+}
+
+/** `formatSignedPercent` for a figure that already counts in percent, like Yahoo's: 5 -> "+5.00%". */
+export function formatSignedPoints(points: number | null | undefined, digits = 2): string {
+  const text = formatSignedNumber(points, digits)
+  return text === '—' ? text : `${text}%`
 }
 
 export function formatCompactNumber(value: number | null | undefined, digits = 1): string {
@@ -99,8 +101,18 @@ export function formatCompactNumber(value: number | null | undefined, digits = 1
   }).format(value)
 }
 
+/**
+ * Decimals for a price: 2, and below 1 enough for four figures (0.0000031 is not "0.00").
+ * Four, because US shares below $1 are quoted in hundredths of a cent (SEC Rule 612).
+ */
+export function priceDigits(price: number | null | undefined): number {
+  const size = Math.abs(price ?? 0)
+  // 20 is the most that every engine's number formatting accepts.
+  return size > 0 && size < 1 ? Math.min(3 - Math.floor(Math.log10(size)), 20) : 2
+}
+
 /** A price with the unit it is in. `currency` null: points, or unit unknown. */
-export function formatPrice(value: number | null | undefined, currency: string | null, digits = 2): string {
+export function formatPrice(value: number | null | undefined, currency: string | null, digits = priceDigits(value)): string {
   if (value == null || !Number.isFinite(value)) return '—'
   if (currency === 'USD') return formatCurrency(value, digits)
   const n = value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
@@ -111,8 +123,13 @@ export function formatPrice(value: number | null | undefined, currency: string |
 /** Price unit to market-cap unit, where Yahoo prices in hundredths (KWF: thousandths). */
 const FULL_UNIT = new Map([['GBp', 'GBP'], ['ZAc', 'ZAR'], ['ILA', 'ILS'], ['KWF', 'KWD'], ['USX', 'USD']])
 
+/** The currency a price unit belongs to: GBP for prices in pence. Null when unknown. */
+export function currencyOf(unit: string | null | undefined): string | null {
+  return unit ? FULL_UNIT.get(unit) ?? unit : null
+}
+
 export function formatMarketCap(value: number, currency: string | null): string {
-  const unit = currency && (FULL_UNIT.get(currency) ?? currency)
+  const unit = currencyOf(currency)
   const n = formatCompactNumber(value)
   return unit && unit !== 'USD' ? `${n} ${unit}` : n
 }
@@ -196,10 +213,10 @@ function formatInZone(ts: number, timeZone: string | null | undefined, now: numb
   }
 }
 
-/** The text beside a price: its age, judged by the market it trades on (Q-198). */
+/** The text beside a price: its age, judged by the market it trades on (Q-198). Whether it is live is for the pill to say (Q-226). */
 export function formatQuoteAge(quote: Partial<QuoteMarket> & { quoteTime?: string | null }, now?: number): string {
   const { quoteTime, marketOpen, calendar, timeZone } = quote
-  return formatFreshness(quoteTime, { stamp: 'vendor', marketOpen, calendar, timeZone, now })
+  return formatFreshness(quoteTime, { marketOpen, calendar, timeZone, now })
 }
 
 /**

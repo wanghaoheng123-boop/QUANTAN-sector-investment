@@ -256,6 +256,7 @@ export async function buildSectorBrief(
   const high52w = safeNum(q?.fiftyTwoWeekHigh)
   const low52w = safeNum(q?.fiftyTwoWeekLow)
   const priceVsHighPct = price != null && high52w && high52w > 0 ? -((high52w - price) / high52w) * 100 : null
+  const versusHigh = priceVsHighPct === null ? null : priceVsHighPct > -0.05 ? 'at its 52-week high' : `${Math.abs(priceVsHighPct).toFixed(1)}% below its 52-week high`
   const priceVsLowPct = price != null && low52w && low52w > 0 ? ((price - low52w) / low52w) * 100 : null
 
   // ── ETF Summary ────────────────────────────────────────────────────────────
@@ -324,12 +325,10 @@ export async function buildSectorBrief(
   // ── Derived signals ───────────────────────────────────────────────────────
   const signals: BriefSignal[] = []
 
-  if (priceVsHighPct !== null) {
+  if (priceVsHighPct !== null && versusHigh !== null) {
     signals.push({
       key: '52W Range Position',
-      value: priceVsHighPct >= -5
-        ? `${priceVsHighPct.toFixed(1)}% from high — near overbought zone`
-        : `${priceVsHighPct.toFixed(1)}% below 52W high`,
+      value: versusHigh,
       impact: priceVsHighPct >= -10 ? 'positive' : 'neutral',
     })
   }
@@ -397,9 +396,7 @@ export async function buildSectorBrief(
       // Red-team L7: the price is known; only the session change is missing.
       ? `${sectorMeta.name} sector (${etf}) at $${price.toFixed(2)}; session change not reported. `
       : `${sectorMeta.name} sector (${etf}): price unavailable. `) +
-    (priceVsHighPct !== null
-      ? `Trading ${Math.abs(priceVsHighPct).toFixed(1)}% ${priceVsHighPct < 0 ? 'below' : 'above'} 52-week high. `
-      : '') +
+    (versusHigh !== null ? `Trading ${versusHigh}. ` : '') +
     `${holdings.length} of ${holdingsData.length} top holdings loaded. ` +
     `${news.length} headlines sourced from Yahoo Finance.`
 

@@ -18,6 +18,14 @@ describe('formatPrice (Q-195)', () => {
     expect(formatPrice(3010, 'JPY')).toBe('3,010.00 JPY')
   })
 
+  it.each([[0.8512, '$0.8512'], [0.049314, '$0.04931'], [0.00000318, '$0.000003180'], [1, '$1.00'], [0, '$0.00'], [-0.5, '$-0.5000']])('%s has the decimals it needs', (value, shown) => {
+    expect(formatPrice(value, 'USD')).toBe(shown)
+  })
+
+  it('the smallest number there is still prints', () => {
+    expect(formatPrice(5e-324, 'USD')).toBe('$0.00000000000000000000')
+  })
+
   it('honours digits', () => {
     expect(formatPrice(1234.5, 'USD', 0)).toBe('$1,235')
     expect(formatPrice(1234.4, 'GBp', 0)).toBe('1,234 GBp')

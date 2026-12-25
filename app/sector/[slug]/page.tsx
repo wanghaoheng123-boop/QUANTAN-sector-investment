@@ -19,7 +19,8 @@ const NewsFeed = dynamic(() => import('@/components/NewsFeed'), {
 import WatchlistButton from '@/components/WatchlistButton'
 import { SECTORS, getSectorBySlug } from '@/lib/sectors'
 import { generateDarkPoolPrints } from '@/lib/mockData'
-import { markSynthetic, unwrapSynthetic, assertNotSynthetic, type Synthetic } from '@/lib/synthetic'
+import SimulatedDarkPoolSummary from '@/components/SimulatedDarkPoolSummary'
+import { markSynthetic, assertNotSynthetic, type Synthetic } from '@/lib/synthetic'
 import { DarkPoolPrint } from '@/lib/sectors'
 import type { DarkPoolAnalysis } from '@/lib/darkpool'
 import { sessionMoveFor } from '@/lib/sessionMoves'
@@ -53,19 +54,13 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
   if (!sector) notFound()
 
   const [candles, setCandles] = useState<Candle[]>([])
-  const [lastTradeDay, setLastTradeDay] = useState<string | null>(null)
+  const [barInterval, setBarInterval] = useState<string | null>(null)
   const [missingDay, setMissingDay] = useState<string | null>(null)
   // Q-145: every field Yahoo may omit is nullable and renders "—", never 0.
   const [quote, setQuote] = useState<SectorQuoteState | null>(null)
   // Q-145 (red-team R2): why there is no price, when the boot fetch says so.
   const [quoteMissing, setQuoteMissing] = useState<string | null>(null)
   const [darkPoolPrints, setDarkPoolPrints] = useState<Synthetic<DarkPoolPrint[]>>(() => markSynthetic([]))
-
-  // The aggregate tiles below read the synthetic prints directly, so they
-  // unwrap explicitly and name themselves. Q-089 tracks whether this
-  // surface should exist; while it does, the tiles carry NO disclosure
-  // today (unlike the table and gauge) — see that ticket.
-  const darkPoolPrintRows = unwrapSynthetic(darkPoolPrints, 'SectorPage.darkPoolAggregateTiles')
   const [darkPoolApiData, setDarkPoolApiData] = useState<DarkPoolAnalysis | null>(null)
   const [darkPoolApiLoading, setDarkPoolApiLoading] = useState(false)
   const [darkPoolApiError, setDarkPoolApiError] = useState<string | null>(null)
@@ -113,7 +108,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
             return
           }
           setCandles(next)
-          setLastTradeDay(data.lastTradeDay ?? null)
+          setBarInterval(data.interval ?? null)
           setMissingDay(data.missingDay ?? null)
         })
         .catch((err) => {
@@ -441,7 +436,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
                       color={sector.color}
                       ticker={sector.etf}
                       currency="USD"
-                      lastTradeDay={lastTradeDay}
+                      interval={barInterval}
                       missingDay={missingDay}
                       range={activeRange}
                       hideTimeframeSelector
@@ -501,31 +496,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
               </div>
             )}
 
-            {/* Dark Pool Summary — aggregates of the SIMULATED prints. Red-team S2:
-                these tiles carried no label while the table they summarise did.
-                Q-089 (owner) decides whether the surface stays; either way it
-                may not appear unlabelled. */}
-            {darkPoolPrintRows.length > 0 && (
-              <div>
-                <h3 className="text-xs font-medium text-slate-400 uppercase tracking-widest mb-1">Dark Pool Summary</h3>
-                <p className="text-[11px] text-amber-300/80 mb-3">Illustrative: simulated prints, not market data.</p>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="bg-slate-900/60 rounded-xl p-3.5 border border-slate-800">
-                    <div className="text-xs text-slate-400 mb-1">Total Block Vol</div>
-                    <div className="text-lg font-bold text-white font-mono">
-                      {(darkPoolPrintRows.reduce((s, p) => s + p.size, 0) / 1e6).toFixed(2)}M
-                    </div>
-                  </div>
-                  <div className="bg-slate-900/60 rounded-xl p-3.5 border border-slate-800">
-                    <div className="text-xs text-slate-400 mb-1">Simulated prints tagged BULLISH (random)</div>
-                    <div className="text-lg font-bold text-slate-200 font-mono">
-                      {darkPoolPrintRows.filter(p => p.sentiment === 'BULLISH').length}
-                      <span className="text-slate-400 text-sm font-normal">/{darkPoolPrintRows.length}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
+            <SimulatedDarkPoolSummary prints={darkPoolPrints} />
 
             {/* Related Sectors */}
             <div>

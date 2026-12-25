@@ -312,14 +312,14 @@ describe('ma200Regime — dipSignal by slope direction', () => {
     expect(fd.slopePositive).toBe(false)
     expect(fd.dipSignal).toBe('WATCH_DIP')
     expect(fd.dipSignalExplained).toBe(
-      "Price is 5.0% below the 200-day average; the average moved -5.40% over 20 days (not rising by the +0.5% threshold).",
+      "Price is 5.0% below the 200-day average; the average moved −5.40% over 20 days (not rising by the +0.5% threshold).",
     )
     expect(ma200Regime(SMA_FALL * 0.85, falling250).dipSignal).toBe('FALLING_KNIFE')
     expect(ma200Regime(SMA_FALL * 0.75, falling250).dipSignalExplained).toBe(
-      "Price is 25.0% below the 200-day average; the average moved -5.40% over 20 days (not rising by the +0.5% threshold).",
+      "Price is 25.0% below the 200-day average; the average moved −5.40% over 20 days (not rising by the +0.5% threshold).",
     )
     expect(ma200Regime(SMA_FALL * 0.65, falling250).dipSignalExplained).toBe(
-      "Price is 35.0% below the 200-day average; the average moved -5.40% over 20 days (not rising by the +0.5% threshold).",
+      "Price is 35.0% below the 200-day average; the average moved −5.40% over 20 days (not rising by the +0.5% threshold).",
     )
   })
 

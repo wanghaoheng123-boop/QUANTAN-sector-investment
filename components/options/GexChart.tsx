@@ -1,5 +1,6 @@
 'use client'
 
+import { formatSignedNumber } from '@/lib/format'
 import type { GexResult, ZeroGammaNullReason } from '@/lib/options/gex'
 import { MIN_COVERAGE, ZERO_GAMMA_RANGE_FRACTION } from '@/lib/options/gex'
 import { MetricTooltip } from '@/components/MetricTooltip'
@@ -11,10 +12,10 @@ interface Props {
 
 function fmtGex(v: number): string {
   const abs = Math.abs(v)
-  if (abs >= 1e9) return `${(v / 1e9).toFixed(1)}B`
-  if (abs >= 1e6) return `${(v / 1e6).toFixed(1)}M`
-  if (abs >= 1e3) return `${(v / 1e3).toFixed(0)}K`
-  return v.toFixed(0)
+  if (abs >= 1e9) return `${formatSignedNumber(v / 1e9, 1)}B`
+  if (abs >= 1e6) return `${formatSignedNumber(v / 1e6, 1)}M`
+  if (abs >= 1e3) return `${formatSignedNumber(v / 1e3, 0)}K`
+  return formatSignedNumber(v, 0)
 }
 
 /**
@@ -24,7 +25,7 @@ function fmtGex(v: number): string {
  * shared wording decider (R3). Open interest does not say who holds which side; the sign of
  * every number here follows from this assumption, not from the data.
  */
-const SCOPE_NOTE = 'front expiry only'
+const SCOPE_NOTE = 'expiry chosen above only'
 const ASSUMPTION_NOTE =
   "assumes customers are net sellers of calls and net buyers of puts, so dealers are long calls and short puts; open interest as of the vendor's last update"
 
@@ -108,7 +109,7 @@ export default function GexChart({ gex, spot }: Props) {
           Total GEX:<MetricTooltip metricKey="gex" compact />
         </span>
         <span className={totalGex >= 0 ? 'text-emerald-400' : 'text-red-400'}>
-          {totalGex >= 0 ? '+' : ''}{fmtGex(totalGex)}
+          {fmtGex(totalGex)}
         </span>
         {/* Q-165 (DV-3): the zero-gamma level — the spot at which modelled
             dealer gamma, RE-EVALUATED at that spot, changes sign — or "—" with

@@ -99,11 +99,11 @@ describe.each([
     it(`renders "— (no change data)", never the previous change (market ${marketOpen ? 'open' : 'closed'})`, async () => {
       stubNetwork({ quotes: [{ ticker, price: 250, change: 2.5, changePct: 1.01, volume: 1000, high52w: 260, low52w: 200, pe: 30, marketCap: '1.0T', currency: 'USD' }], unpriced: [] })
       await mount()
-      await waitFor(() => expect(document.body.textContent).toContain('(1.01%)'))
+      await waitFor(() => expect(document.body.textContent).toContain('(+1.01%)'))
       await waitFor(() => expect(() => streamFor(ticker)).not.toThrow())
       act(() => { streamFor(ticker).emit('quote', tickNoChange(ticker, marketOpen)) })
       await waitFor(() => expect(screen.getByText('— (no change data)')).toBeInTheDocument())
-      expect(document.body.textContent).not.toContain('(1.01%)')
+      expect(document.body.textContent).not.toContain('(+1.01%)')
       expect(document.body.textContent).not.toMatch(/\(0\.00%\)/)
     })
   }
@@ -133,6 +133,8 @@ describe.each([
     const tick = (over: object) => act(() => { streamFor(ticker).emit('quote', { ...quote, timestamp: delayed, ...over }) })
     tick({ marketOpen: true, quoteTime: new Date().toISOString() })
     await waitFor(() => expect(screen.getByText('LIVE')).toBeInTheDocument())
+    // Said once; the text beside the pill is the age (Q-226).
+    expect(screen.getByText('LIVE').parentElement).toHaveTextContent(/^LIVE ?just now$/)
     tick({ marketOpen: false, quoteTime: '2026-12-22T06:30:00Z' })
     await waitFor(() => expect(screen.getByText('CLOSED')).toBeInTheDocument())
     // The year shows once it is not the current one.
@@ -157,7 +159,7 @@ describe.each([
     await act(async () => { answer(json({ quotes: [{ ...quote, marketOpen: true, marketCap: '1.0T', high52w: 260, low52w: 200, pe: 31.4 }], unpriced: [] })) })
     await waitFor(() => expect(document.body.textContent).toContain(ticker === 'AAPL' ? '1.0T' : '31.4'))
     expect(screen.getByText('CLOSED')).toBeInTheDocument()
-    expect(document.body.textContent).toContain('(1.82%)')
+    expect(document.body.textContent).toContain('(+1.82%)')
   })
 
   it('an unpriced boot renders "—" with the reason, not a skeleton (red-team R2)', async () => {
@@ -193,7 +195,7 @@ describe('/stock/vix — the route answers an index as ^VIX (red-team Q145-R2-3)
   it('the caret-prefixed quote is the page\'s quote, not "did not include this ticker"', async () => {
     stubNetwork({ quotes: [{ ticker: '^VIX', price: 18.5, change: -0.4, changePct: -2.12, marketCap: 'N/A', currency: null }], unpriced: [] })
     await mountStock('vix')
-    await waitFor(() => expect(document.body.textContent).toContain('(2.12%)'))
+    await waitFor(() => expect(document.body.textContent).toContain('(−2.12%)'))
     expect(document.body.textContent).not.toContain('did not include this ticker')
   })
 

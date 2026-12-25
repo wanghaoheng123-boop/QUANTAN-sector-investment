@@ -193,11 +193,11 @@ it('a close of zero in the middle of the history does not move the date of the p
 
 describe('beta and correlation to SPY (Q-203)', () => {
   /** Tokyo's days carry New York's dates and end 14.5 hours earlier. */
-  async function bodyFor(route: 'analytics' | 'fundamentals', exchangeTimezoneName: string) {
+  async function bodyFor(route: 'analytics' | 'fundamentals', exchangeTimezoneName: string, currency = 'USD') {
     vi.resetModules()
     chartMock.mockImplementation(async (symbol: string) => {
       const answer = __SYNTHETIC__answer('row')
-      return symbol === 'SPY' ? answer : { ...answer, meta: { ...answer.meta, exchangeTimezoneName } }
+      return symbol === 'SPY' ? answer : { ...answer, meta: { ...answer.meta, exchangeTimezoneName, currency } }
     })
     return (await ROUTES[route]()).json()
   }
@@ -205,6 +205,31 @@ describe('beta and correlation to SPY (Q-203)', () => {
   it('are shown for a market whose day ends with New York\'s', async () => {
     expect(await bodyFor('analytics', 'America/Toronto')).toMatchObject({ betaVsSpyLogReturns: expect.closeTo(1, 10), correlationVsSpy1y: expect.closeTo(1, 10), note: expect.stringMatching(/OLS slope/) })
     expect((await bodyFor('fundamentals', 'America/Toronto')).relative).toMatchObject({ correlationVsSpy: expect.closeTo(1, 10), correlationUnavailable: null })
+  })
+
+  it('a price that is not in dollars is named beside every figure it shares with SPY (Q-208)', async () => {
+    const CAD = 'Quoted in CAD, SPY in US dollars; the change of the exchange rate is left out.'
+    expect((await bodyFor('analytics', 'America/Toronto', 'CAD')).note).toMatch(/OLS slope.* Quoted in CAD, SPY in US dollars; the change of the exchange rate is left out\.$/)
+    expect((await bodyFor('analytics', 'America/Toronto')).note).not.toMatch(/Quoted in/)
+    expect((await bodyFor('analytics', 'Asia/Tokyo', 'JPY')).note).not.toMatch(/Quoted in/) // no figure, nothing to explain
+    expect((await bodyFor('fundamentals', 'America/Toronto', 'CAD')).relative.currencyNote).toBe(CAD)
+    expect((await bodyFor('fundamentals', 'Asia/Tokyo', 'JPY')).relative.currencyNote).toMatch(/^Quoted in JPY/)
+  })
+
+  it.each([
+    ['a correlation but no beta', 61, false, true],
+    ['a beta but no correlation', SESSIONS, true, true],
+    ['neither', 61, true, false],
+  ])('the exchange rate is mentioned with %s: %i days, flat price %s', async (_what, days, flat, mentioned) => {
+    vi.resetModules()
+    chartMock.mockImplementation(async (symbol: string) => {
+      const answer = __SYNTHETIC__answer('row')
+      if (symbol === 'SPY') return answer
+      const quotes = answer.quotes.slice(-days).map((q) => (flat ? { ...q, open: 9, high: 9, low: 9, close: 9 } : q))
+      return { quotes, meta: { ...answer.meta, currency: 'CAD' } }
+    })
+    const { note } = await (await ROUTES.analytics()).json()
+    expect(/Quoted in CAD/.test(note)).toBe(mentioned)
   })
 
   const spyMove = (day: number) => 0.01 * Math.sin(day * 1.7)

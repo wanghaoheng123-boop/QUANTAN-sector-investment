@@ -4,7 +4,7 @@ import { LocalTime } from '@/components/LocalTime'
 import { DarkPoolPrint } from '@/lib/sectors'
 import type { DarkPoolAnalysis } from '@/lib/darkpool'
 import { unwrapSynthetic, type Synthetic } from '@/lib/synthetic'
-import { formatQuoteAge } from '@/lib/format'
+import { formatPrice, formatQuoteAge, formatSignedPoints } from '@/lib/format'
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
@@ -184,7 +184,7 @@ export default function DarkPoolPanel({
               <span>
                 Last:{' '}
                 <span className="text-white font-mono">
-                  ${apiData.quote.price.toFixed(2)}
+                  {formatPrice(apiData.quote.price, apiData.quote.currency)}
                 </span>
               </span>
               {/* Phase 14 wave 22: defensive Number.isFinite gate before .toFixed().
@@ -198,8 +198,7 @@ export default function DarkPoolPanel({
                     apiData.quote.changePct >= 0 ? 'text-green-400' : 'text-red-400'
                   }
                 >
-                  {apiData.quote.changePct >= 0 ? '+' : ''}
-                  {apiData.quote.changePct.toFixed(2)}%
+                  {formatSignedPoints(apiData.quote.changePct)}
                 </span>
               )}
               {apiData.quote.quoteTime && (
@@ -303,15 +302,14 @@ export default function DarkPoolPanel({
                     {(print.size / 1000).toFixed(0)}K
                   </td>
                   <td className="px-3 py-2.5 text-right font-mono text-white">
-                    ${print.price.toFixed(2)}
+                    {formatPrice(print.price, null) /* invented: no currency makes it look real */}
                   </td>
                   <td
                     className={`px-3 py-2.5 text-right font-mono ${
                       print.premium > 0 ? 'text-green-400' : 'text-red-400'
                     }`}
                   >
-                    {print.premium > 0 ? '+' : ''}
-                    {(print.premium).toFixed(2)}%
+                    {formatSignedPoints(print.premium)}
                   </td>
                   <td className="px-3 py-2.5 text-center">
                     <span

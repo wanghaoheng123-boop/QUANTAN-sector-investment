@@ -26,6 +26,7 @@ import {
   CHART_EMA_PERIODS,
   type ChartEmaPeriod,
 } from '@/lib/chartEma'
+import { priceDigits } from '@/lib/format'
 import {
   emaFull,
   rsiArray,
@@ -719,6 +720,16 @@ export function useKLineChart({
     })) as CandlestickData<Time>[]
 
     const closes = sortedCandles.map((c) => c.close)
+
+    // The library prints two decimals on every axis unless told otherwise.
+    const digits = priceDigits(closes[len - 1])
+    const axis = (precision: number) => ({ priceFormat: { type: 'price' as const, precision, minMove: 10 ** -precision } })
+    for (const series of [candleRef, vwapRef, bbUpperRef, bbMidRef, bbLowerRef]) series.current?.applyOptions(axis(digits))
+    for (const series of Object.values(emaLineRefs.current)) series.applyOptions(axis(digits))
+    for (const series of [macdLineRef, macdSignalRef, macdHistRef, macdZeroRef, atrLineRef]) {
+      series.current?.applyOptions(axis(digits > 2 ? digits + 1 : 2))
+    }
+
     const volumes = sortedCandles.map((c) => c.volume)
     const volSMA = calcVolumeSMA(volumes, 20)
 

@@ -17,6 +17,7 @@
  * arrive here as `changePct: 0` — the producers substituted 0 — and read as a
  * measured FLAT. The producers now say null, and a null change is no move.
  */
+import { formatSignedPoints } from '@/lib/format'
 import { SECTORS } from '@/lib/sectors'
 
 export type MoveDirection = 'UP' | 'DOWN' | 'FLAT'
@@ -65,10 +66,9 @@ export function moveDirection(changePct: number): MoveDirection {
   return 'FLAT'
 }
 
-/** "+1.23%", "-0.50%", "0.00%" — the one formatter every move surface uses. */
+/** "+1.23%", "−0.50%", "0.00%" — the one formatter every move surface uses. */
 export function formatMovePct(changePct: number): string {
-  const shown = shownMovePct(changePct)
-  return `${shown > 0 ? '+' : ''}${shown.toFixed(MOVE_DECIMALS)}%`
+  return formatSignedPoints(shownMovePct(changePct), MOVE_DECIMALS)
 }
 
 /** One sector's move, or null when the quote is missing or unusable. */

@@ -161,10 +161,20 @@ describe('what the shared components render', () => {
       expect(html).toContain('— (no change data)')
       expect(html).not.toContain('%')
     }
-    expect(renderToStaticMarkup(<QuoteChangeLine change={1.23} changePct={0.5} />)).toMatch(/▲<\/span> \+1\.23 \(0\.50%\)/)
-    expect(renderToStaticMarkup(<QuoteChangeLine change={-2} changePct={-1.25} />)).toMatch(/▼<\/span> -2\.00 \(1\.25%\)/)
+    expect(renderToStaticMarkup(<QuoteChangeLine change={1.23} changePct={0.5} />)).toMatch(/▲<\/span> \+1\.23 \(\+0\.50%\)/)
+    expect(renderToStaticMarkup(<QuoteChangeLine change={-2} changePct={-1.25} />)).toMatch(/▼<\/span> −2\.00 \(−1\.25%\)/)
     // A percent without an absolute change shows the percent and "—" for the change.
-    expect(renderToStaticMarkup(<QuoteChangeLine change={null} changePct={0.5} />)).toContain('— (0.50%)')
+    expect(renderToStaticMarkup(<QuoteChangeLine change={null} changePct={0.5} />)).toContain('— (+0.50%)')
+    // A currency pair moves by less than a cent; the arrow never stands beside a plain zero.
+    expect(renderToStaticMarkup(<QuoteChangeLine change={-0.0021} changePct={-0.18} />)).toMatch(/▼<\/span> −0\.0021 \(−0\.18%\)/)
+    expect(renderToStaticMarkup(<QuoteChangeLine change={-0.00000004} changePct={-1.02} />)).toContain('−0.000000040 (−1.02%)')
+    expect(renderToStaticMarkup(<QuoteChangeLine change={0} changePct={0} />)).toMatch(/ 0\.00 \(0\.00%\)/)
+  })
+
+  it('SectorCard: a move too small to show carries no sign', () => {
+    for (const changePct of [-0.001, 0]) {
+      expect(renderToStaticMarkup(<SectorCard sector={SECTORS[0]} quote={{ price: 250, change: 0, changePct }} />)).toMatch(/> ?0\.00%</)
+    }
   })
 
   it('QuoteUnavailable states the reason in a status region', () => {

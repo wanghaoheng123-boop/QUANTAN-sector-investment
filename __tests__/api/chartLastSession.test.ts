@@ -25,7 +25,7 @@ describe('GET /api/chart/[ticker] — the last session', () => {
   it.each(['1D', '1W', '1M', '3M', '6M', '1Y'])('%s: the finished session is on the chart, also in the stored copy', async (range) => {
     for (const _cached of [false, true]) {
       const body = await get(range)
-      expect(body).toMatchObject({ _cached, lastTradeDay: '2026-12-22', missingDay: null })
+      expect(body).toMatchObject({ _cached, missingDay: null })
       expect(body.candles.at(-1)).toMatchObject({ time: '2026-12-22', close: 507 })
     }
   })
@@ -39,7 +39,7 @@ describe('GET /api/chart/[ticker] — the last session', () => {
   it.each(['1m', '3m', '5m', '1H', '2Y', 'ALL'])('%s: its bars are not days, so it names no day and completes nothing', async (range) => {
     for (const _cached of [false, true]) {
       const body = await get(range)
-      expect(body).toMatchObject({ _cached, lastTradeDay: null, missingDay: null })
+      expect(body).toMatchObject({ _cached, missingDay: null })
       expect(body.candles).toHaveLength(1)
     }
   })

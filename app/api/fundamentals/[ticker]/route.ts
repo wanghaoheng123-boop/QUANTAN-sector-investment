@@ -4,6 +4,7 @@ import { yahooOptions } from '@/lib/data/yahooOptions'
 import { buildFundamentalsPayload, type FundamentalsQuery } from '@/lib/quant/buildFundamentalsPayload'
 import { fetchBloombergQuotesViaBridge, isBloombergBridgeConfigured } from '@/lib/data/bloomberg/bridgeClient'
 import { dailyCandles, dayTiming } from '@/lib/data/yahooBars'
+import { annualTables, fetchAnnualStatements } from '@/lib/data/yahooStatements'
 import { errorResponse, withRetry } from '@/lib/api/reliability'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
 import { applyRateLimit } from '@/lib/api/rateLimit'
@@ -20,7 +21,6 @@ const MODULES = [
   'assetProfile',
   'financialData',
   'defaultKeyStatistics',
-  'balanceSheetHistory',
   'incomeStatementHistory',
   'cashflowStatementHistory',
   'recommendationTrend',
@@ -64,7 +64,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
   period1.setDate(period1.getDate() - 800)
 
   try {
-    const [summary, chart, spyChart, quoteRow] = await Promise.all([
+    const [summary, chart, spyChart, quoteRow, statements] = await Promise.all([
       withRetry(
         // validateResult:false: one new word from Yahoo in one row would cost the whole answer (Q-215).
         () => yahooFinance.quoteSummary(symbol, { modules: [...MODULES] }, { validateResult: false }) as Promise<Record<string, unknown>>,
@@ -89,6 +89,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
       withRetry(() => yahooFinance.quote(symbol), { attempts: 2, timeoutMs: 6000, retryLabel: 'fundamentals quote' })
         .catch((err) => {
           console.warn(JSON.stringify({ event: 'fundamentals.quote_fetch_failed', ticker: symbol, message: (err as Error)?.message }))
+          return null
+        }),
+      withRetry(() => fetchAnnualStatements(symbol), { attempts: 2, timeoutMs: 6000, retryLabel: 'fundamentals statements' })
+        .catch((err) => {
+          console.warn(JSON.stringify({ event: 'fundamentals.statements_fetch_failed', ticker: symbol, message: (err as Error)?.message }))
           return null
         }),
     ])
@@ -139,11 +144,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
           ? ((chart as { meta: { currency: string } }).meta.currency)
           : null,
       dayTiming(dates.at(-1), chart?.meta),
+      quoteRow,
     )
 
     return NextResponse.json(
       {
         ...payload,
+        ...annualTables(statements, summary.incomeStatementHistory),
         priceSources: {
           display: displayPrice,
           yahoo: livePrice,

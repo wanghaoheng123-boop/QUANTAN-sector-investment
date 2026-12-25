@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { Sector } from '@/lib/sectors'
 import type { SessionMove } from '@/lib/sessionMoves'
 import Sparkline from '@/components/Sparkline'
-import { safeFixed } from '@/lib/format'
+import { formatSignedPoints, safeFixed } from '@/lib/format'
 
 interface SectorCardProps {
   sector: Sector
@@ -99,7 +99,7 @@ function SectorCard({ sector, quote, move }: SectorCardProps) {
                     aria-label={`${isUp ? 'up' : 'down'} ${safeFixed(Math.abs(pct), 2)} percent`}
                   >
                     <span aria-hidden="true">{isUp ? '▲' : '▼'}</span>{' '}
-                    {isUp ? '+' : '−'}{safeFixed(Math.abs(pct), 2)}%
+                    {formatSignedPoints(pct)}
                   </div>
                 )}
               </>
