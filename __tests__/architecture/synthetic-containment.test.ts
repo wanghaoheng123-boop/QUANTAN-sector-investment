@@ -40,6 +40,7 @@ import {
   analyse,
   indexGeneratedSeries,
   stripComments,
+  syntheticInProduction,
   isSyntheticModule,
   classifySynthetic,
   SCANNABLE,
@@ -110,7 +111,7 @@ const realFiles: VirtualFile[] = readdirSync(ROOT, { withFileTypes: true })
     // marker verdict rather than the content. JSON carries no imports, so an
     // empty source loses nothing the analyser would have used.
     if (path.endsWith('.json')) {
-      const hit = readFileSync(f, 'utf8').includes('__SYNTHETIC__')
+      const hit = /"__SYNTHETIC__"\s*:/.test(readFileSync(f, 'utf8')) // the key, not a sentence about it
       return { path, source: hit ? '"__SYNTHETIC__": true' : '' }
     }
     return { path, source: readFileSync(f, 'utf8') }
@@ -183,6 +184,24 @@ describe('I3 — the guard is not vacuous', () => {
   it('nothing in production may import synthetic data', () => {
     expect([...ALLOWLIST]).toEqual([])
   })
+
+  it('no production module is synthetic itself', () => {
+    expect(syntheticInProduction(realFiles, opts.brandModule)).toEqual([])
+  })
+
+  // The rules skip a synthetic module, and nothing imports a page or a route.
+  // So a page that marked its own invented prices passed every rule.
+  it.each(['app/commodities/page.tsx', 'app/api/sector-rotation/route.ts', 'components/KLineChart.tsx'])(
+    'the real %s is reported when it marks its own invented prices',
+    (path) => {
+      const plant = `import { markSynthetic } from '@/lib/synthetic'
+export const prices = markSynthetic(Array.from({ length: 50 }, (_, i) => 100 + Math.sin(i / 10) * 5)).value
+`
+      expect(realFiles.some((f) => f.path === path)).toBe(true)
+      const files = realFiles.map((f) => (f.path === path ? { path, source: plant + f.source } : f))
+      expect(syntheticInProduction(files, opts.brandModule)).toEqual([path])
+    },
+  )
 
   it('the virtual baseline is clean, so mutation failures mean the mutation', () => {
     expect(run(BASE)).toEqual([])
@@ -300,6 +319,19 @@ describe('I3 — the seven Q-079 mutations (six of these escaped the old guard)'
       }),
     )
     expect(v.map((x) => x.rule)).toContain('inline-fabrication')
+  })
+
+  it.each([
+    'const r = Math.random\nexport const xs = [r(), r()]',
+    "export const x = Math['random']()",
+    'const { random } = Math\nexport const x = random()',
+  ])('M-E2: the generator reached another way: %s', (source) => {
+    expect(run(mutate({ path: 'lib/demoPrices.ts', source })).map((x) => x.rule)).toEqual(['inline-fabrication'])
+  })
+
+  it('M-E3: the file that draws the retry pause may not call the generator for a figure either', () => {
+    const source = 'export const price = 100 + Math.random() * 5'
+    expect(run(mutate({ path: 'lib/api/reliability.ts', source })).map((x) => x.rule)).toEqual(['inline-fabrication'])
   })
 
   it('M-F/M-F2: the chart marker sink no longer exists to be exploited', () => {
@@ -701,7 +733,8 @@ describe('I3 — the real repository is contained', () => {
   ])('a synthetic module imported by the real %s is reported', (path) => {
     const planted = BASE.find((f) => f.path === 'lib/mockData.ts')!
     expect(realFiles.some((f) => f.path === planted.path)).toBe(false)
-    expect(realFiles.some((f) => f.path === path)).toBe(true)
+    // Its text was read, not only its name.
+    expect(realFiles.find((f) => f.path === path)?.source).toMatch(/\bimport\b[\s\S]+\bfrom\b/)
     const files = realFiles.map((f) =>
       f.path === path
         ? { path, source: `import { generateDarkPoolPrints } from '@/lib/mockData'\n${f.source}` }

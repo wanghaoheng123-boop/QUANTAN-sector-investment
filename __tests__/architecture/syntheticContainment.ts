@@ -479,27 +479,44 @@ export function classifySynthetic(
   files: readonly VirtualFile[],
   brandModule: string,
 ): boolean {
-  if (isSyntheticModule(file, brandModule)) return true
-  if (file.path === brandModule) return false
-  const byPath = new Map(files.map((f) => [f.path, f]))
-  if (!byPath.has(file.path)) byPath.set(file.path, file)
-  return importsConstructor(file, byPath, brandProviders([...byPath.values()], brandModule))
+  return syntheticModules([...files.filter((f) => f.path !== file.path), file], brandModule).has(file.path)
 }
+
+/** Paths of every synthetic module in the set, fixtures included. */
+export function syntheticModules(files: readonly VirtualFile[], brandModule: string): Set<string> {
+  const byPath = new Map(files.map((f) => [f.path, f]))
+  const providers = brandProviders(files, brandModule)
+  return new Set(
+    files
+      .filter(
+        (f) =>
+          isSyntheticModule(f, brandModule) ||
+          (f.path !== brandModule && importsConstructor(f, byPath, providers)),
+      )
+      .map((f) => f.path),
+  )
+}
+
+/**
+ * Synthetic modules outside the fixture directories. The repository allows none
+ * (Q-089): the rules of `analyse` skip a synthetic module, so a page that marks
+ * its own invented series would pass them, and nothing imports a page.
+ */
+export function syntheticInProduction(files: readonly VirtualFile[], brandModule: string): string[] {
+  return [...syntheticModules(files, brandModule)].filter((path) => !SYNTHETIC_DIR.test(path)).sort()
+}
+
+/** `Math.random`, called or passed on: `Math.random()`, `Math['random']`, `const { random } = Math`. */
+const RANDOM = /\bMath\s*\??\.\s*random\b|\bMath\s*(?:\?\.)?\s*\[\s*['"`]random\b|\{[^}]*\brandom\b[^}]*\}\s*=\s*Math\b/
+
+/** The one file that may pass the generator on: it draws the pause between two retries, not a figure. */
+const RETRY_PAUSE = 'lib/api/reliability.ts'
 
 export function analyse(files: readonly VirtualFile[], opts: AnalyseOptions): Violation[] {
   const byPath = new Map(files.map((f) => [f.path, f]))
   const violations: Violation[] = []
 
-  const providers = brandProviders(files, opts.brandModule)
-  const synthetic = new Set(
-    files
-      .filter(
-        (f) =>
-          isSyntheticModule(f, opts.brandModule) ||
-          (f.path !== opts.brandModule && importsConstructor(f, byPath, providers)),
-      )
-      .map((f) => f.path),
-  )
+  const synthetic = syntheticModules(files, opts.brandModule)
   // INVERTED deliberately: everything that is not a fixture is production.
   // Enumerating production directories left `src/`, `types/` and any new
   // top-level directory outside the analyser, where a two-line re-export bridge
@@ -567,11 +584,11 @@ export function analyse(files: readonly VirtualFile[], opts: AnalyseOptions): Vi
     // allowlist deliberately does NOT apply: it governs which files may IMPORT
     // the fixture module, and must not also excuse them from fabricating in
     // place. Conflating the two is what let M4 through during Q-088.
-    if (!SYNTHETIC_DIR.test(f.path) && /\bMath\s*\.\s*random\s*\(/.test(code)) {
+    if ((f.path === RETRY_PAUSE ? /\bMath\.random\(/ : RANDOM).test(code)) {
       violations.push({
         rule: 'inline-fabrication',
         file: f.path,
-        detail: 'Math.random() in production code — values reaching a chart, signal or backtest must be measured, not generated',
+        detail: 'Math.random in production code — values reaching a chart, signal or backtest must be measured, not generated',
       })
     }
 
