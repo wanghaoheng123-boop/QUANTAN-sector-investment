@@ -77,8 +77,29 @@ describe('GET /api/crypto/btc/metrics', () => {
     ['public/open-interest', [{ oiUsd: '250000' }], 'openInterest', 'open interest'],
     ['public/open-interest', [{ oiUsd: '0', ts: at(13) }], 'openInterest', 'open interest'],
     ['long-short-account-ratio', [[at(13), '-0.5']], 'longShortRatio', 'the long/short ratio'],
-  ])('%s with an old stamp, no stamp or an impossible value is missing: %j', async (path, rows, field, name) => {
+    ['public/open-interest', [{ oiUsd: '250000', ts: at(13, 2) }], 'openInterest', 'open interest'],
+    ['public/funding-rate', [{ ...FUNDING, minFundingRate: '-0.003', maxFundingRate: '0.003', fundingRate: '0.004' }], 'fundingRate', 'the funding rate'],
+    ['public/funding-rate', [{ ...FUNDING, minFundingRate: '-0.003', maxFundingRate: '0.003', fundingRate: '-0.004' }], 'fundingRate', 'the funding rate'],
+  ])('%s with an old stamp, no stamp, a future stamp or an impossible value is missing: %j', async (path, rows, field, name) => {
     expect(await metrics({ [path]: rows })).toMatchObject({ [field]: null, degraded: true, userMessage: `OKX did not give ${name}. Try again shortly.` })
+  })
+
+  it('a funding row that is not current gives no resting rate and no payment time either', async () => {
+    const old = { ...FUNDING, ts: at(12, 29) }
+    expect(await metrics({ 'public/funding-rate': [old] })).toMatchObject({ fundingRate: null, restingFundingRate: null, fundingIntervalHours: null, nextFundingTime: null })
+  })
+
+  it('a rate inside the limits that OKX sends with it is shown', async () => {
+    expect(await metrics({ 'public/funding-rate': [{ ...FUNDING, minFundingRate: '-0.003', maxFundingRate: '0.003', fundingRate: '-0.003' }] })).toMatchObject({ fundingRate: -0.003, restingFundingRate: 0.0001 })
+  })
+
+  it.each([[429, 2], [404, 1]])('after HTTP %i it asks %i time(s)', async (status, tries) => {
+    vi.resetModules()
+    const call = vi.fn(async (_url: string) => new Response('', { status }))
+    vi.stubGlobal('fetch', call)
+    const { GET } = await import('@/app/api/crypto/btc/metrics/route')
+    await GET(new Request('http://localhost/api/crypto/btc/metrics'))
+    expect(call.mock.calls.filter(([url]) => url.includes('open-interest'))).toHaveLength(tries)
   })
 
   it('a call that hangs holds the other figures back for 11 seconds at most', async () => {

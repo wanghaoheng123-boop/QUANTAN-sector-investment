@@ -8,7 +8,7 @@ const OKX_BASE = 'https://www.okx.com/api/v5'
 let _cache: { data: Record<string, unknown>; expiresAt: number } | null = null
 const CACHE_TTL_MS = 5_000
 
-type Funding = { fundingRate?: string; interestRate?: string; fundingTime?: string; nextFundingTime?: string; ts?: string }
+type Funding = Partial<Record<'fundingRate' | 'minFundingRate' | 'maxFundingRate' | 'interestRate' | 'fundingTime' | 'nextFundingTime' | 'ts', string>>
 
 /** The newest row OKX gives. Two tries of 5 seconds: the page asks again every 30. */
 async function okx<Row>(path: string): Promise<{ row?: Row; error?: string }> {
@@ -23,7 +23,7 @@ async function okx<Row>(path: string): Promise<{ row?: Row; error?: string }> {
       // OKX answers `{ code: '0', data: [row, …] }`; another code comes with no rows.
       if (res.ok) return { row: ((await res.json()) as { data?: Row[] }).data?.[0] }
       error = `HTTP ${res.status}`
-      if (res.status < 500) break
+      if (res.status < 500 && res.status !== 429) break
     } catch (err) {
       error = err instanceof Error ? err.message : String(err)
     }
@@ -48,6 +48,8 @@ const time = (text: string | undefined): number | null => {
 
 /** An older figure is not today's. Measured 2026-12-25: the ratio is 1 to 6 minutes old, funding up to 67 seconds, open interest under one. */
 const MAX_AGE_MS = 30 * 60_000
+/** OKX's clock may be a little ahead of ours. */
+const MAX_AHEAD_MS = 60_000
 
 export async function GET(request: Request) {
   const rateLimitResponse = await applyRateLimit(request, 'crypto-btc-metrics', {
@@ -75,21 +77,25 @@ export async function GET(request: Request) {
   /** The figure, if OKX says that it is current. */
   const current = (value: number | null, stamp: string | undefined): number | null => {
     const at = time(stamp)
-    if (value == null || at == null || now - at > MAX_AGE_MS) return null
+    if (value == null || at == null || now - at > MAX_AGE_MS || at - now > MAX_AHEAD_MS) return null
     stamps.push(at)
     return value
   }
-  const fundingRate = current(num(funding.row?.fundingRate), funding.row?.ts)
+  const rate = num(funding.row?.fundingRate)
+  // OKX sends the lowest and the highest rate it allows in the same row.
+  const allowed = rate != null && rate >= (num(funding.row?.minFundingRate) ?? rate) && rate <= (num(funding.row?.maxFundingRate) ?? rate)
+  const fundingRate = current(allowed ? rate : null, funding.row?.ts)
+  const terms = fundingRate != null ? funding.row : undefined
   /** Dollar value of all open contracts. */
   const openInterest = current(positive(interest.row?.oiUsd), interest.row?.ts)
   const longShortRatio = current(positive(ratio.row?.[1]), ratio.row?.[0])
 
   // OKX calls the payment that is coming `fundingTime`, and the one after it `nextFundingTime`.
-  const payment = time(funding.row?.fundingTime)
-  const following = time(funding.row?.nextFundingTime)
+  const payment = time(terms?.fundingTime)
+  const following = time(terms?.nextFundingTime)
   const intervalHours = payment != null && following != null && following > payment ? (following - payment) / 3_600_000 : null
   // OKX publishes the resting rate for 8 hours; a shorter interval pays its part of it.
-  const per8Hours = num(funding.row?.interestRate)
+  const per8Hours = num(terms?.interestRate)
   const restingFundingRate = per8Hours != null && intervalHours != null ? (per8Hours * intervalHours) / 8 : null
 
   const errors = [funding.error, interest.error, ratio.error]
