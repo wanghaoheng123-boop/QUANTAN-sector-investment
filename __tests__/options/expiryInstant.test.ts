@@ -55,7 +55,9 @@ describe('sessionEndInstant', () => {
 describe('fetchOptionsChain on and around the expiry day', () => {
   it.each([
     ['Thursday evening in winter', '2026-12-17T23:30:00Z', '2026-12-18', 21.5, 2],
-    ['later that evening, when it is Friday in UTC', '2026-12-18T02:00:00Z', '2026-12-18', 19, 2],
+    ['just before midnight in UTC', '2026-12-17T23:45:00Z', '2026-12-18', 21.25, 2],
+    ['later that evening, when it is Friday in UTC', '2026-12-18T00:00:00Z', '2026-12-18', 21, 1],
+    ['a summer evening, when it is Friday in UTC', '2026-07-17T02:00:00Z', '2026-07-17', 18, 1],
     ['Thursday evening in summer', '2026-07-16T23:30:00Z', '2026-07-17', 20.5, 2],
     ['the morning of the expiry day', '2026-12-18T15:00:00Z', '2026-12-18', 6, 1],
     ['the morning of a half day', '2026-12-24T15:00:00Z', '2026-12-24', 3, 1],

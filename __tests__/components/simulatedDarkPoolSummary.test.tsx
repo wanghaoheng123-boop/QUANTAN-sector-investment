@@ -52,5 +52,7 @@ describe('invented data in the app', () => {
     const pages = files.filter((f) => code(f).includes('generateDarkPoolPrints'))
     expect(pages.length).toBeGreaterThan(1)
     for (const f of pages) expect(code(f), f).not.toMatch(/All data from|Real-Time Data Feed/i)
+    // Where a page names its sources, the prints are named as simulated.
+    for (const f of pages.filter((p) => p.startsWith('app/'))) expect(code(f), f).toMatch(/ are simulated( for illustration|\.)/)
   })
 })

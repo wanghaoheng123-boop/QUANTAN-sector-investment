@@ -87,14 +87,14 @@ function printsSection(html: string): string {
   return html.slice(i)
 }
 
-describe('DarkPoolPanel — prices name their unit (Q-233)', () => {
+describe('DarkPoolPanel — the real price names its unit, the invented ones have none (Q-233)', () => {
   const text = (currency: string | null) => {
     const a = analysis(true)
     return render({ ...a, quote: { ...a.quote, currency } }).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
   }
-  it.each([['USD', 'Last: $250.00', ' $100.07 '], ['GBp', 'Last: 250.00 GBp', ' 100.07 GBp '], [null, 'Last: 250.00 ', ' 100.07 ']])('%s', (currency, last, print) => {
+  it.each([['USD', 'Last: $250.00'], ['GBp', 'Last: 250.00 GBp'], [null, 'Last: 250.00 ']])('%s', (currency, last) => {
     expect(text(currency)).toContain(last)
-    expect(text(currency)).toContain(print)
+    expect(text(currency)).toMatch(/K 100\.07 [+−]/) // between the size and the premium: a figure, no unit
     if (currency !== 'USD') expect(text(currency)).not.toContain('$')
   })
 })
