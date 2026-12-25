@@ -119,6 +119,13 @@ describe('landing page — what the status pill may claim (Q-209)', () => {
     }
   })
 
+  it('a fund without a price counts as one that stopped (Q-188)', async () => {
+    const { quote, text } = await pill()
+    FUNDS.slice(0, 6).forEach((t) => quote(t, 30, true))
+    FUNDS.slice(6, 12).forEach((t) => quote(t, 1_200, true))
+    expect(text()).toMatch(/^MARKET OPEN.*10:10 AM EST/)
+  })
+
   it('a fund the stream leaves out keeps the time of its first answer (Q-188)', async () => {
     const boot = (ticker: string, quoteTime: string | null) => ({ ticker, price: 90, change: 1, changePct: 1.12, quoteTime })
     const { quote } = await pill([boot('XLE', new Date(NOW - 300_000).toISOString()), boot('XLF', new Date(NOW - 299_000).toISOString()), boot('XLV', null)])
