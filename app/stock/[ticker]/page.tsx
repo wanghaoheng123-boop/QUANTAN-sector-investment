@@ -7,7 +7,7 @@
 
 import { bootQuoteFrom, FAILED_REASON, mergeStockBoot, mergeStockTick, type StockQuoteState } from '@/lib/liveQuoteState'
 import { QuoteChangeLine, QuoteUnavailable, StreamStatusPill } from '@/components/QuoteHeadline'
-import { useState, useEffect, useCallback, useMemo, use } from 'react'
+import { useState, useEffect, useCallback, use } from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 const DarkPoolPanel = dynamic(() => import('@/components/DarkPoolPanel'), {
@@ -120,15 +120,8 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
   const [loading, setLoading]           = useState(true)
   const [chartError, setChartError]     = useState<string | null>(null)
   const [chartCached, setChartCached]   = useState(false)
-  // Indicator visibility state. The page owns this; the sidebar IndicatorPanel
-  // and the preset row write it, and it flows down into `indicatorConfig`.
-  // Both activeIndicator (preset) and vis (individual toggles) feed into indicatorConfig.
+  // The lines of the chart. The buttons and the switches in the sidebar write it.
   const [vis, setVis] = useState<Record<VisKey, boolean>>(() => buildVisFromIndicatorPreset('ema'))
-
-  const indicatorConfig = useMemo(() => {
-    const base = buildVisFromIndicatorPreset(activeIndicator)
-    return { ...base, ...vis }
-  }, [activeIndicator, vis])
 
   const color = SECTORS.find((s) => s.topHoldings.includes(ticker))?.color ?? '#3b82f6'
 
@@ -508,7 +501,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                         range={activeRange}
                         hideTimeframeSelector
                         showRSI
-                        indicators={indicatorConfig}
+                        indicators={vis}
                       />
                     </ChartErrorBoundary>
                   ) : (
@@ -677,7 +670,10 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
               {activeTab === 'chart' && (
                 <IndicatorPanel
                   vis={vis}
-                  onToggle={(key) => setVis((prev) => ({ ...prev, [key]: !prev[key] }))}
+                  onToggle={(key) => {
+                    setActiveIndicator('') // these are no longer the lines of one button
+                    setVis((prev) => ({ ...prev, [key]: !prev[key] }))
+                  }}
                   title="Chart Indicators"
                 />
               )}

@@ -121,4 +121,18 @@ describe('the pages hand the chart the day of its own answer', () => {
     await waitFor(() => expect(text()).not.toMatch(/not in Yahoo/))
     await waitFor(() => expect(text()).toContain('+1.00%week of Dec 22 vs week of Dec 21'))
   })
+
+  it('/stock/[ticker]: a button sets the lines, and looks pressed only while they are its own (Q-252)', async () => {
+    stub(null, '1d')
+    const { default: P } = await import('@/app/stock/[ticker]/page')
+    await act(async () => { render(<Suspense fallback={null}><P params={Promise.resolve({ ticker: 'AAPL' })} /></Suspense>) })
+    const button = () => screen.getByRole('button', { name: 'BB' })
+    const legend = () => screen.getByTestId('kline-legend').textContent
+    fireEvent.click(await screen.findByRole('button', { name: 'BB' }))
+    await waitFor(() => expect(legend()).toMatch(/BB\(20,2\)Vol SMA\(20\)$/))
+    expect(button()).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Show EMA20' }))
+    await waitFor(() => expect(legend()).toMatch(/EMA 20BB\(20,2\)Vol SMA\(20\)$/))
+    expect(button()).toHaveAttribute('aria-pressed', 'false')
+  })
 })
