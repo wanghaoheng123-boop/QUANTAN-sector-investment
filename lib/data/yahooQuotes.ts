@@ -68,6 +68,17 @@ const OPEN_BY_STATE = new Map<unknown, boolean>([
 const US_SESSION_MARKETS = new Set<unknown>(['us_market', 'cboe_market', 'usir_market'])
 
 /**
+ * CME's futures on nine coins, large and micro. They trade around the clock since 2026-05-29,
+ * with a break of 2 minutes on weekdays and 2 hours on Saturday. Yahoo gives them the state of
+ * the other CME futures (CLOSED while they traded, 2026-12-25), and nothing in the row tells
+ * them apart. So only a recent trade says that one is open.
+ */
+const TRADES_AROUND_THE_CLOCK = new Set<unknown>([
+  'BTC=F', 'ETH=F', 'SOL=F', 'XRP=F', 'ADA=F', 'LNK=F', 'XLM=F', 'AVA=F', 'SUI=F',
+  'MBT=F', 'MET=F', 'MSL=F', 'MXP=F', 'MCA=F', 'MLN=F', 'MXL=F', 'MAV=F', 'MSU=F',
+])
+
+/**
  * REGULAR alone does not show that a market is open. Yahoo says it for cattle and coffee
  * ten hours after their last trade, and on the half days of Paris, Sydney and Toronto until
  * the usual close (2026-12-24). A recent trade shows it. Of 34 foreign shares over five
@@ -93,12 +104,12 @@ function isHolidayEve(now: number): boolean {
  * follows our clock, which knows its half days; of any other the state is not known.
  */
 export function quoteMarket(
-  row: { marketState?: unknown; market?: unknown; quoteType?: unknown; exchangeTimezoneName?: unknown; regularMarketTime?: unknown },
+  row: { symbol?: unknown; marketState?: unknown; market?: unknown; quoteType?: unknown; exchangeTimezoneName?: unknown; regularMarketTime?: unknown },
   now: number = Date.now(),
 ): QuoteMarket {
   const zone = row.exchangeTimezoneName
   const calendar = US_SESSION_MARKETS.has(row.market) ? 'us-equity' : 'unknown'
-  const open = OPEN_BY_STATE.get(row.marketState) ?? null
+  const open = TRADES_AROUND_THE_CLOCK.has(row.symbol) || (OPEN_BY_STATE.get(row.marketState) ?? null)
   const traded = lastTrade(row.regularMarketTime, now)
   // An index is published, not traded: on a half day its stamp proves nothing.
   const published = row.quoteType === 'INDEX' && isHolidayEve(now)
