@@ -346,3 +346,9 @@ inside the data; the question I had not asked was what happens when they leave i
 in the stored prices is 0.46, the limit is 1e-20.
 
 **New: Q-256.** One failed refresh takes the whole chart away on the stock and sector pages.
+
+**17:22 UTC: #332 (Q-254) is merged too**, on the owner's word; live since 17:25 UTC. `main` is 38abe519, the same
+files as the tested commit. Checked on the live Bitcoin page with 1-minute bars: zoomed to four hours, one automatic
+refresh at 17:26:56, the view stayed. First backtest call after this deployment: 3.1 s.
+
+**Next:** Q-256 (a failed refresh must not take the chart away); Q-255 needs the measurement of Monday night.

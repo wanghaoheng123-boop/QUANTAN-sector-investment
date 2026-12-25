@@ -5877,7 +5877,7 @@
     "title": "The Bitcoin chart jumps back to all bars at every refresh, and the chart would ignore a change of stock with the same dates",
     "domain": "Frontend/UX",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "frontend-engineer",
     "files": [
       "hooks/useKLineChart.ts"
@@ -5891,7 +5891,9 @@
       "npx vitest run __tests__/components/KLineChart.test.tsx"
     ],
     "notes_2026_12_25": "Found by the last independent check with the real chart library: zoom to 60 bars, one new bar from the stream, then the 75-second refresh shows all 500 bars again. The same on main. No page should reach the second case, because Next rebuilds the page for each address (read, not run).",
-    "notes_2026_12_25b": "Draft #332. The view belongs to security and timeframe. Tested with the real chart library (21 cases) and on the built site with live data. An independent review found a HIGH fault in the first version (an almost empty chart once the bars in view had left the data); fixed. All bars are drawn at every tick, about 0.4 ms more."
+    "notes_2026_12_25b": "Draft #332. The view belongs to security and timeframe. Tested with the real chart library (21 cases) and on the built site with live data. An independent review found a HIGH fault in the first version (an almost empty chart once the bars in view had left the data); fixed. All bars are drawn at every tick, about 0.4 ms more.",
+    "completed_at": "2026-12-25",
+    "notes_2026_12_25_merged": "Merged 25 December 2026, 17:22 UTC (#332, main is 38abe519), on the owner's word. The corrections after the independent review were tested, not reviewed again."
   },
   {
     "id": "Q-255",
