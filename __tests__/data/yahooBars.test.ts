@@ -3,7 +3,7 @@
  * 49 live symbols on 2026-12-23; every price is invented.
  */
 import { describe, expect, it } from 'vitest'
-import { dailyCandles, dayTiming, type YahooChartRow } from '@/lib/data/yahooBars'
+import { dailyCandles, dayTiming, periodCandles, type YahooChartRow } from '@/lib/data/yahooBars'
 
 const NY = { exchangeTimezoneName: 'America/New_York', instrumentType: 'EQUITY' }
 const row = (date: string, close: number | null = 505, rest: Partial<YahooChartRow> = {}): YahooChartRow =>
@@ -139,6 +139,13 @@ describe('a zero is no price', () => {
 
   it('a row that closes at zero is no candle', () => {
     expect(candles('ETF', { close: 0 }).map((c) => c.time)).toEqual(['2026-12-22'])
+  })
+
+  it('the range of a week holds its own open and close, that of a day stays as Yahoo sent it', () => {
+    const rows = [row('2026-12-14T05:00Z', 3, { open: 9, high: 7, low: 5 })]
+    const meta = { instrumentType: 'ETF', exchangeTimezoneName: 'America/New_York' }
+    expect(periodCandles(rows, meta, '1wk')).toMatchObject([{ open: 9, high: 9, low: 3, close: 3 }])
+    expect(dailyCandles(rows, meta).candles).toMatchObject([{ open: 9, high: 7, low: 5, close: 3 }])
   })
 
   it('a future may trade below zero', () => {
