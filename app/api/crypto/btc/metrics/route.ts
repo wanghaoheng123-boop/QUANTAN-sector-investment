@@ -111,6 +111,8 @@ export async function GET(request: Request) {
   }
 
   const fundingRate = t?.fundingRate != null ? parseFloat(t.fundingRate) : null
+  /** Whole hours; Bybit changes it per contract. */
+  const intervalHours = Number(t?.fundingIntervalHour)
   const nextFundingMs = t?.nextFundingTime != null ? parseInt(t.nextFundingTime, 10) : NaN
   const nextFundingTime = Number.isFinite(nextFundingMs) ? new Date(nextFundingMs).toISOString() : null
   /** USD notional OI — matches prior UI scaling (÷1e9 → $B) */
@@ -128,6 +130,7 @@ export async function GET(request: Request) {
 
   const result = {
     fundingRate,
+    fundingIntervalHours: intervalHours > 0 ? intervalHours : null,
     nextFundingTime,
     openInterest,
     accountBuyRatio,

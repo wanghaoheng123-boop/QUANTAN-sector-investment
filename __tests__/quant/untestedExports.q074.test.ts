@@ -7,8 +7,7 @@
  * signalHelpers.test.ts / frameworks.test.ts. This file covers these:
  * calcStochRSI, calcADX, vwapArray, vwapArrayWindow,
  * alignCloses, logReturns, trailingReturn, listPortfolioIds,
- * appendClosedTrade, loadClosedTrades, marginalVaR, formatStressResults,
- * PERP_FUNDING_MODERATE_ABS.
+ * appendClosedTrade, loadClosedTrades, marginalVaR, formatStressResults.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { calcStochRSI, calcADX, type BtcCandle } from '@/lib/quant/btc-indicators'
@@ -22,11 +21,6 @@ import {
 } from '@/lib/portfolio/tracker'
 import { marginalVaR } from '@/lib/portfolio/var'
 import { formatStressResults, type StressTestResult } from '@/lib/portfolio/stressTest'
-import { PERP_FUNDING_MODERATE_ABS as fromCrypto } from '@/lib/crypto'
-import {
-  PERP_FUNDING_MODERATE_ABS as fromConstants,
-  PERP_FUNDING_HIGH_ABS,
-} from '@/lib/quant/fundingConstants'
 
 // ─── BTC indicator wrappers (delegation parity) ──────────────────────────────
 
@@ -348,15 +342,5 @@ describe('formatStressResults — exact table rendering', () => {
     expect(formatStressResults([refused]).split('\n')[2]).toBe(
       'COVID Crash              | —           | —       | -34.0%  | N/A  [NOT_COMPUTABLE]',
     )
-  })
-})
-
-// ─── funding constants ───────────────────────────────────────────────────────
-
-describe('PERP_FUNDING_MODERATE_ABS — SSOT re-export', () => {
-  it('lib/crypto re-exports the fundingConstants value verbatim', () => {
-    expect(fromCrypto).toBe(fromConstants)
-    expect(fromCrypto).toBe(0.0001)
-    expect(PERP_FUNDING_HIGH_ABS).toBeGreaterThan(fromCrypto)
   })
 })

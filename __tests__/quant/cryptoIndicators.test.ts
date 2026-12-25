@@ -8,7 +8,7 @@ import {
   calcATR,
   calcVWAP,
   calcBollingerBands,
-  interpretFundingRate,
+  describeFunding,
   type BtcCandle,
 } from '@/lib/crypto'
 import {
@@ -167,25 +167,31 @@ describe('volume helpers', () => {
   })
 })
 
-// ─── Funding rate / Fear & Greed interpretation ─────────────────────────────
+// ─── Funding rate ───────────────────────────────────────────────────────────
 
-describe('interpretFundingRate', () => {
-  it('flags very-high positive as BEARISH (longs pay)', () => {
-    const r = interpretFundingRate(0.005) // > PERP_FUNDING_HIGH_ABS
-    expect(r.signal).toBe('BEARISH')
+describe('describeFunding', () => {
+  it.each([
+    [0.005, 'LONGS PAY'], [0.000101, 'LONGS PAY'], [0.0001, 'LONGS PAY'], [-0.005, 'SHORTS PAY'], [0, 'NO PAYMENT'],
+    [null, 'N/A'], [undefined, 'N/A'], [NaN, 'N/A'], [Infinity, 'N/A'],
+  ])('says of %s only who pays: %s', (rate, side) => {
+    expect(describeFunding(rate, 8).side).toBe(side)
   })
 
-  it('flags very-high negative as BULLISH (shorts pay)', () => {
-    const r = interpretFundingRate(-0.005)
-    expect(r.signal).toBe('BULLISH')
+  it('states the year at the same rate from the interval', () => {
+    expect(describeFunding(0.0001, 8).yearly).toBeCloseTo(0.1095, 10) // 3 a day × 365
+    expect(describeFunding(-0.0001, 1).yearly).toBeCloseTo(-0.876, 10) // 24 a day × 365
   })
 
-  it('returns NEUTRAL at zero', () => {
-    expect(interpretFundingRate(0).signal).toBe('NEUTRAL')
+  it('scales the resting rate with the interval: 0.03% a day', () => {
+    expect(describeFunding(0.0002, 8).resting).toBeCloseTo(0.0001, 12)
+    expect(describeFunding(0.0002, 4).resting).toBeCloseTo(0.00005, 12)
   })
 
-  it('returns NEUTRAL on non-finite input', () => {
-    expect(interpretFundingRate(NaN).signal).toBe('NEUTRAL')
-    expect(interpretFundingRate(Infinity).signal).toBe('NEUTRAL')
+  it.each([null, undefined, 0, -8, NaN])('has neither without a usable interval (%s)', (hours) => {
+    expect(describeFunding(0.0001, hours)).toEqual({ side: 'LONGS PAY', yearly: null, resting: null })
+  })
+
+  it('has neither without a rate', () => {
+    expect(describeFunding(null, 8)).toEqual({ side: 'N/A', yearly: null, resting: null })
   })
 })
