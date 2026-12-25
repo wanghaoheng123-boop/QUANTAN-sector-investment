@@ -575,7 +575,8 @@ describe('KLineChart price unit (Q-195)', () => {
 
   it('the axis follows the newest price and the security (Q-245)', async () => {
     const candles = flat(1.2, 0.01).map((c, i) => (i === 0 ? { ...c, open: 12, high: 12, low: 12, close: 12 } : c))
-    const chart = (ticker: string) => <KLineChart currency="USD" missingDay={null} interval={null} candles={candles} color="#3b82f6" ticker={ticker} showRSI indicators={flags()} />
+    const indicators = flags() // the same object both times: only the ticker changes
+    const chart = (ticker: string) => <KLineChart currency="USD" missingDay={null} interval={null} candles={candles} color="#3b82f6" ticker={ticker} showRSI indicators={indicators} />
     const { rerender } = render(chart('AAABBB=X'))
     const precision = () => {
       const candle = lwc.charts.flatMap((c) => c.series).filter((s) => s.kind === 'candle').at(-1)
