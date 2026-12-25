@@ -36,7 +36,7 @@ describe('formatPrice (Q-195)', () => {
   })
 })
 
-// On 2026-12-25 all 14 pairs and futures between 1 and 10 that Yahoo answered for had its hint of four decimals.
+// On 2026-12-25 all 13 pairs and futures between 1 and 10, of 66 securities asked for, had Yahoo's hint of four decimals.
 describe('priceDigits: currency pairs and futures (Q-245)', () => {
   it.each([
     ['AAABBB=X', 1.23456, 4], ['XX=F', 5.4321, 4], ['AAABBB=X', 1, 4], ['AAABBB=X', 9.99, 4], ['AAABBB=X', 10, 2], ['XX=F', 2345.6, 2],
