@@ -1,7 +1,7 @@
 /**
  * Q-206 — Yahoo's quote gives the dividend yield in percent (2.5), the Quant Lab
  * prints a fraction as percent. The page said 250.00%. The same quote says 0 for the
- * volume of a currency, which has none (Q-214). Every number is invented.
+ * volume of a currency or a mutual fund, which have none (Q-214). Every number is invented.
  */
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
