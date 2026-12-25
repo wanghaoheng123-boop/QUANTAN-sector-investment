@@ -36,11 +36,10 @@ describe('formatPrice (Q-195)', () => {
   })
 })
 
-// On 2026-12-25 all 13 pairs and futures between 1 and 10, of 66 securities asked for, had Yahoo's hint of four decimals.
 describe('priceDigits: currency pairs and futures (Q-245)', () => {
   it.each([
     ['AAABBB=X', 1.23456, 4], ['XX=F', 5.4321, 4], ['AAABBB=X', 1, 4], ['AAABBB=X', 9.99, 4], ['AAABBB=X', 10, 2], ['XX=F', 2345.6, 2],
-    ['AAABBB=X', 0.6543, 4], ['XX=F', 0.0065, 6], ['AAABBB=X', 0, 2],
+    ['AAABBB=X', 0.6543, 4], ['XX=F', 0.0065, 6], ['AAABBB=X', 0, 2], ['XXH27.CMX', 5.4321, 4], ['XXH27.CMX', 54.321, 2],
     ['TEST', 5.4321, 2], ['^TEST', 5.4321, 2], ['TEST-USD', 5.4321, 2], ['TEST.X', 5.4321, 2], [undefined, 5.4321, 2],
   ])('%s at %s: %i', (symbol, price, digits) => {
     expect(priceDigits(price, symbol)).toBe(digits)

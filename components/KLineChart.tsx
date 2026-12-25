@@ -507,7 +507,7 @@ export default function KLineChart({
           </div>
           <div className="relative border-t border-slate-800">
             <div className="absolute left-3 top-1 z-10 text-[10px] text-slate-400 font-mono">
-              ATR(14) {priceText(latestAtr14)}
+              ATR(14) {formatPrice(latestAtr14, currency, Math.max(priceDigits(latestAtr14), priceDigits(latestCandle?.close, ticker)))}
             </div>
             <div ref={atrRef} className="w-full rounded-b-lg overflow-hidden" />
           </div>

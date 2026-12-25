@@ -6,6 +6,7 @@ import {
   dataFileNameFor,
   securityIdFromFileName,
   assertNoIdCollisions,
+  futuresRoot,
 } from '@/lib/data/securityId'
 // Plain .mjs: its only consumer is a Node verifier, and duplicating the
 // arithmetic to satisfy a layering preference would put two copies of a
@@ -180,5 +181,18 @@ describe('detectTickerHandover — makes a reassignment visible', () => {
 
   it('does not divide by zero on a flat series', () => {
     expect(detectTickerHandover(new Array(50).fill(10), new Array(50).fill('d'))).toEqual([])
+  })
+})
+
+describe('futuresRoot (Q-245)', () => {
+  it.each([
+    ['BTC=F', 'BTC'], ['BTCF27.CME', 'BTC'], ['HGH27.CMX', 'HG'], ['1OZG27.CMX', '1OZ'], ['6EH27.CME', '6E'], ['ZCH27.CBT', 'ZC'], ['NGG27.NYM', 'NG'], ['KCH27.NYB', 'KC'],
+  ])('%s is a contract on %s', (symbol, root) => {
+    expect(futuresRoot(symbol)).toBe(root)
+  })
+
+  // The last three have the month letter and year of a contract, but not a futures exchange.
+  it.each(['F', 'AAPL', 'BRK.B', 'EURUSD=X', 'BTC-USD', '^VIX', '=F', 'H27.CMX', 'PETR4.SA', 'TESTF27', 'TESTF27.L', 'TESTF27.CME.L'])('%s is no future', (symbol) => {
+    expect(futuresRoot(symbol)).toBeNull()
   })
 })
