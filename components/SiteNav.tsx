@@ -81,7 +81,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Portfolio',
     items: [
       { href: '/portfolio', label: 'Portfolio', hint: 'Holdings and performance' },
-      { href: '/portfolio/factor-attribution', label: 'Factor Attribution', hint: 'OLS factor decomposition' },
+      { href: '/portfolio/factor-attribution', label: 'Factor Attribution', hint: 'Not available yet' },
       { href: '/risk/scenarios', label: 'Risk Scenarios', hint: 'Stress tests and drawdown paths' },
     ],
   },

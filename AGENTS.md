@@ -33,7 +33,7 @@ Goal: >80% selective signal accuracy across all market conditions. Bloomberg-lik
 | **Branch / worktree** | `fix/options-investigation` · `.claude/worktrees/competent-wu-a84629` |
 | **Canonical plan** | `reviews/PHASE-15-PLAN.md` · backlog `workspace/IMPROVEMENT_BACKLOG.json` |
 
-**Present on disk (do not treat as deleted):** `lib/portfolio/*`, Phase 8 scripts (`optimize-grid.ts`, `portfolio-backtest.ts`, `benchmark-enhanced.ts`).
+**Present on disk (do not treat as deleted):** Phase 8 scripts (`optimize-grid.ts`, `portfolio-backtest.ts`, `benchmark-enhanced.ts`).
 
 **Auth nav:** `components/SafeAuth.tsx` replaced `AuthNav.tsx` intentionally.
 
@@ -109,7 +109,7 @@ Goal: >80% selective signal accuracy across all market conditions. Bloomberg-lik
 - 4 test files in `__tests__/options/`
 
 ### Phase 4 (current branch)
-- `lib/quant/intermarket.ts` — correlations vs SPY/^VIX/UUP/TLT (63d + 252d), risk_on/risk_off/mixed regime
+- intermarket correlations and regime (removed 2026-12-25, Q-249)
 - `lib/quant/sectorRotation.ts` — momentum (40×3mo + 30×6mo + 30×12mo − 1mo crash filter) + RSI mean-reversion boost
 - `app/api/sector-rotation/route.ts` — 1hr cached endpoint; NO UI consumer since `components/SectorRotationPanel.tsx` was deleted (PR #232). Deleting the route is an owner decision (`reviews/dead-code-sweep-2026-10-16.md`).
 - `ml/` — Python FastAPI sidecar (RandomForest + XGBoost + LogReg ensemble, walk-forward 500d train / 60d predict)
@@ -127,11 +127,8 @@ Goal: >80% selective signal accuracy across all market conditions. Bloomberg-lik
 - SQLite warehouse with better-sqlite3 — removed 2026-12-25 (Q-248): nothing but tests ever wrote to it
 
 ### Phase 6 (Portfolio & Risk)
-- `lib/portfolio/tracker.ts` — position model, CRUD, localStorage persistence
-- `lib/portfolio/var.ts` — Historical VaR/CVaR (95%/99%, 1d/10d), Kupiec backtesting, marginal VaR
-- `lib/portfolio/riskParity.ts` — inverse-vol weighting, ERC (Maillard-Roncalli), correlation-adjusted Kelly
-- `lib/portfolio/diversification.ts` — correlation matrix, Herfindahl index, sector exposure
-- `lib/portfolio/stressTest.ts` — GFC 2008, COVID 2020, Rate Shock 2022, Dot-com 2000, Q4 2018
+- position tracker, VaR/CVaR, diversification and stress tests (removed 2026-12-25, Q-249)
+- `lib/portfolio/riskParity.ts` — removed earlier; nothing used it
 
 ### Phase 7 (Continuous Optimization)
 - `lib/optimize/gridSearch.ts` — walk-forward grid search (70% IS / 30% OOS), aggregation
@@ -226,10 +223,7 @@ lib/data/providers/
 
 ```
 lib/portfolio/
-  tracker.ts        — positions, cash, unrealized PnL (localStorage MVP)
-  riskParity.ts     — inverse-volatility weighting, iterative risk parity
-  diversification.ts — correlation matrix, Herfindahl concentration index
-  stressTest.ts     — GFC 2008, COVID 2020, Rate Shock 2022 scenarios
+  tailRiskAlerts.ts — tail-risk alerts (position, VaR, diversification and stress modules removed, Q-249)
 app/portfolio/page.tsx — Portfolio dashboard
 ```
 

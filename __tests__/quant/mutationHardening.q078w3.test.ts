@@ -4,7 +4,7 @@
  *
  * Targets the survivor pools with NO wave aboard after #123/#126:
  *   relativeStrength (56 survived + 3 no-cov), frameworks (30), sectorRotation
- *   (29+1), intermarket (27), riskFreeRate (25 + 7 no-cov), constants (4 + 13
+ *   (29+1), riskFreeRate (25 + 7 no-cov), constants (4 + 13
  *   no-cov), yahooSymbol (18).
  *
  * KEY LESSON APPLIED (from the #123 post-mortem): constants.ts and
@@ -22,8 +22,6 @@
  */
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { alignCloses, logReturns, correlation, trailingReturn, excessReturn } from '@/lib/quant/relativeStrength'
-import { intermarketCorrelations, classifyRegime } from '@/lib/quant/intermarket'
-import type { CorrelationMap } from '@/lib/quant/intermarket'
 import { momentumScore, meanReversionBoost, sectorScores } from '@/lib/quant/sectorRotation'
 import { rsiLatest } from '@/lib/quant/indicators'
 import {
@@ -205,83 +203,6 @@ describe('CODEX_FRAMEWORKS — full-content golden', () => {
         ],
       },
     ])
-  })
-})
-
-// ─── intermarket — deterministic window pins + regime boundaries ─────────────
-
-function isoDates(n: number, start = '2024-01-01'): string[] {
-  const s = new Date(start + 'T00:00:00Z')
-  return Array.from({ length: n }, (_, i) => new Date(s.getTime() + i * 86400_000).toISOString().slice(0, 10))
-}
-
-describe('intermarketCorrelations — 63d vs 252d window separation', () => {
-  // Regime-shift fixture (deterministic): the benchmark moves AGAINST the
-  // target's ±1% alternation for the first 150 bars, WITH it afterwards →
-  // corr63d (all same-direction) = 1, corr252d (mixed window) ≈ 0.1905.
-  // Any mutation of the slice(-63)/slice(-252) windowing separates the pins.
-  const n = 300
-  const dates = isoDates(n)
-  const tgt: number[] = [100]
-  for (let i = 1; i < n; i++) tgt.push(tgt[i - 1] * (i % 2 === 0 ? 1.01 : 0.99))
-  const ben: number[] = [50]
-  for (let i = 1; i < n; i++) {
-    const w = i % 2 === 0 ? 1.01 : 0.99
-    ben.push(ben[i - 1] * (i < 150 ? 2 - w : w))
-  }
-
-  it('pins both windows on the regime-shift fixture', () => {
-    const r = intermarketCorrelations(tgt, dates, { SPY: { closes: ben, dates } })
-    expect(r.SPY.corr63d).toBeCloseTo(1, 12)
-    expect(r.SPY.corr252d).toBeCloseTo(0.19047619047619116, 12)
-  })
-
-  it('n ≥ 63 boundary: 64 aligned closes → corr63d = −1 (anti region); 63 → null', () => {
-    const r64 = intermarketCorrelations(tgt.slice(0, 64), dates.slice(0, 64), {
-      SPY: { closes: ben.slice(0, 64), dates: dates.slice(0, 64) },
-    })
-    expect(r64.SPY.corr63d).toBeCloseTo(-1, 12)
-    expect(r64.SPY.corr252d).toBeNull()
-    const r63 = intermarketCorrelations(tgt.slice(0, 63), dates.slice(0, 63), {
-      SPY: { closes: ben.slice(0, 63), dates: dates.slice(0, 63) },
-    })
-    expect(r63.SPY.corr63d).toBeNull()
-  })
-
-  it('partially-supplied benchmarks: missing tickers get null entries', () => {
-    const r = intermarketCorrelations(tgt, dates, { SPY: { closes: ben, dates } })
-    for (const t of ['^VIX', 'UUP', 'TLT'] as const) {
-      expect(r[t]).toEqual({ corr63d: null, corr252d: null })
-    }
-  })
-
-  it('INTERMARKET_BENCHMARKS static tuple golden (fresh module instance)', async () => {
-    vi.resetModules()
-    const m = await import('@/lib/quant/intermarket')
-    expect([...m.INTERMARKET_BENCHMARKS]).toEqual(['SPY', '^VIX', 'UUP', 'TLT'])
-  })
-})
-
-describe('classifyRegime — exact threshold boundaries', () => {
-  function corrs(spy: number | null, vix: number | null): CorrelationMap {
-    return {
-      SPY: { corr63d: spy, corr252d: null },
-      '^VIX': { corr63d: vix, corr252d: null },
-      UUP: { corr63d: null, corr252d: null },
-      TLT: { corr63d: null, corr252d: null },
-    }
-  }
-
-  it('strict boundaries: exactly 0.5 / −0.3 / 0 / 0.3 are all mixed', () => {
-    expect(classifyRegime(corrs(0.5, -0.55))).toBe('mixed')   // spy > 0.5 strict
-    expect(classifyRegime(corrs(0.65, -0.3))).toBe('mixed')   // vix < −0.3 strict
-    expect(classifyRegime(corrs(0, 0.45))).toBe('mixed')      // spy < 0 strict
-    expect(classifyRegime(corrs(-0.2, 0.3))).toBe('mixed')    // vix > 0.3 strict
-  })
-
-  it('one-sided conditions never fire alone (&& not ||)', () => {
-    expect(classifyRegime(corrs(0.6, 0.5))).toBe('mixed')     // spy leg true, vix leg false
-    expect(classifyRegime(corrs(-0.5, -0.5))).toBe('mixed')   // spy-negative true, vix leg false
   })
 })
 
