@@ -10,6 +10,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Q-097: scripts/ci/land-through-ci.sh runs CI on an automated commit this way.
+  workflow_dispatch:
 
 jobs:
   typecheck:

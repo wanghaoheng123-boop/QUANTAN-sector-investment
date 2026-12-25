@@ -8,6 +8,10 @@ on:
 
 permissions:
   contents: write
+  # Q-097: land-through-ci.sh starts ci.yml on the data commit, then records its
+  # results as commit statuses, before main moves.
+  actions: write
+  statuses: write
   # A workflow-level permissions block is a CEILING, not a default: a job may
   # narrow it but never exceed it. The alert job requests `issues: write`, and
   # without this line the whole FILE is rejected — GitHub reports
@@ -20,8 +24,10 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       # Exposed so the alert job can say WHICH kind of red this was: a quarantine
-      # (data committed, deliberate) or a real break (nothing committed).
+      # (data landed, deliberate), a refused landing (data NOT on main), or a
+      # break before that.
       quarantine: ${{ steps.refresh.outputs.code }}
+      landing: ${{ steps.land.outcome }}
     steps:
       - uses: actions/checkout@v4
 
@@ -167,8 +173,14 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
 
-      - name: Commit & push if changed
+      # Q-097: this step pushed straight to main, which deployed the commit with
+      # no check run on it, and which branch protection rejects. land-through-ci.sh
+      # moves main only after CI passes on this exact commit.
+      - name: Commit, check with CI, then land on main
+        id: land
         if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           # A no-diff run stays a SKIP rather than a failure — a same-day
           # workflow_dispatch re-run legitimately produces no diff, and the
@@ -180,7 +192,7 @@ jobs:
           fi
           git add scripts/backtestData/
           git commit -m "chore(data): weekly backtest data refresh ($(date -u +'%Y-%m-%d'))"
-          git push origin HEAD:main
+          bash scripts/ci/land-through-ci.sh main
 
       # Placed LAST, on purpose: the quarantined data has already been committed
       # by the step above, and this turns the run red so the event is visible.
@@ -214,4 +226,4 @@ jobs:
     with:
       workflow: refresh-data.yml
       conclusion: ${{ needs.refresh.result }}
-      detail: ${{ needs.refresh.outputs.quarantine == '2' && 'Instruments were QUARANTINED by the vintage guard and their previous fixtures kept; every OTHER ticker refreshed. This red is deliberate. Investigate the named bars.' || 'The data refresh did not complete. scripts/backtestData/ is now staler than it should be, and the benchmark reads it.' }}
+      detail: ${{ needs.refresh.outputs.landing == 'failure' && 'The new data did NOT land on main. CI did not pass on it, or the push was refused. This is not a deliberate red. Open the run; if CI was started, the commit is on a bot/land- branch, and any quarantined instruments are named there too.' || needs.refresh.outputs.quarantine == '2' && needs.refresh.outputs.landing == 'success' && 'Instruments were QUARANTINED by the vintage guard and their previous fixtures kept; every OTHER ticker refreshed. This red is deliberate. Investigate the named bars.' || 'The data refresh did not complete. scripts/backtestData/ is now staler than it should be, and the benchmark reads it.' }}

@@ -558,8 +558,9 @@ is empty. **The required-check set is EMPTY**, so every green check mark in this
 repo's history has been advisory. Evidenced, not hypothetical: PR #120 merged
 **49 seconds after** its `coverage` job reported failure, and `e49b1d1` shipped
 to production with a red `test` job via merge skew.
-`refresh-data.yml:137` (`git push origin HEAD:main`) lands bot commits weekly
-with **zero** typecheck/test/coverage/smoke, each auto-deploying to production.
+Until `Q-097` the weekly `refresh-data.yml` pushed bot commits straight to `main`
+with **zero** checks; it now lands them through `scripts/ci/land-through-ci.sh`,
+which moves `main` only after CI passes on that commit (first live run pending).
 A production build — the only gate that catches Next.js route-config errors; CI
 runs one since 2026-12-23, beside Vercel's own — is
 not required either, so a failed build merges, prod silently keeps serving the
@@ -596,7 +597,7 @@ process failure ran live.
   **exposure without new egress** — rendering an already-fetched vendor field on a
   new surface reaches no host, adds no dependency and reads no variable, so nothing
   fires; the `published-data` kind covers `git add` + `git push` in a workflow
-  (`.github/workflows/refresh-data.yml:135`) and **not** a human committing data by
+  (`.github/workflows/refresh-data.yml`) and **not** a human committing data by
   hand. **Non-manifest dependencies** — `package.json` and `requirements*.txt` are
   read; anything vendored, installed ad hoc, or pulled transitively is invisible.
   **A host built by concatenation**, and **a variable that supplies a host without
@@ -648,7 +649,7 @@ second manifest went unvisited.
 
 **And the largest redistribution in this project reaches no host at all.**
 `scripts/backtestData/` is **57 tracked files, 13 MB** of Yahoo-derived daily OHLCV
-in a repository that is **PUBLIC**, and `.github/workflows/refresh-data.yml:135-137`
+in a repository that is **PUBLIC**, and `.github/workflows/refresh-data.yml`
 stages and pushes a refreshed bulk copy to `main` **every week from a bot**, with
 every prior vintage retained in git objects permanently. Bulk historical
 redistribution is the use market-data licences prohibit most explicitly. **The

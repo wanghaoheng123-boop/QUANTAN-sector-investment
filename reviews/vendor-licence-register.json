@@ -1663,8 +1663,8 @@
       "recorded_by": "Q-100 review round 2 (security-compliance) — corrected 2026-08-27",
       "recorded_on": "2026-08-27",
       "evidence": [
-        ".github/workflows/refresh-data.yml:135",
-        ".github/workflows/refresh-data.yml:137"
+        ".github/workflows/refresh-data.yml:193",
+        ".github/workflows/refresh-data.yml:195"
       ],
       "routes_to": [
         "Q-082",
