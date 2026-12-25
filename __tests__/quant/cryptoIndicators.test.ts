@@ -84,16 +84,11 @@ describe('describeFunding', () => {
     expect(describeFunding(-0.0001, 1).yearly).toBeCloseTo(-0.876, 10) // 24 a day × 365
   })
 
-  it('scales the resting rate with the interval: 0.03% a day', () => {
-    expect(describeFunding(0.0002, 8).resting).toBeCloseTo(0.0001, 12)
-    expect(describeFunding(0.0002, 4).resting).toBeCloseTo(0.00005, 12)
+  it.each([null, undefined, 0, -8, NaN])('gives no year without a usable interval (%s)', (hours) => {
+    expect(describeFunding(0.0001, hours)).toEqual({ side: 'LONGS PAY', yearly: null })
   })
 
-  it.each([null, undefined, 0, -8, NaN])('has neither without a usable interval (%s)', (hours) => {
-    expect(describeFunding(0.0001, hours)).toEqual({ side: 'LONGS PAY', yearly: null, resting: null })
-  })
-
-  it('has neither without a rate', () => {
-    expect(describeFunding(null, 8)).toEqual({ side: 'N/A', yearly: null, resting: null })
+  it('gives no year without a rate', () => {
+    expect(describeFunding(null, 8)).toEqual({ side: 'N/A', yearly: null })
   })
 })

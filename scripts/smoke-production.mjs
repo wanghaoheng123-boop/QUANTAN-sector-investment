@@ -119,7 +119,7 @@ async function main() {
 
   const btcM = await getJson('/api/crypto/btc/metrics')
   if (btcM.status === 502 || btcM.status === 503) {
-    console.log('  ⚠ /api/crypto/btc/metrics unavailable (Bybit/OKX — optional)')
+    console.log('  ⚠ /api/crypto/btc/metrics unavailable (OKX — optional)')
   } else {
     passed &= ok(btcM.ok && btcM.status === 200, `GET /api/crypto/btc/metrics → ${btcM.status}`)
     const fj = btcM.json
@@ -127,7 +127,6 @@ async function main() {
       fj &&
       (fj.fundingRate != null ||
         fj.openInterest != null ||
-        fj.accountBuyRatio != null ||
         fj.longShortRatio != null)
     passed &= ok(hasData, 'BTC metrics has at least one numeric field')
   }

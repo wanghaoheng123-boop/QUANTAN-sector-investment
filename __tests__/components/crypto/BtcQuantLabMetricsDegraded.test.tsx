@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Q-140 — the BTC metrics route has always answered `degraded: true` with a
- * `userMessage` when Bybit/OKX failed, and BtcQuantLab never read it. The
+ * `userMessage` when a source failed, and BtcQuantLab never read it. The
  * fail-closed consumer guard cannot pin this read by text: the lab imports
  * LiquidationsPanel, which reads ANOTHER route's flag, so "the consumer
  * mentions degraded" was already true (mutation C1 survived it). This renders
@@ -27,21 +27,21 @@ describe('BtcQuantLab — degraded derivatives metrics are said', () => {
     vi.stubGlobal('fetch', vi.fn((url: string) => {
       if (String(url).includes('/api/crypto/btc/metrics')) {
         return Promise.resolve(json({
-          fundingRate: null, nextFundingTime: null, openInterest: null, accountBuyRatio: null, accountSellRatio: null,
+          fundingRate: null, nextFundingTime: null, openInterest: null,
           longShortRatio: null, longAccountPct: null, shortAccountPct: null,
-          source: 'Unavailable (Bybit/OKX unreachable)', fetchedAt: new Date().toISOString(),
-          degraded: true, userMessage: 'Derivatives metrics could not be loaded from Bybit/OKX. Check network or try again shortly.',
+          source: 'Unavailable', fetchedAt: new Date().toISOString(),
+          degraded: true, userMessage: 'OKX did not give open interest. Try again shortly.',
         }))
       }
       return Promise.reject(new TypeError('not mocked'))
     }))
     render(<BtcQuantLab candles={__SYNTHETIC__CANDLES} />)
-    await waitFor(() => expect(screen.getByText('Derivatives metrics could not be loaded from Bybit/OKX. Check network or try again shortly.')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('OKX did not give open interest. Try again shortly.')).toBeInTheDocument())
   })
 
   it('funding and liquidations show with too few bars; only the indicators wait for more (Q-240)', async () => {
     vi.stubGlobal('fetch', vi.fn((url: string) => (String(url).includes('/api/crypto/btc/metrics')
-      ? Promise.resolve(json({ fundingRate: 0.0001, openInterest: 5_000_000_000, longShortRatio: 1.25, source: 'Bybit', fetchedAt: new Date().toISOString() }))
+      ? Promise.resolve(json({ fundingRate: 0.0001, openInterest: 5_000_000_000, longShortRatio: 1.25, source: 'OKX', fetchedAt: new Date().toISOString() }))
       : Promise.reject(new TypeError('not mocked')))))
     render(<BtcQuantLab candles={__SYNTHETIC__CANDLES.slice(0, 11)} interval="1mo" />)
     await waitFor(() => expect(screen.getByText('$5.00B')).toBeInTheDocument())

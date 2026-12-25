@@ -538,7 +538,7 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     label: 'Perp Funding Rate',
     definition: 'A periodic payment between holders of long and short positions in a perpetual futures contract, which keeps the contract\'s price near its index. When the rate is positive, longs pay shorts; when it is negative, shorts pay longs.',
     range: 'A percentage per funding interval; 8 hours is common. A contract trading close to its index typically prints the funding formula\'s interest-rate component — commonly 0.01% per 8 hours — rather than zero.',
-    howToUse: 'A payment between the two sides, not a reading of direction: a positive rate says longs are paying shorts now, not where price goes next, and no level of it has been tested as a signal on this platform. The figure comes from one exchange\'s feed (Bybit); formulas and intervals differ between exchanges.',
+    howToUse: 'A payment between the two sides, not a reading of direction: a positive rate says longs are paying shorts now, not where price goes next, and no level of it has been tested as a signal on this platform. The figure comes from one exchange\'s feed (OKX); formulas and intervals differ between exchanges.',
   },
   liquidations: {
     label: 'Liquidations',
