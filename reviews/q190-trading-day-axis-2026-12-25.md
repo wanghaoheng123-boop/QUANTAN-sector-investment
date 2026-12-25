@@ -19,7 +19,8 @@ weekend trade was already. With round-the-clock instruments only, every weekday 
 | Design effect | 2.99 | 3.11 |
 | Effective sample | 129 | 124 |
 | Deflated Sharpe ratio | 0.268 | 0.257 |
-| Every other line of the benchmark | | the same |
+| Probabilistic Sharpe ratio against zero (only in the JSON file) | 0.951 | 0.947 |
+| Every other line of the printed benchmark | | the same |
 | Whole answer of `/api/backtest` | | the same, character for character |
 
 The verdict does not change: no claim of skill is supported. No CI floor changed.
