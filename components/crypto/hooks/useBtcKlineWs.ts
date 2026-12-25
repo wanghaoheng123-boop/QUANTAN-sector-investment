@@ -12,9 +12,11 @@ export interface UseBtcKlineWsOptions {
   activeRangeRef: MutableRefObject<string>
   candleCacheRef: MutableRefObject<Map<string, BtcCandle[]>>
   setCandles: Dispatch<SetStateAction<BtcCandle[]>>
+  /** Bars are missing between those the page has and the stream's. */
+  onHole: (interval: string) => void
 }
 
-export function useBtcKlineWs({ activeRangeRef, candleCacheRef, setCandles }: UseBtcKlineWsOptions) {
+export function useBtcKlineWs({ activeRangeRef, candleCacheRef, setCandles, onHole }: UseBtcKlineWsOptions) {
   const [wsConnected, setWsConnected] = useState(false)
 
   const klineWsRef = useRef<WebSocket | null>(null)
@@ -48,11 +50,14 @@ export function useBtcKlineWs({ activeRangeRef, candleCacheRef, setCandles }: Us
       const ws = new WebSocket(KRAKEN_WS_V2)
       klineWsRef.current = ws
 
-      /** Bars the page already has are replaced; the stream repeats the last ones when it opens. */
+      /** Bars the page already has are replaced; the stream repeats the last ten when it opens. */
       const applyCandles = (rows: BtcCandle[]) => {
-        const next = normalizeBtcCandles([...(candleCacheRef.current.get(interval) ?? []), ...rows])
+        const kept = candleCacheRef.current.get(interval) ?? []
+        const next = normalizeBtcCandles([...kept, ...rows])
         candleCacheRef.current.set(interval, next)
         setCandles(next)
+        const newest = kept.at(-1)
+        if (newest && Number(rows[0].time) > Number(newest.time) + intervalMin * 60) onHole(interval)
       }
 
       ws.onopen = () => {
@@ -116,7 +121,7 @@ export function useBtcKlineWs({ activeRangeRef, candleCacheRef, setCandles }: Us
         }, 3000)
       }
     },
-    [activeRangeRef, candleCacheRef, setCandles]
+    [activeRangeRef, candleCacheRef, setCandles, onHole]
   )
 
   const disconnectKlineWs = useCallback(() => {

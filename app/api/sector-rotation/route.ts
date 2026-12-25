@@ -3,7 +3,7 @@ import YahooFinance from 'yahoo-finance2'
 import { yahooOptions } from '@/lib/data/yahooOptions'
 import { SECTORS } from '@/lib/sectors'
 import { sectorScores } from '@/lib/quant/sectorRotation'
-import { dailyCandles, type DailyCandle } from '@/lib/data/yahooBars'
+import { dailyCandles, dayTiming, type DailyCandle } from '@/lib/data/yahooBars'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 import { sanitizeError } from '@/lib/api/sanitize'
 import { withRetry, DEGRADED_CACHE_CONTROL } from '@/lib/api/reliability'
@@ -16,7 +16,7 @@ const yahooFinance = new YahooFinance(yahooOptions)
  * can distinguish "thin data" from "fetch failed" (R4-M-5, Phase 14).
  */
 type FetchResult =
-  | { ok: true; candles: DailyCandle[] }
+  | { ok: true; candles: DailyCandle[]; missingDay: string | null }
   | { ok: false; reason: 'insufficient_data' | 'fetch_failed'; count?: number }
 
 /** Minimum daily bars for 12mo momentum (252) + baseline bar — see sectorScores(). */
@@ -34,8 +34,11 @@ async function fetchCandles(etf: string): Promise<FetchResult> {
       () => yahooFinance.chart(etf, { period1, interval: '1d' }),
       { attempts: 2, timeoutMs: 6000, retryLabel: `sector-rotation chart ${etf}` },
     )
-    const candles = dailyCandles(chart?.quotes ?? [], chart?.meta).candles.filter((c) => c.close > 0)
-    if (candles.length >= MIN_CLOSES_FOR_SCORING) return { ok: true, candles }
+    const { candles: all, missingDay } = dailyCandles(chart?.quotes ?? [], chart?.meta)
+    const priced = all.filter((c) => c.close > 0)
+    // Until a day is over its last price is no close, and this answer may be stored for an hour.
+    const candles = dayTiming(priced.at(-1)?.time, chart?.meta).running ? priced.slice(0, -1) : priced
+    if (candles.length >= MIN_CLOSES_FOR_SCORING) return { ok: true, candles, missingDay }
     // R4-M-5 (Phase 14): make thin-data exclusions visible to operators.
     console.warn(JSON.stringify({
       event: 'sector-rotation.insufficient_data',
@@ -67,12 +70,14 @@ export async function GET(request: Request) {
     const results = await Promise.allSettled(etfList.map(fetchCandles))
 
     const candlesOf: Record<string, DailyCandle[]> = {}
+    const missingDays: string[] = []
     const excludedSectors: Array<{ etf: string; reason: string; closes?: number }> = []
     for (let i = 0; i < etfList.length; i++) {
       const etf = etfList[i]
       const result = results[i]
       if (result.status === 'fulfilled' && result.value.ok) {
         candlesOf[etf] = result.value.candles
+        if (result.value.missingDay) missingDays.push(result.value.missingDay)
       } else if (result.status === 'fulfilled' && !result.value.ok) {
         // R4-M-5 (Phase 14): surface excluded sectors in the response so
         // operators and end-users know why a sector is missing.
@@ -95,6 +100,7 @@ export async function GET(request: Request) {
       if (age >= 0 && age <= MAX_AGE_MS) fundsOn.set(time, (fundsOn.get(time) ?? 0) + 1)
     }
     const session = [...fundsOn].sort(([a, n], [b, m]) => m - n || (a < b ? 1 : -1))[0]?.[0] ?? null
+    const withoutClose = missingDays.sort().filter((day) => session !== null && day > session).at(-1)
     const newerClose = [...fundsOn.keys()].some((day) => session !== null && day > session)
     const etfData: Record<string, number[]> = {}
     for (const [etf, candles] of Object.entries(candlesOf)) {
@@ -117,6 +123,7 @@ export async function GET(request: Request) {
     const problems = [
       failed > 0 && `Price data failed for ${failed} of ${etfList.length} sectors; ranks are among the remaining sectors only.`,
       noClose > 0 && `${noClose} of ${etfList.length} sectors have no close ${session ? `for ${session}` : 'from the past week'} and are not ranked.`,
+      !newerClose && withoutClose && `Yahoo has no close for ${withoutClose}; ranks are as of ${session}.`,
       newerClose && `Some sectors have a newer close; ranks are as of ${session}.`,
       scores.length === 0 && 'No sector could be ranked.',
     ].filter(Boolean)

@@ -265,16 +265,14 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
     },
   ]
 
-  // The longer indicators say themselves that they lack bars.
-  if (candles.length < 20) {
-    return (
-      <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-4 text-sm text-slate-400">
-        {candles.length === 0
-          ? 'No price bars are loaded yet.'
-          : `The indicators need at least 20 bars; ${candles.length} ${bars} bars are loaded. The Chart tab has shorter timeframes with more bars.`}
-      </div>
-    )
-  }
+  // The longer indicators say themselves that they lack bars. Funding and liquidations need none (Q-240).
+  const tooFewBars = candles.length < 20 && (
+    <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-4 text-sm text-slate-400">
+      {candles.length === 0
+        ? 'No price bars are loaded yet.'
+        : `The indicators need at least 20 bars; ${candles.length} ${bars} bars are loaded. The Chart tab has shorter timeframes with more bars.`}
+    </div>
+  )
 
   return (
     <div className="space-y-6">
@@ -290,15 +288,17 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
       )}
       {/* Top signals grid */}
       <Section title="BTC indicators">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {signals.map(s => (
-            <div key={s.label} className="bg-slate-900/60 rounded-xl p-3.5 border border-slate-800">
-              <div className="text-[10px] text-slate-400 uppercase tracking-wide mb-1">{s.label}</div>
-              <div className={`text-base font-bold font-mono ${s.color}`}>{s.value}</div>
-              <div className={`text-[10px] mt-1 ${s.color}`}>{s.signal}</div>
-            </div>
-          ))}
-        </div>
+        {tooFewBars || (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {signals.map(s => (
+              <div key={s.label} className="bg-slate-900/60 rounded-xl p-3.5 border border-slate-800">
+                <div className="text-[10px] text-slate-400 uppercase tracking-wide mb-1">{s.label}</div>
+                <div className={`text-base font-bold font-mono ${s.color}`}>{s.value}</div>
+                <div className={`text-[10px] mt-1 ${s.color}`}>{s.signal}</div>
+              </div>
+            ))}
+          </div>
+        )}
       </Section>
 
       {/* Metrics tabs */}
@@ -360,7 +360,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
           <LiquidationsPanel />
         )}
 
-        {activeMetricTab === 'signals' && (
+        {activeMetricTab === 'signals' && (tooFewBars || (
           <div className="space-y-3">
             <div className="text-xs text-slate-400">
               This analysis reads only the price candles last loaded on the Chart tab (daily unless you changed the timeframe there): EMA trend, RSI and MACD momentum, volatility, and the moving-average regime. It does not use the funding, open-interest or liquidation data in the other two tabs. Toggle individual indicators on the chart to see their levels.
@@ -454,7 +454,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
               </div>
             )}
           </div>
-        )}
+        ))}
       </Section>
 
       {/* Disclaimer */}

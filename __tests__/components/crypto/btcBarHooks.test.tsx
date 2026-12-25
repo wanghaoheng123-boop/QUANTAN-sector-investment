@@ -46,7 +46,7 @@ function usePage() {
   const rangeRef = useRef(range)
   rangeRef.current = range
   const candles = useBtcCandles()
-  const stream = useBtcKlineWs({ activeRangeRef: rangeRef, candleCacheRef: candles.candleCacheRef, setCandles: candles.setCandles })
+  const stream = useBtcKlineWs({ activeRangeRef: rangeRef, candleCacheRef: candles.candleCacheRef, setCandles: candles.setCandles, onHole: candles.fetchCandles })
   return {
     ...candles,
     show(interval: string) {
@@ -255,13 +255,32 @@ describe('the live stream', () => {
 
   it.each([['after it broke off', true], ['while it runs', false]])('stopped %s, it does not come back', (_, broken) => {
     vi.useFakeTimers()
-    const { result } = renderHook(() => useBtcKlineWs({ activeRangeRef: { current: '1d' }, candleCacheRef: { current: new Map() }, setCandles: () => {} }))
+    const { result } = renderHook(() => useBtcKlineWs({ activeRangeRef: { current: '1d' }, candleCacheRef: { current: new Map() }, setCandles: () => {}, onHole: () => {} }))
     act(() => result.current.connectKlineWs('1d'))
     if (broken) act(() => socket().onclose?.())
     act(() => result.current.disconnectKlineWs())
     act(() => { vi.advanceTimersByTime(10_000) })
     vi.useRealTimers()
     expect(FakeSocket.all).toHaveLength(1)
+  })
+
+  // Q-241: the opening message holds ten bars. After a longer break the bars between are missing.
+  it.each([
+    ['asks for the bars at once when some are missing before the first new one', [5, 6], 2],
+    ['asks for nothing when the first new bar follows the last one', [4, 5], 1],
+    ['asks for nothing when bars are repeated', [2, 3, 4], 1],
+  ])('%s', async (_name, days, requests) => {
+    answer = async () => Response.json({ candles: daily, source: 'Kraken' })
+    const { result } = renderHook(usePage)
+    act(() => result.current.show('1d'))
+    await waitFor(() => expect(result.current.candles).toEqual(daily))
+    const asked = () => vi.mocked(fetch).mock.calls.length
+    expect(asked()).toBe(1)
+    act(() => socket().bars('snapshot', days.map((d) => ({ time: T0 + d * DAY, close: 120 }))))
+    // The next message follows the first, so one hole is one request.
+    act(() => socket().bars('update', [{ time: T0 + days.at(-1)! * DAY, close: 121 }]))
+    expect(asked()).toBe(requests)
+    await waitFor(() => expect(result.current.loading).toBe(false))
   })
 
   it('is not opened for months: Kraken has none', () => {

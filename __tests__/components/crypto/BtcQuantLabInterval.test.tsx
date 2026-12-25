@@ -123,6 +123,7 @@ describe('BtcQuantLab — few bars (Q-231: there are about 23 true monthly ones)
     [0, 'No price bars are loaded yet.']])('%i bars: says how many there are and what helps', (count, words) => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('not mocked'))))
     render(<BtcQuantLab candles={months(count)} interval="1M" />)
-    expect(document.body.textContent).toBe(words)
+    expect(screen.getAllByText(words)).toHaveLength(1)
+    expect(document.body.textContent).not.toMatch(/NaN|undefined|Infinity/)
   })
 })

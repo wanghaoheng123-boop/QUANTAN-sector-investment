@@ -57,6 +57,13 @@ describe('Q-133: the trade log says why each position closed', () => {
     expect([winning, losing]).toEqual(['1', '2'])
   })
 
+  it('gives the average net result with one sign, and none on a zero (Q-239)', () => {
+    expect(html).toContain('avg net +5.00%')
+    expect(html).toContain('avg net −4.56%')
+    const even = renderToStaticMarkup(<TradeLog trades={[trade({ netPnl: 0 })]} />)
+    expect(even).toContain('avg net 0.00%')
+  })
+
   it('offers no action filter when the engine recorded only one action', () => {
     expect(html).not.toContain('All Actions')
     expect(html).not.toContain('>SELL<')

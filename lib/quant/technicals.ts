@@ -8,7 +8,7 @@
 // Re-export the OhlcBar type from canonical source
 export type { OhlcBar } from './indicators'
 
-import { formatSignedPoints } from '@/lib/format'
+import { formatSignedPercent, formatSignedPoints } from '@/lib/format'
 import {
   smaLatest,
   rsiLatest,
@@ -187,7 +187,7 @@ export function describeRegime(dev: number, slope: number | null, slopePositive:
   const where = `${Math.abs(dev).toFixed(1)}% ${dev >= 0 ? 'above' : 'below'} the 200-day average`
   const slopeText = slope == null
     ? 'its 20-day slope cannot be computed yet (fewer than 221 closes)'
-    : `the average moved ${formatSlopePct(slope)} over 20 days (${slopePositive ? 'rising' : 'not rising'} by the +${(MA200_RISING_THRESHOLD * 100).toFixed(1)}% threshold)`
+    : `the average moved ${formatSlopePct(slope)} over 20 days (${slopePositive ? 'rising' : 'not rising'} by the ${formatSignedPercent(MA200_RISING_THRESHOLD, 1)} threshold)`
   const rsiText = rsi14 != null && Number.isFinite(rsi14) ? ` RSI(14) is ${rsi14.toFixed(0)}.` : ''
   return `Price is ${where}; ${slopeText}.${rsiText}`
 }

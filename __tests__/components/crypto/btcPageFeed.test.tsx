@@ -75,6 +75,19 @@ it('the bars are asked for again every 75 seconds on both tabs, and a change of 
   expect(FakeSocket.open).toHaveLength(1)
 })
 
+it('a gap between the bars and the stream makes the page ask for the bars again (Q-241)', async () => {
+  await openQuantLab()
+  const send = (days: number) => act(() => FakeSocket.open[0].onmessage!({ data: JSON.stringify({
+    channel: 'ohlc', data: [{ ...LAST, interval_begin: new Date((LAST.time + days * DAY) * 1000).toISOString() }],
+  }) }))
+  send(1)
+  await settle()
+  expect(barRequests).toBe(1)
+  send(4)
+  await settle()
+  expect(barRequests).toBe(2)
+})
+
 it('when the bars cannot be renewed, the Quant Lab says so', async () => {
   await openQuantLab()
   expect(screen.queryByText(/could not be renewed/)).toBeNull()

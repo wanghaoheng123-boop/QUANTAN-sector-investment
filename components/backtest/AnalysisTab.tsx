@@ -119,7 +119,7 @@ export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }
             <caption className="sr-only">Performance attribution by sector — annualised return, total return, and ranking</caption>
             <thead>
               <tr className="border-b border-slate-800">
-                {['Sector', 'Ann. Return', 'Total Return', 'Avg Trades', 'vs B&H α', 'Rank'].map(h => (
+                {['Sector', 'Ann. Return', 'Total Return', 'Avg Trades', 'Rank'].map(h => (
                   <th key={h} scope="col" className="px-4 py-2 text-left text-slate-400 uppercase tracking-wider">{h}</th>
                 ))}
               </tr>
@@ -141,9 +141,6 @@ export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }
                     {formatSignedPercent(row.totalReturn, 1)}
                   </td>
                   <td className="px-4 py-3 font-mono text-slate-400">{row.avgTrades}</td>
-                  <td className="px-4 py-3 font-mono text-cyan-400">
-                    {i === 0 ? '🏆 Top' : i === sectorRows.length - 1 ? '📉 Bot' : '—'}
-                  </td>
                   <td className="px-4 py-3">
                     <span className={`text-xs px-2 py-0.5 rounded font-bold ${i < 3 ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-800 text-slate-400'}`}>
                       #{i + 1}

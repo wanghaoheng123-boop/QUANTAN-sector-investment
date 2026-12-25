@@ -193,16 +193,13 @@ export default function HomePage() {
         }
       } catch (e: unknown) {
         if (controller.signal.aborted || (e instanceof DOMException && e.name === 'AbortError')) return
-        showToast(`News feed failed: ${e instanceof Error ? e.message : 'Network error'}`, 'warn', 5000)
+        setNewsDegraded('The news feed could not be reached.')
       } finally {
         if (!controller.signal.aborted) setNewsLoading(false)
       }
     }
     void fetchNews()
     return () => controller.abort()
-    // showToast is intentionally excluded — it's stable from the error-toast hook
-    // and we don't want re-fetches when its identity occasionally changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Q-135: measured session moves — sectors without a usable quote are absent,
@@ -462,7 +459,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Recent Briefs - Live from Yahoo Finance */}
+        {/* Recent Briefs */}
         <section aria-labelledby="section-latest-news">
           <div className="flex items-center justify-between mb-5">
             <div>
@@ -473,7 +470,7 @@ export default function HomePage() {
                   // L6: "Partial" understated a total outage.
                   : newsDegraded
                     ? (newsBriefs.length === 0 ? 'Unavailable · Yahoo Finance' : `Partial from Yahoo Finance · ${newsBriefs.length} articles`)
-                    : `Live from Yahoo Finance · ${newsBriefs.length} articles`}
+                    : `From Yahoo Finance · ${newsBriefs.length} articles`}
               </p>
               {/* Q-140 (I2): a failed or thinned feed is said, not shown as a quiet news day. */}
               {!newsLoading && newsDegraded && (

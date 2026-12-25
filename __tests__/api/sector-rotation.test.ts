@@ -48,6 +48,31 @@ describe('GET /api/sector-rotation', () => {
     })
   })
 
+  it('says so when Yahoo has no close for a day after the one it ranks (Q-211)', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-23T16:00:00Z'), toFake: ['Date'] }) // Wednesday, during the session
+    try {
+      const day = (back: number) => new Date(Date.parse('2026-12-23T14:30:00Z') - back * 86_400_000)
+      const priced = (date: Date) => ({ date, open: 100, high: 100, low: 100, close: 100, volume: 1000 })
+      const answer = (yesterday: object) => ({
+        quotes: [...Array.from({ length: 260 }, (_, i) => priced(day(261 - i))), { ...priced(day(1)), ...yesterday }, priced(day(0))],
+        meta: {
+          instrumentType: 'ETF', exchangeTimezoneName: 'America/New_York', regularMarketPrice: 100, regularMarketTime: new Date('2026-12-23T15:59:00Z'),
+          currentTradingPeriod: { regular: { start: new Date('2026-12-23T14:30:00Z'), end: new Date('2026-12-23T21:00:00Z') } },
+        },
+      })
+      chartMock.mockResolvedValue(answer({}))
+      expect(await (await GET(request())).json()).toMatchObject({ session: '2026-12-22' })
+      expect(await (await GET(request())).json()).not.toHaveProperty('degraded')
+
+      chartMock.mockResolvedValue(answer({ open: null, high: null, low: null, close: null }))
+      expect(await (await GET(request())).json()).toMatchObject({
+        session: '2026-12-21', degraded: true, error: { message: 'Yahoo has no close for 2026-12-22; ranks are as of 2026-12-21.' },
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('surfaces excluded sectors when Yahoo chart fails (partial degrade)', async () => {
     chartMock.mockRejectedValue(new Error('upstream failure'))
     const res = await GET(request())

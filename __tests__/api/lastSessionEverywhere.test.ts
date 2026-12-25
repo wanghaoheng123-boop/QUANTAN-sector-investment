@@ -140,6 +140,22 @@ describe('the ranking, when the funds\' days differ (second Q-201 review)', () =
     expect(body.degraded).toBeUndefined()
   })
 
+  // Q-211: the answer may be stored for an hour, and a price of midday is no close.
+  it.each([
+    ['during a session it stops at the last finished day', '2026-12-23T16:00:00Z', '2026-12-22', false],
+    ['a day counts once its prices no longer change', '2026-12-23T23:00:00Z', '2026-12-23', true],
+  ])('%s', async (_name, now, session, counts) => {
+    vi.setSystemTime(new Date(now))
+    const { quotes, meta } = __SYNTHETIC__answer('row')
+    const today = { ...quotes[0], date: new Date(LAST + DAY) }
+    const period = { regular: { start: today.date, end: new Date('2026-12-23T21:00:00Z') } }
+    const body = await ranking({ others: () => ({ quotes: [...quotes, today], meta: { ...meta, currentTradingPeriod: period } }) })
+    const { scores: withoutToday } = await ranking({ others: () => ({ quotes, meta }) })
+    expect(body.session).toBe(session)
+    expect(body.degraded).toBeUndefined()
+    expect(JSON.stringify(body.scores) !== JSON.stringify(withoutToday)).toBe(counts)
+  })
+
   it('holes in one fund do not move the others back by weeks', async () => {
     const body = await ranking({ XLP: (a) => ({ ...a, quotes: [...a.quotes.slice(0, -21), ...a.quotes.slice(-1)] }), others: without(1) })
     expect(body).toMatchObject({ session: '2026-12-21', degraded: true, excludedSectors: [{ etf: 'XLP', reason: 'no_close_for_session' }] })
