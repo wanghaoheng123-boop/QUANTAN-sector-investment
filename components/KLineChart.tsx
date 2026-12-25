@@ -51,7 +51,8 @@ interface KLineChartProps {
   interval: string | null
   /** A day at the end of the chart that Yahoo has no prices for. */
   missingDay: string | null
-  range?: string
+  /** The timeframe chosen on the page. Another one shows all of its bars; a refresh keeps the reader's zoom. */
+  range: string
   showRSI?: boolean
   indicators?: KLineIndicatorFlags
   /** Callback when user selects a timeframe (only when built-in selector is shown) */
@@ -197,6 +198,7 @@ export default function KLineChart({
   currency,
   interval,
   missingDay,
+  range,
   showRSI = true,
   indicators: indicatorsIn,
   onTimeframeChange,
@@ -273,6 +275,7 @@ export default function KLineChart({
     atrRef,
     candles,
     ticker,
+    range,
     color,
     showRSI,
     indicatorsProp,

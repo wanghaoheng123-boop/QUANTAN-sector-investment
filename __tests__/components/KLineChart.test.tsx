@@ -49,6 +49,7 @@ interface CrosshairParam {
 interface TimeScaleStub {
   fitContent: ReturnType<typeof vi.fn>
   getVisibleLogicalRange: ReturnType<typeof vi.fn>
+  getVisibleRange: ReturnType<typeof vi.fn>
   setVisibleLogicalRange: ReturnType<typeof vi.fn>
   subscribeVisibleLogicalRangeChange: ReturnType<typeof vi.fn>
 }
@@ -106,6 +107,7 @@ const lwc = vi.hoisted(() => {
     const timeScale = {
       fitContent: vi.fn(),
       getVisibleLogicalRange: vi.fn(() => ({ from: 0, to: 1000 })),
+      getVisibleRange: vi.fn(() => null),
       setVisibleLogicalRange: vi.fn(),
       subscribeVisibleLogicalRangeChange: vi.fn(),
     }
@@ -180,7 +182,7 @@ async function mountChart(indicators: Flags, candles: typeof CANDLES = CANDLES, 
   const utils = render(
     <KLineChart
       currency={currency}
-      missingDay={null} interval={null}
+      missingDay={null} interval={null} range="1D"
       candles={candles}
       color="#3b82f6"
       ticker="TEST"
@@ -297,7 +299,7 @@ describe('KLineChart render smoke (KL-10)', () => {
     })
 
     const utils = render(
-      <KLineChart currency="USD" missingDay={null} interval={null} candles={CANDLES} color="#3b82f6" ticker="TEST" showRSI={false} indicators={flags()} />,
+      <KLineChart currency="USD" missingDay={null} interval={null} range="1D" candles={CANDLES} color="#3b82f6" ticker="TEST" showRSI={false} indicators={flags()} />,
     )
 
     // The hook's init().catch sets initError → the component renders an alert
@@ -546,7 +548,7 @@ describe('KLineChart price unit (Q-195)', () => {
 
   async function legend(currency: string | null, close = 1250.5, spread = 3, ticker = 'TEST') {
     const utils = render(
-      <KLineChart currency={currency} missingDay={null} interval={null} candles={flat(close, spread)} color="#3b82f6" ticker={ticker} showRSI indicators={flags()} />,
+      <KLineChart currency={currency} missingDay={null} interval={null} range="1D" candles={flat(close, spread)} color="#3b82f6" ticker={ticker} showRSI indicators={flags()} />,
     )
     await waitFor(() => expect(utils.container.textContent).toContain('ATR(14)'))
     return `${utils.container.textContent} ${utils.container.querySelector('[role=img]')?.getAttribute('aria-label')}`
@@ -604,7 +606,7 @@ describe('KLineChart price unit (Q-195)', () => {
   it('the axis follows the newest price and the security (Q-245)', async () => {
     const candles = flat(1.2, 0.01).map((c, i) => (i === 0 ? { ...c, open: 12, high: 12, low: 12, close: 12 } : c))
     const indicators = flags() // the same object both times: only the ticker changes
-    const chart = (ticker: string) => <KLineChart currency="USD" missingDay={null} interval={null} candles={candles} color="#3b82f6" ticker={ticker} showRSI indicators={indicators} />
+    const chart = (ticker: string) => <KLineChart currency="USD" missingDay={null} interval={null} range="1D" candles={candles} color="#3b82f6" ticker={ticker} showRSI indicators={indicators} />
     const { rerender } = render(chart('AAABBB=X'))
     const precision = () => {
       const candle = lwc.charts.flatMap((c) => c.series).filter((s) => s.kind === 'candle').at(-1)
@@ -634,7 +636,7 @@ describe('KLineChart price unit (Q-195)', () => {
 
 describe('KLineChart refresh (Q-197)', () => {
   const later = (i: number, close: number) => ({ ...CANDLES[29], time: `2024-02-0${i}`, close, volume: close })
-  const props = { currency: 'USD', missingDay: null, interval: null, color: '#3b82f6', ticker: 'TEST', showRSI: false, indicators: flags() }
+  const props = { currency: 'USD', missingDay: null, interval: null, range: '1D', color: '#3b82f6', ticker: 'TEST', showRSI: false, indicators: flags() }
 
   it.each([
     ['one new bar, and the bar before it was corrected', [later(1, 128), later(2, 131)]],
