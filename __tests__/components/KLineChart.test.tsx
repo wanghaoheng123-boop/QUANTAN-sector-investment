@@ -633,6 +633,7 @@ describe('KLineChart refresh (Q-197)', () => {
     rerender(<KLineChart {...props} indicators={flags({ volSma: false })} candles={hourly} />)
     await waitFor(() => expect(candle.data()[0].time).toBe('2025-03-01'))
     expect(filled()).toEqual([])
+    expect(effectiveVisible(vwapSeries(chart))).toBe(false)
   })
 
   it('a button pressed while the chart library still loads counts (Q-252)', async () => {
