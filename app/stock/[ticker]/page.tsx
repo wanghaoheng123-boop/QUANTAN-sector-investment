@@ -310,7 +310,8 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
     setOptionsError(null)
     fetch(`/api/options/${encodeURIComponent(ticker)}?date=${wantedExpiry ?? ''}`)
       .then(r => {
-        if (!r.ok) throw new Error(r.status === 429 ? 'too many requests — try again shortly' : `server error ${r.status}`)
+        // 422: an index. Our route offers no options for it, and its answer lists no expiry.
+        if (!r.ok && r.status !== 422) throw new Error(r.status === 429 ? 'too many requests — try again shortly' : `server error ${r.status}`)
         return r.json()
       })
       .then(data => {
