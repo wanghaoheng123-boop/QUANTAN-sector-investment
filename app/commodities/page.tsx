@@ -1,7 +1,8 @@
 'use client'
 
-import { UI_LOCALE, formatSignedPoints } from '@/lib/format'
+import { UI_LOCALE, formatEtDateTime, formatSignedPoints } from '@/lib/format'
 import { LocalTime } from '@/components/LocalTime'
+import { newestTrade, tradeNote } from '@/lib/liveQuoteState'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { COMMODITY_INSTRUMENTS, CommodityCategory } from '@/lib/commodities'
@@ -14,6 +15,7 @@ interface Quote {
   change: number | null
   changePct: number | null
   volume: number | null
+  quoteTime?: string | null
 }
 
 const CATEGORY_ORDER: CommodityCategory[] = ['broad', 'energy', 'metals', 'agriculture', 'volatility']
@@ -80,6 +82,8 @@ export default function CommoditiesPage() {
     return [...list].sort((a, b) => a.ticker.localeCompare(b.ticker, UI_LOCALE))
   }, [filter])
 
+  const newest = newestTrade(Object.values(quotes))
+
   return (
     <div className="min-h-screen max-w-7xl mx-auto px-4 py-10 space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
@@ -91,6 +95,7 @@ export default function CommoditiesPage() {
         </div>
         <div className="text-xs text-slate-400 font-mono">
           {lastUpdate ? <>Last update <LocalTime value={lastUpdate} /></> : fetchFailed ? 'Prices failed to load' : 'Loading…'}
+          {newest && <div className="mt-1">{`Newest trade · ${formatEtDateTime(newest)}`}</div>}
           {fetchFailed && lastUpdate && (
             <div role="status" className="text-amber-400 mt-1">Latest poll failed — showing the last successful update.</div>
           )}
@@ -155,6 +160,7 @@ export default function CommoditiesPage() {
                     <td className="px-4 py-3 hidden md:table-cell capitalize text-slate-400">{c.category}</td>
                     <td className="px-4 py-3 text-right font-mono text-white">
                       {q ? q.price.toFixed(2) : '—'}
+                      {lastUpdate && <div className="text-[10px] text-slate-400">{tradeNote(q, newest)}</div>}
                     </td>
                     <td
                       className={`px-4 py-3 text-right font-mono ${pct != null ? (up ? 'text-emerald-400' : 'text-red-400') : 'text-slate-400'}`}

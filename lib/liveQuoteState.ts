@@ -12,6 +12,7 @@
 
 import { normalizeTicker } from '@/lib/api/sanitize'
 import type { QuoteMarket } from '@/lib/data/freshness'
+import { formatEtDateTime } from '@/lib/format'
 
 export interface TickLike {
   price: number
@@ -133,11 +134,38 @@ export function mergeSectorBoot(prev: SectorQuoteState | null, boot: SectorQuote
 export interface LandingQuote extends SessionChange {
   ticker: string
   price: number
+  /** From the REST boot only; a tick's own time stays in `live.quotes`. */
+  quoteTime?: string | null
 }
 
 /** The landing page's per-ticker quote after a tick from the multiplexed stream. */
 export function mergeLandingTick(ticker: string, tick: TickLike): LandingQuote {
   return { ticker, price: tick.price, ...tickChange(tick) }
+}
+
+type Dated = { quoteTime?: string | null } | null | undefined
+
+/**
+ * How far a price may trail the newest one on its page before it is dated. The 13 funds of
+ * the landing page were never more than 1 minute apart in four full sessions (2026-12-18 to 23).
+ */
+const LATE_MS = 5 * 60_000
+
+/** The time of the newest trade among a page's quotes; null when none has one. */
+export function newestTrade(quotes: readonly Dated[]): string | null {
+  return quotes.reduce<string | null>((max, q) => (q?.quoteTime && (!max || Date.parse(q.quoteTime) > Date.parse(max)) ? q.quoteTime : max), null)
+}
+
+/**
+ * Q-188 — what a price needs said beside it when the rest of its page is newer; null when
+ * nothing. Yahoo can stop for some tickers while others go on, and a stopped price looks
+ * like the others. A fact, not an alarm: a fund that trades rarely is dated, too.
+ */
+export function tradeNote(quote: Dated, newest: string | null): string | null {
+  if (!quote) return 'no price received'
+  if (!newest) return null
+  if (!quote.quoteTime) return 'trade time not reported'
+  return Date.parse(newest) - Date.parse(quote.quoteTime) >= LATE_MS ? `last trade ${formatEtDateTime(quote.quoteTime)}` : null
 }
 
 /**
