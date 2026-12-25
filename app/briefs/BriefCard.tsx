@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { SECTORS } from '@/lib/sectors'
 import type { SectorBrief } from '@/lib/briefs/sectorBrief'
-import { formatCurrency, formatEtDateTime, formatSignedNumber } from '@/lib/format'
+import { formatCurrency, formatEtDateTime, formatSignedNumber, formatSignedPoints } from '@/lib/format'
 
 // Q-140: was a hand-copied duplicate of the builder's type, which is how a
 // price that can be null went unnoticed here. One definition now.
@@ -30,7 +30,7 @@ export default function BriefCard({ brief }: { brief: SectorBrief }) {
               >
                 {sector.name}
               </span>
-              {brief.dataQuality !== 'live' && (
+              {brief.dataQuality !== 'complete' && (
                 <span
                   className="text-xs px-2 py-0.5 rounded"
                   style={{ backgroundColor: 'rgba(251,191,36,0.15)', color: '#fbbf24' }}
@@ -51,7 +51,7 @@ export default function BriefCard({ brief }: { brief: SectorBrief }) {
                 className="text-sm font-mono font-semibold"
                 style={{ color: brief.changePct == null ? '#94a3b8' : brief.changePct >= 0 ? '#00d084' : '#ff6b7a' }}
               >
-                {brief.changePct == null ? '—' : `${formatSignedNumber(brief.changePct)}%`}
+                {formatSignedPoints(brief.changePct)}
               </span>
               <span className="text-sm text-slate-400 font-mono">
                 {formatSignedNumber(brief.change)}

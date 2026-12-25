@@ -33,7 +33,7 @@ interface SeriesStub {
   update: ReturnType<typeof vi.fn>
   applyOptions: ReturnType<typeof vi.fn>
   setMarkers: ReturnType<typeof vi.fn>
-  data: ReturnType<typeof vi.fn>
+  data: () => Record<string, number>[]
   priceScale: ReturnType<typeof vi.fn>
   createPriceLine: ReturnType<typeof vi.fn>
   removePriceLine: ReturnType<typeof vi.fn>
@@ -78,7 +78,12 @@ const lwc = vi.hoisted(() => {
       applyOptionsCalls,
       priceLines,
       setData: vi.fn((d: Record<string, number>[]) => { stored = d }),
-      update: vi.fn(),
+      // As the library does: the last bar is replaced, a later one is added, an earlier one throws.
+      update: vi.fn((bar: Record<string, number>) => {
+        const last = stored[stored.length - 1]
+        if (last && bar.time < last.time) throw new Error('Cannot update oldest data')
+        stored = last?.time === bar.time ? [...stored.slice(0, -1), bar] : [...stored, bar]
+      }),
       applyOptions: vi.fn((o: Record<string, unknown>) => { applyOptionsCalls.push(o) }),
       setMarkers: vi.fn(),
       data: vi.fn(() => stored),
@@ -171,9 +176,11 @@ function flags(overrides: Flags = {}): Flags {
 }
 
 /** Renders the chart and resolves once the async init + first data effect ran. */
-async function mountChart(indicators: Flags, candles: typeof CANDLES = CANDLES) {
+async function mountChart(indicators: Flags, candles: typeof CANDLES = CANDLES, currency: string | null = 'USD') {
   const utils = render(
     <KLineChart
+      currency={currency}
+      missingDay={null} interval={null}
       candles={candles}
       color="#3b82f6"
       ticker="TEST"
@@ -290,7 +297,7 @@ describe('KLineChart render smoke (KL-10)', () => {
     })
 
     const utils = render(
-      <KLineChart candles={CANDLES} color="#3b82f6" ticker="TEST" showRSI={false} indicators={flags()} />,
+      <KLineChart currency="USD" missingDay={null} interval={null} candles={CANDLES} color="#3b82f6" ticker="TEST" showRSI={false} indicators={flags()} />,
     )
 
     // The hook's init().catch sets initError → the component renders an alert
@@ -428,7 +435,7 @@ describe('KLineChart legend change % (UX-8)', () => {
     const { getByText } = await mountChart(flags(), GAP_DOWN_CANDLES)
 
     // −5.00 %, not the +5.56 % candle body the old formula produced.
-    const chg = getByText('-5.00%')
+    const chg = getByText('−5.00%')
     expect(chg).toBeInTheDocument()
     expect(chg.className).toContain('text-red-400')
     // The glyph reads from the same basis as the number it colours.
@@ -478,5 +485,140 @@ describe('KLineChart crosshair OHLCV readout (UX-37)', () => {
     act(() => { chart.crosshairHandlers[0]({ seriesData: new Map() }) })
     expect(summary()).toBeInTheDocument()
     expect(getByText('Vol 1.29M')).toBeInTheDocument() // last bar volume is back
+  })
+})
+
+// ─── Q-170 (UX-8/UX-10): legend honesty + phone layout ───────────────────────
+
+describe('KLineChart legend (Q-170)', () => {
+  it('does not advertise markers that no longer exist (Dark Pool / News)', async () => {
+    const { getByTestId } = await mountChart(flags())
+    const text = getByTestId('kline-legend').textContent ?? ''
+    expect(text).not.toMatch(/Dark Pool/i)
+    expect(text).not.toMatch(/News/i)
+  })
+
+  it('is in normal flow on phones: absolute positioning only from the sm breakpoint', async () => {
+    const { getByTestId } = await mountChart(flags())
+    const tokens = getByTestId('kline-legend').className.split(/\s+/)
+    // A bare `absolute` would overlay the 280-420px canvas on a phone.
+    expect(tokens).not.toContain('absolute')
+    expect(tokens).toContain('sm:absolute')
+    expect(tokens).toContain('relative')
+  })
+})
+
+// ─── Q-195: last price, H, L and ATR carry the unit of the candles ───────────
+
+describe('KLineChart price unit (Q-195)', () => {
+  /** Every bar identical, so last price, H, L and ATR(14) = high − low are known. */
+  const flat = (close: number, spread: number) => CANDLES.map((c) => ({
+    ...c, open: close, close, high: close + spread / 2, low: close - spread / 2,
+  }))
+
+  async function legend(currency: string | null, close = 1250.5, spread = 3, ticker = 'TEST') {
+    const utils = render(
+      <KLineChart currency={currency} missingDay={null} interval={null} candles={flat(close, spread)} color="#3b82f6" ticker={ticker} showRSI indicators={flags()} />,
+    )
+    await waitFor(() => expect(utils.container.textContent).toContain('ATR(14)'))
+    return `${utils.container.textContent} ${utils.container.querySelector('[role=img]')?.getAttribute('aria-label')}`
+  }
+
+  it.each([
+    ['USD', '▲ $1,250.50', 'H $1,252.00 L $1,249.00', 'ATR(14) $3.00'],
+    ['GBp', '▲ 1,250.50 GBp', 'H 1,252.00 GBp L 1,249.00 GBp', 'ATR(14) 3.00 GBp'],
+    [null, '▲ 1,250.50', 'H 1,252.00 L 1,249.00', 'ATR(14) 3.00'],
+  ])('%s: last price, high, low and ATR', async (currency, last, range, atr) => {
+    const text = await legend(currency)
+    expect(text).toContain(last)
+    expect(text).toContain(range)
+    expect(text).toContain(atr)
+    if (currency !== 'USD') expect(text).not.toContain('$')
+  })
+
+  it('hovered prices below 1 keep their figures', async () => {
+    const { chart, candle, container } = await mountChart(flags())
+    act(() => { chart.crosshairHandlers[0]({ time: '2024-01-10', seriesData: new Map([[candle, { open: 0.000001, high: 0.000004, low: 0.0000005, close: 0.000003 }]]) }) })
+    expect(container.textContent).toContain('O 0.000001000H 0.000004000L 0.0000005000C 0.000003000')
+  })
+
+  it('a high and low below 100 keep their decimals', async () => {
+    expect(await legend('USD', 5.25, 0.5)).toContain('H $5.50 L $5.00')
+  })
+
+  it('a currency pair has four decimals everywhere (Q-245)', async () => {
+    const text = await legend('USD', 1.23456, 0.02, 'AAABBB=X')
+    for (const shown of ['▲ $1.2346', 'H $1.2446 L $1.2246', 'Latest close $1.2346', 'range $1.2246–$1.2446']) expect(text).toContain(shown)
+    await waitFor(() => expect(lwc.charts[0].crosshairHandlers.length).toBeGreaterThan(0))
+    const candle = lwc.charts[0].series.find((s) => s.kind === 'candle')
+    act(() => { lwc.charts[0].crosshairHandlers[0]({ time: '2024-01-10', seriesData: new Map([[candle, { open: 1.23456, high: 1.24456, low: 1.22456, close: 1.23654 }]]) }) })
+    expect(document.body.textContent).toContain('O 1.2346H 1.2446L 1.2246C 1.2365')
+  })
+
+  it.each([
+    ['TEST', 0.000003, 9, 10], ['TEST', 1250.5, 2, 2], ['TEST', 1.23456, 2, 2], ['AAABBB=X', 1.23456, 4, 5],
+  ])('the axis of %s at %s has %i decimals, and %i under MACD and ATR', async (ticker, close, price, difference) => {
+    await legend('USD', close, close / 100, ticker)
+    const decimals = (s: { applyOptionsCalls: Record<string, unknown>[] }) =>
+      s.applyOptionsCalls.map((o) => (o.priceFormat as { precision: number; minMove: number } | undefined)).filter((f) => f)
+    const [main, , macd, atr] = await waitFor(() => {
+      expect(lwc.charts.length).toBeGreaterThan(3)
+      const four = lwc.charts.slice(-4)
+      expect(four[0].series[0].setData).toHaveBeenCalled()
+      return four
+    })
+    for (const s of main.series.filter((x) => x.kind !== 'histogram' && x.opts.priceScaleId !== 'volume')) {
+      expect(decimals(s).at(-1)).toEqual({ type: 'price', precision: price, minMove: 10 ** -price })
+    }
+    for (const s of [...macd.series, ...atr.series]) expect(decimals(s).at(-1)?.precision).toBe(difference)
+  })
+
+  it('the axis follows the newest price and the security (Q-245)', async () => {
+    const candles = flat(1.2, 0.01).map((c, i) => (i === 0 ? { ...c, open: 12, high: 12, low: 12, close: 12 } : c))
+    const indicators = flags() // the same object both times: only the ticker changes
+    const chart = (ticker: string) => <KLineChart currency="USD" missingDay={null} interval={null} candles={candles} color="#3b82f6" ticker={ticker} showRSI indicators={indicators} />
+    const { rerender } = render(chart('AAABBB=X'))
+    const precision = () => {
+      const candle = lwc.charts.flatMap((c) => c.series).filter((s) => s.kind === 'candle').at(-1)
+      const formats = candle?.applyOptionsCalls.map((o) => o.priceFormat as { precision: number } | undefined).filter((f) => f)
+      return formats?.at(-1)?.precision
+    }
+    await waitFor(() => expect(precision()).toBe(4))
+    rerender(chart('TEST'))
+    await waitFor(() => expect(precision()).toBe(2))
+  })
+
+  // Rounded to whole dollars this low read 124, above the price.
+  it('high and low from 100 up are not rounded to whole units (Q-245)', async () => {
+    expect(await legend('USD', 123.75, 0.4)).toContain('H $123.95 L $123.55')
+  })
+
+  it.each([
+    ['XX=F', 67.89, 2.31, '$2.31'], ['AAABBB=X', 1.23456, 0.02, '$0.02000'], ['TEST', 12.5, 0.4, '$0.4000'],
+  ])('the ATR of %s at %s has the decimals of the price or more (Q-245)', async (ticker, close, spread, atr) => {
+    expect(/ATR\(14\) (\$[\d.]+)/.exec(await legend('USD', close, spread, ticker))?.[1]).toBe(atr)
+  })
+
+  it('an ATR of 1,000 or more gets the thousands separator the other prices have', async () => {
+    expect(await legend('USD', 60_000, 1500)).toContain('ATR(14) $1,500.00')
+  })
+})
+
+describe('KLineChart refresh (Q-197)', () => {
+  const later = (i: number, close: number) => ({ ...CANDLES[29], time: `2024-02-0${i}`, close, volume: close })
+  const props = { currency: 'USD', missingDay: null, interval: null, color: '#3b82f6', ticker: 'TEST', showRSI: false, indicators: flags() }
+
+  it.each([
+    ['one new bar, and the bar before it was corrected', [later(1, 128), later(2, 131)]],
+    ['one new bar, nothing else changed', [later(1, 127), later(2, 131)]],
+    ['the last bar moved', [later(1, 129)]],
+    ['two new bars', [later(1, 128), later(2, 131), later(3, 132)]],
+  ])('%s: the canvas shows the bars of the last answer', async (_name, tail) => {
+    const { chart, candle, rerender } = await mountChart(flags(), [...CANDLES, later(1, 127)])
+    const volume = chart.series.find((s) => s.kind === 'histogram')!
+    rerender(<KLineChart {...props} candles={[...CANDLES, ...tail]} />)
+    await waitFor(() => expect(candle.data()).toHaveLength(30 + tail.length))
+    expect(candle.data().slice(30).map((b) => b.close)).toEqual(tail.map((b) => b.close))
+    expect(volume.data().slice(30).map((b) => b.value)).toEqual(tail.map((b) => b.volume))
   })
 })

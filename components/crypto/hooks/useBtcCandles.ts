@@ -3,55 +3,29 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import type { BtcCandle } from '@/lib/crypto'
 import { apiUrl } from '@/lib/apiBase'
+import { isBtcInterval, loadBtcBars } from '@/lib/btcBars'
 import { normalizeBtcCandles } from '@/lib/normalizeBtcCandles'
 
-function coingeckoDaysParam(interval: string): number | 'max' {
-  switch (interval) {
-    case '1m':
-    case '5m':
-    case '15m':
-      return 1
-    case '1h':
-      return 7
-    case '4h':
-      return 30
-    case '1d':
-      return 365
-    case '1w':
-    case '1M':
-      return 'max'
-    default:
-      return 365
-  }
-}
+/** Our server gives an exchange 8 s and then asks the next one. Whoever takes longer than this is passed over. */
+const ANSWER_WAIT_MS = 12_000
 
-async function fetchCoinGeckoCandlesClient(
-  interval: string,
-  limit: number,
-  signal: AbortSignal
-): Promise<BtcCandle[] | null> {
-  const days = coingeckoDaysParam(interval)
-  const url = `https://api.coingecko.com/api/v3/coins/bitcoin/ohlc?vs_currency=usd&days=${days}`
-  const res = await fetch(url, { signal, cache: 'no-store' })
-  if (!res.ok) return null
-  const rows = (await res.json()) as unknown
-  if (!Array.isArray(rows) || rows.length === 0) return null
-  const slice = rows.slice(-Math.min(limit, rows.length))
-  const out = slice
-    .map((r) => {
-      if (!Array.isArray(r) || r.length < 5) return null
-      const t = Math.floor(Number(r[0]) / 1000)
-      return {
-        time: t,
-        open: Number(r[1]),
-        high: Number(r[2]),
-        low: Number(r[3]),
-        close: Number(r[4]),
-        volume: 1,
-      } as BtcCandle
-    })
-    .filter((x): x is BtcCandle => x !== null)
-  return normalizeBtcCandles(out)
+class NoAnswer extends Error {}
+
+/** Runs `ask` with a signal that ends with `signal` or when the wait is over; either way the result is NoAnswer. */
+async function answered<T>(signal: AbortSignal, ask: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const wait = new AbortController()
+  const stop = () => wait.abort()
+  if (signal.aborted) stop()
+  signal.addEventListener('abort', stop)
+  const timer = setTimeout(stop, ANSWER_WAIT_MS)
+  try {
+    return await ask(wait.signal)
+  } catch (err) {
+    throw wait.signal.aborted ? new NoAnswer(`no answer in ${ANSWER_WAIT_MS / 1000} s`) : err
+  } finally {
+    clearTimeout(timer)
+    signal.removeEventListener('abort', stop)
+  }
 }
 
 export function useBtcCandles() {
@@ -59,8 +33,12 @@ export function useBtcCandles() {
   const [loading, setLoading] = useState(true)
   const [fetchError, setFetchError] = useState<string | null>(null)
   const [restFallbackNote, setRestFallbackNote] = useState<string | null>(null)
+  /** The exchange the bars on show come from. */
+  const [source, setSource] = useState<string | null>(null)
 
   const candleCacheRef = useRef<Map<string, BtcCandle[]>>(new Map())
+  /** Where the bars in the cache come from. The live stream may only extend Kraken's. */
+  const originRef = useRef<Map<string, { source: string | null; note: string | null }>>(new Map())
   const candlesRequestIdRef = useRef(0)
   const candlesAbortRef = useRef<AbortController | null>(null)
 
@@ -71,14 +49,21 @@ export function useBtcCandles() {
     const reqId = ++candlesRequestIdRef.current
 
     setFetchError(null)
-    const cached = candleCacheRef.current.get(interval)
-    if (cached?.length) {
-      setCandles(cached)
-      setLoading(false)
+    // Nothing yet for this timeframe: an empty chart, never the old timeframe's bars under the new label.
+    const show = (candles: BtcCandle[], source: string | null, note: string | null) => {
+      setCandles(candles)
+      setSource(source)
+      setRestFallbackNote(note)
     }
-
+    const keepAndShow = (candles: BtcCandle[], source: string | null, note: string | null) => {
+      candleCacheRef.current.set(interval, candles)
+      originRef.current.set(interval, { source, note })
+      show(candles, source, note)
+      setFetchError(null)
+    }
+    const kept = originRef.current.get(interval)
+    show(candleCacheRef.current.get(interval) ?? [], kept?.source ?? null, kept?.note ?? null)
     setLoading(true)
-    setRestFallbackNote(null)
 
     const url = `${apiUrl('/api/crypto/btc')}?interval=${encodeURIComponent(interval)}&limit=500`
 
@@ -105,12 +90,10 @@ export function useBtcCandles() {
         if (ac.signal.aborted) return
         if (attempt > 0) await new Promise((r) => setTimeout(r, 350 * attempt))
         try {
-          const r = await fetch(url, {
-            signal: ac.signal,
-            cache: 'no-store',
-            headers: { Accept: 'application/json' },
+          const [r, payload] = await answered(ac.signal, async (signal) => {
+            const res = await fetch(url, { signal, cache: 'no-store', headers: { Accept: 'application/json' } })
+            return [res, await parsePayload(res)] as const
           })
-          const payload = await parsePayload(r)
           if (isBadPayload(payload)) {
             lastErr = new Error(payload.msg)
             continue
@@ -121,6 +104,7 @@ export function useBtcCandles() {
             details?: string
             candles?: BtcCandle[]
             note?: string
+            source?: string
           }
           if (!r.ok) {
             let msg =
@@ -150,35 +134,30 @@ export function useBtcCandles() {
               setFetchError('Received candles but none passed validation (check API payload).')
               return
             }
-            candleCacheRef.current.set(interval, normalized)
-            setCandles(normalized)
-            setRestFallbackNote(typeof p.note === 'string' ? p.note : null)
-            setFetchError(null)
+            keepAndShow(normalized, p.source ?? null, typeof p.note === 'string' ? p.note : null)
           } else {
             setFetchError(typeof p.error === 'string' ? p.error : 'No candle data returned')
           }
           return
         } catch (err) {
-          if (err instanceof Error && err.name === 'AbortError') return
+          if (err instanceof NoAnswer) {
+            lastErr = new Error('Our server did not answer.')
+            break
+          }
           lastErr = err instanceof Error ? err : new Error(String(err))
         }
       }
       if (reqId !== candlesRequestIdRef.current || ac.signal.aborted) return
-      try {
-        const cg = await fetchCoinGeckoCandlesClient(interval, 500, ac.signal)
+      if (isBtcInterval(interval)) {
+        const direct = await loadBtcBars(interval, 500, (exchangeUrl) => answered(ac.signal, async (signal) => {
+          const r = await fetch(exchangeUrl, { signal, cache: 'no-store' })
+          if (!r.ok) throw new Error(`HTTP ${r.status}`)
+          return r.json()
+        }))
         if (reqId !== candlesRequestIdRef.current || ac.signal.aborted) return
-        if (cg && cg.length > 0) {
-          candleCacheRef.current.set(interval, cg)
-          setCandles(cg)
-          setRestFallbackNote(
-            'Server API is unavailable in this region/network. Loaded OHLC directly from CoinGecko in the browser.'
-          )
-          setFetchError(null)
+        if (direct) {
+          keepAndShow(direct.candles, direct.source, `Our server could not supply the bars. These come directly from ${direct.source}.`)
           return
-        }
-      } catch (err) {
-        if (err instanceof Error && err.name !== 'AbortError') {
-          console.warn('[btc/fallback] CoinGecko client fetch failed', err)
         }
       }
       setFetchError(lastErr?.message ?? 'Failed to load candles')
@@ -207,6 +186,7 @@ export function useBtcCandles() {
     loading,
     fetchError,
     restFallbackNote,
+    source,
     fetchCandles,
     candleCacheRef,
   }

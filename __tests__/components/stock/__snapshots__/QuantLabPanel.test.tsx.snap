@@ -101,7 +101,7 @@ exports[`QuantLabPanel (Q-058-NEW snapshot precondition) > renders error state w
       class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
       type="button"
     >
-      Codex frameworks
+      Investing frameworks
     </button>
   </div>
   <div
@@ -111,11 +111,6 @@ exports[`QuantLabPanel (Q-058-NEW snapshot precondition) > renders error state w
       class="rounded-xl border border-red-500/30 bg-red-950/20 p-4 text-sm text-red-200/90"
     >
       fundamentals_unavailable
-      <p
-        class="text-xs text-red-300/60 mt-2"
-      >
-        ETFs and ADRs sometimes omit full statements; try a common US common stock (e.g. AAPL, MSFT).
-      </p>
     </div>
   </div>
 </div>
@@ -223,7 +218,7 @@ exports[`QuantLabPanel (Q-058-NEW snapshot precondition) > renders loading skele
       class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
       type="button"
     >
-      Codex frameworks
+      Investing frameworks
     </button>
   </div>
   <div

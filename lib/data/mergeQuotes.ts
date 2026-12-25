@@ -1,5 +1,6 @@
 import type { BloombergQuoteNormalized } from './bloomberg/bridgeClient'
 import { tickChange } from '@/lib/liveQuoteState'
+import type { QuoteMarket } from './freshness'
 
 export type FieldSource = 'bloomberg' | 'yahoo'
 
@@ -36,9 +37,11 @@ export interface QuoteProvenance {
  * The previous `num()` turned a missing change into a measured "0.00%" and a
  * missing price into "$0.00".
  */
-export type UnifiedQuote = {
+export type UnifiedQuote = QuoteMarket & {
   ticker: string
   price: number
+  /** Unit of `price`, from the same vendor. null: not money, or not stated. */
+  currency: string | null
   change: number | null
   changePct: number | null
   volume: number | null
@@ -141,6 +144,8 @@ export function mergeYahooAndBloomberg(
       out.push({
         ticker: y.ticker,
         price: bb.price,
+        // The bridge sends no currency, and Yahoo's describes Yahoo's price.
+        currency: null,
         change: sessionChange.change,
         changePct: sessionChange.changePct,
         volume: bb.volume ?? y.volume,
@@ -158,6 +163,10 @@ export function mergeYahooAndBloomberg(
         // than a number, which is I2's "missing displays as MISSING": borrowing
         // another vendor's clock to avoid a blank is the failure, not the fix.
         quoteTime: bb.quoteTime ?? null,
+        // Which market a security trades on does not depend on who priced it.
+        marketOpen: y.marketOpen,
+        calendar: y.calendar,
+        timeZone: y.timeZone,
         bid: bb.bid,
         ask: bb.ask,
         dataSource: 'bloomberg',
@@ -207,6 +216,7 @@ export function mergeYahooAndBloomberg(
     out.push({
       ticker: t,
       price: bb.price,
+      currency: null,
       change: bb.change,
       changePct: bb.changePct,
       volume: bb.volume,
@@ -217,6 +227,10 @@ export function mergeYahooAndBloomberg(
       // Q-129: Bloomberg-only rows carried no timestamp at all, so every
       // consumer saw `undefined` and had nothing to age the price against.
       quoteTime: bb.quoteTime ?? null,
+      // The bridge says nothing about the market.
+      marketOpen: null,
+      calendar: 'unknown',
+      timeZone: null,
       bid: bb.bid,
       ask: bb.ask,
       dataSource: 'bloomberg',

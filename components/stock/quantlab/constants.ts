@@ -8,5 +8,5 @@ export const QUANT_LAB_TABS: { key: QuantLabSubTab; label: string }[] = [
   { key: 'financials', label: 'Financials' },
   { key: 'valuation', label: 'Valuation' },
   { key: 'llm', label: 'LLM Agents' },
-  { key: 'frameworks', label: 'Codex frameworks' },
+  { key: 'frameworks', label: 'Investing frameworks' },
 ]

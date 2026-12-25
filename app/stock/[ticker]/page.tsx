@@ -5,7 +5,7 @@
 // (QuantLabPanel below), so it always has a ticker context. Do not add a
 // bare /quant-lab page; link to /stock/<ticker> with the quant tab instead.
 
-import { bootQuoteFrom, FAILED_REASON, mergeStockTick, type StockQuoteState } from '@/lib/liveQuoteState'
+import { bootQuoteFrom, FAILED_REASON, mergeStockBoot, mergeStockTick, type StockQuoteState } from '@/lib/liveQuoteState'
 import { QuoteChangeLine, QuoteUnavailable, StreamStatusPill } from '@/components/QuoteHeadline'
 import { useState, useEffect, useCallback, useMemo, use } from 'react'
 import Link from 'next/link'
@@ -42,7 +42,8 @@ const FlowScanner = dynamic(() => import('@/components/options/FlowScanner'), {
   loading: () => <PanelSpinner label="options flow" />,
 })
 import { generateDarkPoolPrints } from '@/lib/mockData'
-import { markSynthetic, unwrapSynthetic, assertNotSynthetic, type Synthetic } from '@/lib/synthetic'
+import SimulatedDarkPoolSummary from '@/components/SimulatedDarkPoolSummary'
+import { markSynthetic, assertNotSynthetic, type Synthetic } from '@/lib/synthetic'
 import { DarkPoolPrint, SECTORS } from '@/lib/sectors'
 import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
 import { parseDelayedMinutes } from '@/lib/data/freshness'
@@ -53,8 +54,9 @@ import { ChartErrorBoundary } from '@/components/ChartErrorBoundary'
 import { PanelSpinner } from '@/components/PanelSpinner'
 import type { EnrichedChain } from '@/lib/options/chain'
 import type { GexResult } from '@/lib/options/gex'
-import type { UnusualFlowItem, FlowSentimentLabel } from '@/lib/options/flow'
-import { formatCompactNumber, formatCurrency, formatFreshness } from '@/lib/format'
+import type { UnusualFlowItem } from '@/lib/options/flow'
+import { formatPrice, formatQuoteAge, formatSignedPoints, priceDigits } from '@/lib/format'
+import { displayTicker } from '@/lib/tickerNormalize'
 
 type VisKey = ChartEmaKey | 'vwap' | 'bollingerBands' | 'fibonacci' | 'volSma'
 
@@ -85,9 +87,12 @@ const STOCK_INDICATOR_PRESETS = [
 
 export default function StockPage({ params }: { params: Promise<{ ticker: string }> }) {
   const { ticker: tickerRaw } = use(params)
-  const ticker = tickerRaw.toUpperCase()
+  const ticker = displayTicker(tickerRaw)
 
   const [candles, setCandles]           = useState<Candle[]>([])
+  const [candleCurrency, setCandleCurrency] = useState<string | null>(null)
+  const [barInterval, setBarInterval] = useState<string | null>(null)
+  const [missingDay, setMissingDay] = useState<string | null>(null)
   // Q-145: change fields are nullable and render "—", never a measured 0.
   const [quote, setQuote]               = useState<StockQuoteState | null>(null)
   const [quoteError, setQuoteError] = useState<string | null>(null)
@@ -100,10 +105,12 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
   const [optionsChain, setOptionsChain] = useState<EnrichedChain | null>(null)
   const [optionsGex, setOptionsGex] = useState<GexResult | null>(null)
   const [optionsFlow, setOptionsFlow] = useState<UnusualFlowItem[]>([])
-  const [optionsSentiment, setOptionsSentiment] = useState<{ flowLabel: FlowSentimentLabel; maxPain: number | null; putCallVolumeRatio: number | null; putCallOiRatio: number | null } | null>(null)
+  const [optionsSentiment, setOptionsSentiment] = useState<{ maxPain: number | null; putCallVolumeRatio: number | null; putCallOiRatio: number | null } | null>(null)
   const [optionsLoading, setOptionsLoading] = useState(false)
   /** Q-140 red-team B2: an outage is not "no options data". */
   const [optionsError, setOptionsError] = useState<string | null>(null)
+  /** The expiry a click asked for, until its answer is here (Q-237). An answer holds one expiry. */
+  const [wantedExpiry, setWantedExpiry] = useState<string | null>(null)
   // I1/I2 (Q-101): the options route has declared a 15-minute vendor delay
   // since Phase 13 and no component read it. This is that read.
   const [optionsDelayedMinutes, setOptionsDelayedMinutes] = useState<number | null>(null)
@@ -123,16 +130,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
     return { ...base, ...vis }
   }, [activeIndicator, vis])
 
-  const tickerSector = useMemo(() => {
-    for (const s of SECTORS) {
-      if (s.topHoldings.some(h => h.toUpperCase() === ticker || h.replace('.', '-').toUpperCase() === ticker)) {
-        return s
-      }
-    }
-    return null
-  }, [ticker])
-
-  const color = tickerSector?.color ?? '#3b82f6'
+  const color = SECTORS.find((s) => s.topHoldings.includes(ticker))?.color ?? '#3b82f6'
 
   // Stable callbacks — defined with useCallback to avoid stale closures
   const fetchChartData = useCallback((range: string, signal?: AbortSignal) => {
@@ -162,6 +160,9 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
         }
         if (data.candles?.length) {
           setCandles(data.candles)
+          setCandleCurrency(data.currency ?? null)
+          setBarInterval(data.interval ?? null)
+          setMissingDay(data.missingDay ?? null)
         } else {
           setCandles([])
           setChartError('No historical data returned for this range')
@@ -195,7 +196,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
         if (signal?.aborted) return
         const boot = bootQuoteFrom<StockQuoteState & { ticker: string }>(data, ticker)
         if (boot.kind === 'priced') {
-          setQuote(boot.quote)
+          setQuote((prev) => mergeStockBoot(prev, boot.quote))
           setQuoteError(null)
           setQuoteMissing(null)
         } else {
@@ -303,18 +304,19 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
   // previous ticker from overwriting state after the user navigates.
   useEffect(() => {
     if (activeTab !== 'options') return
-    if (optionsChain) return  // already loaded
+    if (optionsChain && !wantedExpiry) return  // already loaded
     let cancelled = false
     setOptionsLoading(true)
     setOptionsError(null)
-    fetch(`/api/options/${encodeURIComponent(ticker)}`)
+    fetch(`/api/options/${encodeURIComponent(ticker)}?date=${wantedExpiry ?? ''}`)
       .then(r => {
-        if (!r.ok) throw new Error(r.status === 429 ? 'too many requests — try again shortly' : `server error ${r.status}`)
+        // 422: an index. Our route offers no options for it, and its answer lists no expiry.
+        if (!r.ok && r.status !== 422) throw new Error(r.status === 429 ? 'too many requests — try again shortly' : `server error ${r.status}`)
         return r.json()
       })
       .then(data => {
         if (cancelled) return
-        if (data.calls) {
+        if (data.expirationDates?.length) {
           setOptionsChain({
             ticker: data.symbol,
             underlyingPrice: data.underlyingPrice,
@@ -328,16 +330,19 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
           setOptionsSentiment(data.sentiment ?? null)
           setOptionsDelayedMinutes(parseDelayedMinutes(data.dataProvenance))
         }
+        setWantedExpiry(null)
         setOptionsLoading(false)
       })
       .catch((err: unknown) => {
         if (cancelled) return
         console.warn('[stock/options] fetch failed', ticker, err)
-        setOptionsError(err instanceof Error ? err.message : 'network error')
+        const why = err instanceof Error ? err.message : 'network error'
+        setOptionsError(wantedExpiry ? `${wantedExpiry} failed to load (${why}).` : why)
+        setWantedExpiry(null)
         setOptionsLoading(false)
       })
     return () => { cancelled = true }
-  }, [ticker, activeTab, optionsChain])
+  }, [ticker, activeTab, optionsChain, wantedExpiry])
 
   // Q-088 (design invariant I3): `getNewsForSector()` returned fabricated
   // headlines about real, named issuers attributed to real publishers, and
@@ -346,14 +351,6 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
   // about when anything happened. Both are removed; <NewsFeed ticker> below
   // renders live Yahoo items from /api/news/ticker/[ticker] instead.
 
-
-  // The aggregate tiles below read the synthetic prints directly, so they
-  // unwrap explicitly and name themselves. Q-089 tracks whether this
-  // surface should exist; while it does, the tiles carry NO disclosure
-  // today (unlike the table and gauge) — see that ticket.
-  const darkPoolPrintRows = unwrapSynthetic(darkPoolPrints, 'StockPage.darkPoolAggregateTiles')
-
-
   return (
     <div className="min-h-screen">
       {/* Header */}
@@ -361,7 +358,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
         <div className="max-w-7xl mx-auto px-4">
           <div className="flex items-start justify-between flex-wrap gap-4">
             <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl flex items-center justify-center text-xl shadow-lg font-bold font-mono text-white"
+              <div className="min-w-12 h-12 px-2 rounded-xl flex items-center justify-center text-xl shadow-lg font-bold font-mono text-white"
                 style={{ backgroundColor: `${color}20`, border: `1px solid ${color}40` }}>
                 {ticker}
               </div>
@@ -373,7 +370,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                 </div>
                 <h1 className="text-2xl font-bold text-white tracking-wide">{ticker}</h1>
                 <p className="text-sm text-slate-400 mt-0.5">
-                  Live prices & charts + Quant Lab (fundamentals, DCF scenarios, Codex frameworks).
+                  Live prices & charts + Quant Lab (fundamentals, DCF scenarios, investing-framework checklists).
                 </p>
               </div>
             </div>
@@ -382,13 +379,13 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
               <WatchlistButton ticker={ticker} className="shrink-0 self-start" />
               {quote ? (
                 <div className="text-right">
-                  <div className="text-2xl font-bold text-white font-mono">{formatCurrency(quote.price)}</div>
-                  <QuoteChangeLine change={quote.change} changePct={quote.changePct} />
+                  <div className="text-2xl font-bold text-white font-mono">{formatPrice(quote.price, quote.currency, priceDigits(quote.price, ticker))}</div>
+                  <QuoteChangeLine change={quote.change} changePct={quote.changePct} digits={priceDigits(quote.price, ticker)} />
                   <div className="text-xs text-slate-400 mt-1 font-mono">Market Cap: {quote.marketCap}</div>
                   {/* Phase 14 wave 36: real-time stream status pill. */}
                   <div className="flex items-center justify-end gap-2 mt-1">
-                    <StreamStatusPill connected={live.connected} marketOpen={live.marketOpen} supported={live.supported} error={live.error} />
-                    <span className="text-[10px] text-slate-400">{formatFreshness(quote.quoteTime, { stamp: 'vendor', calendar: 'us-equity' })}</span>
+                    <StreamStatusPill quote={quote} connected={live.connected} supported={live.supported} error={live.error} />
+                    <span className="text-[10px] text-slate-400">{formatQuoteAge(quote)}</span>
                   </div>
                 </div>
               ) : quoteMissing ? (
@@ -505,6 +502,9 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                         candles={candles}
                         color={color}
                         ticker={ticker}
+                        currency={candleCurrency}
+                        interval={barInterval}
+                        missingDay={missingDay}
                         range={activeRange}
                         hideTimeframeSelector
                         showRSI
@@ -530,7 +530,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                 <div role="tabpanel" id="panel-options" aria-labelledby="tab-options" className="space-y-6">
                   {/* Phase 14 wave 41 UX-F6: distinguishable loading state with a spinner
                       so users see "still working" vs the gray "no data" empty state. */}
-                  {optionsLoading && (
+                  {optionsLoading && !optionsChain && (
                     <div className="flex items-center justify-center gap-3 py-12 text-gray-400 text-sm">
                       <span
                         className="inline-block w-4 h-4 border-2 border-slate-500 border-t-cyan-400 rounded-full animate-spin"
@@ -546,7 +546,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                   )}
                   {!optionsLoading && !optionsChain && !optionsError && (
                     <div className="text-center py-12 text-gray-500 text-sm" role="status">
-                      No options data available for {ticker}.
+                      {ticker.startsWith('^') ? 'This page does not show options for an index.' : `No options data available for ${ticker}.`}
                     </div>
                   )}
                   {optionsChain && (
@@ -578,7 +578,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                       <ChartErrorBoundary label="Options Chain" fallbackHeight={360}>
                         <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
                           <h3 className="text-sm font-semibold text-white mb-4">Options Chain</h3>
-                          <OptionsChainTable chain={optionsChain} />
+                          <OptionsChainTable chain={optionsChain} onExpiry={setWantedExpiry} loading={wantedExpiry} error={optionsError} />
                         </div>
                       </ChartErrorBoundary>
 
@@ -622,10 +622,11 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                                 <div>
                                   <span className="text-gray-500">P/C Vol Ratio: </span>
                                   <span className="text-gray-300 font-mono">
-                                    {/* Phase 14 wave 41 (UX-F2): explicit Number.isFinite guard.
-                                        The prior `?.toFixed(2) ?? '—'` did NOT catch NaN or
-                                        Infinity (PCR_MAX = 99 from the sentiment.ts F1 fix,
-                                        plus pre-fix Infinity slip-through). */}
+                                    {/* Phase 14 wave 41 (UX-F2): explicit Number.isFinite guard
+                                        for NaN / Infinity. Q-165 correction: this guard never
+                                        caught the old PCR_MAX = 99 sentinel (99 is finite, so the
+                                        page printed "99.00"); putCallRatio now returns null on a
+                                        zero call denominator, which this guard renders as "—". */}
                                     {Number.isFinite(optionsSentiment.putCallVolumeRatio)
                                       ? (optionsSentiment.putCallVolumeRatio as number).toFixed(2)
                                       : '—'}
@@ -649,10 +650,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                       <ChartErrorBoundary label="Unusual Flow Scanner" fallbackHeight={280}>
                         <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
                           <h3 className="text-sm font-semibold text-white mb-4">Unusual Flow Scanner</h3>
-                          <FlowScanner
-                            items={optionsFlow}
-                            sentiment={optionsSentiment?.flowLabel ?? 'NEUTRAL'}
-                          />
+                          <FlowScanner items={optionsFlow} delayedMinutes={optionsDelayedMinutes} />
                         </div>
                       </ChartErrorBoundary>
                     </>
@@ -691,42 +689,23 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                     <span className="text-sm text-slate-400">1d change</span>
                     {quote && quote.changePct != null ? (
                       <span className={`text-sm font-mono font-medium ${quote.changePct >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                        {quote.changePct >= 0 ? '+' : ''}{quote.changePct.toFixed(2)}%
+                        {formatSignedPoints(quote.changePct)}
                       </span>
                     ) : <span className="text-sm text-slate-400">—</span>}
                   </div>
                   <p className="text-xs text-slate-400 leading-relaxed">
-                    Open <strong className="text-slate-400">Quant Lab</strong> for live fundamentals, DCF bear/base/bull, volatility-aware buy/sell bands, and Codex-style allocator checklists (not trade advice).
+                    Open <strong className="text-slate-400">Quant Lab</strong> for live fundamentals, DCF bear/base/bull, volatility-aware buy/sell bands, and investing-framework checklists (not trade advice).
                   </p>
                 </div>
               </div>
 
-              {darkPoolPrintRows.length > 0 && (
-                <div>
-                  <h3 className="text-xs font-medium text-slate-400 uppercase tracking-widest mb-3">Dark Pool Summary</h3>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="bg-slate-900/60 rounded-xl p-3.5 border border-slate-800">
-                      <div className="text-xs text-slate-400 mb-1">Total Block Vol</div>
-                      <div className="text-lg font-bold text-white font-mono">
-                        {formatCompactNumber(darkPoolPrintRows.reduce((s, p) => s + p.size, 0))}
-                      </div>
-                    </div>
-                    <div className="bg-slate-900/60 rounded-xl p-3.5 border border-slate-800">
-                      <div className="text-xs text-slate-400 mb-1">Bullish Prints</div>
-                      <div className="text-lg font-bold text-green-400 font-mono">
-                        {darkPoolPrintRows.filter(p => p.sentiment === 'BULLISH').length}
-                        <span className="text-slate-400 text-sm font-normal">/{darkPoolPrintRows.length}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
+              <SimulatedDarkPoolSummary prints={darkPoolPrints} />
 
               <div className="bg-blue-500/10 border border-blue-500/20 rounded-2xl p-5 relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none" />
-                <h3 className="text-sm font-bold text-white mb-2 relative z-10">Real-Time Data Feed Status</h3>
+                <h3 className="text-sm font-bold text-white mb-2 relative z-10">How often this page updates</h3>
                 <p className="text-xs text-slate-400 leading-relaxed relative z-10">
-                  Intraday charts auto-refresh every 60s. Quotes update every 15s. All data from Yahoo Finance.
+                  While the market is open, the price refreshes every 15 seconds. Charts up to 1W reload every 30 to 60 seconds. Prices, charts, fundamentals, options and news come from Yahoo Finance; the dark pool prints are simulated.
                 </p>
               </div>
             </div>

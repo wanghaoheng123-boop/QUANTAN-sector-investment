@@ -35,7 +35,7 @@ function series(n: number, rate = 0.0015) {
 const RICH = {
   summaryProfile: { longName: 'X Corp', sector: 'Technology', industry: 'Software' },
   financialData: { freeCashflow: 8e9, targetMeanPrice: 180, returnOnEquity: 0.2, profitMargins: 0.2, debtToEquity: 50 },
-  defaultKeyStatistics: { sharesOutstanding: 1e9, forwardEps: 8, forwardPE: 20, trailingPE: 22 },
+  defaultKeyStatistics: { sharesOutstanding: 1e9, forwardEps: 8, forwardPE: 20 },
 }
 
 function build(summary: Record<string, unknown>, closes: number[], withHistory = true): QuantLabPayload {
@@ -43,6 +43,7 @@ function build(summary: Record<string, unknown>, closes: number[], withHistory =
   const spy = series(320, 0.0008)
   const p = buildFundamentalsPayload(
     'X', summary, closes, s.dates, s.ohlc, withHistory ? spy.closes : [], withHistory ? spy.dates : [], 150, Q,
+    undefined, undefined, { quoteType: 'EQUITY', marketCap: 1e11, forwardPE: (summary.defaultKeyStatistics as { forwardPE?: number } | undefined)?.forwardPE },
   )
   // Typed assignments, so `tsc` checks the builder's fields against the client
   // type the tab renders (the tests elsewhere cast through `unknown`, which
@@ -94,7 +95,7 @@ describe('Q-162 — the Summary tab renders a missing total as "—" with its re
   it('A3: a negative P/E renders its own state, never "unavailable", and the rest still blends', () => {
     const neg = {
       ...RICH,
-      defaultKeyStatistics: { ...RICH.defaultKeyStatistics, forwardEps: -1, forwardPE: -8, trailingPE: -5 },
+      defaultKeyStatistics: { ...RICH.defaultKeyStatistics, forwardEps: -1, forwardPE: -8 },
     }
     const data = build(neg, series(320).closes)
     const card = scoreCard(render(data))
@@ -102,6 +103,12 @@ describe('Q-162 — the Summary tab renders a missing total as "—" with its re
     expect(card).not.toMatch(/unavailable/i)
     expect(card).not.toMatch(TOTAL_DASH) // four pillars carry 80%, so a total exists...
     expect(card).toMatch(/data-testid="research-score-coverage"[^>]*>Based on 4 of 5 pillars \(80% of the declared weight\), rescaled/) // ...and says so
+  })
+
+  it('Q-229: a refused figure says why under the tiles', () => {
+    const data = build(RICH, series(320).closes)
+    expect(render({ ...data, marketGaps: ['No P/B: invented reason.'] })).toContain('No P/B: invented reason.')
+    expect(render(data)).not.toContain('No P/B')
   })
 
   it('A5: the weights line says heuristic and not backtested', () => {

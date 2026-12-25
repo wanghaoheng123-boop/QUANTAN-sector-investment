@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { yahooSymbolFromParam } from '@/lib/quant/yahooSymbol'
+import { displayTicker } from '@/lib/tickerNormalize'
 
 const SEARCH_LIMIT = 40
 const RECENT_SEARCHES_KEY = 'quantan_recent_searches'
@@ -22,12 +23,17 @@ function looksLikeDirectTicker(s: string): string | null {
   return yahooSymbolFromParam(t)
 }
 
+/** The spelling the page behind the row is headed with. */
+const inOurSpelling = (quotes: Quote[]) => quotes.map((q) => ({ ...q, symbol: displayTicker(q.symbol) }))
+
 function getRecentSearches(): Quote[] {
   if (typeof window === 'undefined') return []
   // R5-M-3: localStorage may throw in private/incognito mode or when storage quota is exceeded.
   try {
     const stored = localStorage.getItem(RECENT_SEARCHES_KEY)
-    return stored ? JSON.parse(stored) : []
+    const recent = inOurSpelling(stored ? JSON.parse(stored) : [])
+    // A list saved before Q-186 can hold one security under two spellings.
+    return recent.filter((r, i) => recent.findIndex((o) => o.symbol === r.symbol) === i)
   } catch {
     return []
   }
@@ -117,7 +123,7 @@ export default function GlobalSearch() {
           setResults([])
           return
         }
-        setResults(Array.isArray(data.quotes) ? data.quotes : [])
+        setResults(inOurSpelling(Array.isArray(data.quotes) ? data.quotes : []))
         // I2: a degraded answer is said, not shown as "no results". The route
         // sets `degraded: true` with `error.message` when Yahoo's search fails.
         if (data.degraded) {

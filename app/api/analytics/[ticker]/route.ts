@@ -1,13 +1,14 @@
 import { NextResponse } from 'next/server'
 import YahooFinance from 'yahoo-finance2'
+import { yahooOptions } from '@/lib/data/yahooOptions'
 import { dailyReturns } from '@/lib/quant/technicals'
-import { alignCloses, logReturns, correlation } from '@/lib/quant/relativeStrength'
-import { hasPositiveClose } from '@/lib/quant/chartQuoteFilter'
+import { alignCloses, logReturns, correlation, whyNoSpyFigures, flatPrice, currencyGap } from '@/lib/quant/relativeStrength'
+import { dailyCandles, dayTiming } from '@/lib/data/yahooBars'
 import { errorResponse, withRetry } from '@/lib/api/reliability'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 
-const yahooFinance = new YahooFinance()
+const yahooFinance = new YahooFinance(yahooOptions)
 
 // D4-3 (inspection 2026-05-30): this route fans out 3 Yahoo calls per request
 // with no in-process cache. Cap per-IP request rate so a single caller cannot
@@ -20,6 +21,9 @@ const ANALYTICS_RATE_LIMIT = { maxRequests: 30, windowSeconds: 60 }
 // shows as a meaningless huge number.
 const finiteOrNull = (v: unknown): number | null =>
   typeof v === 'number' && Number.isFinite(v) ? v : null
+
+/** Returns that a stock and SPY must share before a beta is shown. */
+const MIN_BETA_RETURNS = 120
 
 /** Extra analytics (win rate, up/down days, beta proxy) — complements `/api/fundamentals`. */
 export async function GET(req: Request, { params }: { params: Promise<{ ticker: string }> }) {
@@ -53,17 +57,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
         }),
     ])
 
-    const quotes = chart?.quotes?.filter(hasPositiveClose) ?? []
-    const closes = quotes.map((c) => c.close!)
-    const dates = quotes.map((c) =>
-      c.date instanceof Date ? c.date.toISOString().slice(0, 10) : String(c.date).slice(0, 10)
-    )
+    const candles = dailyCandles(chart?.quotes ?? [], chart?.meta).candles.filter((c) => c.close > 0)
+    const closes = candles.map((c) => c.close)
+    const dates = candles.map((c) => c.time)
 
-    const spyQ = spyChart?.quotes?.filter(hasPositiveClose) ?? []
-    const spyCloses = spyQ.map((c) => c.close!)
-    const spyDates = spyQ.map((c) =>
-      c.date instanceof Date ? c.date.toISOString().slice(0, 10) : String(c.date).slice(0, 10)
-    )
+    const spy = dailyCandles(spyChart?.quotes ?? [], spyChart?.meta).candles.filter((c) => c.close > 0)
+    const spyCloses = spy.map((c) => c.close)
+    const spyDates = spy.map((c) => c.time)
 
     const rets = dailyReturns(closes)
     const slice252 = rets.length >= 5 ? rets.slice(-Math.min(252, rets.length)) : []
@@ -75,8 +75,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
     const lrA = logReturns(aligned.a)
     const lrB = logReturns(aligned.b)
     const n = Math.min(lrA.length, lrB.length)
+    const { endsWithNewYork } = dayTiming(dates.at(-1), chart?.meta)
+    const refusal = whyNoSpyFigures({ own: closes.length, spy: spyCloses.length }, n, endsWithNewYork)
     let betaProxy: number | null = null
-    if (n >= 120) {
+    if (!refusal && n >= MIN_BETA_RETURNS) {
       const xa = lrA.slice(-252)
       const xb = lrB.slice(-252)
       const m = Math.min(xa.length, xb.length)
@@ -95,7 +97,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
       betaProxy = varB > 0 ? cov / varB : null
     }
 
-    const corr1y = n >= 30 ? correlation(lrA.slice(-252), lrB.slice(-252)) : null
+    const corr1y = refusal ? null : correlation(lrA.slice(-252), lrB.slice(-252))
 
     const q = quote as { dividendYield?: number; averageDailyVolume3Month?: number } | null
 
@@ -112,10 +114,17 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
         avgDailyReturn: finiteOrNull(avgDailyRet),
         betaVsSpyLogReturns: finiteOrNull(betaProxy),
         correlationVsSpy1y: finiteOrNull(corr1y),
-        dividendYield: finiteOrNull(q?.dividendYield),
-        avgVolume3m: finiteOrNull(q?.averageDailyVolume3Month),
-        note:
-          'Beta is a quick OLS slope on overlapping log returns vs SPY (~1y window when available), not Bloomberg-adjusted beta.',
+        // Yahoo's quote has it in percent (2.5); every rate we send is a fraction (0.025).
+        dividendYield: finiteOrNull((q?.dividendYield ?? NaN) / 100),
+        // Yahoo sends 0 for currencies and mutual funds, which have no volume.
+        avgVolume3m: finiteOrNull(q?.averageDailyVolume3Month) || null,
+        note: refusal ?? [[
+          n < MIN_BETA_RETURNS && `No beta to SPY: it needs at least ${MIN_BETA_RETURNS} shared daily returns, and there are ${n}.`,
+          corr1y === null && flatPrice(Math.min(252, n)),
+        ].filter(Boolean).join(' ')
+          || 'Beta is a quick OLS slope on overlapping log returns vs SPY (~1y window when available), not Bloomberg-adjusted beta.',
+          (betaProxy !== null || corr1y !== null) && currencyGap(chart?.meta?.currency),
+        ].filter(Boolean).join(' '),
       },
       { headers: { 'Cache-Control': 's-maxage=300, stale-while-revalidate=600' } }
     )

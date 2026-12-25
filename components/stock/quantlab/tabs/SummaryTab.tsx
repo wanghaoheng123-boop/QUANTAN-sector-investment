@@ -1,12 +1,13 @@
 'use client'
 
 import { ChevronDown, ChevronRight } from 'lucide-react'
-import { fmtB, fmtDebtToEquity, fmtPct } from '@/components/stock/quantlab/formatters'
+import { fmtB, fmtDebtToEquity, fmtPct, pricePrinter } from '@/components/stock/quantlab/formatters'
 import { Metric, PriceRail } from '@/components/stock/quantlab/ui'
 import type { QuantLabPayload } from '@/components/stock/quantlab/types'
-import { formatCurrency } from '@/lib/format'
+import { formatSignedPoints } from '@/lib/format'
 
 export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantLabPayload; summaryOpen: boolean; setSummaryOpen: (v: boolean | ((p: boolean) => boolean)) => void }) {
+  const money = pricePrinter(data)
   return (
     <div className="space-y-6">
             <p className="text-[11px] text-slate-400 leading-relaxed border border-slate-800/80 rounded-lg p-3 bg-slate-950/50">
@@ -32,9 +33,9 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
             {data.priceSources?.bloomberg != null && data.priceSources.bloomberg > 0 && (
               <div className="flex flex-wrap items-center gap-2 text-[11px] text-amber-200/90 bg-amber-950/20 border border-amber-500/25 rounded-lg px-3 py-2">
                 <span className="font-semibold uppercase tracking-wider text-amber-400/90">Bloomberg spot</span>
-                <span className="font-mono">${data.priceSources.bloomberg.toFixed(2)}</span>
+                <span className="font-mono">{money(data.priceSources.bloomberg)}</span>
                 <span className="text-slate-400">
-                  (Yahoo ref: {data.priceSources.yahoo != null ? `$${data.priceSources.yahoo.toFixed(2)}` : '—'})
+                  (Yahoo ref: {money(data.priceSources.yahoo)})
                 </span>
               </div>
             )}
@@ -57,12 +58,12 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {[
-                ['Price', formatCurrency(data.price)],
+                ['Price', money(data.price)],
                 ['Trailing P/E', data.market.trailingPE != null ? data.market.trailingPE.toFixed(1) : '—'],
                 ['Forward P/E', data.market.forwardPE != null ? data.market.forwardPE.toFixed(1) : '—'],
                 ['P/B', data.market.priceToBook != null ? data.market.priceToBook.toFixed(2) : '—'],
-                ['EV (raw)', fmtB(data.market.enterpriseValue as number | null)],
-                ['Analyst target', data.market.targetMeanPrice != null ? `$${data.market.targetMeanPrice.toFixed(2)}` : '—'],
+                [`EV (raw${data.market.enterpriseValue != null && data.reportingCurrency ? `, ${data.reportingCurrency}` : ''})`, fmtB(data.market.enterpriseValue as number | null)],
+                ['Analyst target', money(data.market.targetMeanPrice)],
                 ['Vol (ann.)', fmtPct(data.volatility.annualized)],
                 ['Beta', data.market.beta != null ? data.market.beta.toFixed(2) : '—'],
               ].map(([k, v]) => (
@@ -72,6 +73,7 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
                 </div>
               ))}
             </div>
+            {data.marketGaps?.map((gap) => <p key={gap} className="text-[10px] text-slate-400 -mt-3">{gap}</p>)}
             {data.volatility.annualized == null && (
               // Q-162: the tile's "—" carries its reason here, because the band
               // panel shows the DCF refusal instead when both apply.
@@ -84,10 +86,10 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
               <div className="rounded-xl border border-amber-500/20 bg-amber-950/10 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                 <div>
                   <div className="text-slate-400 uppercase tracking-wider text-[10px]">Next earnings</div>
-                  <div className="font-mono text-amber-100 mt-1">{data.earnings.nextEarningsDate ?? '—'}</div>
+                  <div className="font-mono text-amber-100 mt-1">{data.earnings.nextEarningsDate ?? '—'}{data.earnings.nextEarningsIsEstimate && ' (estimate)'}</div>
                 </div>
                 <div>
-                  <div className="text-slate-400 uppercase tracking-wider text-[10px]">Last quarter</div>
+                  <div className="text-slate-400 uppercase tracking-wider text-[10px]">Last quarter (ended)</div>
                   <div className="font-mono text-slate-200 mt-1">{data.earnings.lastQuarterEnd ?? '—'}</div>
                 </div>
                 <div>
@@ -100,7 +102,7 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
                 <div>
                   <div className="text-slate-400 uppercase tracking-wider text-[10px]">Surprise %</div>
                   <div className="font-mono text-slate-200 mt-1">
-                    {data.earnings.lastSurprisePct != null ? `${data.earnings.lastSurprisePct.toFixed(1)}%` : '—'}
+                    {formatSignedPoints(data.earnings.lastSurprisePct, 1)}
                   </div>
                 </div>
               </div>
@@ -180,10 +182,11 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
                       fair={data.bands.fairValueMid}
                       buy={data.bands.buyZoneHigh}
                       sell={data.bands.sellZoneLow}
+                      money={money}
                     />
                     {data.bands.buyZoneHigh != null && (
                       <p className="text-[10px] text-emerald-200/80 font-mono">
-                        Mechanical buy-zone ceiling (margin-of-safety line for this model): ≤ ${data.bands.buyZoneHigh.toFixed(2)}
+                        Mechanical buy-zone ceiling (margin-of-safety line for this model): ≤ {money(data.bands.buyZoneHigh)}
                       </p>
                     )}
                     {data.signal && (

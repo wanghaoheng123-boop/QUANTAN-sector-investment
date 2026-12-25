@@ -6,7 +6,6 @@
 const BYBIT_TICKERS = 'https://api.bybit.com/v5/market/tickers'
 const COINBASE_CANDLES = 'https://api.exchange.coinbase.com/products/BTC-USD/candles'
 const KRAKEN = 'https://api.kraken.com/0/public/OHLC'
-const COINGECKO_OHLC = 'https://api.coingecko.com/api/v3/coins/bitcoin/ohlc'
 const COINGECKO_SIMPLE = 'https://api.coingecko.com/api/v3/simple/price'
 
 async function head(name, fn) {
@@ -71,22 +70,6 @@ async function main() {
     }
   })
 
-  const cg = await head('CoinGecko OHLC (usd, 1d)', async () => {
-    const res = await fetch(`${COINGECKO_OHLC}?vs_currency=usd&days=1`, {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(25_000),
-    })
-    const raw = await res.text()
-    let arr
-    try {
-      arr = JSON.parse(raw)
-    } catch {
-      arr = null
-    }
-    const ok = res.ok && Array.isArray(arr) && arr.length >= 2
-    return { ok, detail: ok ? `HTTP ${res.status}, ${arr.length} points` : `HTTP ${res.status} ${raw.slice(0, 80)}` }
-  })
-
   await head('CoinGecko simple price', async () => {
     const res = await fetch(`${COINGECKO_SIMPLE}?ids=bitcoin&vs_currencies=usd&include_24hr_change=true`, {
       headers: { Accept: 'application/json' },
@@ -119,9 +102,8 @@ async function main() {
 
   console.log('\n── Summary ──')
   if (!b) console.log('  ⚠ Bybit tickers failed — /api/crypto/btc/metrics may be empty.')
-  if (!k) console.log('  ⚠ Kraken OHLC failed — app relies on CoinGecko/Coinbase for candles.')
-  if (!cg) console.log('  ⚠ CoinGecko OHLC failed — if Kraken/Coinbase also fail, chart may be empty.')
-  if (b && k && cg) console.log('  ✓ Core REST sources reachable from this machine.')
+  if (!k) console.log('  ⚠ Kraken OHLC failed — the app relies on Coinbase for candles.')
+  if (b && k) console.log('  ✓ Core REST sources reachable from this machine.')
   console.log('\n  Live candle WebSocket (wss://ws.kraken.com/v2) — use the browser Network tab.')
   console.log('  Production PWA: /api/* must be NetworkOnly (see next.config.js) so APIs are not cached.\n')
 }

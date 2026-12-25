@@ -46,8 +46,12 @@ export function useQuantLabFundamentals(ticker: string, sub: QuantLabSubTab) {
       setErr(null)
       try {
         const r = await fetch(`/api/fundamentals/${encodeURIComponent(ticker)}?${queryString}`)
-        const j = await r.json()
-        if (!r.ok) throw new Error(j.error || r.statusText)
+        const j = await r.json().catch(() => null)
+        if (!r.ok || !j) {
+          // Rate limit: { error: code, message }. Outage: { error: { code, message } }. Bad request: { error }.
+          const reason = [j?.message, j?.error?.message, j?.error, !r.ok && r.statusText].find((s) => s && typeof s === 'string')
+          throw new Error(reason || 'Load failed')
+        }
         setData(j)
       } catch (e) {
         setErr(e instanceof Error ? e.message : 'Load failed')

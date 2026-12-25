@@ -36,7 +36,7 @@
  *                          URL literal and no vendor package anywhere in source
  */
 import { describe, it, expect } from 'vitest'
-import { readFileSync, readdirSync, statSync, existsSync } from 'fs'
+import { readFileSync, readdirSync, existsSync } from 'fs'
 import { join, relative, sep } from 'path'
 import {
   detectEgress,
@@ -97,10 +97,12 @@ const EXECUTABLE = /(\.(tsx?|jsx?|mjs|cjs|py|ya?ml|sh|bash|toml|html?)$|^(Docker
 
 function walk(dir: string, out: string[] = []): string[] {
   if (!existsSync(dir)) return out
-  for (const entry of readdirSync(dir)) {
+  // The listing says what is a folder. A stat of its own fails on a file that another test removes meanwhile.
+  for (const item of readdirSync(dir, { withFileTypes: true })) {
+    const entry = item.name
     if (IGNORED.has(entry)) continue
     const full = join(dir, entry)
-    if (statSync(full).isDirectory()) {
+    if (item.isDirectory()) {
       if (entry.startsWith('.') && entry !== '.github') continue
       walk(full, out)
     } else if (EXECUTABLE.test(entry) && !GENERATED.test(entry)) out.push(full)
@@ -268,7 +270,7 @@ describe('I8 — the import graph is reachable', () => {
   })
 
   it('attributes a browser-direct vendor to the PAGE that mounts it', () => {
-    // components/crypto/hooks/useBtcCandles.ts calls CoinGecko from the browser.
+    // components/crypto/hooks/useBtcPriceWs.ts calls CoinGecko from the browser.
     // Restricting surfaces to app/api/** would have been blind to it entirely.
     expect(surfaces.get('http-host|api.coingecko.com')).toContain('app/crypto/btc/page.tsx')
   })

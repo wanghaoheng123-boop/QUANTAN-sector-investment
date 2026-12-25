@@ -70,9 +70,13 @@ export const LABEL_MATCHED_EXIT_CONFIG: ExitConfig = {
  * is 60 bars — same time-only family as LABEL_MATCHED_EXIT_CONFIG, longer
  * horizon. Pre-registered D3-style acceptance
  * (`npm run experiment:hold-horizon`,
- * workspace/optimization-runs/hold-horizon-decision.json): H60 beat the H20
- * incumbent on BOTH Sharpe and MAR in 4/4 OOS segments (2023/2024/2025/
- * 2026H1) — including 2024, the regime year that killed every other
+ * workspace/optimization-runs/hold-horizon-decision.json): decided on MAR —
+ * H60 beat the H20 incumbent on MAR in 4/4 OOS segments (2023/2024/2025/
+ * 2026H1). The record also said "and on Sharpe"; that leg was
+ * exposure-confounded (the pre-Q-143 Sharpe charged rf on idle cash, so it
+ * rose with exposure, and H60 held more in every segment — Q-143/EX-5). The
+ * 2026-12-05 re-run on the excess construction also gives 4/4, and the
+ * decision does not flip — including 2024, the regime year that killed every other
  * candidate (H60 +3.34% vs H20 −5.61%); H=40 underperformed both (not a
  * monotonic-holding artifact). Corroborated by C7 (rotation walk-forward
  * prefers H=60) and the Q-076 purged grid (H60 = only positive IS Sharpe;

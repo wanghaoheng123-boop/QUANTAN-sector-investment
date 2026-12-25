@@ -24,18 +24,20 @@
  * import it directly. There is no internal hop left to fail.
  *
  * The data itself is sourced entirely from Yahoo Finance:
- *   • Live price, session change, 52-week range position
+ *   • Last price, session change, 52-week range position
  *   • Top holdings performance
  *   • Sector ETF key statistics
- *   • Live news headlines
+ *   • News headlines
  *   • Embedded signals (derived from real price/metric data)
  *
  * No mock data, no hardcoded values.
  */
 
 import YahooFinance from 'yahoo-finance2'
+import { yahooOptions } from '@/lib/data/yahooOptions'
 import { SECTORS } from '@/lib/sectors'
-import { parseQuoteTime } from '@/lib/format'
+import { normalizeTicker } from '@/lib/api/sanitize'
+import { formatEtDateTime, parseQuoteTime } from '@/lib/format'
 import { isSafeHttpUrl } from '@/lib/security/urlValidation'
 import { newsPublishTime } from '@/lib/news/publishTime'
 import { normalizedChangePercent } from '@/lib/yahooQuoteFields'
@@ -53,7 +55,7 @@ export interface SectorBrief {
   fetchedAt: string
   lastUpdated: string | null
 
-  // Live price data. Q-140: null when the quote is unavailable — never 0.
+  // Price data. Q-140: null when the quote is unavailable — never 0.
   price: number | null
   change: number | null
   changePct: number | null
@@ -81,7 +83,7 @@ export interface SectorBrief {
   /** Mean daily change of the holdings that reported one; null when none did. */
   holdingsAvgChange: number | null
 
-  // Live news
+  // News
   news: {
     title: string
     publisher: string
@@ -99,7 +101,8 @@ export interface SectorBrief {
 
   // Metadata
   source: string
-  dataQuality: 'live' | 'partial' | 'unavailable'
+  /** Whether every field loaded. It says nothing about the age of the price: that is `quoteTime`. */
+  dataQuality: 'complete' | 'partial' | 'unavailable'
   dataQualityNote: string | null
 }
 
@@ -124,7 +127,7 @@ let _yf: InstanceType<typeof YahooFinance> | null = null
 
 /** Lazily constructed so importing this module (e.g. from a test) costs nothing. */
 function yahoo(): InstanceType<typeof YahooFinance> {
-  if (!_yf) _yf = new YahooFinance({ suppressNotices: ['yahooSurvey'] })
+  if (!_yf) _yf = new YahooFinance(yahooOptions)
   return _yf
 }
 
@@ -136,7 +139,7 @@ function defaultBriefFetchers(): BriefFetchers {
   return {
     quote: (symbol) => yf.quote(symbol) as Promise<unknown>,
     quoteSummary: (symbol, options) =>
-      yf.quoteSummary(symbol, options as never) as Promise<unknown>,
+      yf.quoteSummary(symbol, options as never, { validateResult: false }) as Promise<unknown>,
     // validateResult:false — Yahoo's SearchResult response has drifted from
     // yahoo-finance2 v3's schema, so validation throws (news silently dropped +
     // log spam). News is display-only and each field is null-guarded downstream,
@@ -253,6 +256,7 @@ export async function buildSectorBrief(
   const high52w = safeNum(q?.fiftyTwoWeekHigh)
   const low52w = safeNum(q?.fiftyTwoWeekLow)
   const priceVsHighPct = price != null && high52w && high52w > 0 ? -((high52w - price) / high52w) * 100 : null
+  const versusHigh = priceVsHighPct === null ? null : priceVsHighPct > -0.05 ? 'at its 52-week high' : `${Math.abs(priceVsHighPct).toFixed(1)}% below its 52-week high`
   const priceVsLowPct = price != null && low52w && low52w > 0 ? ((price - low52w) / low52w) * 100 : null
 
   // ── ETF Summary ────────────────────────────────────────────────────────────
@@ -270,7 +274,7 @@ export async function buildSectorBrief(
   // ── Holdings ───────────────────────────────────────────────────────────────
   const holdingsData = sectorMeta.topHoldings.slice(0, 5)
   const holdingsQuotes = await Promise.allSettled(
-    holdingsData.map(t => fetchers.quote(t))
+    holdingsData.map(t => fetchers.quote(normalizeTicker(t) ?? t))
   )
 
   const holdings = holdingsData.map((ticker, i) => {
@@ -321,12 +325,10 @@ export async function buildSectorBrief(
   // ── Derived signals ───────────────────────────────────────────────────────
   const signals: BriefSignal[] = []
 
-  if (priceVsHighPct !== null) {
+  if (priceVsHighPct !== null && versusHigh !== null) {
     signals.push({
       key: '52W Range Position',
-      value: priceVsHighPct >= -5
-        ? `${priceVsHighPct.toFixed(1)}% from high — near overbought zone`
-        : `${priceVsHighPct.toFixed(1)}% below 52W high`,
+      value: versusHigh,
       impact: priceVsHighPct >= -10 ? 'positive' : 'neutral',
     })
   }
@@ -363,7 +365,7 @@ export async function buildSectorBrief(
   // And an empty news list counted as a missing data point, so a quiet news
   // day downgraded the brief. Now: a FAILED fetch is said to have failed; a
   // missing field is named; no news is not a fault.
-  let dataQuality: 'live' | 'partial' | 'unavailable' = 'live'
+  let dataQuality: 'complete' | 'partial' | 'unavailable' = 'complete'
   let dataQualityNote: string | null = null
   const missing = [
     price == null ? 'price' : null,
@@ -389,16 +391,14 @@ export async function buildSectorBrief(
   // ── Summary text ──────────────────────────────────────────────────────────
   const sessionDir = changePct == null ? null : changePct > 0.1 ? 'up' : changePct < -0.1 ? 'down' : 'flat'
   const briefSummaryText = (price != null && changePct != null && sessionDir
-    ? `${sectorMeta.name} sector (${etf}) is ${sessionDir} ${Math.abs(changePct).toFixed(2)}% today at $${price.toFixed(2)}. `
+    ? `${sectorMeta.name} sector (${etf}) at $${price.toFixed(2)}, ${sessionDir} ${Math.abs(changePct).toFixed(2)}% on the day (${quoteTime ? `last trade ${formatEtDateTime(quoteTime)}` : 'time of the last trade not reported'}). `
     : price != null
       // Red-team L7: the price is known; only the session change is missing.
       ? `${sectorMeta.name} sector (${etf}) at $${price.toFixed(2)}; session change not reported. `
       : `${sectorMeta.name} sector (${etf}): price unavailable. `) +
-    (priceVsHighPct !== null
-      ? `Trading ${Math.abs(priceVsHighPct).toFixed(1)}% ${priceVsHighPct < 0 ? 'below' : 'above'} 52-week high. `
-      : '') +
+    (versusHigh !== null ? `Trading ${versusHigh}. ` : '') +
     `${holdings.length} of ${holdingsData.length} top holdings loaded. ` +
-    `${news.length} live headlines sourced from Yahoo Finance.`
+    `${news.length} headlines sourced from Yahoo Finance.`
 
   return {
     id: `${normalized}-${now.toISOString().slice(0, 10)}`,
@@ -505,30 +505,30 @@ export async function getAllSectorBriefs(
 }
 
 /**
- * Worst data quality across a set of briefs — what the "Live data" pill must
+ * Worst data quality across a set of briefs — what the header pill must
  * render (UX-26: the pill was a hardcoded green literal, so the page asserted
- * it was live in the same viewport where it said everything had failed).
+ * all was well in the same viewport where it said everything had failed).
  *
  * Worst-case rather than majority: one degraded sector in a list of eleven is
- * still a page the reader should not treat as fully live.
+ * still a page the reader should not treat as complete.
  */
 export function aggregateDataQuality(
   briefs: SectorBrief[],
-): 'live' | 'partial' | 'unavailable' {
+): 'complete' | 'partial' | 'unavailable' {
   if (briefs.length === 0) return 'unavailable'
   if (briefs.some(b => b.dataQuality === 'unavailable')) return 'unavailable'
   if (briefs.some(b => b.dataQuality === 'partial')) return 'partial'
-  return 'live'
+  return 'complete'
 }
 
 /** The four states the /briefs header pill can be in. */
-export type BriefsHealth = 'live' | 'partial' | 'unavailable' | 'internal'
+export type BriefsHealth = 'complete' | 'partial' | 'unavailable' | 'internal'
 
 /**
  * What the /briefs header pill must say, across BOTH failure axes.
  *
  * `aggregateDataQuality` only sees briefs that built, so on its own it would
- * report `live` while a sibling banner said six sectors failed to build — the
+ * report `complete` while a sibling banner said six sectors failed to build — the
  * original UX-26 defect (a green "Live data from Yahoo Finance" pill in the
  * same viewport as the failure text) reintroduced through a data-driven route.
  *

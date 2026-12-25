@@ -1,9 +1,11 @@
 'use client'
 
+import { pricePrinter } from '@/components/stock/quantlab/formatters'
+import { formatPercent } from '@/lib/format'
 import { Slider } from '@/components/stock/quantlab/ui'
 import type { DcfScenario, QuantLabPayload } from '@/components/stock/quantlab/types'
 
-const pct1 = (v: number) => `${(v * 100).toFixed(1)}%`
+const pct1 = (v: number) => formatPercent(v, 1)
 
 /** Share of the value that comes from the terminal value (accountant S2: report it every time). */
 function terminalShare(s: DcfScenario | null): string {
@@ -41,6 +43,7 @@ export function ValuationTab({
   fetchPayload: (q: string) => Promise<void>
 }) {
   const rates = data.dcf.inputs.scenarioRates
+  const money = pricePrinter(data)
   return (
     <div className="space-y-6">
             <p className="text-xs text-slate-400">
@@ -48,11 +51,11 @@ export function ValuationTab({
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              <Slider label="Discount rate (cost of equity; one default for every company)" value={wacc} min={0.04} max={0.16} step={0.005} onChange={setWacc} fmt={(v) => `${(v * 100).toFixed(1)}%`} />
-              <Slider label="Terminal growth" value={tg} min={0} max={0.045} step={0.005} onChange={setTg} fmt={(v) => `${(v * 100).toFixed(1)}%`} />
-              <Slider label="FCF growth bear" value={gBear} min={-0.05} max={0.12} step={0.005} onChange={setGBear} fmt={(v) => `${(v * 100).toFixed(1)}%`} />
-              <Slider label="FCF growth base" value={gBase} min={-0.05} max={0.15} step={0.005} onChange={setGBase} fmt={(v) => `${(v * 100).toFixed(1)}%`} />
-              <Slider label="FCF growth bull" value={gBull} min={0} max={0.22} step={0.005} onChange={setGBull} fmt={(v) => `${(v * 100).toFixed(1)}%`} />
+              <Slider label="Discount rate (cost of equity; one default for every company)" value={wacc} min={0.04} max={0.16} step={0.005} onChange={setWacc} fmt={pct1} />
+              <Slider label="Terminal growth" value={tg} min={0} max={0.045} step={0.005} onChange={setTg} fmt={pct1} />
+              <Slider label="FCF growth bear" value={gBear} min={-0.05} max={0.12} step={0.005} onChange={setGBear} fmt={pct1} />
+              <Slider label="FCF growth base" value={gBase} min={-0.05} max={0.15} step={0.005} onChange={setGBase} fmt={pct1} />
+              <Slider label="FCF growth bull" value={gBull} min={0} max={0.22} step={0.005} onChange={setGBull} fmt={pct1} />
             </div>
 
             <button
@@ -89,7 +92,7 @@ export function ValuationTab({
                     <td className="p-3 text-right">{rates ? pct1(rates.bear) : '—'}</td>
                     <td className="p-3 text-right">{terminalShare(data.dcf.scenarios.bear)}</td>
                     <td className="p-3 text-right">
-                      {data.dcf.scenarios.bear ? `$${data.dcf.scenarios.bear.valuePerShare.toFixed(2)}` : '—'}
+                      {money(data.dcf.scenarios.bear?.valuePerShare)}
                     </td>
                   </tr>
                   <tr className="border-t border-slate-800">
@@ -97,7 +100,7 @@ export function ValuationTab({
                     <td className="p-3 text-right">{rates ? pct1(rates.base) : '—'}</td>
                     <td className="p-3 text-right">{terminalShare(data.dcf.scenarios.base)}</td>
                     <td className="p-3 text-right">
-                      {data.dcf.scenarios.base ? `$${data.dcf.scenarios.base.valuePerShare.toFixed(2)}` : '—'}
+                      {money(data.dcf.scenarios.base?.valuePerShare)}
                     </td>
                   </tr>
                   <tr className="border-t border-slate-800">
@@ -105,7 +108,7 @@ export function ValuationTab({
                     <td className="p-3 text-right">{rates ? pct1(rates.bull) : '—'}</td>
                     <td className="p-3 text-right">{terminalShare(data.dcf.scenarios.bull)}</td>
                     <td className="p-3 text-right">
-                      {data.dcf.scenarios.bull ? `$${data.dcf.scenarios.bull.valuePerShare.toFixed(2)}` : '—'}
+                      {money(data.dcf.scenarios.bull?.valuePerShare)}
                     </td>
                   </tr>
                 </tbody>
@@ -115,20 +118,18 @@ export function ValuationTab({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div className="rounded-lg border border-slate-800 p-3">
                 <div className="text-slate-400">DCF base anchor</div>
-                <div className="font-mono text-white mt-1">{data.anchors.dcfBase != null ? `$${data.anchors.dcfBase.toFixed(2)}` : '—'}</div>
+                <div className="font-mono text-white mt-1">{money(data.anchors.dcfBase)}</div>
               </div>
               <div className="rounded-lg border border-slate-800 p-3">
                 <div className="text-slate-400">Analyst mean target</div>
                 <div className="font-mono text-white mt-1">
-                  {data.anchors.analystTarget != null ? `$${data.anchors.analystTarget.toFixed(2)}` : '—'}
+                  {money(data.anchors.analystTarget)}
                 </div>
               </div>
               <div className="rounded-lg border border-slate-800 p-3">
                 <div className="text-slate-400">Forward EPS × P/E heuristic</div>
                 <div className="font-mono text-white mt-1">
-                  {data.anchors.forwardEarningsHeuristic != null
-                    ? `$${data.anchors.forwardEarningsHeuristic.toFixed(2)}`
-                    : '—'}
+                  {money(data.anchors.forwardEarningsHeuristic)}
                 </div>
               </div>
             </div>
