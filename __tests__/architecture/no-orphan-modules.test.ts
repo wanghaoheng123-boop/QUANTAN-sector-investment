@@ -49,10 +49,6 @@ const TEST_ONLY_PENDING: Record<string, string> = {
   'lib/portfolio/tracker.ts': 'portfolio analytics with no portfolio input yet',
   'lib/portfolio/var.ts': 'portfolio analytics with no portfolio input yet',
   'lib/quant/intermarket.ts': 'listed in AGENTS.md as a feature module; no surface computes it',
-  // Red-team D3: was reached only through a re-export in lib/backtest/engine.ts
-  // whose names no product file imported, so the guard counted it live. The
-  // barrel is deleted and the tests import the module directly.
-  'lib/backtest/walkForward.ts': 'embargo-0 walk-forward (CLAUDE.md I4: every invocation is in __tests__); the live OOS path is lib/optimize/gridSearch.ts',
 }
 
 const report = findOrphans(files, scriptEntries)

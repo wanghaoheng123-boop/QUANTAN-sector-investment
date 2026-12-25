@@ -1,6 +1,6 @@
 /**
- * Backtest engine — portfolio aggregation + walk-forward re-exports.
- * Single-instrument loop lives in `lib/backtest/core.ts` (breaks engine↔walkForward cycle).
+ * Backtest engine: portfolio aggregation.
+ * The single-instrument loop lives in `lib/backtest/core.ts`.
  */
 
 import { backtestRiskFreeRate } from '@/lib/quant/riskFreeRate'

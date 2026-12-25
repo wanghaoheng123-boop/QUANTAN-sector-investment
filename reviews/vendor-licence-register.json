@@ -963,7 +963,7 @@
     {
       "kind": "npm-package",
       "id": "@types/better-sqlite3",
-      "lifecycle": "active",
+      "lifecycle": "withdrawn",
       "classification": "type-definitions",
       "vendor": "n/a",
       "end_user_exposed": false,
@@ -975,7 +975,9 @@
       "evidence": [
         "package.json"
       ],
-      "routes_to": []
+      "routes_to": [],
+      "withdrawn_on": "2026-12-25",
+      "withdrawn_reason": "Withdrawn 2026-12-25 (Q-248, dead-code removal): the types of a package that is gone. Removed from the manifest."
     },
     {
       "kind": "npm-package",
@@ -1082,7 +1084,7 @@
     {
       "kind": "npm-package",
       "id": "better-sqlite3",
-      "lifecycle": "active",
+      "lifecycle": "withdrawn",
       "classification": "native-module",
       "vendor": "n/a",
       "end_user_exposed": false,
@@ -1094,7 +1096,9 @@
       "evidence": [
         "package.json"
       ],
-      "routes_to": []
+      "routes_to": [],
+      "withdrawn_on": "2026-12-25",
+      "withdrawn_reason": "Withdrawn 2026-12-25 (Q-248, dead-code removal): only lib/data/warehouse.ts used it, and only tests ever wrote to that database. Removed from the manifest."
     },
     {
       "kind": "npm-package",

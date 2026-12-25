@@ -1,15 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  atrAdaptiveStop,
-  checkExitConditions,
-  updatePosition,
-  computeExitStats,
-  evaluateStopHit,
-  DEFAULT_EXIT_CONFIG,
-  LABEL_MATCHED_EXIT_CONFIG,
-  type OpenPosition,
-  type ExitConfig,
-} from '@/lib/backtest/exitRules'
+import { atrAdaptiveStop, checkExitConditions, updatePosition, evaluateStopHit, DEFAULT_EXIT_CONFIG, LABEL_MATCHED_EXIT_CONFIG, type OpenPosition, type ExitConfig } from '@/lib/backtest/exitRules'
 import type { OhlcBar } from '@/lib/quant/indicators'
 
 // ─── Test fixtures ──────────────────────────────────────────────────────────
@@ -375,34 +365,6 @@ describe('updatePosition', () => {
 })
 
 // ─── computeExitStats ────────────────────────────────────────────────────────
-
-describe('computeExitStats', () => {
-  it('returns zeros for empty trades', () => {
-    const stats = computeExitStats([])
-    expect(stats.totalExits).toBe(0)
-    expect(stats.byReason.stop_loss).toBe(0)
-    expect(stats.stopLossPct).toBe(0)
-  })
-
-  it('aggregates by reason and computes avg PnL per reason', () => {
-    const stats = computeExitStats([
-      { exitReason: 'stop_loss', pnlPct: -0.03 },
-      { exitReason: 'stop_loss', pnlPct: -0.05 },
-      { exitReason: 'profit_target', pnlPct: 0.08 },
-      { exitReason: 'profit_target', pnlPct: 0.10 },
-      { exitReason: 'time_exit', pnlPct: 0.01 },
-    ])
-    expect(stats.totalExits).toBe(5)
-    expect(stats.byReason.stop_loss).toBe(2)
-    expect(stats.byReason.profit_target).toBe(2)
-    expect(stats.byReason.time_exit).toBe(1)
-    expect(stats.avgPnLByReason.stop_loss).toBeCloseTo(-0.04, 4)
-    expect(stats.avgPnLByReason.profit_target).toBeCloseTo(0.09, 4)
-    expect(stats.stopLossPct).toBeCloseTo(0.4, 4)
-    expect(stats.profitTakePct).toBeCloseTo(0.4, 4)
-    expect(stats.timeExitPct).toBeCloseTo(0.2, 4)
-  })
-})
 
 // ─── F1.3 (Phase 13 S2): intraday-aware exits ───────────────────────────────
 

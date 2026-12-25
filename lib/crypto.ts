@@ -4,6 +4,7 @@ import {
   macdArray,
   bollingerArray,
   atrArray,
+  vwapArray,
   type OhlcBar,
 } from './quant/indicators'
 
@@ -29,17 +30,6 @@ export interface BtcCandle {
   close: number
   volume: number
 }
-
-/**
- * On-chain MVRV ratio and Stock-to-Flow price — re-exported from
- * `lib/quant/btc-indicators.ts` (canonical SSOT).
- *
- * Phase 14 wave 11 + SSOT dedup: inline copies removed; same pattern as
- * calcVWAP below. The cross-source sync test in
- * __tests__/quant/cryptoIndicators.test.ts guards that both names resolve
- * to the identical implementation.
- */
-export { calcMVRV, calcS2FPrice } from './quant/btc-indicators'
 
 /** RSI — delegates to canonical Wilder RSI in lib/quant/indicators. */
 export function calcRSI(prices: number[], period = 14): number[] {
@@ -130,18 +120,19 @@ export function calcBollingerBands(prices: number[], period = 20, stdDev = 2): B
   }))
 }
 
-/**
- * VWAP for crypto — re-exported from `lib/quant/btc-indicators.ts`.
- *
- * Phase 14 wave 32 (jscpd duplication fix): the wrapper logic here was
- * byte-identical to `btc-indicators.ts:calcVWAP` (17-line clone per jscpd).
- * Two copies of the same time-conversion adapter were a regression hazard —
- * a fix in one would silently miss the other. Now `lib/crypto.ts` re-exports
- * the canonical version. The wrapper produces `{time, value}[]` for
- * lightweight-charts; both files import the math from canonical
- * `lib/quant/indicators.ts::vwapArray`.
- */
-export { calcVWAP } from './quant/btc-indicators'
+/** VWAP — delegates to canonical vwapArray; one `{ time, value }` per candle, time in Unix seconds. */
+export function calcVWAP(candles: BtcCandle[]): { time: number; value: number }[] {
+  const values = vwapArray(
+    candles.map((c) => c.high),
+    candles.map((c) => c.low),
+    candles.map((c) => c.close),
+    candles.map((c) => c.volume),
+  )
+  return candles.map((c, i) => ({
+    time: typeof c.time === 'string' ? Math.floor(new Date(c.time).getTime() / 1000) : c.time,
+    value: values[i],
+  }))
+}
 
 /**
  * What Bybit's formula gives while a perpetual's average premium is between -0.04% and +0.06%: not

@@ -156,8 +156,6 @@ export const SECTORS: Sector[] = [
   }
 ]
 
-export const SECTOR_ETFS = SECTORS.map(s => s.etf)
-
 export function getSectorBySlug(slug: string): Sector | undefined {
   return SECTORS.find(s => s.slug === slug)
 }
@@ -175,21 +173,4 @@ export interface DarkPoolPrint {
   premium: number // % vs VWAP
   type: 'BLOCK' | 'SWEEP' | 'CROSS'
   sentiment: 'BULLISH' | 'BEARISH' | 'NEUTRAL'
-}
-
-// Market Brief type
-export interface Brief {
-  id: number
-  title: string
-  summary: string
-  sector: string
-  timestamp: string
-  readTime: number
-  tags: string[]
-  content: string
-  signals: {
-    key: string
-    value: string
-    impact: 'positive' | 'negative' | 'neutral'
-  }[]
 }

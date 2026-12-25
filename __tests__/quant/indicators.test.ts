@@ -1,17 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  smaLatest, smaArray,
-  ema, emaFull,
-  rsiArray, rsiLatest,
-  macdArray, macdLatest,
-  bollingerArray, bollingerLatest,
-  atrArray, atrLatest,
-  trueRange,
-  dailyReturns, maxDrawdown,
-  sharpeRatio, sortinoRatio,
-  obvArray, stochRsiArray, adxArray,
-  wilderSmoothing,
-} from '@/lib/quant/indicators'
+import { smaLatest, smaArray, ema, emaFull, rsiArray, rsiLatest, macdArray, macdLatest, bollingerArray, bollingerLatest, atrArray, atrLatest, dailyReturns, maxDrawdown, sharpeRatio, sortinoRatio, adxArray, wilderSmoothing } from '@/lib/quant/indicators'
 
 // ─── Test data ──────────────────────────────────────────────────────────────
 // 30-bar synthetic close series (slightly trending up with noise)
@@ -225,13 +213,7 @@ describe('ATR', () => {
     expect(lastValid).toBeCloseTo(latest!, 5)
   })
 
-  it('true range is always non-negative', () => {
-    const tr = trueRange(BARS)
-    for (const v of tr) {
-      expect(v).toBeGreaterThanOrEqual(0)
-    }
   })
-})
 
 // ─── Daily Returns ──────────────────────────────────────────────────────────
 
@@ -395,60 +377,7 @@ describe('Sortino Ratio', () => {
 
 // ─── OBV ────────────────────────────────────────────────────────────────────
 
-describe('OBV', () => {
-  it('increases on up-closes', () => {
-    const closes = [100, 105, 110]
-    const volumes = [1000, 2000, 3000]
-    const obv = obvArray(closes, volumes)
-    expect(obv[0]).toBe(0)
-    expect(obv[1]).toBe(2000)
-    expect(obv[2]).toBe(5000)
-  })
-
-  it('decreases on down-closes', () => {
-    const closes = [100, 95, 90]
-    const volumes = [1000, 2000, 3000]
-    const obv = obvArray(closes, volumes)
-    expect(obv[1]).toBe(-2000)
-    expect(obv[2]).toBe(-5000)
-  })
-})
-
 // ─── Stochastic RSI ─────────────────────────────────────────────────────────
-
-describe('Stochastic RSI', () => {
-  it('returns NaN arrays for insufficient data', () => {
-    const { k } = stochRsiArray(CLOSES.slice(0, 10))
-    expect(k.every(v => isNaN(v))).toBe(true)
-  })
-
-  it('returns arrays of correct length', () => {
-    const longData = Array.from({ length: 200 }, (_, i) => 100 + Math.sin(i / 3) * 20)
-    const { k, d } = stochRsiArray(longData)
-    // Should return arrays matching input length
-    expect(k).toHaveLength(200)
-    expect(d).toHaveLength(200)
-  })
-
-  it('emits FINITE k/d after warmup under BOTH smoothings (2026-07-16 regression)', () => {
-    // Regression: emaFull seeded its EMA from the NaN warmup prefix, so the
-    // default-EMA StochRSI returned ALL-NaN k/d for every input — the length
-    // check above sailed right past it.
-    const longData = Array.from({ length: 200 }, (_, i) => 100 + Math.sin(i / 3) * 20)
-    for (const smoothing of ['ema', 'sma'] as const) {
-      const { k, d } = stochRsiArray(longData, 14, 3, 3, smoothing)
-      const finiteK = k.filter(Number.isFinite)
-      const finiteD = d.filter(Number.isFinite)
-      expect(finiteK.length).toBeGreaterThan(150)
-      expect(finiteD.length).toBeGreaterThan(150)
-      // StochRSI is bounded in [0, 100]
-      // FP epsilon: SMA/EMA round-off can land ~1e-15 outside [0, 100]
-      finiteK.forEach((v) => { expect(v).toBeGreaterThanOrEqual(-1e-9); expect(v).toBeLessThanOrEqual(100 + 1e-9) })
-      expect(Number.isFinite(k[k.length - 1])).toBe(true)
-      expect(Number.isFinite(d[d.length - 1])).toBe(true)
-    }
-  })
-})
 
 // ─── Wilder smoothing (Phase 13 S2 — F2.2) ──────────────────────────────────
 

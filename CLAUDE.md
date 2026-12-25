@@ -356,12 +356,9 @@ a ~2021-2026 window — not a fixed historical one.
 *Correction to the previous text:* the "20d purge / 5-bar embargo" claim was
 wrong in both directions. The real OOS research path
 (`lib/optimize/gridSearch.ts:347`) **does** apply embargo 5 and is tested.
-`lib/backtest/walkForward.ts:158-160` has **embargo 0** against 60-day holds, but
-every *invocation* is in `__tests__/` (15 across three suites), and no
-product file imports it — it is recorded as test-only in
-`__tests__/architecture/no-orphan-modules.test.ts` (`TEST_ONLY_PENDING`; the
-`engine.ts` re-export that used to hide that was deleted 2026-10-17) — so that
-defect is **latent, not live**. Do not cite `lib/backtest/gridSearch.ts`; it does not exist.
+The other walk-forward, `lib/backtest/walkForward.ts`, had **embargo 0** against
+60-day holds and was called by tests only; it was deleted 2026-12-25 (`Q-248`),
+so that defect is gone. Do not cite `lib/backtest/gridSearch.ts`; it does not exist.
 *Affirmative negative, established by search:* fundamentals reach **no** backtest
 or signal path — they are UI-only (`app/api/fundamentals/[ticker]/route.ts:68`,
 `lib/briefs/sectorBrief.ts:214`). `Q-080` should install a tripwire there, not a
@@ -544,7 +541,8 @@ which is the point: it asks for an explanation rather than asserting a cause.
   vanishing into an empty list — I2's "missing displays as MISSING" clause on
   the same call. Exercised through the real route handler, not a
   re-implementation.
-- `lib/data/warehouse.ts:46-55` is still `PRIMARY KEY (ticker, date)`.
+- ~~`lib/data/warehouse.ts` keyed its rows by ticker and date.~~ Deleted
+  2026-12-25 (`Q-248`): only tests ever wrote to it.
 - The handover detector WARNS and cannot distinguish a handover from a split or
   a halt. → `Q-080`.
 

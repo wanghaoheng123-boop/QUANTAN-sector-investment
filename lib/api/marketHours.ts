@@ -95,20 +95,6 @@ export function isMarketOpen(now: Date = new Date()): boolean {
   return usMarketPhase(now) === 'RTH'
 }
 
-/**
- * Minutes until next market open (or 0 if currently open).
- * Useful for SSE heartbeat scheduling and stale-data badges.
- */
-export function minutesUntilNextOpen(now: Date = new Date()): number {
-  if (isMarketOpen(now)) return 0
-  // Up to 7 days lookahead.
-  for (let i = 0; i < 7 * 24 * 60; i += 5) {
-    const probe = new Date(now.getTime() + i * 60 * 1000)
-    if (isMarketOpen(probe)) return i
-  }
-  return -1  // never opens? unreachable for live calendar.
-}
-
 /* ------------------------------------------------------------------------- *
  * Session boundaries (Q-101, 2026-09-13)
  *

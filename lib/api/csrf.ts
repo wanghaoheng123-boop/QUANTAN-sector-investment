@@ -13,12 +13,6 @@ export function csrfHeaderName(): string {
   return CSRF_HEADER
 }
 
-export function generateCsrfToken(): string {
-  const bytes = new Uint8Array(16)
-  crypto.getRandomValues(bytes)
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
-}
-
 export function validateCsrf(request: Request): boolean {
   const header = request.headers.get(CSRF_HEADER)
   const cookie = parseCookie(request.headers.get('cookie') ?? '')[CSRF_COOKIE]

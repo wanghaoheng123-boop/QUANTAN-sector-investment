@@ -179,8 +179,8 @@ const IMPORTERS = productFiles.filter((p) => {
 const { files: SURFACES, opaque: OPAQUE_IMPORTS } = importClosure([REGIME_MODULE, ...IMPORTERS], readIfFile)
 /** The `.tsx` files among them: the rendered surfaces and the components they mount. */
 const UI = SURFACES.filter((f) => f.endsWith('.tsx'))
-/** Files that must be in the closure and must yield copy to the visitor (lib/crypto.ts and btc-indicators.ts are reached only by import). */
-const CORE = ['lib/quant/technicals.ts', 'lib/crypto.ts', 'lib/quant/btc-indicators.ts', 'components/crypto/BtcQuantLab.tsx',
+/** Files that must be in the closure and must yield copy to the visitor (lib/crypto.ts is reached only by import). */
+const CORE = ['lib/quant/technicals.ts', 'lib/crypto.ts', 'components/crypto/BtcQuantLab.tsx',
   'components/stock/quantlab/tabs/TechnicalsTab.tsx', 'app/ma-deviation/page.tsx', 'app/api/ma-deviation/route.ts', 'lib/quant/buildFundamentalsPayload.ts']
 
 // ─── Recorded residuals, in two lists that mean different things (Q153-R2-10) ───
@@ -228,9 +228,6 @@ const KNOWN_FALSE_POSITIVES: Record<string, Pin[]> = {
   'lib/liquidationDisplay.ts': [
     { text: 'Long liquidations (forced sells)', reason: 'describes what a long liquidation IS (a forced sale); not an instruction' },
     { text: 'Short liquidations (forced buys)', reason: 'describes what a short liquidation IS (a forced purchase); not an instruction' },
-  ],
-  'lib/quant/btc-indicators.ts': [
-    { text: 'CAPITULATION', reason: 'a regime-name literal in btcRegime(), which has no caller outside tests, so it is never rendered; delete or rename it before it is' },
   ],
   'lib/quant/buildFundamentalsPayload.ts': [
     { text: 'An FCF DCF is not applied to : inside Financial Services only are admitted, because elsewhere in the sector cash flow usually cannot be separated from financing.', reason: '"usually" is a statement about accounting, not a frequency claim about prices' },
@@ -449,12 +446,12 @@ describe('regime copy describes, and quotes no unmeasured returns (Q-153)', () =
       for (const f of CORE) expect(renderedText(f, read(f)).length, `${f}: the visitor found no copy`).toBeGreaterThan(2)
     })
 
-    it('reaches copy that only flows INTO a surface: lib/crypto.ts and btc-indicators.ts are not listed anywhere', () => {
-      // BtcQuantLab -> lib/crypto.ts -> `export … from './quant/btc-indicators'`: two hops, one of them a re-export.
+    it('reaches copy that only flows INTO a surface: lib/crypto.ts and what it imports are not listed anywhere', () => {
+      // BtcQuantLab -> lib/crypto.ts -> './quant/indicators': two hops.
       expect(IMPORTERS).not.toContain('lib/crypto.ts')
-      expect(IMPORTERS).not.toContain('lib/quant/btc-indicators.ts')
+      expect(IMPORTERS).not.toContain('lib/quant/indicators.ts')
       expect(SURFACES).toContain('lib/crypto.ts')
-      expect(SURFACES).toContain('lib/quant/btc-indicators.ts')
+      expect(SURFACES).toContain('lib/quant/indicators.ts')
     })
 
     it('the rendered files are among them, and no dynamic import in the closure is unresolvable', () => {
