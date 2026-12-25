@@ -70,6 +70,18 @@ describe('parseLiveQuote — the vendor stamp is not our emit time', () => {
   })
 })
 
+describe('parseLiveQuote — the unit of the price (Q-195)', () => {
+  const base = { ticker: 'VOD.L', price: 512.25, timestamp: '2026-10-19T15:00:00.000Z' }
+
+  it('carries the currency', () => {
+    expect(parseLiveQuote({ ...base, currency: 'GBp' })?.currency).toBe('GBp')
+  })
+
+  it.each([undefined, null, '', 0, {}, []])('%j is null', (currency) => {
+    expect(parseLiveQuote({ ...base, currency })).toHaveProperty('currency', null)
+  })
+})
+
 /**
  * Q-101 — the SWR price hook must not substitute our clock either.
  *
@@ -98,5 +110,22 @@ describe('useLivePrices does not fall back to our fetch-completion time', () => 
     // match the thing it forbids.
     const reintroduced = `if (max === 0 && swr.data?.timestamp) {\n const t = Date.parse(swr.data.timestamp)\n if (Number.isFinite(t)) max = t\n }`
     expect(/data\?\.timestamp[\s\S]{0,120}max\s*=/.test(reintroduced)).toBe(true)
+  })
+})
+
+describe('parseLiveQuote — the market of the quote (Q-198)', () => {
+  const base = { ticker: '7203.T', price: 500, timestamp: '2026-12-23T04:30:00.000Z' }
+
+  it('keeps what the server sent', () => {
+    const market = { marketOpen: true, calendar: 'us-equity', timeZone: 'America/New_York' }
+    expect(parseLiveQuote({ ...base, ...market })).toMatchObject(market)
+  })
+
+  it.each([undefined, null, 'yes', 1])('marketOpen %j is unknown, not closed', (marketOpen) => {
+    expect(parseLiveQuote({ ...base, marketOpen })).toMatchObject({ marketOpen: null, calendar: 'unknown', timeZone: null })
+  })
+
+  it.each([['always-open'], ['nyse'], [3]])('a calendar of %j is unknown', (calendar) => {
+    expect(parseLiveQuote({ ...base, calendar, timeZone: 5 })).toMatchObject({ calendar: 'unknown', timeZone: null })
   })
 })

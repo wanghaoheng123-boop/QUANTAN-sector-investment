@@ -34,7 +34,7 @@
  * The last block is the honest part: it asserts what this guard CANNOT do.
  */
 import { describe, it, expect } from 'vitest'
-import { readFileSync, readdirSync, statSync, existsSync } from 'fs'
+import { readFileSync, readdirSync, existsSync } from 'fs'
 import { join, relative, sep } from 'path'
 import {
   analyse,
@@ -60,10 +60,12 @@ const ALLOWLIST = new Set(['app/stock/[ticker]/page.tsx', 'app/sector/[slug]/pag
 
 function walk(dir: string, out: string[] = []): string[] {
   if (!existsSync(dir)) return out
-  for (const entry of readdirSync(dir)) {
+  // The listing says what is a folder. A stat of its own fails on a file that another test removes meanwhile.
+  for (const item of readdirSync(dir, { withFileTypes: true })) {
+    const entry = item.name
     if (entry === 'node_modules' || entry === '.next' || entry.startsWith('.')) continue
     const full = join(dir, entry)
-    if (statSync(full).isDirectory()) walk(full, out)
+    if (item.isDirectory()) walk(full, out)
     else if (SCANNABLE.test(entry)) out.push(full)
   }
   return out
@@ -93,11 +95,11 @@ const rel = (f: string) => relative(ROOT, f).split(sep).join('/')
  * rule was correct and unreachable. Scan everything; let `isProduction()` decide.
  */
 const IGNORED_DIRS = new Set(['node_modules', '.next', 'coverage', 'dist', 'build', '.git'])
-const realFiles: VirtualFile[] = readdirSync(ROOT)
-  .filter((e) => !e.startsWith('.') && !IGNORED_DIRS.has(e))
+const realFiles: VirtualFile[] = readdirSync(ROOT, { withFileTypes: true })
+  .filter((e) => !e.name.startsWith('.') && !IGNORED_DIRS.has(e.name))
   .flatMap((e) => {
-    const full = join(ROOT, e)
-    return statSync(full).isDirectory() ? walk(full) : SCANNABLE.test(e) ? [full] : []
+    const full = join(ROOT, e.name)
+    return e.isDirectory() ? walk(full) : SCANNABLE.test(e.name) ? [full] : []
   })
   .map((f) => {
     const path = rel(f)

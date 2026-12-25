@@ -42,6 +42,13 @@ function makeResult(ticker: string): BacktestResult {
   } as unknown as BacktestResult
 }
 
+it('returns carry their sign, exposure does not (Q-226)', () => {
+  const { container } = render(<PeriodSplitPanel results={[{ ...makeResult('AAPL'), totalReturn: 0.1, excessReturn: -0.03 }]} />)
+  expect(container.textContent).toContain('+10.0%')
+  expect(container.textContent).toContain('−3.0%')
+  expect(container.textContent).toMatch(/Invested \d/)
+})
+
 describe('PeriodSplitPanel — selectedTicker resync', () => {
   it('initially selects the first ticker in results', () => {
     const results = [makeResult('AAPL'), makeResult('MSFT')]

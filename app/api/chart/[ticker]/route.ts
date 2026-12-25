@@ -1,22 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import YahooFinance from 'yahoo-finance2'
+import { yahooOptions } from '@/lib/data/yahooOptions'
 import { aggregateMinuteQuotesToN } from '@/lib/chartYahoo'
+import { dailyCandles, periodCandles, type YahooChartRow } from '@/lib/data/yahooBars'
+import { priceUnit } from '@/lib/data/yahooQuotes'
 import { sortChartCandles } from '@/lib/sortChartCandles'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
 import { withRetry } from '@/lib/api/reliability'
 
-const yahooFinance = new YahooFinance()
-
-/** One row of yahoo-finance2's chart() quotes, as this route reads it (Q-093: was `any`). */
-interface YahooChartQuote {
-  date: Date | string | number
-  open?: number | null
-  high?: number | null
-  low?: number | null
-  close?: number | null
-  volume?: number | null
-}
+const yahooFinance = new YahooFinance(yahooOptions)
 
 /** A candle as this route serves it. */
 interface ServedCandle {
@@ -26,11 +19,13 @@ interface ServedCandle {
   low: number
   close: number
   volume: number
+  /** Set on a weekly or monthly bar that holds one day so far, see `PeriodCandle`. */
+  day?: string
 }
 
 const _chartCache = new Map<
   string,
-  { candles: ServedCandle[]; expiresAt: number; range: string; interval: string }
+  { candles: ServedCandle[]; currency: string | null; missingDay: string | null; expiresAt: number; range: string; interval: string }
 >()
 const CHART_CACHE_TTL_MS = 30_000
 const CHART_CACHE_MAX_SIZE = 500
@@ -75,6 +70,8 @@ export async function GET(
       {
         ticker,
         candles: cached.candles,
+        currency: cached.currency,
+        missingDay: cached.missingDay,
         range: cached.range,
         interval: cached.interval,
         _cached: true,
@@ -101,7 +98,7 @@ export async function GET(
         interval = '1m'
         break
       case '3m': {
-        period1.setDate(period1.getDate() - 10)
+        period1.setDate(period1.getDate() - 7) // Yahoo gives one-minute bars for at most 8 days a request
         const result3 = await yahooFinance.chart(ticker, { period1, interval: '1m' })
         if (!result3?.quotes?.length) {
           return NextResponse.json({ error: 'No historical data found for ticker' }, { status: 404 })
@@ -126,15 +123,18 @@ export async function GET(
             volume: c.volume,
           })),
         )
+        const currency = priceUnit(result3.meta?.currency, result3.meta?.instrumentType)
         evictCacheIfNeeded()
         _chartCache.set(cacheKey, {
           candles,
+          currency,
+          missingDay: null,
           expiresAt: now + CHART_CACHE_TTL_MS,
           range,
           interval: '3m (from 1m)',
         })
         return NextResponse.json(
-          { ticker, candles, range, interval: '3m (from 1m)', _cached: false },
+          { ticker, candles, currency, missingDay: null, range, interval: '3m (from 1m)', _cached: false },
           {
             headers: {
               'Cache-Control': 'public, max-age=30, stale-while-revalidate=60',
@@ -201,6 +201,12 @@ export async function GET(
         break
     }
 
+    if (interval === '1wk') {
+      // Yahoo cuts the first week off at the day asked for: ask from its Monday on.
+      period1.setUTCDate(period1.getUTCDate() - ((period1.getUTCDay() + 6) % 7))
+      period1.setUTCHours(0, 0, 0, 0)
+    }
+
     const result = await withRetry(
       () => yahooFinance.chart(ticker, { period1, interval }),
       { attempts: 2, timeoutMs: 7000, retryLabel: `chart ${ticker}` },
@@ -210,7 +216,6 @@ export async function GET(
       return NextResponse.json({ error: 'No historical data found for ticker' }, { status: 404 })
     }
 
-    const isIntraday = ['1m', '2m', '5m', '15m', '1h', '2h', '4h'].includes(interval)
     // Phase 13 S2 hardening:
     //   1. Filter ALL non-finite closes — `c.close !== null` previously
     //      let undefined / NaN / Infinity through, which serialise to
@@ -219,22 +224,19 @@ export async function GET(
     //   2. Defensive Date coercion — Yahoo occasionally returns a number
     //      or string for `c.date` (older library versions, schema drift).
     //      Use new Date(...) which accepts Date | number | string.
-    const candles = sortChartCandles(
+    const intraday = (): ServedCandle[] => sortChartCandles(
       result.quotes
         .filter(
-          (c: YahooChartQuote) =>
+          (c: YahooChartRow) =>
             Number.isFinite(c?.open) &&
             Number.isFinite(c?.high) &&
             Number.isFinite(c?.low) &&
             Number.isFinite(c?.close),
         )
-        .map((c: YahooChartQuote): ServedCandle => {
+        .map((c: YahooChartRow): ServedCandle => {
           const d = c.date instanceof Date ? c.date : new Date(c.date)
-          const timeVal = isIntraday
-            ? Math.floor(d.getTime() / 1000)
-            : d.toISOString().split('T')[0]
           return {
-            time: timeVal,
+            time: Math.floor(d.getTime() / 1000),
             // Finite by the filter above.
             open: c.open as number,
             high: c.high as number,
@@ -245,16 +247,23 @@ export async function GET(
         }),
     )
 
+    // Only daily bars are sessions; a weekly bar has no day to complete or to be behind.
+    const { candles, missingDay }: { candles: ServedCandle[]; missingDay: string | null } =
+      interval === '1d' ? dailyCandles(result.quotes, result.meta)
+        : { candles: interval === '1wk' || interval === '1mo' ? periodCandles(result.quotes, result.meta, interval) : intraday(), missingDay: null }
+    const currency = priceUnit(result.meta?.currency, result.meta?.instrumentType)
     evictCacheIfNeeded()
     _chartCache.set(cacheKey, {
       candles,
+      currency,
+      missingDay,
       expiresAt: now + CHART_CACHE_TTL_MS,
       range,
       interval,
     })
 
     return NextResponse.json(
-      { ticker, candles, range, interval, _cached: false },
+      { ticker, candles, currency, missingDay, range, interval, _cached: false },
       {
         headers: {
           'Cache-Control': 'public, max-age=30, stale-while-revalidate=60',

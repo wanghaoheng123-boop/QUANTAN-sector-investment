@@ -4,16 +4,14 @@
  *
  * Of the 24 flagged exports, 9 gained direct references via
  * __tests__/backtest/mutationHardening.golden.test.ts (Q-075 wave) and
- * signalHelpers.test.ts / frameworks.test.ts. This file covers the remaining
- * 14: calcStochRSI, calcADX, vwapArray, vwapArrayWindow, hasPositiveClose,
+ * signalHelpers.test.ts / frameworks.test.ts. This file covers these:
+ * calcStochRSI, calcADX, vwapArray, vwapArrayWindow,
  * alignCloses, logReturns, trailingReturn, listPortfolioIds,
- * appendClosedTrade, loadClosedTrades, marginalVaR, formatStressResults,
- * PERP_FUNDING_MODERATE_ABS.
+ * appendClosedTrade, loadClosedTrades, marginalVaR, formatStressResults.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { calcStochRSI, calcADX, type BtcCandle } from '@/lib/quant/btc-indicators'
 import { stochRsiArray, adxArray, vwapArray, vwapArrayWindow } from '@/lib/quant/indicators'
-import { hasPositiveClose } from '@/lib/quant/chartQuoteFilter'
 import { alignCloses, logReturns, trailingReturn } from '@/lib/quant/relativeStrength'
 import {
   listPortfolioIds,
@@ -23,11 +21,6 @@ import {
 } from '@/lib/portfolio/tracker'
 import { marginalVaR } from '@/lib/portfolio/var'
 import { formatStressResults, type StressTestResult } from '@/lib/portfolio/stressTest'
-import { PERP_FUNDING_MODERATE_ABS as fromCrypto } from '@/lib/crypto'
-import {
-  PERP_FUNDING_MODERATE_ABS as fromConstants,
-  PERP_FUNDING_HIGH_ABS,
-} from '@/lib/quant/fundingConstants'
 
 // ─── BTC indicator wrappers (delegation parity) ──────────────────────────────
 
@@ -121,18 +114,6 @@ describe('vwapArray / vwapArrayWindow — exact hand-computed pins', () => {
     )
     expect(vwapArrayWindow(highs, lows, closes, volumes, 0).every(Number.isNaN)).toBe(true)
     expect(vwapArrayWindow([], [], [], [], 5)).toEqual([])
-  })
-})
-
-// ─── Chart quote filter ──────────────────────────────────────────────────────
-
-describe('hasPositiveClose — type-guard boundary', () => {
-  const d = new Date('2026-01-01')
-  it('accepts only finite positive closes', () => {
-    expect(hasPositiveClose({ close: 101.5, date: d })).toBe(true)
-    expect(hasPositiveClose({ close: 0, date: d })).toBe(false)
-    expect(hasPositiveClose({ close: -1, date: d })).toBe(false)
-    expect(hasPositiveClose({ close: null, date: d })).toBe(false)
   })
 })
 
@@ -271,30 +252,42 @@ describe('tracker — SSR guards (no localStorage global)', () => {
 // ─── marginalVaR ─────────────────────────────────────────────────────────────
 
 describe('marginalVaR — exact perturbation pins', () => {
-  // 100 returns: 95 × +0.001 and 5 tail losses. At 99% confidence,
-  // varIdx = floor(0.01×100) = 1 → historical VaR = −sorted[1] = 0.05.
+  // Q-163 refixture: computeVaR now refuses 99% VaR below the F1.20 gate of
+  // 250 observations, so the former 100-return fixture returns {} (pinned
+  // below). 250 returns: 245 × +0.001 and 5 tail losses. At 99% confidence,
+  // varIdx = floor(0.01×250) = 2 → historical VaR = −sorted[2] = 0.04.
   const portfolioReturns = [
-    ...Array.from({ length: 95 }, () => 0.001),
+    ...Array.from({ length: 245 }, () => 0.001),
     -0.02, -0.03, -0.04, -0.05, -0.06,
   ]
 
-  it('same-as-portfolio position: marginal VaR = +VaR of the tail bar (0.05)', () => {
+  it('same-as-portfolio position: marginal VaR = +VaR of the tail bar (0.04)', () => {
     const out = marginalVaR(portfolioReturns, { SAME: [...portfolioReturns] })
-    // perturbed = 1.01×r → VaR 0.0505 → (0.0505 − 0.05)/0.01 = 0.05
-    expect(out.SAME).toBeCloseTo(0.05, 10)
+    // perturbed = 1.01×r → VaR 0.0404 → (0.0404 − 0.04)/0.01 = 0.04
+    expect(out.SAME).toBeCloseTo(0.04, 10)
   })
 
   it('perfect hedge position: negative marginal VaR of the same magnitude', () => {
     const hedge = portfolioReturns.map((r) => -r)
     const out = marginalVaR(portfolioReturns, { HEDGE: hedge })
-    // perturbed = 0.99×r → VaR 0.0495 → (0.0495 − 0.05)/0.01 = −0.05
-    expect(out.HEDGE).toBeCloseTo(-0.05, 10)
+    // perturbed = 0.99×r → VaR 0.0396 → (0.0396 − 0.04)/0.01 = −0.04
+    expect(out.HEDGE).toBeCloseTo(-0.04, 10)
   })
 
   it('skips length-mismatched positions; empty on insufficient history', () => {
     const out = marginalVaR(portfolioReturns, { BAD: [0.01, 0.02] })
     expect(out).toEqual({})
     expect(marginalVaR([0.01, -0.01], { X: [0.01, -0.01] })).toEqual({})
+  })
+
+  it('Q-163: 100 returns at 99% are below the 250-obs gate → {} (was 0.05)', () => {
+    const hundred = [
+      ...Array.from({ length: 95 }, () => 0.001),
+      -0.02, -0.03, -0.04, -0.05, -0.06,
+    ]
+    expect(marginalVaR(hundred, { SAME: [...hundred] })).toEqual({})
+    // …while 95% on the same 100 returns clears its 100-obs gate.
+    expect(Object.keys(marginalVaR(hundred, { SAME: [...hundred] }, 0.95))).toEqual(['SAME'])
   })
 })
 
@@ -310,13 +303,17 @@ describe('formatStressResults — exact table rendering', () => {
       description: 'Pandemic selloff',
       spyDrawdown: -0.34,
     },
+    status: 'COMPUTED',
+    reason: null,
+    ruinDate: null,
     portfolioReturn: -0.2512,
     maxDrawdown: 0.3056,
     recoveryDays: null,
     tickerReturns: { AAPL: -0.2, TSLA: -0.4 },
-    worstTicker: { ticker: 'TSLA', return: -0.4 },
-    bestTicker: { ticker: 'AAPL', return: -0.2 },
+    worstTicker: { ticker: 'TSLA', return: -0.4, contribution: -0.2 },
+    bestTicker: { ticker: 'AAPL', return: -0.2, contribution: -0.1 },
     estimatedLoss: -25120,
+    coverage: { observations: 24, weightCoverage: 1, windowCoverage: 1 },
     warnings: [],
   }
 
@@ -335,14 +332,15 @@ describe('formatStressResults — exact table rendering', () => {
     expect(noWorst.split('\n')[2].endsWith('N/A')).toBe(true)
     expect(formatStressResults([]).split('\n')).toHaveLength(2)
   })
-})
 
-// ─── funding constants ───────────────────────────────────────────────────────
-
-describe('PERP_FUNDING_MODERATE_ABS — SSOT re-export', () => {
-  it('lib/crypto re-exports the fundingConstants value verbatim', () => {
-    expect(fromCrypto).toBe(fromConstants)
-    expect(fromCrypto).toBe(0.0001)
-    expect(PERP_FUNDING_HIGH_ABS).toBeGreaterThan(fromCrypto)
+  it('Q-163: a NOT_COMPUTABLE row renders — and its status, never 0.0%', () => {
+    const refused: StressTestResult = {
+      ...result, status: 'NOT_COMPUTABLE', reason: 'no data',
+      portfolioReturn: null, maxDrawdown: null, estimatedLoss: null,
+      worstTicker: null, bestTicker: null,
+    }
+    expect(formatStressResults([refused]).split('\n')[2]).toBe(
+      'COVID Crash              | —           | —       | -34.0%  | N/A  [NOT_COMPUTABLE]',
+    )
   })
 })

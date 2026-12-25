@@ -83,13 +83,7 @@ describe('SSE quote events carry the vendor stamp, not the emit time', () => {
   const read = (p: string) =>
     readFileSync(join(__dirname, '../..', p), 'utf8')
 
-  it.each(['app/api/stream/[ticker]/route.ts', 'app/api/stream/route.ts'])(
-    '%s derives quoteTime from regularMarketTime',
-    (path) => {
-      const src = read(path)
-      expect(src).toMatch(/quoteTime:\s*parseQuoteTime\(\s*(q|row)\.regularMarketTime\s*\)/)
-    },
-  )
+  // The producers are checked by behaviour in changePctParity.test.ts.
 
   // Q-145: the pages hand the whole tick to a merge helper (pinned on the parse
   // tree by __tests__/architecture/live-quote-merge.test.ts); the helper is

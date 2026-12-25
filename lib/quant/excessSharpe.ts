@@ -40,6 +40,7 @@
  *
  * Pure: arrays in, numbers out; no I/O, no clock, no randomness.
  */
+import { FLAT_SD } from './indicators'
 
 /**
  * Number of autocorrelation lags in Lo's η(q). Lo (2002) sums to q − 1; with
@@ -55,9 +56,6 @@ export const LO_MAX_LAG = 10
  * minimum `sortinoRatio` applies (Bacon 2008, p. 107).
  */
 export const MIN_SHARPE_OBSERVATIONS = 31
-
-/** A standard deviation this small is a flat (all-cash) series, not a denominator. */
-const FLAT_SD = 1e-10
 
 /**
  * The one threshold for a difference from the comparator, in words AND in

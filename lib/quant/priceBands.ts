@@ -34,10 +34,21 @@ export function computeAdaptiveBands(i: BandInputs): PriceBands {
   // 2022 — both hit 100%+ realized 30-day annualized vol) and equity stress
   // periods (March 2020 VIX-adjusted vol on small-caps exceeded 120%). The
   // band-width thus understated MOS during the regimes where MOS matters most.
-  // Explicit NaN handling preserves intent: missing vol → 0.20 default; a true
-  // 0 vol (degenerate flat series) is still floored at 0.05.
-  const volInput = Number.isFinite(i.annualizedVol) ? i.annualizedVol : 0.20
-  const vol = Math.max(0.05, Math.min(1.5, volInput))
+  // Q-162 (accountant gate F1): a non-finite vol used to become a 0.20
+  // default and a band was drawn on it. A band's width IS the volatility, so a
+  // band on a default is a made-up band: it is refused. (The only caller,
+  // buildFundamentalsPayload, never passes one — annualizedVolFromCloses
+  // returns null unless finite and positive — but a default left in place
+  // invites reuse.) A finite vol is clamped to [0.05, 1.5] exactly as before.
+  if (!Number.isFinite(i.annualizedVol)) {
+    return {
+      fairValueMid: null,
+      buyZoneHigh: null,
+      sellZoneLow: null,
+      methodology: 'No band: the volatility input is not a finite number, and a band is not sized on a default.',
+    }
+  }
+  const vol = Math.max(0.05, Math.min(1.5, i.annualizedVol))
   const baseM = i.baseMargin ?? 0.08
 
   if (anchors.length === 0 || !Number.isFinite(i.currentPrice) || i.currentPrice <= 0) {

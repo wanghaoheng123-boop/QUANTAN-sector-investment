@@ -38,7 +38,7 @@ function SessionMoveCard({ move, compact = false }: { move: SessionMove; compact
       <div className="text-[11px] text-slate-400 mt-0.5">vs prior close · last ${safeFixed(move.price, 2)}</div>
       {!compact && move.quoteTime && (
         <div className="text-[10px] text-slate-400 mt-1 font-mono">
-          Quote {formatFreshness(move.quoteTime, { stamp: 'vendor', calendar: 'us-equity' })}
+          Quote {formatFreshness(move.quoteTime, { stamp: 'vendor', calendar: 'us-equity', marketOpen: move.marketOpen })}
         </div>
       )}
       <div className="text-[10px] text-slate-400 mt-1">{move.sector} · Yahoo Finance</div>

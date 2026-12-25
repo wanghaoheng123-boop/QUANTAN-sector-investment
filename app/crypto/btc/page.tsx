@@ -34,16 +34,17 @@ export default function BtcPage() {
     activeRangeRef.current = activeRange
   }, [activeRange])
 
-  const { candles, setCandles, loading, fetchError, restFallbackNote, fetchCandles, candleCacheRef } =
+  const { candles, setCandles, loading, fetchError, restFallbackNote, source, fetchCandles, candleCacheRef } =
     useBtcCandles()
 
-  const { wsConnected, connectKlineWs, disconnectKlineWs, clearKlineReconnectTimer } = useBtcKlineWs({
+  const { wsConnected, connectKlineWs, disconnectKlineWs } = useBtcKlineWs({
     activeRangeRef,
     candleCacheRef,
     setCandles,
+    onHole: fetchCandles,
   })
 
-  const { btcPrice } = useBtcPriceWs()
+  const { btcPrice, feed } = useBtcPriceWs()
 
   const indicatorConfig = useMemo(
     () => buildIndicatorConfig(activeIndicator, emaSelection, vis),
@@ -61,29 +62,29 @@ export default function BtcPage() {
     }
   }, [])
 
+  // On both tabs: the Quant Lab computes over the same bars.
   useEffect(() => {
-    if (activeTab !== 'chart') {
-      disconnectKlineWs()
-      return
-    }
     fetchCandles(activeRange)
+  }, [activeRange, fetchCandles])
+
+  // Kraken's stream continues Kraken's bars only: Coinbase trades several times the volume.
+  const streams = source !== 'Coinbase'
+  useEffect(() => {
+    if (!streams) return
     connectKlineWs(activeRange)
-    return () => {
-      clearKlineReconnectTimer()
-    }
-  }, [activeTab, activeRange, fetchCandles, connectKlineWs, disconnectKlineWs, clearKlineReconnectTimer])
+    return disconnectKlineWs
+  }, [streams, activeRange, connectKlineWs, disconnectKlineWs])
 
   useEffect(() => {
-    if (activeTab !== 'chart') return
     const id = setInterval(() => {
       fetchCandles(activeRangeRef.current)
     }, 75_000)
     return () => clearInterval(id)
-  }, [activeTab, fetchCandles])
+  }, [fetchCandles])
 
   return (
     <div className="min-h-screen">
-      <BtcHeader btcPrice={btcPrice} wsConnected={wsConnected} />
+      <BtcHeader btcPrice={btcPrice} feed={feed} />
 
       <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
         <BtcTabBar
@@ -116,15 +117,19 @@ export default function BtcPage() {
           </CryptoChartBoundary>
         ) : (
           <CryptoChartBoundary title="BTC Quant Lab crashed">
+            {fetchError && (
+              <p role="status" className="rounded-xl border border-amber-500/35 bg-amber-950/25 px-4 py-3 text-sm text-amber-200">
+                The price bars could not be renewed: {fetchError}
+              </p>
+            )}
             <BtcQuantLab candles={candles} interval={activeRange} />
           </CryptoChartBoundary>
         )}
 
         <div className="text-center text-[10px] text-slate-400 max-w-3xl mx-auto space-y-1">
           <p>
-            Spot ticker from Coinbase. OHLC from CoinGecko, Kraken REST, or Coinbase candles. Live candles via Kraken
-            WebSocket when a timeframe is supported (monthly uses REST only). Derivatives metrics from Bybit/OKX — not
-            Binance.
+            Live price from Coinbase. Price bars from Kraken, or from Coinbase when Kraken fails; Kraken&apos;s stream keeps
+            the last bar live, except for months and for bars from Coinbase. Funding, open interest and liquidations from Bybit and OKX.
           </p>
           <p>Prices are indicative.</p>
         </div>

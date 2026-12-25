@@ -54,8 +54,7 @@ import { isUntradeable } from './resultFlags'
  * Sessions are counted on the union of the dates of the REGULAR-WEEKDAY
  * members (those with no weekend marks), or of all members if there are none
  * — so a 7-day (crypto) member's Saturday and Sunday cannot turn a 2-session
- * equity lag into 4 (Q-167 red-team F5). The repo has no exchange holiday
- * calendar (CLAUDE.md I2), so none is assumed.
+ * equity lag into 4 (Q-167 red-team F5).
  */
 export const STALE_MEMBER_MAX_SESSIONS = 3
 

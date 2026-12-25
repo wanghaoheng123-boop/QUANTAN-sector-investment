@@ -1,14 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { SECTORS } from '@/lib/sectors'
-import YahooFinance from 'yahoo-finance2'
 import { fetchBloombergQuotesViaBridge, isBloombergBridgeConfigured } from '@/lib/data/bloomberg/bridgeClient'
 import { mergeYahooAndBloomberg } from '@/lib/data/mergeQuotes'
-import { normalizedChangePercent } from '@/lib/yahooQuoteFields'
+import { fetchYahooQuotes } from '@/lib/data/yahooQuotes'
 import { errorResponse, withRetry } from '@/lib/api/reliability'
 import { applyRateLimit } from '@/lib/api/rateLimit'
-import { formatCompactNumber } from '@/lib/format'
-
-const yahooFinance = new YahooFinance()
+import { formatMarketCap } from '@/lib/format'
 
 // Phase 13 S2 fix (F4.10): expanded index-symbol normalization. Previously only
 // `VIX` was mapped to `^VIX`; other US-index plain forms silently failed upstream
@@ -22,20 +19,6 @@ const yahooFinance = new YahooFinance()
 // regression hardening present in the other routes. The strict version
 // returns `null` for invalid input; we then drop or 400 on the request.
 import { normalizeTicker as strictNormalizeTicker, sanitizeError } from '@/lib/api/sanitize'
-
-// Phase 13 S2 (F4.6) named this "explicit number-or-null" and it returned 0,
-// so a missing field still rendered "$0.00" / "0.00%". Q-145: it returns null.
-function num(v: unknown): number | null {
-  return typeof v === 'number' && Number.isFinite(v) ? v : null
-}
-
-// Takes the field, not the row: yahoo-finance2's `Quote` is a union and its
-// ECN-quote member has no regularMarketTime, so the row cannot be typed as one shape.
-function isoQuoteTime(t: unknown): string | null {
-  if (t instanceof Date) return t.toISOString()
-  if (typeof t === 'number' && Number.isFinite(t)) return new Date(t * 1000).toISOString()
-  return null
-}
 
 /**
  * Public endpoint, no authentication required (F7.10 — Phase 13 S2 doc).
@@ -84,7 +67,7 @@ export async function GET(request: NextRequest) {
 
   // Phase 14 wave 22: strict per-token validation. Each ticker passes through
   // the canonical normalizeTicker that enforces the F7.3 character whitelist
-  // (`^?[A-Z0-9][A-Z0-9.=]{0,14}(-[A-Z0-9]{1,10})?`). Invalid tokens are
+  // (TICKER_REGEX in lib/api/sanitize.ts). Invalid tokens are
   // dropped. If every supplied ticker is invalid, return 400 so the caller
   // sees the typed-error envelope instead of an empty `quotes: []`.
   const tickers = queryTickers
@@ -128,8 +111,8 @@ export async function GET(request: NextRequest) {
     : Promise.resolve({ ok: true as const, map: null })
 
   try {
-    const [raw, bridgeOutcome] = await Promise.all([
-      withRetry(() => yahooFinance.quote(tickers), { attempts: 2, timeoutMs: 7000, retryLabel: 'yahoo quote' }),
+    const [yahoo, bridgeOutcome] = await Promise.all([
+      withRetry(() => fetchYahooQuotes(tickers), { attempts: 2, timeoutMs: 7000, retryLabel: 'yahoo quote' }),
       bridgePromise,
     ])
     const bbMap = bridgeOutcome.ok ? bridgeOutcome.map : null
@@ -137,31 +120,11 @@ export async function GET(request: NextRequest) {
       ? 'not_configured'
       : bridgeOutcome.ok ? 'ok' : 'degraded'
 
-    // yahooFinance.quote() returns a single object for one ticker, array for multiple.
-    const results = Array.isArray(raw) ? raw : [raw]
-
-    // Q-093: was `(q: any)`, which discarded yahoo-finance2's own `Quote` type.
-    const rows = results.map((q) => ({
-      ticker: q.symbol,
-      price: num(q.regularMarketPrice),
-      change: num(q.regularMarketChange),
-      changePct: normalizedChangePercent(
-        q.regularMarketChangePercent,
-        q.regularMarketChange,
-        q.regularMarketPrice
-      ),
-      volume: num(q.regularMarketVolume),
-      high52w: num(q.fiftyTwoWeekHigh),
-      low52w: num(q.fiftyTwoWeekLow),
-      pe: num(q.trailingPE),
-      // Phase 13 S2 fix (F4.7): formatCompactNumber handles trillions and sub-billions
-      // correctly. Previously: AAPL $3.5T rendered as "3500.0B"; small caps as "0.3B".
-      marketCap: q.marketCap ? formatCompactNumber(q.marketCap) : 'N/A',
-      quoteTime: isoQuoteTime('regularMarketTime' in q ? q.regularMarketTime : undefined),
+    // 'N/A' is the missing market cap mergeYahooAndBloomberg looks for.
+    const yahooQuotes = [...yahoo.values()].map((q) => ({
+      ...q,
+      marketCap: q.marketCap ? formatMarketCap(q.marketCap, q.currency) : 'N/A',
     }))
-    // Q-145: a row with no usable price is not a quote. It is dropped and the
-    // ticker named in `unpriced`, so a consumer shows it as missing, never $0.00.
-    const yahooQuotes = rows.flatMap((r) => (r.price != null && r.price > 0 ? [{ ...r, price: r.price }] : []))
 
     const quotes = mergeYahooAndBloomberg(yahooQuotes, bbMap)
     const priced = new Set(quotes.map((q) => q.ticker))

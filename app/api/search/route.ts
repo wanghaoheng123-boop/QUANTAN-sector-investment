@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import YahooFinance from 'yahoo-finance2'
+import { yahooOptions } from '@/lib/data/yahooOptions'
 import { yahooSymbolFromParam } from '@/lib/quant/yahooSymbol'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 import { degradedResponse } from '@/lib/api/reliability'
@@ -7,7 +8,7 @@ import { degradedResponse } from '@/lib/api/reliability'
 // Prevent Next.js from attempting static rendering — this route needs request.url at runtime.
 export const dynamic = 'force-dynamic'
 
-const yahooFinance = new YahooFinance({ suppressNotices: ['yahooSurvey'] })
+const yahooFinance = new YahooFinance(yahooOptions)
 
 /**
  * I2 (Q-118 red-team, the review's Q110-P3): when Yahoo's `search()` failed,

@@ -26,6 +26,7 @@ import {
   CHART_EMA_PERIODS,
   type ChartEmaPeriod,
 } from '@/lib/chartEma'
+import { priceDigits } from '@/lib/format'
 import {
   emaFull,
   rsiArray,
@@ -142,6 +143,7 @@ export interface UseKLineChartParams {
   macdRef: React.RefObject<HTMLDivElement | null>
   atrRef: React.RefObject<HTMLDivElement | null>
   candles: Candle[]
+  ticker: string
   color: string
   showRSI: boolean
   indicatorsProp: Required<KLineIndicatorFlags>
@@ -177,6 +179,7 @@ export function useKLineChart({
   macdRef,
   atrRef,
   candles,
+  ticker,
   color,
   showRSI,
   indicatorsProp,
@@ -719,6 +722,16 @@ export function useKLineChart({
     })) as CandlestickData<Time>[]
 
     const closes = sortedCandles.map((c) => c.close)
+
+    // The library prints two decimals on every axis unless told otherwise.
+    const digits = priceDigits(closes[len - 1], ticker)
+    const axis = (precision: number) => ({ priceFormat: { type: 'price' as const, precision, minMove: 10 ** -precision } })
+    for (const series of [candleRef, vwapRef, bbUpperRef, bbMidRef, bbLowerRef]) series.current?.applyOptions(axis(digits))
+    for (const series of Object.values(emaLineRefs.current)) series.applyOptions(axis(digits))
+    for (const series of [macdLineRef, macdSignalRef, macdHistRef, macdZeroRef, atrLineRef]) {
+      series.current?.applyOptions(axis(digits > 2 ? digits + 1 : 2))
+    }
+
     const volumes = sortedCandles.map((c) => c.volume)
     const volSMA = calcVolumeSMA(volumes, 20)
 
@@ -739,17 +752,12 @@ export function useKLineChart({
     }) as HistogramData<Time>[]
 
     if (touchLast) {
-      const c = sortedCandles[len - 1]
       try {
-        candleRef.current.update({
-          time: c.time as Time,
-          open: c.open,
-          high: c.high,
-          low: c.low,
-          close: c.close,
-        } as CandlestickData<Time>)
-        const lastVol = volArr[volArr.length - 1]
-        volumeRef.current?.update(lastVol)
+        // With a new bar, the one before it may have been corrected too.
+        for (let i = prevLen - 1; i < len; i++) {
+          candleRef.current.update(candleArr[i])
+          volumeRef.current?.update(volArr[i])
+        }
       } catch {
         candleRef.current.setData(candleArr)
         volumeRef.current?.setData(volArr)
@@ -867,7 +875,7 @@ export function useKLineChart({
     // `vis` is tracked through `visSerialised` (its JSON.stringify), so a new
     // object with identical flags does not re-run this effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [candles, showRSI, indicatorsProp, visSerialised, chartReadyGen, renderFib])
+  }, [candles, ticker, showRSI, indicatorsProp, visSerialised, chartReadyGen, renderFib])
 
   return {
     chartReadyGen,

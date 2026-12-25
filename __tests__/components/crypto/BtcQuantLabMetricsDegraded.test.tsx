@@ -8,7 +8,7 @@
  * the lab and asserts the notice itself.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import BtcQuantLab from '@/components/crypto/BtcQuantLab'
 
 /** 60 synthetic daily candles — the lab needs ≥30 to render (it computes indicators). */
@@ -37,5 +37,21 @@ describe('BtcQuantLab — degraded derivatives metrics are said', () => {
     }))
     render(<BtcQuantLab candles={__SYNTHETIC__CANDLES} />)
     await waitFor(() => expect(screen.getByText('Derivatives metrics could not be loaded from Bybit/OKX. Check network or try again shortly.')).toBeInTheDocument())
+  })
+
+  it('funding and liquidations show with too few bars; only the indicators wait for more (Q-240)', async () => {
+    vi.stubGlobal('fetch', vi.fn((url: string) => (String(url).includes('/api/crypto/btc/metrics')
+      ? Promise.resolve(json({ fundingRate: 0.0001, openInterest: 5_000_000_000, longShortRatio: 1.25, source: 'Bybit', fetchedAt: new Date().toISOString() }))
+      : Promise.reject(new TypeError('not mocked')))))
+    render(<BtcQuantLab candles={__SYNTHETIC__CANDLES.slice(0, 11)} interval="1mo" />)
+    await waitFor(() => expect(screen.getByText('$5.00B')).toBeInTheDocument())
+    expect(screen.getByText('1.25')).toBeInTheDocument()
+    expect(screen.getAllByText(/The indicators need at least 20 bars/)).toHaveLength(1)
+    expect(screen.queryByText('RSI(14)')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
+    expect(screen.queryByText('Momentum')).toBeNull()
+    expect(screen.getAllByText(/The indicators need at least 20 bars/)).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Liquidations' }))
+    expect(document.body.textContent).toMatch(/liquidation/i)
   })
 })

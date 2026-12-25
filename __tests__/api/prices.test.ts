@@ -56,7 +56,7 @@ describe('GET /api/prices', () => {
   })
 
   it('returns quotes with expected shape on success', async () => {
-    quoteMock.mockResolvedValue({
+    quoteMock.mockResolvedValue([{
       symbol: 'AAPL',
       regularMarketPrice: 190,
       regularMarketChange: 2,
@@ -67,23 +67,88 @@ describe('GET /api/prices', () => {
       trailingPE: 28,
       marketCap: 3_000_000_000_000,
       regularMarketTime: new Date('2026-05-24T20:00:00Z'),
-    })
+      marketState: 'POSTPOST',
+      market: 'us_market',
+      exchangeTimezoneName: 'America/New_York',
+    }])
 
     const res = await GET(request('http://localhost:3000/api/prices?tickers=AAPL'))
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.quotes).toHaveLength(1)
+    expect(body.quotes[0]).toMatchObject({ marketOpen: false, calendar: 'us-equity', timeZone: 'America/New_York' })
     expect(body.quotes[0]).toMatchObject({
       ticker: 'AAPL',
       price: 190,
       change: 2,
+      changePct: 1.05,
       volume: 50_000_000,
+      high52w: 200,
+      low52w: 150,
+      pe: 28,
+      marketCap: '3T',
+      quoteTime: '2026-05-24T20:00:00.000Z',
     })
     expect(body.dataSources).toMatchObject({
       yahoo: true,
       bloombergStatus: 'not_configured',
     })
     expect(res.headers.get('Cache-Control')).toContain('s-maxage=3')
+  })
+
+  // Q-185: `?tickers=AAPL,BRK.B` answered 500 in production, so AAPL was lost too.
+  it('an unreadable row costs one ticker, not the batch', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    quoteMock.mockResolvedValue([{ symbol: 'AAPL', regularMarketPrice: 'N/A' }, null, { symbol: 'SPY', regularMarketPrice: 500 }])
+    const res = await GET(request('http://localhost:3000/api/prices?tickers=AAPL,SPY'))
+    warn.mockRestore()
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.unpriced).toEqual(['AAPL'])
+    expect(body.quotes).toHaveLength(1)
+    expect(body.quotes[0]).toMatchObject({
+      ticker: 'SPY', price: 500, change: null, changePct: null, volume: null,
+      high52w: null, low52w: null, pe: null, marketCap: 'N/A', quoteTime: null,
+    })
+  })
+
+  // Q-195: a London price in pence was printed with a dollar sign. Prices here are invented.
+  describe('the unit of the price', () => {
+    async function quoteFor(ticker: string, row: Record<string, unknown>) {
+      quoteMock.mockResolvedValue([{ symbol: ticker, regularMarketPrice: 512.25, ...row }])
+      const res = await GET(request(`/api/prices?tickers=${encodeURIComponent(ticker)}`))
+      expect(res.status).toBe(200)
+      return (await res.json()).quotes[0]
+    }
+
+    it.each([
+      ['VOD.L', 'GBp', '44B GBP'],
+      ['NPN.JO', 'ZAc', '44B ZAR'],
+      ['TEVA.TA', 'ILA', '44B ILS'],
+      ['7203.T', 'JPY', '44B JPY'],
+    ])('%s: price in %s, market cap %s', async (ticker, currency, marketCap) => {
+      expect(await quoteFor(ticker, { currency, marketCap: 44e9 })).toMatchObject({ price: 512.25, currency, marketCap })
+    })
+
+    it('USD market cap prints as it did before', async () => {
+      expect(await quoteFor('AAPL', { currency: 'USD', marketCap: 44e9 })).toMatchObject({ currency: 'USD', marketCap: '44B' })
+    })
+
+    it('an index has no currency', async () => {
+      expect(await quoteFor('^VIX', { currency: 'USD', quoteType: 'INDEX' })).toMatchObject({ currency: null, marketCap: 'N/A' })
+    })
+
+    it('a currency Yahoo did not name is null, and the market cap has no unit', async () => {
+      expect(await quoteFor('AAPL', { marketCap: 44e9 })).toMatchObject({ currency: null, marketCap: '44B' })
+    })
+
+    it('a Bloomberg-priced row does not borrow Yahoo\'s currency', async () => {
+      vi.mocked(isBloombergBridgeConfigured).mockReturnValueOnce(true)
+      vi.mocked(fetchBloombergQuotesViaBridge).mockResolvedValueOnce(new Map([
+        ['VOD.L', { ticker: 'VOD.L', quoteTime: null, price: 513, change: null, changePct: null, volume: null, high52w: null, low52w: null, pe: null, marketCap: 'N/A', dataSource: 'bloomberg' as const }],
+      ]))
+      expect(await quoteFor('VOD.L', { currency: 'GBp' })).toMatchObject({ price: 513, currency: null })
+    })
   })
 
   it('returns standardized error schema when Yahoo fails', async () => {

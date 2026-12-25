@@ -8,8 +8,7 @@ import {
   calcATR,
   calcVWAP,
   calcBollingerBands,
-  interpretFundingRate,
-  interpretFearGreed,
+  describeFunding,
   type BtcCandle,
 } from '@/lib/crypto'
 import {
@@ -19,7 +18,6 @@ import {
   calcDifficultyRibbon,
   calcOBV,
   calcVWMA,
-  generateSignals,
 } from '@/lib/quant/btc-indicators'
 
 const SECONDS_PER_DAY = 86400
@@ -169,72 +167,31 @@ describe('volume helpers', () => {
   })
 })
 
-// ─── Funding rate / Fear & Greed interpretation ─────────────────────────────
+// ─── Funding rate ───────────────────────────────────────────────────────────
 
-describe('interpretFundingRate', () => {
-  it('flags very-high positive as BEARISH (longs pay)', () => {
-    const r = interpretFundingRate(0.005) // > PERP_FUNDING_HIGH_ABS
-    expect(r.signal).toBe('BEARISH')
+describe('describeFunding', () => {
+  it.each([
+    [0.005, 'LONGS PAY'], [0.000101, 'LONGS PAY'], [0.0001, 'LONGS PAY'], [-0.005, 'SHORTS PAY'], [0, 'NO PAYMENT'],
+    [null, 'N/A'], [undefined, 'N/A'], [NaN, 'N/A'], [Infinity, 'N/A'],
+  ])('says of %s only who pays: %s', (rate, side) => {
+    expect(describeFunding(rate, 8).side).toBe(side)
   })
 
-  it('flags very-high negative as BULLISH (shorts pay)', () => {
-    const r = interpretFundingRate(-0.005)
-    expect(r.signal).toBe('BULLISH')
+  it('states the year at the same rate from the interval', () => {
+    expect(describeFunding(0.0001, 8).yearly).toBeCloseTo(0.1095, 10) // 3 a day × 365
+    expect(describeFunding(-0.0001, 1).yearly).toBeCloseTo(-0.876, 10) // 24 a day × 365
   })
 
-  it('returns NEUTRAL at zero', () => {
-    expect(interpretFundingRate(0).signal).toBe('NEUTRAL')
+  it('scales the resting rate with the interval: 0.03% a day', () => {
+    expect(describeFunding(0.0002, 8).resting).toBeCloseTo(0.0001, 12)
+    expect(describeFunding(0.0002, 4).resting).toBeCloseTo(0.00005, 12)
   })
 
-  it('returns NEUTRAL on non-finite input', () => {
-    expect(interpretFundingRate(NaN).signal).toBe('NEUTRAL')
-    expect(interpretFundingRate(Infinity).signal).toBe('NEUTRAL')
-  })
-})
-
-describe('interpretFearGreed', () => {
-  it('flags >= 75 as Extreme Greed', () => {
-    expect(interpretFearGreed(80).label).toBe('Extreme Greed')
-    expect(interpretFearGreed(75).label).toBe('Extreme Greed')
+  it.each([null, undefined, 0, -8, NaN])('has neither without a usable interval (%s)', (hours) => {
+    expect(describeFunding(0.0001, hours)).toEqual({ side: 'LONGS PAY', yearly: null, resting: null })
   })
 
-  it('flags 25-44 as Fear', () => {
-    expect(interpretFearGreed(30).label).toBe('Fear')
-  })
-
-  it('flags <25 as Extreme Fear', () => {
-    expect(interpretFearGreed(10).label).toBe('Extreme Fear')
-  })
-})
-
-
-// ─── generateSignals end-to-end smoke ───────────────────────────────────────
-
-describe('generateSignals', () => {
-  it('returns [] on insufficient candles (<55)', () => {
-    const candles = makeCandles(Array.from({ length: 30 }, () => 50_000))
-    expect(generateSignals(candles)).toEqual([])
-  })
-
-  it('returns RSI + MACD + EMA Cross + BB signals on sufficient data', () => {
-    const candles = makeCandles(Array.from({ length: 100 }, (_, i) => 50_000 + i * 100))
-    const signals = generateSignals(candles)
-    const indicators = signals.map((s) => s.indicator)
-    expect(indicators).toContain('RSI(14)')
-    expect(indicators).toContain('EMA Cross')
-  })
-
-  it('adds Funding Rate signal when provided extreme funding', () => {
-    const candles = makeCandles(Array.from({ length: 100 }, (_, i) => 50_000 + i * 10))
-    const signals = generateSignals(candles, 0.005, 50)
-    const funding = signals.find((s) => s.indicator === 'Funding Rate')
-    expect(funding?.signal).toBe('SELL')  // positive funding = crowded longs
-  })
-
-  it('adds Fear & Greed contrarian signal when extreme', () => {
-    const candles = makeCandles(Array.from({ length: 100 }, (_, i) => 50_000 + i * 10))
-    const signals = generateSignals(candles, undefined, 10)  // extreme fear
-    const fg = signals.find((s) => s.indicator === 'Fear & Greed')
-    expect(fg?.signal).toBe('BUY')
+  it('has neither without a rate', () => {
+    expect(describeFunding(null, 8)).toEqual({ side: 'N/A', yearly: null, resting: null })
   })
 })

@@ -276,13 +276,14 @@ describe('Sharpe Ratio', () => {
     expect(sharpeRatio([0.01, 0.02])).toBeNull()
   })
 
+  // The returns differ a little: equal ones have no spread, and so no Sharpe (Q-214).
   it('positive for consistently positive returns', () => {
-    const returns = Array.from({ length: 252 }, () => 0.001) // ~25% annual
+    const returns = Array.from({ length: 252 }, (_, i) => (i % 2 ? 0.0005 : 0.0015)) // ~25% annual
     expect(sharpeRatio(returns)).toBeGreaterThan(0)
   })
 
   it('negative for consistently negative returns', () => {
-    const returns = Array.from({ length: 252 }, () => -0.001)
+    const returns = Array.from({ length: 252 }, (_, i) => (i % 2 ? -0.0005 : -0.0015))
     expect(sharpeRatio(returns)).toBeLessThan(0)
   })
 })
