@@ -185,11 +185,6 @@ export function sessionEndInstant(day: Date): Date {
   return new Date(inWinter.getTime() - (nyDateTime(inWinter).minutes - end) * 60_000)
 }
 
-/** Calendar days from today in New York to a day, which is a label like the one above. */
-export function calendarDaysUntil(day: Date, now: Date = new Date()): number {
-  return Math.floor(day.getTime() / DAY_MS) - nyDateTime(now).date.getTime() / DAY_MS
-}
-
 /**
  * NY calendar date (YYYYMMDD) of the most recent regular session that has
  * already begun — today if there is one and it is past 09:30 ET, else the one before.
