@@ -121,9 +121,9 @@ describe('I5 — the skill-wording ban is REACHABLE (the guard must visit the te
   })
 
   it('does NOT flag legitimate statistical identifiers', () => {
-    // `alpha` is a significance level in var.ts and a regression intercept in
-    // factorAttribution.ts. Renaming real statistics to satisfy a copy ban would
-    // be the tail wagging the dog.
+    // `alpha` is also a significance level or a regression intercept in
+    // statistics code. Renaming those to satisfy a copy ban would be the tail
+    // wagging the dog.
     expect(renderedPhrases("const alpha = 1 - confidenceLevel").some((p) => BANNED.test(p))).toBe(false)
     expect(renderedPhrases("Record<'alpha' | keyof FactorReturns, number>").some((p) => BANNED.test(p))).toBe(false)
   })
