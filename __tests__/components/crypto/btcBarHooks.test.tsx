@@ -296,7 +296,7 @@ describe('the chart names its bars', () => {
     render(
       <BtcChartPanel
         candles={[]} loading={false} fetchError={null} restFallbackNote={null} wsConnected={false}
-        activeRange={activeRange} indicatorConfig={{}} activeIndicator="ema" onIndicatorPresetChange={() => {}}
+        activeRange={activeRange} activeIndicator="ema" onIndicatorPresetChange={() => {}}
         vis={{} as never} onVisToggle={() => {}}
       />,
     )

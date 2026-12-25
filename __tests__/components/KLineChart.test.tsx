@@ -649,4 +649,28 @@ describe('KLineChart refresh (Q-197)', () => {
     expect(candle.data().slice(30).map((b) => b.close)).toEqual(tail.map((b) => b.close))
     expect(volume.data().slice(30).map((b) => b.value)).toEqual(tail.map((b) => b.volume))
   })
+
+  // The library puts the times of hidden lines on the axis too: old ones squeezed the candles into half the chart.
+  it('a line that was switched off keeps no bars of the previous timeframe (Q-252)', async () => {
+    const all = flags({ ema9: true, vwap: true, bollingerBands: true })
+    const { chart, candle, rerender } = await mountChart(all)
+    const filled = () => chart.series.filter((s) => s.kind === 'line' && s.data().length > 0)
+    expect(filled()).toHaveLength(6)
+    const hourly = CANDLES.map((c, i) => ({ ...c, time: `2025-03-${String(i + 1).padStart(2, '0')}` }))
+    rerender(<KLineChart {...props} indicators={flags({ volSma: false })} candles={CANDLES} />)
+    rerender(<KLineChart {...props} indicators={flags({ volSma: false })} candles={hourly} />)
+    await waitFor(() => expect(candle.data()[0].time).toBe('2025-03-01'))
+    expect(filled()).toEqual([])
+    expect(effectiveVisible(vwapSeries(chart))).toBe(false)
+  })
+
+  it('a button pressed while the chart library still loads counts (Q-252)', async () => {
+    const { rerender } = render(<KLineChart {...props} candles={CANDLES} />)
+    expect(lwc.charts).toHaveLength(0)
+    rerender(<KLineChart {...props} indicators={flags({ vwap: true })} candles={CANDLES} />)
+    await waitFor(() => expect(lwc.charts.length).toBeGreaterThan(0))
+    const vwap = vwapSeries(lwc.charts[lwc.charts.length - 1])
+    await waitFor(() => expect(vwap.data().length).toBeGreaterThan(0))
+    expect(effectiveVisible(vwap)).toBe(true)
+  })
 })

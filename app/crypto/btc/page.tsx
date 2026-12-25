@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import BtcQuantLab from '@/components/crypto/BtcQuantLab'
 import CryptoChartBoundary from '@/components/crypto/CryptoChartBoundary'
 import BtcHeader from '@/components/crypto/BtcHeader'
@@ -9,25 +9,18 @@ import BtcChartPanel from '@/components/crypto/BtcChartPanel'
 import { useBtcCandles } from '@/components/crypto/hooks/useBtcCandles'
 import { useBtcKlineWs } from '@/components/crypto/hooks/useBtcKlineWs'
 import { useBtcPriceWs } from '@/components/crypto/hooks/useBtcPriceWs'
-import {
-  buildIndicatorConfig,
-  btcDefaultEmaSelection,
-  type ChartEmaKey,
-  type ChartVisKey,
-} from '@/lib/chartEma'
+import { buildVisFromIndicatorPreset, btcDefaultEmaSelection, type ChartVisKey } from '@/lib/chartEma'
+
+const presetLines = (preset: string): Record<ChartVisKey, boolean> => ({
+  ...buildVisFromIndicatorPreset(preset),
+  ...(preset === 'ema' && btcDefaultEmaSelection()),
+})
 
 export default function BtcPage() {
   const [activeTab, setActiveTab] = useState<'chart' | 'quant'>('chart')
   const [activeRange, setActiveRange] = useState<string>('1d')
   const [activeIndicator, setActiveIndicator] = useState<string>('ema')
-  const [emaSelection, setEmaSelection] = useState<Record<ChartEmaKey, boolean>>(btcDefaultEmaSelection)
-  const [vis, setVis] = useState<Record<ChartVisKey, boolean>>(() => ({
-    ...btcDefaultEmaSelection(),
-    vwap: false,
-    bollingerBands: false,
-    fibonacci: false,
-    volSma: true,
-  }))
+  const [vis, setVis] = useState(() => presetLines('ema'))
 
   const activeRangeRef = useRef(activeRange)
   useEffect(() => {
@@ -46,20 +39,13 @@ export default function BtcPage() {
 
   const { btcPrice, feed } = useBtcPriceWs()
 
-  const indicatorConfig = useMemo(
-    () => buildIndicatorConfig(activeIndicator, emaSelection, vis),
-    [activeIndicator, emaSelection, vis]
-  )
-
+  const handlePreset = useCallback((preset: string) => {
+    setActiveIndicator(preset)
+    setVis(presetLines(preset))
+  }, [])
   const handleVisToggle = useCallback((key: ChartVisKey) => {
-    setVis((prev) => {
-      const next = { ...prev, [key]: !prev[key] }
-      return next
-    })
-    const emaMatch = /^ema(\d+)$/.exec(key)
-    if (emaMatch) {
-      setEmaSelection((prev) => ({ ...prev, [key]: !prev[key as ChartEmaKey] }))
-    }
+    setActiveIndicator('') // these are no longer the lines of one button
+    setVis((prev) => ({ ...prev, [key]: !prev[key] }))
   }, [])
 
   // On both tabs: the Quant Lab computes over the same bars.
@@ -108,9 +94,8 @@ export default function BtcPage() {
               restFallbackNote={restFallbackNote}
               wsConnected={wsConnected}
               activeRange={activeRange}
-              indicatorConfig={indicatorConfig}
               activeIndicator={activeIndicator}
-              onIndicatorPresetChange={setActiveIndicator}
+              onIndicatorPresetChange={handlePreset}
               vis={vis}
               onVisToggle={handleVisToggle}
             />

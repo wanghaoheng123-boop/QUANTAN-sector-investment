@@ -149,7 +149,7 @@ describe('US-only chart callers state USD', () => {
     render(
       <BtcChartPanel
         candles={CANDLES} loading={false} fetchError={null} restFallbackNote={null} wsConnected={false}
-        activeRange="1d" indicatorConfig={vis} activeIndicator="ema" onIndicatorPresetChange={() => {}}
+        activeRange="1d" activeIndicator="ema" onIndicatorPresetChange={() => {}}
         vis={vis} onVisToggle={() => {}}
       />,
     )

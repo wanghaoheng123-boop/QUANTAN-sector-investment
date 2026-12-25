@@ -34,7 +34,6 @@ export interface BtcChartPanelProps {
   restFallbackNote: string | null
   wsConnected: boolean
   activeRange: string
-  indicatorConfig: Record<string, boolean>
   activeIndicator: string
   onIndicatorPresetChange: (preset: string) => void
   vis: Record<ChartVisKey, boolean>
@@ -48,7 +47,6 @@ function BtcChartPanel({
   restFallbackNote,
   wsConnected,
   activeRange,
-  indicatorConfig,
   activeIndicator,
   onIndicatorPresetChange,
   vis,
@@ -98,7 +96,7 @@ function BtcChartPanel({
                 range={activeRange}
                 hideTimeframeSelector
                 showRSI
-                indicators={indicatorConfig}
+                indicators={vis}
               />
             </CryptoChartBoundary>
           ) : (

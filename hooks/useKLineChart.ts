@@ -768,11 +768,16 @@ export function useKLineChart({
       volumeRef.current?.setData(volArr)
     }
 
-    // Volume SMA(20) line — only push data when visible (the SMA itself is
-    // still computed above for the unusual-volume bar colouring).
-    if (volSmaRef.current && indicatorsProp.volSma !== false) {
-      volSmaRef.current.setData(lineData(volSMA))
+    // Only a visible line is computed. A hidden one is emptied: the library puts
+    // its times on the axis too, and after a timeframe change those are old bars.
+    const fill = (series: ISeriesApi<'Line'> | null | undefined, shown: boolean, points: () => LineData<Time>[]) => {
+      if (!series) return
+      if (shown) series.setData(points())
+      else if (series.data().length > 0) series.setData([])
     }
+
+    // The SMA itself is computed above for the unusual-volume bar colouring.
+    fill(volSmaRef.current, indicatorsProp.volSma !== false, () => lineData(volSMA))
 
     // Fibonacci retracement — anchored to the visible swing high/low.
     fibVisibleRef.current = indicatorsProp.fibonacci === true
@@ -791,25 +796,16 @@ export function useKLineChart({
     // component's visibility sync — mirrors the volSma / vwap / bollingerBands
     // gating already used below.
     for (const p of CHART_EMA_PERIODS) {
-      const series = emaLineRefs.current[p]
-      if (!series) continue
-      if (!isEmaLineVisible(indicatorsProp, p)) continue
-      series.setData(lineData(calcEMA(closes, p)))
+      fill(emaLineRefs.current[p], isEmaLineVisible(indicatorsProp, p), () => lineData(calcEMA(closes, p)))
     }
 
     // Use `vis` (not props-only `indicators`) so in-chart legend toggles refresh series data.
-    if (vis.vwap && vwapRef.current) {
-      const vwapData = calcVWAP(sortedCandles)
-      vwapRef.current.setData(vwapData.filter((d) => !isNaN(d.value)) as LineData<Time>[])
-    }
+    fill(vwapRef.current, vis.vwap, () => calcVWAP(sortedCandles).filter((d) => !isNaN(d.value)) as LineData<Time>[])
 
-    if (vis.bollingerBands && bbUpperRef.current && bbMidRef.current && bbLowerRef.current) {
-      const bb = calcBollingerBands(closes)
-      bbUpperRef.current.setData(lineData(bb.map((b) => b.upper)))
-      bbMidRef.current.setData(lineData(bb.map((b) => b.mid)))
-      bbLowerRef.current.setData(lineData(bb.map((b) => b.lower)))
-    }
-
+    const bb = vis.bollingerBands ? calcBollingerBands(closes) : []
+    fill(bbUpperRef.current, vis.bollingerBands, () => lineData(bb.map((b) => b.upper)))
+    fill(bbMidRef.current, vis.bollingerBands, () => lineData(bb.map((b) => b.mid)))
+    fill(bbLowerRef.current, vis.bollingerBands, () => lineData(bb.map((b) => b.lower)))
 
     if (showRSI && rsiLineRef.current && rsiChartRef.current) {
       const rsiVals = calcRSI(closes)

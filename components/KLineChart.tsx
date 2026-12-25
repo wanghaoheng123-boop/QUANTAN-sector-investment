@@ -291,7 +291,8 @@ export default function KLineChart({
     bbMidRef.current?.applyOptions({ visible: bb })
     bbLowerRef.current?.applyOptions({ visible: bb })
     volSmaRef.current?.applyOptions({ visible: indicatorsProp.volSma !== false })
-  }, [indicatorsProp, emaLineRefs, vwapRef, bbUpperRef, bbMidRef, bbLowerRef, volSmaRef])
+    // chartReadyGen: the lines exist only once the library has loaded.
+  }, [indicatorsProp, chartReadyGen, emaLineRefs, vwapRef, bbUpperRef, bbMidRef, bbLowerRef, volSmaRef])
 
   const INDICATOR_DEFS = useMemo(() => {
     const emaDefs = CHART_EMA_PERIODS.map((p) => ({
@@ -351,9 +352,6 @@ export default function KLineChart({
     const last = vals[vals.length - 1]
     return Number.isFinite(last) ? last : null
   }, [sortedCandlesPreview])
-
-  // Suppress unused-variable warning for chartReadyGen (used only to trigger hook's data effect)
-  void chartReadyGen
 
   return (
     <div className="relative select-none">
