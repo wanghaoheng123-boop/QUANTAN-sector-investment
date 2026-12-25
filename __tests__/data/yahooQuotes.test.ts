@@ -236,6 +236,26 @@ describe('whether the security\'s own market is open (Q-198)', () => {
     expect(read({ marketState: 'POSTPOST', market: 'us24_market', regularMarketTime: new Date(NOW - 60_000) })).toMatchObject({ marketOpen: false })
   })
 
+  // Q-246: what CME trades around the clock, by Yahoo's symbols. QBTC and the euro contracts pause at weekends, BCH is scrap steel.
+  it.each<[string, boolean]>([
+    ...'BTC ETH SOL XRP ADA LNK XLM AVA SUI MBT MET MSL MXP MCA MLN MXL MAV MSU 1OZ SIC'.split(' ').map((root): [string, boolean] => [`${root}=F`, true]),
+    ['BTCF27.CME', true], ['1OZG27.CMX', true],
+    ['QBTC=F', false], ['EBM=F', false], ['EEM=F', false], ['BCH=F', false], ['GC=F', false], ['MGCG27.CMX', false], ['ESH27.CME', false],
+  ])('%s, CLOSED at Yahoo, traded 5 minutes ago: open is %s', (symbol, marketOpen) => {
+    const row = __SYNTHETIC__row(symbol, { market: 'us24_market', marketState: 'CLOSED', regularMarketTime: new Date(NOW - 5 * 60_000) })
+    expect(parseYahooQuotes([row], [symbol], NOW).quotes.get(symbol)).toMatchObject({ marketOpen })
+  })
+
+  // On Christmas morning Yahoo said CLOSED for these while they traded.
+  it.each([
+    ['BTC=F', 'CLOSED', 5, true], ['MSU=F', 'CLOSED', 44, true], ['BTC=F', 'REGULAR', 5, true], ['BTC=F', undefined, 5, true],
+    ['BTC=F', 'CLOSED', 46, null], ['BTC=F', 'REGULAR', 46, null],
+    ['ES=F', 'CLOSED', 5, false], ['AAPL', 'CLOSED', 5, false], ['BTC-USD', 'CLOSED', 5, false],
+  ])('%s, state %s, last trade %s minutes ago: open is %s', (symbol, marketState, minutes, marketOpen) => {
+    const row = __SYNTHETIC__row(symbol, { market: 'us24_market', marketState, regularMarketTime: new Date(NOW - minutes * 60_000) })
+    expect(parseYahooQuotes([row], [symbol], NOW).quotes.get(symbol)).toMatchObject({ marketOpen })
+  })
+
   // As measured on 37 live symbols, 2026-12-23. The time zone alone cannot tell: ^VIX is Chicago, gold is New York.
   it.each([
     ['us_market', 'us-equity'], ['cboe_market', 'us-equity'], ['usir_market', 'us-equity'],

@@ -533,8 +533,7 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
   // Q-164 (DV-5, DV-7): "fade with caution", "often a buy … often a sell" and
   // "(sell) … (buy)" were trade instructions; "bullish positioning" was a
   // directional reading the BTC badge contradicted (it labels the same rate
-  // BEARISH). The feed is Bybit (app/api/crypto/btc/metrics); its funding
-  // interval is not fetched, so no interval is attributed to it here.
+  // BEARISH, until Q-174).
   fundingRate: {
     label: 'Perp Funding Rate',
     definition: 'A periodic payment between holders of long and short positions in a perpetual futures contract, which keeps the contract\'s price near its index. When the rate is positive, longs pay shorts; when it is negative, shorts pay longs.',

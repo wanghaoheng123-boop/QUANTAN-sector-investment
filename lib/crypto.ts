@@ -1,4 +1,3 @@
-import { PERP_FUNDING_HIGH_ABS, PERP_FUNDING_MODERATE_ABS } from './quant/fundingConstants'
 import {
   emaFull,
   rsiArray,
@@ -7,8 +6,6 @@ import {
   atrArray,
   type OhlcBar,
 } from './quant/indicators'
-
-export { PERP_FUNDING_HIGH_ABS, PERP_FUNDING_MODERATE_ABS } from './quant/fundingConstants'
 
 // ─── BTC indicator calculations ────────────────────────────────────────────────
 //
@@ -147,52 +144,20 @@ export function calcBollingerBands(prices: number[], period = 20, stdDev = 2): B
 export { calcVWAP } from './quant/btc-indicators'
 
 /**
- * Funding rate interpretation (Binance-style decimal).
- * Positive rate → longs pay shorts (crowded long risk); negative → shorts pay longs.
- * Signal is a *positioning / contrarian* read, not a price-direction guarantee.
+ * What Bybit's formula gives while a perpetual's average premium is between -0.04% and +0.06%: not
+ * zero but 0.03% a day. Measured 2026-12-25: 40 of 40 BTCUSDT payments, every 8 hours, follow
+ * `premium + clamp(0.01% - premium, +/-0.05%)`. Contracts on 4 hours pay half of that.
  */
-export function interpretFundingRate(rate: number): {
-  label: string
-  color: string
-  /** Contrarian lean: crowded longs (positive rate) vs crowded shorts (negative rate). */
-  signal: 'BULLISH' | 'BEARISH' | 'NEUTRAL'
-} {
-  if (!Number.isFinite(rate)) {
-    return { label: 'Invalid', color: 'text-slate-400', signal: 'NEUTRAL' }
-  }
-  if (rate > PERP_FUNDING_HIGH_ABS) {
-    return {
-      label: 'Very high (longs pay)',
-      color: 'text-orange-400',
-      signal: 'BEARISH',
-    }
-  }
-  if (rate > PERP_FUNDING_MODERATE_ABS) {
-    return {
-      label: 'Elevated (longs pay)',
-      color: 'text-amber-400',
-      signal: 'BEARISH',
-    }
-  }
-  if (rate > 0) {
-    return { label: 'Slight (longs pay)', color: 'text-slate-400', signal: 'NEUTRAL' }
-  }
-  if (rate < -PERP_FUNDING_HIGH_ABS) {
-    return {
-      label: 'Very high (shorts pay)',
-      color: 'text-cyan-400',
-      signal: 'BULLISH',
-    }
-  }
-  if (rate < -PERP_FUNDING_MODERATE_ABS) {
-    return {
-      label: 'Elevated (shorts pay)',
-      color: 'text-sky-400',
-      signal: 'BULLISH',
-    }
-  }
-  if (rate < 0) {
-    return { label: 'Slight (shorts pay)', color: 'text-slate-400', signal: 'NEUTRAL' }
-  }
-  return { label: 'Neutral', color: 'text-slate-400', signal: 'NEUTRAL' }
+const RESTING_FUNDING_PER_DAY = 0.0003
+
+/**
+ * Who pays at a perpetual funding rate, and what the rate comes to in a year: simple
+ * arithmetic, not a forecast. Without the interval the last two are unknown.
+ */
+export function describeFunding(rate: number | null | undefined, intervalHours: number | null | undefined) {
+  if (rate == null || !Number.isFinite(rate)) return { side: 'N/A', yearly: null, resting: null }
+  const side = rate > 0 ? 'LONGS PAY' : rate < 0 ? 'SHORTS PAY' : 'NO PAYMENT'
+  if (!intervalHours || !(intervalHours > 0)) return { side, yearly: null, resting: null }
+  const perDay = 24 / intervalHours
+  return { side, yearly: rate * perDay * 365, resting: RESTING_FUNDING_PER_DAY / perDay }
 }

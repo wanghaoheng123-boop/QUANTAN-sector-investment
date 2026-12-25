@@ -14,6 +14,7 @@ import { yahooOptions } from '@/lib/data/yahooOptions'
 import { z } from 'zod'
 import { isMarketOpen } from '@/lib/api/marketHours'
 import type { QuoteMarket } from '@/lib/data/freshness'
+import { futuresRoot } from '@/lib/data/securityId'
 import { parseQuoteTime } from '@/lib/format'
 import { normalizedChangePercent } from '@/lib/yahooQuoteFields'
 
@@ -68,6 +69,20 @@ const OPEN_BY_STATE = new Map<unknown, boolean>([
 const US_SESSION_MARKETS = new Set<unknown>(['us_market', 'cboe_market', 'usir_market'])
 
 /**
+ * CME trades these around the clock, by its own notices: since 2026-05-29 its crypto futures, the
+ * 1-ounce gold (1OZ) since 2026-07-24 and the 100-ounce silver (SIC) since 2026-09-11. Not here:
+ * the spot-quoted ones (QBTC, QETH, QSOL, QXRP) and the euro ones (EBM, EEM), which never traded
+ * on a weekend since then. The breaks are 2 minutes on weekdays and 2 hours on
+ * Saturday. Yahoo gives them the state of the other
+ * CME futures (CLOSED while they traded, 2026-12-25), so only a recent trade says that one is open.
+ */
+const TRADES_AROUND_THE_CLOCK = new Set<string | null>([
+  'BTC', 'ETH', 'SOL', 'XRP', 'ADA', 'LNK', 'XLM', 'AVA', 'SUI',
+  'MBT', 'MET', 'MSL', 'MXP', 'MCA', 'MLN', 'MXL', 'MAV', 'MSU',
+  '1OZ', 'SIC',
+])
+
+/**
  * REGULAR alone does not show that a market is open. Yahoo says it for cattle and coffee
  * ten hours after their last trade, and on the half days of Paris, Sydney and Toronto until
  * the usual close (2026-12-24). A recent trade shows it. Of 34 foreign shares over five
@@ -93,12 +108,12 @@ function isHolidayEve(now: number): boolean {
  * follows our clock, which knows its half days; of any other the state is not known.
  */
 export function quoteMarket(
-  row: { marketState?: unknown; market?: unknown; quoteType?: unknown; exchangeTimezoneName?: unknown; regularMarketTime?: unknown },
+  row: { symbol?: unknown; marketState?: unknown; market?: unknown; quoteType?: unknown; exchangeTimezoneName?: unknown; regularMarketTime?: unknown },
   now: number = Date.now(),
 ): QuoteMarket {
   const zone = row.exchangeTimezoneName
   const calendar = US_SESSION_MARKETS.has(row.market) ? 'us-equity' : 'unknown'
-  const open = OPEN_BY_STATE.get(row.marketState) ?? null
+  const open = TRADES_AROUND_THE_CLOCK.has(futuresRoot(String(row.symbol))) || (OPEN_BY_STATE.get(row.marketState) ?? null)
   const traded = lastTrade(row.regularMarketTime, now)
   // An index is published, not traded: on a half day its stamp proves nothing.
   const published = row.quoteType === 'INDEX' && isHolidayEve(now)

@@ -230,10 +230,14 @@ describe('GET /api/stream/[ticker] — market hours', () => {
   })
 })
 
-it('GET /api/darkpool/[ticker] names the market of its quote too', async () => {
+it.each([
+  ['7203.T', __SYNTHETIC__answer(TOKYO, 'POSTPOST')[0], { price: 500, marketOpen: false, calendar: 'unknown', timeZone: 'Asia/Tokyo' }],
+  // Yahoo's CLOSED is not true for this one (Q-246); the symbol says so.
+  ['BTC=F', { symbol: 'BTC=F', marketState: 'CLOSED', regularMarketPrice: 500, regularMarketTime: new Date(Date.now() - 60_000) }, { price: 500, marketOpen: true }],
+])('GET /api/darkpool/[ticker] names the market of its quote too: %s', async (ticker, answer, quote) => {
   vi.useRealTimers()
-  quoteMock.mockResolvedValue(__SYNTHETIC__answer(TOKYO, 'POSTPOST')[0])
+  quoteMock.mockResolvedValue(answer)
   const { GET } = await import('@/app/api/darkpool/[ticker]/route')
-  const res = await GET(new NextRequest('http://localhost/api/darkpool/7203.T', { headers: { 'x-real-ip': '10.9.8.99' } }), { params: Promise.resolve({ ticker: '7203.T' }) })
-  expect((await res.json()).quote).toMatchObject({ price: 500, marketOpen: false, calendar: 'unknown', timeZone: 'Asia/Tokyo' })
+  const res = await GET(new NextRequest(`http://localhost/api/darkpool/${ticker}`, { headers: { 'x-real-ip': '10.9.8.99' } }), { params: Promise.resolve({ ticker }) })
+  expect((await res.json()).quote).toMatchObject(quote)
 })

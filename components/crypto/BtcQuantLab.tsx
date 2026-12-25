@@ -13,7 +13,7 @@ import {
   calcVWAP,
   calcATR,
   calcStochastic,
-  interpretFundingRate,
+  describeFunding,
 } from '@/lib/crypto'
 import { barLabel, isDailyInterval } from '@/lib/barInterval'
 import { ma200Regime, slopeSignText, slopeState, slopeText } from '@/lib/quant/technicals'
@@ -27,7 +27,9 @@ interface Props {
 }
 
 interface MetricsData {
+  /** Bybit's estimate for its next payment, a fraction per interval. */
   fundingRate: number | null
+  fundingIntervalHours: number | null
   nextFundingTime: string | null
   openInterest: number | null
   /** Bybit account buy/sell ratios (not taker volume) — Q-140 AC3. */
@@ -43,6 +45,12 @@ interface MetricsData {
   userMessage?: string
 }
 
+
+const FUNDING_SENTENCE: Record<string, string> = {
+  'LONGS PAY': 'Longs pay shorts',
+  'SHORTS PAY': 'Shorts pay longs',
+  'NO PAYMENT': 'Neither side pays',
+}
 
 // ─── Metric card ───────────────────────────────────────────────────────────────
 function MetricCard({ label, value, sub, color }: { label: string; value: string; sub?: React.ReactNode; color?: string }) {
@@ -154,7 +162,9 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
       : null
   const vwapData = calcVWAP(candles)
   const latestVWAP = vwapData[vwapData.length - 1]?.value ?? latestClose
-  const fundingInfo = metrics?.fundingRate != null ? interpretFundingRate(metrics.fundingRate) : null
+  const funding = describeFunding(metrics?.fundingRate, metrics?.fundingIntervalHours)
+  const paymentOver = metrics?.nextFundingTime != null && Date.parse(metrics.nextFundingTime) < Date.now()
+  const fundingColor = metrics?.fundingRate == null ? 'text-slate-400' : 'text-slate-300'
 
   const atrSeries = calcATR(candles, 14)
   const latestATR = atrSeries.length > 0 ? atrSeries[atrSeries.length - 1] : NaN
@@ -235,13 +245,10 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
       color: !stochOk ? 'text-slate-400' : 'text-slate-300',
     },
     {
-      label: 'Funding Rate',
+      label: 'Funding Rate (est.)',
       value: formatSignedPercent(metrics?.fundingRate, 4),
-      signal: fundingInfo?.signal ?? 'N/A',
-      // Q153-R2-1: funding's BULLISH/BEARISH is a CONTRARIAN lean (crowded shorts
-      // read BULLISH — lib/crypto.ts interpretFundingRate), the same shape as an
-      // oversold RSI. It was green/orange; it is described, not colour-coded.
-      color: fundingInfo == null ? 'text-slate-400' : 'text-slate-300',
+      signal: funding.side,
+      color: fundingColor,
     },
     // Q-138: a "Liquidation Bias" card (formerly "OI Net Direction") sat here,
     // coloured and undated beside BULLISH / BUY THE DIP. Its window is the
@@ -331,10 +338,26 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
         {activeMetricTab === 'funding' && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <MetricCard
-              label="Funding Rate (8h)"
+              label={metrics?.fundingIntervalHours ? `Funding Rate (${metrics.fundingIntervalHours}h)` : 'Funding Rate'}
               value={formatSignedPercent(metrics?.fundingRate, 4)}
-              sub={metrics?.nextFundingTime ? <>Next: <LocalTime value={metrics.nextFundingTime} /></> : undefined}
-              color={fundingInfo == null ? 'text-slate-400' : 'text-slate-300'}
+              sub={
+                <>
+                  {funding.side !== 'N/A' && (
+                    <div>
+                      Estimate for the {metrics?.nextFundingTime ? <>payment at <LocalTime value={metrics.nextFundingTime} withDate={paymentOver} /></> : 'next payment'}
+                      {paymentOver ? ', which is over' : '; it can still change sides'}
+                    </div>
+                  )}
+                  {FUNDING_SENTENCE[funding.side] && (
+                    <div>
+                      {FUNDING_SENTENCE[funding.side]}
+                      {funding.yearly != null && `, ${formatSignedPercent(funding.yearly, 2)} a year if it stayed the same`}
+                    </div>
+                  )}
+                  {funding.resting != null && <div>Resting rate {formatSignedPercent(funding.resting, 4)}</div>}
+                </>
+              }
+              color={fundingColor}
             />
             <MetricCard
               label="Open Interest"
@@ -461,7 +484,9 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
       <div className="text-center text-[10px] text-slate-400 max-w-2xl mx-auto space-y-1">
         <p>
           Indicators are simplified heuristics — not validated trading signals, not execution logic, and can disagree with other venues or
-          professional systems. Funding is the exchange&apos;s per-interval rate, shown as a percentage (not annualised).
+          professional systems. Funding is Bybit&apos;s running estimate for its next payment, in percent per interval;
+          early in an interval it often changes sides.
+          {funding.resting != null && " The exchange's formula gives the resting rate, not zero, while the contract trades, on average, between 0.04% below and 0.06% above its index."}
         </p>
         <p>Not financial advice.</p>
       </div>
