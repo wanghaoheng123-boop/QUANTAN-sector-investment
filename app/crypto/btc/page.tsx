@@ -44,6 +44,7 @@ export default function BtcPage() {
     setVis(presetLines(preset))
   }, [])
   const handleVisToggle = useCallback((key: ChartVisKey) => {
+    setActiveIndicator('') // these are no longer the lines of one button
     setVis((prev) => ({ ...prev, [key]: !prev[key] }))
   }, [])
 
