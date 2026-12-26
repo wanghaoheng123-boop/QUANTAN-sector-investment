@@ -49,6 +49,16 @@ const DOTTED_SHARE_CLASS = new RegExp(`^([A-Z]+)\\.(?![${YAHOO_EXCHANGE_LETTERS}
 const TICKER_REGEX = /^\^?[A-Z0-9][A-Z0-9.=]{0,14}(-[A-Z0-9]{1,10}(\.[A-Z]{1,3})?)?$/
 
 /**
+ * A longer name on a named exchange, or one with & or _ inside it: M&M.NS,
+ * J&KBANK.BO, NIFTY_FIN_SERVICE.NS. Yahoo priced them on 2026-12-26.
+ *
+ * & separates parameters in an address, so it is accepted only between letters
+ * or digits, and only with an ending of one to three letters: AT&T and AAPL&X=1
+ * stay refused. The ending is not checked against a list: AT&T.COM passes.
+ */
+const NAME_ON_EXCHANGE = /^(?=.{1,24}$)[A-Z0-9]+([&_][A-Z0-9]+)*\.[A-Z]{1,3}$/
+
+/**
  * Normalize a single ticker token from a user-supplied string to the spelling
  * Yahoo uses (^VIX, BRK-B). Returns null if the input fails validation.
  *
@@ -73,7 +83,8 @@ export function normalizeTicker(raw: string): string | null {
   if (u.startsWith('^')) return TICKER_REGEX.test(u) ? u : null
   // Known plain index → prepend ^ for Yahoo compatibility.
   const candidate = US_INDEX_SYMBOLS.has(u) ? `^${u}` : u
-  return TICKER_REGEX.test(candidate) ? candidate.replace(DOTTED_SHARE_CLASS, '$1-$2') : null
+  if (TICKER_REGEX.test(candidate)) return candidate.replace(DOTTED_SHARE_CLASS, '$1-$2')
+  return NAME_ON_EXCHANGE.test(candidate) ? candidate : null
 }
 
 /**

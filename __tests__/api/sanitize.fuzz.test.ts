@@ -40,9 +40,12 @@ import { normalizeTicker } from '@/lib/api/sanitize'
  *   `-`       share class / pair separator (`BRK-B`, `BTC-USD`)
  *   `=`       futures suffix (`ES=F`)
  *   `^`       US index prefix (`^VIX`), leading only
+ *   `&` `_`   inside a name with an ending of one to three letters (`M&M.NS`), and nowhere else (Q-221).
+ *             Every address this value goes into encodes it or puts it before the `?`,
+ *             where `&` separates nothing.
  *
  * Absent by design and each for a reason: `/` and `\` (path traversal),
- * `?`, `&`, `#` (query and fragment injection), whitespace and control
+ * `?`, `#` (query and fragment injection), whitespace and control
  * characters (header and log injection), `%` (double-decoding), quotes,
  * backticks and `;` (shell and SQL contexts), and everything non-ASCII
  * (homoglyphs). Widening `lib/api/sanitize.ts` to accept any of them must fail
@@ -50,15 +53,15 @@ import { normalizeTicker } from '@/lib/api/sanitize'
  * act with a written justification, not a regex edit that keeps two copies in
  * step.
  */
-const SAFE_CHARS = /^[A-Z0-9.\-=]+$/
+const SAFE_CHARS = /^[A-Z0-9.\-=]+$|^[A-Z0-9]+([&_][A-Z0-9]+)+\.[A-Z]{1,3}$/
 const MAX_LEN = 26 // ^ + 15 + '-' + 10, the widest shape the spec admits
 
 /** Adversarial alphabet: valid-ish symbols mixed with everything forbidden. */
 const hostile = fc.array(
   fc.constantFrom(
     ...'ABZ09'.split(''),
-    ...'.-=^'.split(''),
-    ...'/\\?&#%;\'"`|<>*'.split(''),
+    ...'.-=^&_'.split(''),
+    ...'/\\?#%;\'"`|<>*'.split(''),
     ' ', '\t', '\n', '\u0000', '\u00e9', '\u0430', '\uff21',
   ),
   { minLength: 0, maxLength: 30 },
@@ -89,7 +92,7 @@ describe('normalizeTicker fuzz (Q-015)', () => {
     let sawMetachar = 0
     fc.assert(
       fc.property(hostile, (s) => {
-        if (/[/\\?&#%;'"`|<>*\s\u0000]/.test(s)) sawMetachar++
+        if (/[/\\?#%;'"`|<>*\s\u0000]/.test(s)) sawMetachar++
         const result = normalizeTicker(s)
         if (result === null) return true
         reached++
@@ -103,6 +106,21 @@ describe('normalizeTicker fuzz (Q-015)', () => {
     // proves nothing.
     expect(sawMetachar).toBeGreaterThan(1000)
     expect(reached).toBeGreaterThan(50)
+  })
+
+  it('holds for a name with & after any character, Cyrillic look-alikes included, is put at any place in it', () => {
+    const name = 'AB&CD.NS' // two letters each, so that a character can also come between letters
+    let reached = 0
+    for (let code = 0; code < 0x600; code++) {
+      for (let at = 0; at <= name.length; at++) {
+        const typed = name.slice(0, at) + String.fromCharCode(code) + name.slice(at)
+        const result = normalizeTicker(typed)
+        if (result === null) continue
+        reached++
+        expect(result, JSON.stringify(typed)).toMatch(SAFE_CHARS)
+      }
+    }
+    expect(reached).toBeGreaterThan(200) // a letter or a digit fits in most places
   })
 
   it('is idempotent — normalising an accepted value changes nothing', () => {
