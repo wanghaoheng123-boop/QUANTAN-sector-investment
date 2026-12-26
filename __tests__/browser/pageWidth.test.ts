@@ -18,7 +18,7 @@ describe('which pages the check opens', () => {
   it('every page of the app, with an example for each variable part', () => {
     expect(pages).toHaveLength(files.filter((f) => f.endsWith('page.tsx')).length)
     const addresses = pages.map(({ address }) => address)
-    expect(addresses).toEqual(expect.arrayContaining(['/', '/briefs/sector/technology', '/sector/technology', '/stock/BAJAJ-AUTO.NS', '/crypto/btc']))
+    expect(addresses).toEqual(expect.arrayContaining(['/', '/briefs/sector/technology', '/sector/technology', '/stock/HINDUNILVR.NS', '/crypto/btc']))
     expect(addresses.join()).not.toMatch(/[[(]/)
   })
 

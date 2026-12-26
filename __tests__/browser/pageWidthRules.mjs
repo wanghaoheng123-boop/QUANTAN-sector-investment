@@ -1,8 +1,9 @@
 /** The decisions of `pageWidth.mjs`, without a browser. */
 import { FIGURES } from './inventedVendors.mjs'
 
-/** One example for each variable part of an address. Technology has the longest row of holdings. */
-const EXAMPLES = { '[slug]': 'technology', '[sector]': 'technology', '[ticker]': 'BAJAJ-AUTO.NS' }
+/** One example for each variable part of an address. Technology has the longest row of
+ * holdings; the ticker is long and has no hyphen, where a line could break. */
+const EXAMPLES = { '[slug]': 'technology', '[sector]': 'technology', '[ticker]': 'HINDUNILVR.NS' }
 
 /** What must be on a view before its width counts: invented figures, or words that come with our stored results. */
 const MARKS = { ...FIGURES, backtest: ['EXCESS VS B&H'], signals: ['AAPL'] }
