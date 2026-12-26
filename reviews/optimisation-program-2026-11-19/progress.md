@@ -508,5 +508,27 @@ new ones instead of sending the old copy. The smoke test passed. The server log 
 **Q-270, draft #348: the sections of both Quant Labs are tabs** for screen readers and the arrow keys. On a phone the
 box with the ticker keeps its width.
 
+## 26 December, 20:55 UTC: both drafts are reviewed and repaired
+
+**#348, sections of the Quant Lab as tabs.** The reviewer found a focus ring that was cut off, tests that missed planted
+faults, and a stock page that is wider than a phone when the ticker is long. All three are repaired.
+
+**#347, the width check.** The reviewer found that it called a page ok while a late panel was still loading, and that it
+could wait for ever. Each case was run against the old and the new version:
+
+| Case | Old | New |
+|---|---|---|
+| A panel arrives late and is too wide | ok | fails |
+| A spinner that never ends | ok | fails |
+| The page asks a question | waits for ever | fails after 20 s |
+| The tabs are gone | ok | fails and names them |
+| Aborted halfway | app and browser keep running | nothing left |
+
+My own repair had a fault too: the long ticker I chose has a hyphen, where the line breaks, so a page that is 88 px too
+wide still passed. I noticed because the check said ok on `main`, where the page had been measured as too wide. The
+example has no hyphen now, and the check fails on `main` and passes with #348.
+
+5,396 tests, types, lint and build pass; 26 of 27 planted faults are noticed, and the other one changes no width.
+
 **Next:** the weekly mutation run of Sunday, 27 December, after 08:00 UTC; Q-258 at a US
 opening on Monday, 28 December, after 14:30 UTC; Q-255 on Monday night.

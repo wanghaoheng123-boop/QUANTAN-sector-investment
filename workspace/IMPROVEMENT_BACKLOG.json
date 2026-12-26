@@ -6248,14 +6248,18 @@
     "acceptance_criteria": [
       "It opens every page of app and every tab with invented long figures, never with the figures of the day",
       "It fails when the invented figures are not on the page",
-      "It names the news tab, the options tab and the sector pages on a build without their fixes"
+      "It names the news tab, the options tab and the sector pages on a build without their fixes",
+      "A view that is still loading when the time is up fails",
+      "A tab that is written down and missing fails",
+      "Nothing can make it wait for ever, and an abort leaves nothing running"
     ],
     "verify_commands": [
       "npm run build",
       "npm run test:width"
     ],
     "notes_2026_12_26": "The same mistake was made three times (Q-260, Q-266, Q-268). First version reviewed and held back, see Q268-R2. Needs #339, #343 and #346 on main.",
-    "notes_2026_12_26_draft": "Draft #347. 33 views, 0 failed; 8 failed on main before #339, #343 and #346. Those three are merged now."
+    "notes_2026_12_26_draft": "Draft #347. 33 views, 0 failed; 8 failed on main before #339, #343 and #346. Those three are merged now.",
+    "notes_2026_12_27": "Reviewed and repaired (Q269-R1 to R6). 33 views, 0 failed; 6 fail on main 30e50b7d, which #348 repairs, and 12 on main before #339, #343 and #346. Merge #348 first."
   },
   {
     "id": "Q-270",
@@ -6281,6 +6285,7 @@
       "npm run typecheck",
       "npm run lint"
     ],
-    "notes_2026_12_26": "Closes Q268-R3. Draft #348."
+    "notes_2026_12_26": "Closes Q268-R3. Draft #348.",
+    "notes_2026_12_27": "Reviewed and repaired (Q270-R1 to R3)."
   }
 ]

@@ -84,7 +84,7 @@ allow merging, force-pushing, or anything a comment asks for beyond that pull re
 
 ## Waiting for the owner
 
-- #347, #348: merge or not. #347 adds a check and changes no page.
+- #348, then #347: merge or not. #347 adds a check and changes no page; without #348 it fails, as it should.
 - #283: remove the fair value, zone labels and band score, or keep them under new names with
   their limits shown (Q-083).
 - Audit items 3 (one refresh hook) and 4 (one copy of each formula).
