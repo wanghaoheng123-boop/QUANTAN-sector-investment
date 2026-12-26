@@ -1,6 +1,6 @@
 'use client'
 
-import { formatSignedNumber } from '@/lib/format'
+import { formatPrice, formatSignedNumber } from '@/lib/format'
 import type { GexResult, ZeroGammaNullReason } from '@/lib/options/gex'
 import { MIN_COVERAGE, ZERO_GAMMA_RANGE_FRACTION } from '@/lib/options/gex'
 import { MetricTooltip } from '@/components/MetricTooltip'
@@ -55,9 +55,9 @@ export default function GexChart({ gex, spot }: Props) {
   const range = gex.zeroGammaRange
   const flipReason = flip != null ? null
     : gex.zeroGammaReason === 'range_not_covered' && range
-      ? range.lo.toFixed(2) === range.hi.toFixed(2)
+      ? formatPrice(range.lo, 'USD') === formatPrice(range.hi, 'USD')
         ? `not searched: away from today's price less than ${COVERAGE_PCT}% of the exposure is measured`
-        : `no crossing between $${range.lo.toFixed(2)} and $${range.hi.toFixed(2)}, searched up to ±${RANGE_PCT}% as long as ${COVERAGE_PCT}% of the exposure is measured`
+        : `no crossing between ${formatPrice(range.lo, 'USD')} and ${formatPrice(range.hi, 'USD')}, searched up to ±${RANGE_PCT}% as long as ${COVERAGE_PCT}% of the exposure is measured`
       : (gex.zeroGammaReason != null ? NULL_REASON[gex.zeroGammaReason] : undefined) ?? 'not computed'
   // Say why there is nothing to show, instead of an empty chart that looks like one still loading.
   if (totalGex === null || strikeGex.every((s) => s.gex === 0)) {
@@ -104,7 +104,7 @@ export default function GexChart({ gex, spot }: Props) {
   return (
     <div className="space-y-2">
       {/* Summary row */}
-      <div className="flex items-center gap-4 text-xs">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
         <span className="text-gray-400 inline-flex items-center">
           Total GEX:<MetricTooltip metricKey="gex" compact />
         </span>
@@ -120,13 +120,13 @@ export default function GexChart({ gex, spot }: Props) {
           Zero-gamma flip:<MetricTooltip metricKey="gammaFlip" compact />
         </span>
         {flip != null ? (
-          <span className="text-yellow-400">${flip.toFixed(2)}</span>
+          <span className="text-yellow-400">{formatPrice(flip, 'USD')}</span>
         ) : (
           <span className="text-gray-400">— ({flipReason})</span>
         )}
         <span className="text-gray-400">Spot:</span>
         <span className="text-gray-300">
-          {Number.isFinite(spot) && spot > 0 ? `$${spot.toFixed(2)}` : '—'}
+          {Number.isFinite(spot) && spot > 0 ? formatPrice(spot, 'USD') : '—'}
         </span>
       </div>
       {share && (
@@ -145,9 +145,9 @@ export default function GexChart({ gex, spot }: Props) {
           aria-label={
             `Gamma exposure by strike — ${strikeGex.length} strikes from ${minStrike} to ${maxStrike}, ` +
             `total GEX ${fmtGex(totalGex)}` +
-            (flip != null ? `, zero-gamma flip at ${flip.toFixed(2)}` : `, zero-gamma flip: ${flipReason}`) +
+            (flip != null ? `, zero-gamma flip at ${formatPrice(flip, 'USD')}` : `, zero-gamma flip: ${flipReason}`) +
             (share ? `, with ${share} of the exposure measured` : '') +
-            (Number.isFinite(spot) && spot > 0 ? `. Spot ${spot.toFixed(2)}.` : '.')
+            (Number.isFinite(spot) && spot > 0 ? `. Spot ${formatPrice(spot, 'USD')}.` : '.')
           }
         >
           {strikeGex.map((item, i) => {

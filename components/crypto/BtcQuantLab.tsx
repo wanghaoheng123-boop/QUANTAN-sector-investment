@@ -1,7 +1,7 @@
 'use client'
 
 import { LocalTime } from '@/components/LocalTime'
-import { formatSignedPercent, formatSignedPoints } from '@/lib/format'
+import { formatCurrency, formatSignedPercent, formatSignedPoints } from '@/lib/format'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
 import {
@@ -214,7 +214,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
     },
     {
       label: `VWAP (${VWAP_BARS} bars)`,
-      value: vwapOk ? `$${latestVWAP.toLocaleString('en-US', { maximumFractionDigits: 0 })}` : '—',
+      value: vwapOk ? formatCurrency(latestVWAP) : '—',
       signal: !vwapOk ? 'INSUFFICIENT DATA' : latestClose > latestVWAP ? 'ABOVE VWAP ↑' : 'BELOW VWAP ↓',
       color: !vwapOk ? 'text-slate-400' : latestClose > latestVWAP ? 'text-green-400' : 'text-red-400',
     },
@@ -226,7 +226,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
     },
     {
       label: 'ATR(14)',
-      value: atrOk ? `$${latestATR.toLocaleString('en-US', { maximumFractionDigits: 0 })}` : '—',
+      value: atrOk ? formatCurrency(latestATR) : '—',
       signal: !atrOk
         ? 'INSUFFICIENT DATA'
         : latestATR > latestClose * 0.05
@@ -398,7 +398,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
                 </div>
                 <div className="text-[10px] text-slate-400 mt-1">
                   {emaOk
-                    ? `EMA20 $${latestEMA20.toLocaleString('en-US', { maximumFractionDigits: 0 })} · EMA50 $${latestEMA50.toLocaleString('en-US', { maximumFractionDigits: 0 })}`
+                    ? `EMA20 ${formatCurrency(latestEMA20)} · EMA50 ${formatCurrency(latestEMA50)}`
                     : 'Need more candles'}
                 </div>
               </div>
@@ -423,7 +423,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
                 {/* R2-241-2: no "$NaN–$NaN" when the range cannot be computed. */}
                 {rangePosition != null && (
                   <div className="text-[10px] text-slate-400 mt-1">
-                    Of the last 20 {bars} closes&apos; low–high range (${low20.toLocaleString('en-US', { maximumFractionDigits: 0 })}–${high20.toLocaleString('en-US', { maximumFractionDigits: 0 })})
+                    Of the last 20 {bars} closes&apos; low–high range ({formatCurrency(low20)}–{formatCurrency(high20)})
                   </div>
                 )}
               </div>
@@ -432,7 +432,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
                 <div className={`text-lg font-bold text-slate-400`}>
                   {bbPositionPct != null && Number.isFinite(bbPositionPct) ? `${bbPositionPct.toFixed(0)}%` : 'N/A'} BB Position
                 </div>
-                <div className="text-[10px] text-slate-400 mt-1">Upper: ${latestBB.upper?.toLocaleString('en-US', { maximumFractionDigits: 0 })} · Lower: ${latestBB.lower?.toLocaleString('en-US', { maximumFractionDigits: 0 })}</div>
+                <div className="text-[10px] text-slate-400 mt-1">Upper: {formatCurrency(latestBB.upper)} · Lower: {formatCurrency(latestBB.lower)}</div>
               </div>
             </div>
 
@@ -449,7 +449,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
                   {daily ? regime.label : `${regime.deviationPct != null && regime.deviationPct >= 0 ? 'Above' : 'Below'} the 200-bar average`}
                 </div>
                 <div className="text-xs text-slate-400 mt-0.5">
-                  {ma200 != null ? `${daily ? '200DMA' : '200-bar MA'}: $${ma200.toLocaleString('en-US', { maximumFractionDigits: 0 })}` : ''}
+                  {ma200 != null ? `${daily ? '200DMA' : '200-bar MA'}: ${formatCurrency(ma200)}` : ''}
                   {regime.deviationPct != null ? ` · Deviation: ${formatSignedPoints(regime.deviationPct, 1)}` : ''}
                   {regime.slopePct != null && (
                     // Q153-C11: three states with the classifier's threshold
