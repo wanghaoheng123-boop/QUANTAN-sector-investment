@@ -135,7 +135,10 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
     }, closes, dates, ohlc, spy.closes, spy.dates, 150, Q, undefined, undefined, QUOTE_ROW)
     expect(p.dcf.inputs.shares).toBe(shares)
     expect(p.dcf.scenarios.base === null).toBe(shares === null)
-    if (shares === null) expect(p.dcf.unavailable).toMatch(/share counts do not agree/)
+    // A band on the analysts' target alone called one of them cheap.
+    expect(p.bands === null).toBe(shares === null)
+    expect(p.signal === null).toBe(shares === null)
+    if (shares === null) expect(p.dcf.notApplicable).toMatch(/^No other figure of Yahoo confirms its count of all shares/)
     else expect(p.dcf.unavailable).toBeNull()
   })
 

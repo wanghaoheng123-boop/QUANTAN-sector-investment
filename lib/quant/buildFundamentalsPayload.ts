@@ -52,14 +52,13 @@ const SHARE_COUNT_TOLERANCE = 0.1
  * for one by a factor of 18. Yahoo's total is wrong at times (FOXA; Brazilian units of several
  * shares), so the quoted class or the count behind its cash per share has to agree with it.
  */
-function pickShares(keyStats: AnyRec | null, financialData: AnyRec | null): { shares: number | null; unavailable: string | null } {
+function pickShares(keyStats: AnyRec | null, financialData: AnyRec | null): { shares: number | null; isUnconfirmed: boolean } {
   const all = num(keyStats?.impliedSharesOutstanding)
-  if (all === null) return { shares: null, unavailable: 'Yahoo supplied no count of all shares, so a per-share value cannot be computed.' }
   const cash = num(financialData?.totalCash)
   const cashPerShare = num(financialData?.totalCashPerShare)
   const others = [num(keyStats?.sharesOutstanding), cash !== null && cashPerShare ? cash / cashPerShare : null]
-  if (others.some((n) => n !== null && Math.abs(n / all - 1) <= SHARE_COUNT_TOLERANCE)) return { shares: all, unavailable: null }
-  return { shares: null, unavailable: "Yahoo's share counts do not agree with each other, so a per-share value cannot be computed." }
+  const isUnconfirmed = all !== null && !others.some((n) => n !== null && Math.abs(n / all - 1) <= SHARE_COUNT_TOLERANCE)
+  return { shares: isUnconfirmed ? null : all, isUnconfirmed }
 }
 
 /** Which field the DCF's starting cash flow came from (accountant S11). */
@@ -246,7 +245,7 @@ export function buildFundamentalsPayload(
   const keyStats = quoteSummary.defaultKeyStatistics as AnyRec | null
   const cashModule = quoteSummary.cashflowStatementHistory
 
-  const { shares, unavailable: sharesReason } = pickShares(keyStats, financialData)
+  const { shares, isUnconfirmed } = pickShares(keyStats, financialData)
   const fcf0Pick = pickFcf0(cashModule, financialData)
   const fcf0 = fcf0Pick?.value ?? null
 
@@ -289,8 +288,10 @@ export function buildFundamentalsPayload(
     // cannot be checked, so it refuses (the unknown-must-refuse rule of B2).
     (reportingCurrency && !quoteCurrency
       ? `The cash flow is reported in ${reportingCurrency} and the price's currency is unavailable, so whether they match cannot be checked.`
-      : null)
+      : null) ??
+    (isUnconfirmed ? 'No other figure of Yahoo confirms its count of all shares, so a per-share value cannot be computed.' : null)
 
+  const sharesReason = shares === null ? 'Yahoo supplied no count of all shares, so a per-share value cannot be computed.' : null
   const fcfReason =
     fcf0 == null ? 'Yahoo supplied no positive free cash flow for this company, and a DCF needs one to grow.' : null
   const spreadReason =
