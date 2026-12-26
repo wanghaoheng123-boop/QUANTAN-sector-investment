@@ -9,14 +9,14 @@ export function NewsSourceBadge({ publisher, link, color }: { publisher: unknown
   const kind = SOURCE_KIND_TEXT[s.kind]
   return (
     <span
-      className="inline-flex items-center gap-1 text-[10px] font-mono shrink-0"
+      className="inline-flex max-w-full flex-wrap items-center gap-1 text-[10px] font-mono"
       title={`${s.publisher} — as reported by ${s.via}; the original publisher is not verified. Type: ${SOURCE_KIND_BASIS[s.kind]}.`}
       data-source-kind={s.kind}
     >
       {kind && (
         <span className={`px-1 py-0.5 rounded border ${s.kind === 'unclassified' ? 'border-slate-600 text-slate-400' : 'border-amber-500/40 text-amber-300'}`}>{kind}</span>
       )}
-      <span className="px-1.5 py-0.5 rounded" style={color ? { backgroundColor: `${color}20`, color } : undefined}>
+      <span className="min-w-0 rounded px-1.5 py-0.5 [overflow-wrap:anywhere]" style={color ? { backgroundColor: `${color}20`, color } : undefined}>
         {s.publisher}
       </span>
       <span className="text-slate-400">via {s.via}</span>

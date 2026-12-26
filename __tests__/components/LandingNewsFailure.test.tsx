@@ -67,6 +67,18 @@ describe('landing page — a failed news or price fetch is said, not hidden', ()
     expect(screen.getByText(/No news available at the moment/)).toBeInTheDocument()
   })
 
+  it('the source of an article says what it is and that Yahoo served it (Q088-R2)', async () => {
+    const brief = { id: '1', title: 'An invented headline', summary: '', sector: 'energy', sectorName: 'Energy', sectorColor: '#f59e0b', timestamp: null, readTime: 1, tags: [], tickers: [], link: 'https://finance.yahoo.com/news/invented-1.html' }
+    vi.stubGlobal('EventSource', SilentEventSource)
+    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(respond(200, String(url).startsWith('/api/briefs')
+      ? { briefs: [{ ...brief, publisher: 'PR Newswire' }, { ...brief, id: '2', publisher: 'A Blog Nobody Knows' }] }
+      : { quotes: [] }))))
+    const { default: Page } = await import('@/app/page')
+    render(<Page />)
+    expect((await screen.findByText('PR Newswire')).closest('[data-source-kind]')).toHaveTextContent('Press releasePR Newswirevia Yahoo Finance')
+    expect(screen.getByText('A Blog Nobody Knows').closest('[data-source-kind]')).toHaveTextContent('Unclassified source')
+  })
+
   it('a 500 from /api/prices raises the price-refresh notice', async () => {
     vi.stubGlobal('EventSource', SilentEventSource)
     vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(

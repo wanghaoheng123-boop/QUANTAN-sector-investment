@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import { BACKTEST_SCOPE_LINE } from '@/lib/backtest/strategyDescription'
+import { NewsSourceBadge } from '@/components/NewsSourceBadge'
 import SectorCard from '@/components/SectorCard'
 import SessionMoveCard from '@/components/SessionMoveCard'
 import PriceTicker from '@/components/PriceTicker'
@@ -532,9 +533,7 @@ export default function HomePage() {
                             {t}
                           </span>
                         ))}
-                        <span className="text-xs text-slate-400">
-                          {brief.publisher}
-                        </span>
+                        <NewsSourceBadge publisher={brief.publisher} link={brief.link} />
                         {brief.timestamp && (
                           <span className="text-xs text-slate-400">
                             {formatUtcDateTime(brief.timestamp)}
