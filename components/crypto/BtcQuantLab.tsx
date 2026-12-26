@@ -1,5 +1,6 @@
 'use client'
 
+import { Tabs } from '@/components/ui/Tabs'
 import { LocalTime } from '@/components/LocalTime'
 import { formatCurrency, formatSignedPercent, formatSignedPoints } from '@/lib/format'
 import { useState, useEffect, useCallback, useRef } from 'react'
@@ -314,14 +315,12 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
       {/* Q-138: was "On-Chain & Derivatives Metrics" — nothing in this section is
           read from the chain; funding, OI and liquidations are exchange-reported. */}
       <Section title="Exchange Derivatives Metrics">
-        <div className="flex flex-wrap gap-1 bg-slate-900 rounded-lg p-1 border border-slate-800 mb-4 w-fit">
-          {([['funding', 'Funding & OI'], ['liquidations', 'Liquidations'], ['signals', 'Analysis']] as const).map(([tab, label]) => (
-            <button key={tab} onClick={() => setActiveMetricTab(tab)}
-              className={`px-4 py-1.5 text-xs rounded-md transition-all ${activeMetricTab === tab ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-300'}`}>
-              {label}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          aria-label="Derivatives metrics"
+          panelClassName="mt-4"
+          value={activeMetricTab}
+          onValueChange={setActiveMetricTab}
+          items={([['funding', 'Funding & OI'], ['liquidations', 'Liquidations'], ['signals', 'Analysis']] as const).map(([id, label]) => ({ id, label, content: id === activeMetricTab && (<>
 
         {/* I2 (Q-138 round 2): the metrics cache flag was shown only as "(cached)"
             text, and this file satisfied the cache-flag guard only through an
@@ -480,6 +479,8 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
             )}
           </div>
         ))}
+          </>) }))}
+        />
       </Section>
 
       {/* Disclaimer */}

@@ -14,7 +14,7 @@ const __SYNTHETIC__candles = (closes: number[], volume: number) =>
 function card(closes: number[], volume = 10): string {
   vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('not mocked'))))
   render(<BtcQuantLab candles={__SYNTHETIC__candles(closes, volume)} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Analysis' }))
   const text = screen.getByText('VWAP (20 bars)').parentElement!.textContent!
   cleanup()
   return text

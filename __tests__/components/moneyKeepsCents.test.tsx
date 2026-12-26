@@ -55,7 +55,7 @@ it('the analysis of the Bitcoin chart gives every amount with cents', () => {
     return { time: 1_700_000_000 + i * 86_400, open: close, high: close + 0.35, low: close - 0.4, close, volume: 10 }
   })
   const { container } = render(<BtcQuantLab candles={__SYNTHETIC__candles} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Analysis' }))
   const text = container.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
   // Closes rise by 0.50 a day to 1129.75; an average of n of them stands 0.25 * (n - 1) lower.
   const last = 1000.25 + 259 * 0.5

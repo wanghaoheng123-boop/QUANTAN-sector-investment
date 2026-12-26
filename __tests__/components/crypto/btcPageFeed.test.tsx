@@ -49,7 +49,7 @@ async function openQuantLab() {
   await settle()
   fireEvent.click(screen.getByRole('tab', { name: 'Quant Lab' }))
   await settle()
-  fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Analysis' }))
 }
 
 it('a new price from the stream changes the indicators while the Quant Lab is open', async () => {
