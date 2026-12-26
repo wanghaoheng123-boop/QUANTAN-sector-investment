@@ -40,7 +40,7 @@ import { normalizeTicker } from '@/lib/api/sanitize'
  *   `-`       share class / pair separator (`BRK-B`, `BTC-USD`)
  *   `=`       futures suffix (`ES=F`)
  *   `^`       US index prefix (`^VIX`), leading only
- *   `&` `_`   inside a name on a named exchange (`M&M.NS`), and nowhere else (Q-221).
+ *   `&` `_`   inside a name with an ending of one to three letters (`M&M.NS`), and nowhere else (Q-221).
  *             Every address this value goes into encodes it or puts it before the `?`,
  *             where `&` separates nothing.
  *
@@ -108,10 +108,10 @@ describe('normalizeTicker fuzz (Q-015)', () => {
     expect(reached).toBeGreaterThan(50)
   })
 
-  it('holds for a name with & after any character is put at any place in it', () => {
+  it('holds for a name with & after any character, Cyrillic look-alikes included, is put at any place in it', () => {
     const name = 'AB&CD.NS' // two letters each, so that a character can also come between letters
     let reached = 0
-    for (let code = 0; code < 128; code++) {
+    for (let code = 0; code < 0x600; code++) {
       for (let at = 0; at <= name.length; at++) {
         const typed = name.slice(0, at) + String.fromCharCode(code) + name.slice(at)
         const result = normalizeTicker(typed)

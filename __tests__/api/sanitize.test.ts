@@ -88,7 +88,7 @@ describe('normalizeTicker', () => {
       expect(normalizeTicker(encodeURIComponent(symbol))).toBe(symbol)
     })
 
-  it('accepts & and _ only between the letters of a name on a named exchange', () => {
+  it('accepts & and _ only between the letters of a name with an ending of one to three letters', () => {
     for (const bad of ['AT&T', 'H&M', 'AAPL&X=1', 'AAPL&X=1.NS', 'M&M.NS&X=1', 'M&M.NS&X', '&M.NS', 'M&.NS', 'M&&M.NS', '^M&M.NS', 'M&M.', 'M&M.NSEI', 'A_B', '_A.NS', 'M&M-B.NS', 'M&M.N&S']) {
       expect(normalizeTicker(bad), bad).toBeNull()
     }
