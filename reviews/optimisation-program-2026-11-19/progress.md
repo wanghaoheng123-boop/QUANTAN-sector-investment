@@ -352,3 +352,42 @@ files as the tested commit. Checked on the live Bitcoin page with 1-minute bars:
 refresh at 17:26:56, the view stayed. First backtest call after this deployment: 3.1 s.
 
 **Next:** Q-256 (a failed refresh must not take the chart away); Q-255 needs the measurement of Monday night.
+
+## 26 December: four fixes, as drafts
+
+**Q-256, draft #334: a failed refresh keeps the chart.** Stock and sector pages share one chart panel now.
+The first version still hid a failure: the refresh came from the copy the browser keeps for 30 seconds and
+longer, so the notice came late and its time was false. My tests answer from a stub and could not show it; the
+reviewer found it in a real browser. I then stopped the server under the built page: notice at the first
+refresh, right minute, same chart (VERIFIED, on both pages). Vercel's CDN can still answer with a copy up to
+90 s old; the time counts its age (measured by the reviewer; a failing server behind the CDN: NOT VERIFIED).
+
+**Q-221, draft #333: `M&M.NS` and similar symbols open.** Of 567 symbols that Yahoo's search offered for 100
+words, 13 were refused before: 5 of these shapes, and 8 index codes that stay refused. Over 1.2 million
+generated inputs no name that was accepted before is refused or changed (VERIFIED by the reviewer).
+
+**Q-257, draft #336: charts of 1 and 5 minutes were empty after days without trading.** Found while checking Q-256: SAP on
+the live site, Saturday 01:35 UTC. The charts reached back from now, not from the newest bar. My first
+version fixed the empty chart only. The reviewer moved the clock on: with the first trade after the weekend one
+bar was left, as before. Every full 24 hours without a bar does not count now, so a weekend is as long as a night
+(VERIFIED on 19 real series, replayed in steps of 10 minutes; a real opening: NOT VERIFIED, it is a Saturday).
+
+**Q-222, draft #335: a login answered with a page is a failed login.** Reproduced with the real library: after such an
+answer quotes, company figures and options of that server failed; charts need no login. Not seen in production.
+
+**The GitHub check `coverage` failed once on #258.** The cause was my own test from #332: it read the view
+before the bars were in. Proven by delaying React by 4, 12 and 20 ms: the old test fails with the same
+numbers, the new one passes. The fix is on #258 and #334; until one of them is merged, `main` can fail the
+same way now and then.
+
+**Q-246 checked on a real Saturday:** it holds. **The service worker** cannot be registered in the browser I
+have here: INCONCLUSIVE, no action.
+
+**Mistakes worth remembering**
+- A page that states when something was loaded must not load it from the browser's stored copy.
+- A fix for one moment (Saturday) has to be tried at the next one too (the first trade on Monday).
+- A test must wait for what the reader sees (the bars), not for the box around it.
+- A guard that lists the folders to look at misses the next folder. It now looks everywhere except in named
+  places.
+
+**Next:** the weekly mutation run of Sunday, 27 December, after 08:00 UTC; Q-255 on Monday night.

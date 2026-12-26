@@ -5125,14 +5125,15 @@
       "npm run test"
     ],
     "notes_2026_12_23": "Three LOW findings of the review of Q-196.",
-    "notes_2026_12_26": "Measured 26 December 2026: Yahoo prices M&M.NS, J&KBANK, ARE&M.NS and the NIFTY names with an underscore; the live site answers 400 for them although its own search lists them. Of 567 symbols that Yahoo's search offered for 100 words, 13 were refused: 5 of these shapes, and 8 S&P index codes such as ^768692-USD-GRTR, which stay refused. Branch fix/q221-symbols-refused."
+    "notes_2026_12_26": "Measured 26 December 2026: Yahoo prices M&M.NS, J&KBANK, ARE&M.NS and the NIFTY names with an underscore; the live site answers 400 for them although its own search lists them. Of 567 symbols that Yahoo's search offered for 100 words, 13 were refused: 5 of these shapes, and 8 S&P index codes such as ^768692-USD-GRTR, which stay refused. Branch fix/q221-symbols-refused.",
+    "notes_2026_12_26b": "Draft #333. The independent review found nothing that blocks it; its test gaps are closed."
   },
   {
     "id": "Q-222",
     "title": "A login answered with a page instead of a code is kept as the code",
     "domain": "Data",
     "priority": "P3",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "lib/data/yahooOptions.ts"
@@ -5145,7 +5146,8 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "The library checks the status, not the text, in 3.13.2 and 3.15.4. Not seen in production."
+    "notes_2026_12_23": "The library checks the status, not the text, in 3.13.2 and 3.15.4. Not seen in production.",
+    "notes_2026_12_26": "Reproduced with the real library on main: after a page as the login answer quotes, company figures and options fail until the server restarts; charts need no login. Draft #335: an answer with white space, < or {, or more than 64 characters is a failed login. A real code has 11 characters (one login, looked at the shape only). The independent review found nothing that blocks it."
   },
   {
     "id": "Q-223",
@@ -5928,6 +5930,7 @@
     "status": "in_progress",
     "owner_role": "frontend-engineer",
     "files": [
+      "components/TickerChart.tsx",
       "app/stock/[ticker]/page.tsx",
       "app/sector/[slug]/page.tsx"
     ],
@@ -5942,6 +5945,31 @@
       "npm run lint"
     ],
     "notes_2026_12_25": "Found by the review of #332, by reading: the catch branch empties the bars, and these pages ask again every 30 or 60 seconds. The Bitcoin page keeps its bars.",
-    "notes_2026_12_26": "Reproduced on the real pages before the fix: 22 of 26 new cases failed on main, among them the late answer to Retry that put the old bars under the new timeframe's name (Q254-R4). Branch fix/q256-keep-chart-on-failed-refresh: components/TickerChart.tsx loads and shows the bars for both pages and replaces two copies of the code (312 lines less in the pages)."
+    "notes_2026_12_26": "Reproduced on the real pages before the fix: 22 of 26 new cases failed on main, among them the late answer to Retry that put the old bars under the new timeframe's name (Q254-R4). Branch fix/q256-keep-chart-on-failed-refresh: components/TickerChart.tsx loads and shows the bars for both pages and replaces two copies of the code (312 lines less in the pages).",
+    "notes_2026_12_26b": "The independent review found that a refresh could come from the copy the browser keeps for 30 s and longer: the first failure stayed hidden and the time in the notice was false. Refreshes now go to the server (no-store) and the time counts the Age header. Checked on the built page by stopping the server: the notice came at the first refresh, with the right minute, and the chart stayed.",
+    "notes_2026_12_26c": "Draft #334 (ddde113b): 5,147 tests, types, lint, build. A second look by the same reviewer found no way to show wrong bars; its three small findings are fixed (Q256-R8 to R10)."
+  },
+  {
+    "id": "Q-257",
+    "title": "The charts of minutes and hours are empty after a weekend or holidays, and have one bar at the first trade after them",
+    "domain": "Frontend/Data",
+    "priority": "P2",
+    "status": "in_progress",
+    "owner_role": "frontend-engineer",
+    "files": [
+      "app/api/chart/[ticker]/route.ts"
+    ],
+    "acceptance_criteria": [
+      "After days without trading, and from the first trade after them on, 1m, 5m, 15m and 1H show their full number of days",
+      "A market that never closes has the same reach as before",
+      "Yahoo is never asked for more than 8 days of one-minute bars"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/api/chart",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "notes_2026_12_26": "Found through the review of Q-256. Live on Saturday, 26 December 2026, 01:35 UTC: SAP.DE answers 404 for 1m and 5m (Frankfurt closed since the 23rd); every US share does so on a Sunday. The charts reached back 2 days from now, not from the newest bar. Branch fix/q257-weekend-minute-bars.",
+    "notes_2026_12_26b": "The first version counted back from the newest bar, closed days included; the independent review showed that the first trade then leaves one bar. Every full 24 hours inside a gap no longer counts. Draft #336. 19 real series replayed in steps of 10 minutes: always the full length."
   }
 ]
