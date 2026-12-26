@@ -57,7 +57,7 @@ export default function BriefCard({ brief }: { brief: SectorBrief }) {
                 {formatSignedNumber(brief.change)}
               </span>
               <span className="ml-auto text-xs text-slate-400 font-mono">
-                H: {formatCurrency(brief.high52w)}
+                52W High: {formatCurrency(brief.high52w)}
               </span>
             </div>
 
