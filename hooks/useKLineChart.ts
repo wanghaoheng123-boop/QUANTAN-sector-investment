@@ -20,6 +20,7 @@ import type {
   HistogramData,
   LineData,
   LogicalRange,
+  MouseEventParams,
   Time,
 } from 'lightweight-charts'
 import {
@@ -265,6 +266,7 @@ export function useKLineChart({
   const [chartReadyGen, setChartReadyGen] = useState(0)
 
   const [crosshairData, setCrosshairData] = useState<CrosshairData | null>(null)
+  const markOthersRef = useRef<() => void>(() => {})
   const [initError, setInitError] = useState(false)
 
   // ── Fibonacci retracement render ───────────────────────────────────────────
@@ -417,8 +419,8 @@ export function useKLineChart({
         })(),
       })
 
-      // Subscribe to crosshair move for OHLCV tooltip
-      main.subscribeCrosshairMove((param) => {
+      /** The legend shows the bar under the pointer. */
+      const showBar = (param: MouseEventParams<Time>) => {
         if (!param.time || !param.seriesData.size || !candleRef.current || !volumeRef.current) {
           setCrosshairData(null)
           return
@@ -438,7 +440,7 @@ export function useKLineChart({
             volume: volumeData && 'value' in volumeData ? volumeData.value : 0,
           })
         }
-      })
+      }
       chartRef.current = main
 
       // Re-anchor Fibonacci levels to the new swing high/low when the user
@@ -600,18 +602,29 @@ export function useKLineChart({
         panels.push([ac, al])
       }
 
-      // The bar under the pointer is marked in every chart, in each at its own value (Q-259).
+      // The bar under the pointer is marked in the other charts too, at their own value of it (Q-259).
+      // The charts share no zoom: where that bar is out of view nothing is marked, because the
+      // library would show its value at another date.
+      let pointed: { chart: IChartApi; time?: Time } | null = null
+      markOthersRef.current = () => {
+        const time = pointed?.time
+        for (const [chart, series] of panels) {
+          if (chart === pointed?.chart) continue
+          const x = time === undefined ? null : chart.timeScale().timeToCoordinate(time)
+          const inView = x !== null && x >= 0 && x <= chart.timeScale().width()
+          const bar: Partial<CandlestickData & LineData> | undefined = inView ? series.data().find((d) => d.time === time) : undefined
+          const value = bar?.close ?? bar?.value
+          if (time !== undefined && value !== undefined) chart.setCrosshairPosition(value, time, series)
+          else chart.clearCrosshairPosition()
+        }
+      }
       for (const [chart] of panels) {
-        chart.subscribeCrosshairMove(({ time, point, sourceEvent }) => {
-          if (point && !sourceEvent) return // New data, not the pointer.
-          if (!time) setCrosshairData(null)
-          for (const [other, series] of panels) {
-            if (other === chart) continue
-            const bar: Partial<CandlestickData & LineData> | undefined = series.data().find((d) => d.time === time)
-            const value = bar?.close ?? bar?.value
-            if (time && value !== undefined) other.setCrosshairPosition(value, time, series)
-            else other.clearCrosshairPosition()
-          }
+        chart.subscribeCrosshairMove((param) => {
+          // Without a pointer event the library has moved a mark itself: new data, a scroll or a zoom.
+          if (param.sourceEvent || chart === pointed?.chart) pointed = param.point ? { chart, time: param.time } : null
+          if (pointed?.chart !== main) setCrosshairData(null)
+          else if (chart === main) showBar(param)
+          markOthersRef.current()
         })
       }
 
@@ -681,6 +694,7 @@ export function useKLineChart({
       bbMidRef.current = null
       bbLowerRef.current = null
       rsiLineRef.current = null
+      markOthersRef.current = () => {}
       macdLineRef.current = null
       macdSignalRef.current = null
       macdHistRef.current = null
@@ -831,6 +845,7 @@ export function useKLineChart({
       atrLineRef.current.setData(lineData(atrVals))
     }
 
+    markOthersRef.current()
     drawnRef.current = { view: newView ? view : drawn.view, candles, times }
     panes.forEach((scale, i) => {
       const position = kept[i]
