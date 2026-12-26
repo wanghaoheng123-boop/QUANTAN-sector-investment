@@ -11,11 +11,12 @@ const icon = (name = 'Explain Win Rate') => screen.getByRole('button', { name })
 const shown = () => screen.queryByRole('tooltip')
 const mouse = { pointerType: 'mouse' }, touch = { pointerType: 'touch' }
 
-/** What follows the pointer events of a tap and of a mouse click. */
+/** What follows the pointer events of a tap and of a mouse click. Safari gives a pressed button no focus. */
+let safari = false
 function press(el: Element) {
   fireEvent.mouseDown(el)
   const target = el.closest<HTMLElement>('button, [tabindex]')
-  act(() => { if (target) target.focus(); else (document.activeElement as HTMLElement | null)?.blur() })
+  if (!safari) act(() => { if (target) target.focus(); else (document.activeElement as HTMLElement | null)?.blur() })
   fireEvent.mouseUp(el)
   fireEvent.click(el)
 }
@@ -29,17 +30,19 @@ const enter = (el: Element) => { fireEvent.pointerEnter(el, mouse); fireEvent.mo
 const leave = (el: Element, to: Element = document.body) => { fireEvent.pointerLeave(el, { ...mouse, relatedTarget: to }); fireEvent.mouseLeave(el, { relatedTarget: to }) }
 const click = (el: Element) => { fireEvent.pointerDown(el, mouse); fireEvent.pointerUp(el, mouse); press(el) }
 
-afterEach(() => { cleanup(); vi.restoreAllMocks() })
+afterEach(() => { cleanup(); vi.restoreAllMocks(); safari = false })
 
 describe('MetricTooltip — how it opens and closes (Q-265)', () => {
   beforeEach(() => { render(<><MetricTooltip metricKey="winRate" /><p>elsewhere</p></>) })
 
-  it('a tap opens it, a second tap closes it, a third opens it', () => {
+  it.each([['Chrome', false], ['Safari', true]])('a tap opens it, a second tap closes it, a third opens it: %s', (_name, is) => {
+    safari = is
     for (const open of [true, false, true]) { tap(icon()); expect(shown() !== null).toBe(open) }
     expect(shown()).toHaveTextContent('Share of closed trades')
   })
 
-  it('a tap elsewhere closes it; a tap on the text does not', () => {
+  it.each([['Chrome', false], ['Safari', true]])('a tap elsewhere closes it; a tap on the text does not: %s', (_name, is) => {
+    safari = is
     tap(icon())
     tap(screen.getByText(/Share of closed trades/))
     expect(shown()).not.toBeNull()
@@ -70,6 +73,14 @@ describe('MetricTooltip — how it opens and closes (Q-265)', () => {
     expect(shown()).toBeNull()
     act(() => { icon().focus() })
     expect(shown()).not.toBeNull()
+    fireEvent.click(icon())
+    expect(shown()).toBeNull()
+  })
+
+  it('Enter closes what a tap has opened', () => {
+    tap(icon())
+    fireEvent.click(icon())
+    expect(shown()).toBeNull()
   })
 
   it('it closes when the keyboard moves on from the text', () => {

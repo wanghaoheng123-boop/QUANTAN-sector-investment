@@ -42,7 +42,7 @@ export function MetricTooltip({ metricKey, label, content, compact = false }: Pr
   const id = useId()
   const icon = useRef<HTMLButtonElement>(null)
   const box = useRef<HTMLSpanElement>(null)
-  /** What a pointer found when it went down on the icon; null for the keyboard. The browser sends the focus and the click after it. */
+  /** What a pointer found when it went down on the icon; null for the keyboard. Its focus opens the text before its click comes. */
   const press = useRef<{ mouse: boolean; open: boolean } | null>(null)
 
   const isInside = (t: EventTarget | null) => [icon, box].some((r) => r.current?.contains(t as Node | null))
@@ -116,7 +116,7 @@ export function MetricTooltip({ metricKey, label, content, compact = false }: Pr
           setOpen(p ? p.mouse || !p.open : !open)
         }}
         onPointerCancel={() => { press.current = null }}
-        onFocus={() => { if (!press.current) setOpen(true) }}
+        onFocus={() => setOpen(true)}
         className="text-slate-400 hover:text-cyan-400 transition-colors focus:outline-none focus:ring-1 focus:ring-cyan-500 rounded ml-1"
         aria-label={`Explain ${displayLabel}`}
         aria-expanded={open}
