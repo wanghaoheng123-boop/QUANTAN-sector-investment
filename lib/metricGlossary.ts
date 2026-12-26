@@ -230,16 +230,14 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     howToUse: 'The worst decline in one historical path. Future declines can be deeper: the window contains only the declines that happened in it, so this is not a limit on what is possible.',
   },
   // Q-164 / QV-2: "50% baseline" and "60% WR + 1:1 R/R is great" judged the
-  // figure against the wrong null. What is on file (scripts/benchmark-results.json
-  // alwaysBuyBaseline) is an always-long base rate above 50% at a 20-day hold;
-  // it has not been measured at the engine's 60-bar hold, and it differs by
-  // instrument and by year. No number is written here: it moves with every
+  // figure against the wrong null. The right one is on the page: the Win Rate tile
+  // measures it (lib/backtest/engineBaseRate.ts). No number here: it moves with every
   // data refresh.
   winRate: {
     label: 'Win Rate',
     definition: 'Share of closed trades whose profit, net of the modelled trading cost, was positive.',
     range: '0–100%. With few trades it can land almost anywhere in that range by chance.',
-    howToUse: 'The comparison that matters is the base rate, not 50%: how often an always-long position held for the same period, over the same window and universe, would also have ended positive. On this platform\'s present-day survivor universe that base rate has measured above 50% at a 20-day hold; it has not been measured at the 60-bar hold these trades use, and it differs by instrument, so a win rate above 50% is not by itself evidence of anything. Win rate also says nothing about the size of wins against losses.',
+    howToUse: 'The comparison that matters is the base rate, not 50%: how often a position opened on every day and held for the engine\'s full holding period, in the same instruments over the same window and after the same costs, also ended positive. The Win Rate tile shows it for all instruments together; it differs by instrument. Where the base rate is above 50%, a win rate above 50% is not by itself evidence of anything. Win rate also says nothing about the size of wins against losses.',
   },
 
   // -------- Risk / Stops --------
