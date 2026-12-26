@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { parseDelayedMinutes } from '@/lib/data/freshness'
 import { toIsoDate } from '@/lib/format'
 import type { EnrichedChain } from '@/lib/options/chain'
 import type { UnusualFlowItem } from '@/lib/options/flow'
@@ -16,7 +15,8 @@ export interface OptionsFigures {
   gex: GexResult | null
   flow: UnusualFlowItem[]
   sentiment: { maxPain: number | null; putCallVolumeRatio: number | null; putCallOiRatio: number | null } | null
-  delayedMinutes: number | null
+  /** What the route says about the vendor's delay, as it came. The page that shows it reads it. */
+  dataProvenance: unknown
   /** When our server got the answer from the vendor. It is not the time of the quotes. */
   fetchedAt: string | null
 }
@@ -83,7 +83,7 @@ export function useOptionsChain(ticker: string, open: boolean) {
             gex: data.gex ?? null,
             flow: data.unusualFlow ?? [],
             sentiment: data.sentiment ?? null,
-            delayedMinutes: parseDelayedMinutes(data.dataProvenance),
+            dataProvenance: data.dataProvenance,
             fetchedAt: data.fetchedAt ?? null,
           }
           onScreen.current = next

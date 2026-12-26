@@ -45,12 +45,14 @@ import { assertNotSynthetic } from '@/lib/synthetic'
 import { SECTORS } from '@/lib/sectors'
 import { OPTIONS_RENEW_MS, useOptionsChain } from '@/hooks/useOptionsChain'
 import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
+import { LocalTime } from '@/components/LocalTime'
+import { parseDelayedMinutes } from '@/lib/data/freshness'
 import type { DarkPoolAnalysis } from '@/lib/darkpool'
 import { buildVisFromIndicatorPreset, type ChartEmaKey } from '@/lib/chartEma'
 import { STOCK_CHART_RANGES, isStockIntradayPollRange, chartBarKindLabel } from '@/lib/chartYahoo'
 import { ChartErrorBoundary } from '@/components/ChartErrorBoundary'
 import { PanelSpinner } from '@/components/PanelSpinner'
-import { formatLocalDateTime, formatPrice, formatQuoteAge, formatSignedPoints, priceDigits } from '@/lib/format'
+import { formatPrice, formatQuoteAge, formatSignedPoints, priceDigits } from '@/lib/format'
 import { displayTicker } from '@/lib/tickerNormalize'
 
 type VisKey = ChartEmaKey | 'vwap' | 'bollingerBands' | 'fibonacci' | 'volSma'
@@ -100,6 +102,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
   const {
     figures: options, none: noOptions, error: optionsError, renewError, goneExpiry, wantedExpiry, pickExpiry,
   } = useOptionsChain(ticker, activeTab === 'options')
+  const optionsDelayedMinutes = parseDelayedMinutes(options?.dataProvenance)
   const [activeRange, setActiveRange]   = useState('1Y')
   const [activeIndicator, setActiveIndicator] = useState('ema')
   const [loading, setLoading]           = useState(true)
@@ -490,9 +493,9 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                         panel because one fetch feeds all of it.
                       */}
                       <div className="space-y-1 rounded-lg border border-sky-500/25 bg-sky-950/20 px-3 py-2 text-[11px] text-slate-400">
-                        {options.delayedMinutes != null && (
+                        {optionsDelayedMinutes != null && (
                           <div className="flex items-center gap-2">
-                            <DataFreshnessIndicator delayedMinutes={options.delayedMinutes} />
+                            <DataFreshnessIndicator delayedMinutes={optionsDelayedMinutes} />
                             <span>
                               Options quotes, Greeks, GEX and max pain on this panel are vendor-delayed. Not for execution timing.
                             </span>
@@ -500,9 +503,9 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                         )}
                         {/* The badge says how far the vendor is behind. This says how old the answer itself is (Q-263). */}
                         <p>
-                          Fetched {formatLocalDateTime(options.fetchedAt)}. Renewed every {OPTIONS_RENEW_MS / 60_000} minutes while this tab is open.
+                          Fetched <LocalTime value={options.fetchedAt} withDate />. Renewed every {OPTIONS_RENEW_MS / 60_000} minutes while this tab is open.
                         </p>
-                        <div role="status" className="text-amber-400">
+                        <div role="status" data-testid="options-notice" className="text-amber-400">
                           {renewError && <p>Newer figures failed to load ({renewError}). These are the last ones that arrived.</p>}
                           {goneExpiry && <p>The expiry {goneExpiry} is no longer listed. The panel shows the nearest one.</p>}
                         </div>
@@ -588,7 +591,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                       <ChartErrorBoundary label="Unusual Flow Scanner" fallbackHeight={280}>
                         <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
                           <h3 className="text-sm font-semibold text-white mb-4">Unusual Flow Scanner</h3>
-                          <FlowScanner items={options.flow} delayedMinutes={options.delayedMinutes} />
+                          <FlowScanner items={options.flow} delayedMinutes={optionsDelayedMinutes} />
                         </div>
                       </ChartErrorBoundary>
                     </>

@@ -25,6 +25,10 @@ const good = (day: string, n: number, days = DAYS, ageMs = 0) => json({
   gex: { totalGex: 300 + n }, unusualFlow: [], sentiment: { maxPain: 200 + n, putCallVolumeRatio: n, putCallOiRatio: null },
   fetchedAt: new Date(Date.now() - ageMs).toISOString(), dataProvenance: { delayedMinutes: 15, realtime: false },
 })
+/** No answer comes; a cancelled request fails, as in a browser. */
+const hang = () => new Promise<Response>((_, reject) => {
+  asked[asked.length - 1].signal.addEventListener('abort', () => reject(new DOMException('signal is aborted without reason', 'AbortError')))
+})
 const pass = async (ms: number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms) }) }
 const setHidden = async (to: boolean) => { hidden = to; await act(async () => { document.dispatchEvent(new Event('visibilitychange')); await vi.advanceTimersByTimeAsync(0) }) }
 
@@ -152,18 +156,19 @@ describe('useOptionsChain — the figures are renewed while they are on screen (
   })
 
   it('leaving during the first load and coming back loads the figures', async () => {
-    const t = await openTab(() => new Promise<Response>(() => {}), good)
+    const t = await openTab(hang, good)
     expect(t.now().figures).toBeNull()
     await t.tab(false)
-    expect(asked[0].signal.aborted).toBe(true)
+    expect([asked[0].signal.aborted, t.now().error]).toEqual([true, null])
     await t.tab(true)
     expect(t.spot()).toBe(102)
   })
 
   it('leaving during a renewal and coming back renews', async () => {
-    const t = await openTab(good, () => new Promise<Response>(() => {}), good)
+    const t = await openTab(good, hang, good)
     await pass(OPTIONS_RENEW_MS)
     await t.tab(false)
+    expect(t.now().renewError).toBeNull()
     await t.tab(true)
     expect([asked.length, t.spot()]).toEqual([3, 103])
   })
@@ -185,6 +190,12 @@ describe('useOptionsChain — the figures are renewed while they are on screen (
     await pass(MINUTE)
     expect(asked.map((a) => [a.day, a.at])).toEqual([['', 0], [DAYS[2], 4 * MINUTE], [DAYS[0], 5 * MINUTE]])
     expect([t.spot(), t.now().error]).toEqual([103, null])
+  })
+
+  it('a chosen expiry that is not listed is an error, not another expiry', async () => {
+    const t = await openTab(good, (day, n) => day === DAYS[2] ? json({ error: 'No options expire on that day' }, 404) : good(day, n))
+    await t.pick(DAYS[2])
+    expect([t.day(), t.spot(), t.now().error, t.now().goneExpiry, asked.length]).toEqual([DAYS[0], 101, `${DAYS[2]} failed to load (server error 404).`, null, 2])
   })
 
   it('a first load that fails is tried again after five minutes, not at once', async () => {
