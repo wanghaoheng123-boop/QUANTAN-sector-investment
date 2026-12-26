@@ -43,6 +43,8 @@ vi.mock('next/navigation', () => ({
 import { GET } from '@/app/api/options/[ticker]/route'
 import { formatLocalDateTime } from '@/lib/format'
 
+const optionsPanel = () => screen.queryByRole('tabpanel', { name: 'Options' })
+
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** Yahoo-shaped chain: spot 100, one expiry 10 days out, no call volume. */
@@ -144,8 +146,8 @@ describe('/stock/[ticker] Options tab — what the page renders', () => {
     await act(async () => {
       render(<Suspense fallback={null}><StockPage params={Promise.resolve({ ticker: 'TEST' })} /></Suspense>)
     })
-    await waitFor(() => expect(document.getElementById('tab-options')).not.toBeNull())
-    await act(async () => { fireEvent.click(document.getElementById('tab-options')!) })
+    await waitFor(() => screen.getByRole('tab', { name: 'Options' }))
+    await act(async () => { fireEvent.click(screen.getByRole('tab', { name: 'Options' })) })
 
     await waitFor(() => expect(document.body.textContent).toContain('P/C Vol Ratio:'))
     await waitFor(() => expect(screen.getByText('Unusual Flow Scanner')).toBeInTheDocument())
@@ -154,7 +156,7 @@ describe('/stock/[ticker] Options tab — what the page renders', () => {
     // Pool panel's synthetic "Bullish Prints" (Q-089) is another tab's
     // content and out of scope; an upper-case-only page-wide pattern let a
     // per-row 'Bullish' / 'Bearish' in FlowScanner through.
-    const panel = document.getElementById('panel-options')
+    const panel = optionsPanel()
     expect(panel).not.toBeNull()
     const body = panel!.textContent ?? ''
     expect(body).toContain('TESTP95')
@@ -204,7 +206,7 @@ describe('stock page options tab — choosing an expiry (Q-237)', () => {
     })
   }
   const ask = (query: string) => GET(new Request(`http://localhost/api/options/TEST${query}`), { params: Promise.resolve({ ticker: 'TEST' }) })
-  const strikes = () => [...document.querySelectorAll('#panel-options table')][0]?.textContent ?? ''
+  const strikes = () => optionsPanel()?.querySelector('table')?.textContent ?? ''
   const pressed = () => screen.getAllByRole('button', { name: /^Show expiry/, pressed: true }).map((b) => b.textContent)
   const choose = (i: number) => act(async () => { fireEvent.click(screen.getByRole('button', { name: `Show expiry ${day(i)}` })) })
 
@@ -237,7 +239,7 @@ describe('stock page options tab — choosing an expiry (Q-237)', () => {
     expect(strikes()).not.toContain('200')
     expect(pressed()).toEqual([day(3)])
     expect(asked).toEqual(['?date=', `?date=${day(3)}`])
-    const panel = document.getElementById('panel-options')!.textContent!
+    const panel = optionsPanel()!.textContent!
     expect(panel).toMatch(/GEX for the expiry chosen above only/)
     expect(panel).not.toMatch(/front expiry/)
   })
@@ -316,10 +318,10 @@ describe('stock page options tab — choosing an expiry (Q-237)', () => {
     let n = 0
     const asked = await openTab(async (query) => json({ ...await (await ask(query)).json(), underlyingPrice: 190 + n, fetchedAt: `2040-01-02T0${3 + n++}:04:05Z` }))
     await waitFor(() => expect(banner()).toHaveTextContent(`Fetched ${formatLocalDateTime('2040-01-02T03:04:05Z')}. The panel asks again every 5 minutes while this tab is open.`))
-    expect(document.getElementById('panel-options')).toHaveTextContent('Spot:$190.00')
+    expect(optionsPanel()).toHaveTextContent('Spot:$190.00')
     await later(6)
     await waitFor(() => expect(banner()).toHaveTextContent(`Fetched ${formatLocalDateTime('2040-01-02T04:04:05Z')}.`))
-    expect(document.getElementById('panel-options')).toHaveTextContent('Spot:$191.00')
+    expect(optionsPanel()).toHaveTextContent('Spot:$191.00')
     expect(asked).toEqual(['?date=', '?date='])
     // A screen reader hears of a failure, not of every renewal.
     expect(screen.getByTestId('options-notice')).toHaveAttribute('role', 'status')

@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import BtcQuantLab from '@/components/crypto/BtcQuantLab'
 import CryptoChartBoundary from '@/components/crypto/CryptoChartBoundary'
 import BtcHeader from '@/components/crypto/BtcHeader'
-import BtcTabBar from '@/components/crypto/BtcTabBar'
+import BtcTabBar, { btcPanel } from '@/components/crypto/BtcTabBar'
 import BtcChartPanel from '@/components/crypto/BtcChartPanel'
 import { useBtcCandles } from '@/components/crypto/hooks/useBtcCandles'
 import { useBtcKlineWs } from '@/components/crypto/hooks/useBtcKlineWs'
@@ -80,36 +80,34 @@ export default function BtcPage() {
           onRangeChange={setActiveRange}
         />
 
-        {activeTab === 'chart' ? (
-          // F2 (WS-F): wrap the main BTC chart in a boundary too, mirroring the
-          // BtcQuantLab tab below + the stock/sector ChartErrorBoundary pattern.
-          // Previously BtcChartPanel was unwrapped, so a render crash here blanked
-          // the WHOLE /crypto/btc page (caught only by the root app/error.tsx)
-          // instead of degrading to a chart-specific fallback.
-          <CryptoChartBoundary title="BTC chart crashed">
-            <BtcChartPanel
-              candles={candles}
-              loading={loading}
-              fetchError={fetchError}
-              restFallbackNote={restFallbackNote}
-              wsConnected={wsConnected}
-              activeRange={activeRange}
-              activeIndicator={activeIndicator}
-              onIndicatorPresetChange={handlePreset}
-              vis={vis}
-              onVisToggle={handleVisToggle}
-            />
-          </CryptoChartBoundary>
-        ) : (
-          <CryptoChartBoundary title="BTC Quant Lab crashed">
-            {fetchError && (
-              <p role="status" className="rounded-xl border border-amber-500/35 bg-amber-950/25 px-4 py-3 text-sm text-amber-200">
-                The price bars could not be renewed: {fetchError}
-              </p>
-            )}
-            <BtcQuantLab candles={candles} interval={activeRange} />
-          </CryptoChartBoundary>
-        )}
+        {/* A boundary of its own for each tab: a crash takes that panel away, not the page. */}
+        <div {...btcPanel(activeTab)} className="space-y-6">
+          {activeTab === 'chart' ? (
+            <CryptoChartBoundary title="BTC chart crashed">
+              <BtcChartPanel
+                candles={candles}
+                loading={loading}
+                fetchError={fetchError}
+                restFallbackNote={restFallbackNote}
+                wsConnected={wsConnected}
+                activeRange={activeRange}
+                activeIndicator={activeIndicator}
+                onIndicatorPresetChange={handlePreset}
+                vis={vis}
+                onVisToggle={handleVisToggle}
+              />
+            </CryptoChartBoundary>
+          ) : (
+            <CryptoChartBoundary title="BTC Quant Lab crashed">
+              {fetchError && (
+                <p role="status" className="rounded-xl border border-amber-500/35 bg-amber-950/25 px-4 py-3 text-sm text-amber-200">
+                  The price bars could not be renewed: {fetchError}
+                </p>
+              )}
+              <BtcQuantLab candles={candles} interval={activeRange} />
+            </CryptoChartBoundary>
+          )}
+        </div>
 
         <div className="text-center text-[10px] text-slate-400 max-w-3xl mx-auto space-y-1">
           <p>

@@ -110,7 +110,7 @@ describe.each(PAGES)('%s', (_name, page) => {
     await mount()
     await shows('$505.00')
     const before = chart()
-    const status = document.querySelector('#panel-chart p[role=status]')
+    const status = document.querySelector('p[role=status]')
     expect(status).toBeEmptyDOMElement()
     answer = failing
     await wait(POLL_5M)

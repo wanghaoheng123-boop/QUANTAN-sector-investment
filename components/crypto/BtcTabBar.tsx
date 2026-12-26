@@ -1,6 +1,7 @@
 'use client'
 
 import { memo } from 'react'
+import { TabList, tabPanelProps } from '@/components/ui/Tabs'
 
 const TIMEFRAMES = [
   ['1m', '1m'],
@@ -13,6 +14,13 @@ const TIMEFRAMES = [
   ['1M', '1M'],
 ] as const
 
+const BTC_TABS = [
+  { id: 'chart', label: 'Chart' },
+  { id: 'quant', label: 'Quant Lab' },
+] as const
+/** The panel of a tab. */
+export const btcPanel = (id: (typeof BTC_TABS)[number]['id']) => tabPanelProps('page', BTC_TABS, id)
+
 export interface BtcTabBarProps {
   activeTab: 'chart' | 'quant'
   onTabChange: (tab: 'chart' | 'quant') => void
@@ -23,22 +31,14 @@ export interface BtcTabBarProps {
 function BtcTabBar({ activeTab, onTabChange, activeRange, onRangeChange }: BtcTabBarProps) {
   return (
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-      <div role="tablist" className="flex flex-wrap gap-1 bg-slate-900 rounded-lg p-1 border border-slate-800">
-        {([['chart', 'Chart'], ['quant', 'Quant Lab']] as const).map(([tab, label]) => (
-          <button
-            key={tab}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab}
-            onClick={() => onTabChange(tab)}
-            className={`px-4 py-1.5 text-xs font-medium rounded-md transition-all ${
-              activeTab === tab ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-300'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <TabList
+        aria-label="Page sections"
+        base="page"
+        items={BTC_TABS}
+        value={activeTab}
+        onValueChange={onTabChange}
+        listClassName="flex flex-wrap gap-1 bg-slate-900 rounded-lg p-1 border border-slate-800"
+      />
 
       {activeTab === 'chart' && (
         <div className="flex flex-wrap gap-1 bg-slate-900 rounded-lg p-1 border border-slate-800">
