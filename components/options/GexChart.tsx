@@ -104,7 +104,7 @@ export default function GexChart({ gex, spot }: Props) {
   return (
     <div className="space-y-2">
       {/* Summary row */}
-      <div className="flex items-center gap-4 text-xs">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
         <span className="text-gray-400 inline-flex items-center">
           Total GEX:<MetricTooltip metricKey="gex" compact />
         </span>
