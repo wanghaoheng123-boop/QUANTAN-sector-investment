@@ -51,6 +51,22 @@ describe('the last trade', () => {
     expect(await times('1H', [bar(start), trade(last)], US)).toEqual([`${start}:00`])
   })
 
+  it('in a thin after-hours bar, which has no volume and one price itself, in a part that ends the next day', async () => {
+    const thin = { ...trade('21:00'), close: 507 }
+    const winter = { ...US, post: [[{ start: at('21:00'), end: at('24 01:00') }]] }
+    for (const price of [507, 508]) {
+      const { candles } = await served('1H', [bar('20:00'), thin, trade('21:59:51', price)], winter)
+      expect(candles).toHaveLength(2)
+      expect(candles[1].close).toBe(price)
+    }
+  })
+
+  it('in a market with regular hours only, on every interval, and out of order', async () => {
+    for (const range of ['1m', '5m', '15m', '1H']) {
+      expect(await times(range, [trade('16:00:40'), bar('16:00'), bar('15:00')], REGULAR_ONLY)).toEqual(['15:00:00', '16:00:00'])
+    }
+  })
+
   it('at the close of an exchange outside the US belongs to the last hour', async () => {
     expect(await times('1H', [bar('15:00'), bar('16:00'), trade('16:30')], REGULAR_ONLY)).toEqual(['15:00:00', '16:00:00'])
   })

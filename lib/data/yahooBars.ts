@@ -276,7 +276,8 @@ type Periods = Array<Array<{ start: Date; end: Date }>>
  * A bar looks the same in the moment it opens. Where Yahoo names the parts of the day (most US
  * shares), each part begins its own bars, so an hour can hold two: bar and trade must be of one
  * part. Elsewhere `periods` is a plain list of regular hours. There a bar can begin inside another
- * too, at 18:00 UTC on a US half-day for futures; it is taken for a trade until it has a second price.
+ * too, at 13:00 in New York on a US half-day for futures and the dollar index; it is taken for a
+ * trade until it has volume or a second price.
  */
 export function foldLastTrade<T extends { time: number | string; high: number; low: number; close: number; volume: number }>(
   bars: T[], interval: string, periods: Periods | { pre?: Periods; regular?: Periods; post?: Periods } | undefined,
