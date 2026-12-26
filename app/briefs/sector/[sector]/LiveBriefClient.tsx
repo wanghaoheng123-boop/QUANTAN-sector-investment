@@ -111,7 +111,7 @@ export default function LiveBriefClient({ slug, initialBrief }: { slug: string; 
               {sector?.name} Sector Intelligence Brief
             </h1>
 
-            <div className="flex items-center gap-4 p-4 rounded-xl border border-slate-800 bg-slate-900/40 mb-4">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 p-4 rounded-xl border border-slate-800 bg-slate-900/40 mb-4">
               <div>
                 <div className="text-xs text-slate-400 mb-0.5">Price</div>
                 <div className="text-2xl font-bold text-white font-mono">{formatCurrency(brief.price)}</div>
@@ -177,7 +177,7 @@ export default function LiveBriefClient({ slug, initialBrief }: { slug: string; 
                 {brief.signals.map((s, i) => (
                   <div key={i} className="flex items-start justify-between gap-4">
                     <span className="text-sm text-slate-400">{s.key}</span>
-                    <span className="text-sm font-mono font-medium text-right shrink-0" style={{ color: impactColor(s.impact) }}>
+                    <span className="text-sm font-mono font-medium text-right" style={{ color: impactColor(s.impact) }}>
                       {s.value}
                     </span>
                   </div>
