@@ -99,7 +99,9 @@ describe.each(PAGES)('%s', (_name, page) => {
   it.each<[string, typeof answer, string]>([
     ['the server fails', () => json({ error: 'x' }, 500), 'HTTP 500'],
     ['there is no connection', () => Promise.reject(new TypeError('Failed to fetch')), 'Failed to fetch'],
-    ['the answer has no bars', () => bars(0, { candles: [] }), 'No historical data returned for this range'],
+    ['the answer has no bars', () => bars(0, { candles: [] }), '(no bars in this period)'],
+    ['Yahoo has no bars', () => json({ error: 'No historical data found for ticker' }, 404), '(no bars in this period)'],
+    ['the error has no text', () => Promise.reject(new Error('')), 'Chart fetch failed'],
     ['the answer is an error', () => json({ error: 'Yahoo is away' }), 'Yahoo is away'],
     ['the answer is not JSON', () => new Response('<html>'), 'JSON'],
     ['the bars are invented', () => bars(0, { candles: markSynthetic([{ close: 1 }]) }), '[I3]'],
@@ -145,18 +147,24 @@ describe.each(PAGES)('%s', (_name, page) => {
     await shows('$505.00')
   })
 
-  it('Retry asks again at once, says so, and stops the request before it', async () => {
+  it('Retry asks again at once and says so; more clicks ask nothing more, the next refresh replaces it', async () => {
     await mount()
     await shows('$505.00')
     answer = () => json({}, 500)
     await wait(POLL_5M)
     await waitFor(() => expect(failure()).toBeInTheDocument())
+    await wait(POLL_5M / 2)
     let send = (_: Response) => {}
     answer = () => new Promise((resolve) => { send = resolve })
+    const count = asked.length
     await retry()
     const button = screen.getByRole('button', { name: 'Retrying…' })
     const first = sent.at(-1)!.signal!
     await act(async () => { fireEvent.click(button) })
+    expect(asked.length).toBe(count + 1)
+    expect(first.aborted).toBe(false)
+    await wait(POLL_5M / 2)
+    expect(asked.length).toBe(count + 2)
     expect(first.aborted).toBe(true)
     expect(sent.at(-1)!.signal!.aborted).toBe(false)
     await act(async () => send(bars(606)))
@@ -174,13 +182,23 @@ describe.each(PAGES)('%s', (_name, page) => {
     await waitFor(() => expect(failure()).toHaveTextContent('loaded Dec 22, 10:13'))
   })
 
-  it('no bars in the period is said as that, not as a fault of the server', async () => {
-    await mount(() => json({ error: 'No historical data found for ticker' }, 404))
+  it.each([['abc', '10:14'], ['-3600', '10:14'], ['Infinity', '10:14']])('an age of %s is no age', async (age, time) => {
+    vi.setSystemTime(new Date(2026, 11, 22, 10, 14, 10))
+    await mount(() => { const r = bars(505); r.headers.set('age', age); return r })
+    await shows('$505.00')
+    answer = () => json({}, 500)
+    await wait(POLL_5M)
+    await waitFor(() => expect(failure()).toHaveTextContent(`loaded Dec 22, ${time}`))
+  })
+
+  it.each([
+    ['our own 404', () => json({ error: 'No historical data found for ticker' }, 404)],
+    ['a 404 without a text', () => new Response('', { status: 404 })],
+    ['an empty answer', () => new Response('null')],
+  ])('%s: no bars in the period, not a fault of the server', async (_what, first) => {
+    await mount(first)
     await waitFor(() => expect(screen.getByText('Chart unavailable')).toBeInTheDocument())
-    expect(text()).toContain('No historical data found for ticker')
-    answer = () => new Response('null')
-    await retry()
-    await waitFor(() => expect(text()).toContain('No historical data returned for this range'))
+    expect(screen.getByText('no bars in this period')).toBeInTheDocument()
   })
 
   it('a request that a newer one replaced says nothing and takes nothing away', async () => {
@@ -260,6 +278,8 @@ describe.each(PAGES)('%s', (_name, page) => {
     answer = never
     await choose('1m')
     expect(failure()).toHaveTextContent('Refresh failed (HTTP 500). These 5m bars were loaded')
+    // 1m is asked for already: a button beside the notice about 5m would only ask for it once more.
+    expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull()
   })
 
   it('a quote that failed is said above the chart', async () => {

@@ -13,8 +13,10 @@ const KLineChart = dynamic(() => import('@/components/KLineChart'), { ssr: false
 
 /** Bars of 1 to 5 minutes are asked for twice a minute, to stay near the live quote. */
 const pollMs = (range: string) => (['1m', '3m', '5m'].includes(range) ? 30_000 : 60_000)
-/** Longer than Yahoo gets for its two tries, shorter than the time to the next refresh. */
+/** Longer than the server waits for Yahoo on most timeframes, shorter than the time to the next refresh. */
 const ANSWER_WAIT_MS = 25_000
+/** The route answers 404 when Yahoo has none. */
+const NO_BARS = 'no bars in this period'
 
 /** One answer of /api/chart, with the ticker and timeframe it was asked for. */
 interface ChartBars extends Pick<KLineChartProps, 'candles' | 'currency' | 'interval' | 'missingDay' | 'range'> {
@@ -39,27 +41,28 @@ export function useChartBars(ticker: string, range: string, active: boolean) {
     const timer = setTimeout(() => mine.abort(), ANSWER_WAIT_MS)
     setLoading(true)
     try {
-      // The answers may be kept for 30 s and longer. A refresh from that copy would hide that the server has failed.
+      // The browser may keep an answer for 30 s and longer: a refresh from its copy would hide a failure.
+      // The CDN can still answer with a copy up to 90 s old, so `loadedAt` counts the age.
       const r = await fetch(`/api/chart/${encodeURIComponent(ticker)}?range=${encodeURIComponent(range)}`, { signal: mine.signal, cache: 'no-store' })
-      // 404 is an answer: Yahoo has no bars in this period. Its text says so.
-      if (!r.ok && r.status !== 404) throw new Error(`HTTP ${r.status}`)
+      if (r.status === 404) throw new Error(NO_BARS)
+      if (!r.ok) throw new Error(`HTTP ${r.status}`)
       const data = await r.json()
       if (current.current !== mine) return
       // I3: r.json() is `any`, so this is where invented bars could still get in.
       assertNotSynthetic(data, 'chart API response')
       assertNotSynthetic(data?.candles, 'chart API candles')
       if (data?.error) throw new Error(typeof data.error === 'string' ? data.error : 'Chart data unavailable')
-      if (!data?.candles?.length) throw new Error('No historical data returned for this range')
+      if (!data?.candles?.length) throw new Error(NO_BARS)
       setBars({
         ticker, range, candles: data.candles, currency: data.currency ?? null, interval: data.interval ?? null,
         missingDay: data.missingDay ?? null, cached: data._cached === true,
-        loadedAt: new Date(Date.now() - 1000 * (Number(r.headers.get('age')) || 0)),
+        loadedAt: new Date(Date.now() - 1000 * Math.max(0, parseInt(r.headers.get('age') ?? '', 10) || 0)),
       })
       setError(null)
     } catch (e) {
       if (current.current !== mine) return
       console.error(`[Chart] ${ticker} ${range}:`, e)
-      setError(mine.signal.aborted ? `no answer in ${ANSWER_WAIT_MS / 1000} s` : e instanceof Error ? e.message : 'Chart fetch failed')
+      setError(mine.signal.aborted ? `no answer in ${ANSWER_WAIT_MS / 1000} s` : (e instanceof Error && e.message) || 'Chart fetch failed')
       // Bars of another timeframe must not stand under this one's name.
       setBars((kept) => (kept?.range === range ? kept : null))
     } finally {
@@ -95,7 +98,8 @@ export function TickerChart({ chart, title, currency, color, indicators, quoteDe
   const retry = (
     <button
       type="button"
-      onClick={reload}
+      aria-disabled={loading}
+      onClick={() => { if (!loading) reload() }}
       className="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-xs hover:border-cyan-500/40 hover:text-cyan-400"
     >
       {loading ? 'Retrying…' : 'Retry chart'}
@@ -122,7 +126,7 @@ export function TickerChart({ chart, title, currency, color, indicators, quoteDe
         <p role="status" className="text-xs text-amber-200/90">
           {failed && `Refresh failed (${error}). These ${bars.range} bars were loaded ${bars.loadedAt.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`}
         </p>
-        {failed && retry}
+        {failed && bars.range === range && retry}
       </div>
       {bars ? (
         <ChartErrorBoundary label={ticker} fallbackHeight={480}>
