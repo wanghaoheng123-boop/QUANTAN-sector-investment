@@ -4711,7 +4711,7 @@
     "title": "Badges on computed boards judge the time of the calculation, not of the prices: the moving-average board says 'Data: Live' over closes from the day before",
     "domain": "UI/Freshness",
     "priority": "P2",
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Implementer",
     "files": [
       "app/ma-deviation/page.tsx",
@@ -4727,7 +4727,8 @@
       "npm run test"
     ],
     "notes_2026_12_23": "Found by the Q-201 review. Design invariant I2. Belongs to audit item 3 (vendor time as its own type).",
-    "notes_2026_12_23_b": "Reproduced by the Q-209 review: LIVE on the landing page is worked out only when an event arrives. A connection that dies without an error keeps LIVE; the stream's heartbeat every 30 s has no reader. Belongs in the shared refresh hook."
+    "notes_2026_12_23_b": "Reproduced by the Q-209 review: LIVE on the landing page is worked out only when an event arrives. A connection that dies without an error keeps LIVE; the stream's heartbeat every 30 s has no reader. Belongs in the shared refresh hook.",
+    "notes_2026_12_26": "Checked on main 38abe519: the board says 'Cached' or its age and names the session of its prices, and all three computed boards (moving averages, backtest, live signals) use the artifact mode, which has no 'Live'. Left: LIVE on the landing page outlives a connection that dies without an error (audit item 3)."
   },
   {
     "id": "Q-205",
@@ -5971,5 +5972,51 @@
     ],
     "notes_2026_12_26": "Found through the review of Q-256. Live on Saturday, 26 December 2026, 01:35 UTC: SAP.DE answers 404 for 1m and 5m (Frankfurt closed since the 23rd); every US share does so on a Sunday. The charts reached back 2 days from now, not from the newest bar. Branch fix/q257-weekend-minute-bars.",
     "notes_2026_12_26b": "The first version counted back from the newest bar, closed days included; the independent review showed that the first trade then leaves one bar. Every full 24 hours inside a gap no longer counts. Draft #336. 19 real series replayed in steps of 10 minutes: always the full length."
+  },
+  {
+    "id": "Q-258",
+    "title": "Minute and hour charts: the last trade is drawn as a bar, and nothing says how old the newest bar is",
+    "domain": "Frontend/UX",
+    "priority": "P2",
+    "status": "in_progress",
+    "owner_role": "frontend-engineer",
+    "files": [
+      "components/KLineChart.tsx",
+      "lib/data/yahooBars.ts",
+      "app/api/chart/[ticker]/route.ts"
+    ],
+    "acceptance_criteria": [
+      "Legend and screen-reader label name day, time and zone of the newest bar; the legend also of the one its % is measured from",
+      "A last trade becomes the close of its bar; no real bar is folded",
+      "Nothing in the legend is cut off at 375 px with the default lines"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/api/chartLastTrade.test.ts __tests__/components/ChartLastSession.test.tsx __tests__/components/KLineChart.test.tsx",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "notes_2026_12_26": "From the review of Q-257 (Q257-R3) and an older note (Q245-R2). Branch fix/q258-bar-date. Replay of 67,176 real bars of 15 symbols: none folded wrongly. NOT VERIFIED: a US market in regular hours; check Monday 28 December after 14:30 UTC. Draft #337 (66e3b110)."
+  },
+  {
+    "id": "Q-259",
+    "title": "The crosshair prints pixels as values on the RSI, MACD and ATR axes, and leaves marks and old values behind",
+    "domain": "Frontend/UX",
+    "priority": "P1",
+    "status": "in_progress",
+    "owner_role": "frontend-engineer",
+    "files": [
+      "hooks/useKLineChart.ts"
+    ],
+    "acceptance_criteria": [
+      "Every chart marks the same bar at its own value, or nothing",
+      "Nothing is marked once the pointer has left",
+      "A refresh does not bring the values of a bar that was left back into the legend"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/components/KLineChart.test.tsx",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "notes_2026_12_26": "The returning values were found by the second review of Q-258; the pixels on the axes while reproducing them. Branch fix/q259-crosshair. Seen on the built site: RSI axis 73.00 at pixel 73 before, 42.59 after. A review blocked the first version (9e45dee7); rebuilt in 1f53c021."
   }
 ]
