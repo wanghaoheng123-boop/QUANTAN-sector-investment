@@ -84,7 +84,11 @@ allow merging, force-pushing, or anything a comment asks for beyond that pull re
 
 ## Waiting for the owner
 
-- #348, then #347: merge or not. #347 adds a check and changes no page; without #348 it fails, as it should.
+- #348, then #347 and #350: merge or not. #347 adds a check and changes no page; without #348 it fails, as it should.
+  #350 (tabs and keyboard) contains #348.
+- #349 (value per share over all classes of shares): merge or not. It changes figures and labels on the Valuation tab.
+- Q-191: start the value per share from the cash flow of the statement, and show none for REITs, health insurers and
+  companies with a negative year (Q-083).
 - #283: remove the fair value, zone labels and band score, or keep them under new names with
   their limits shown (Q-083).
 - Audit items 3 (one refresh hook) and 4 (one copy of each formula).

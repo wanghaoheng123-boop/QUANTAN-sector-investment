@@ -2968,7 +2968,7 @@
     "title": "Offline, the app renders a full market dashboard with prices and no indication the data is stale or the device is offline",
     "domain": "Frontend/Data-integrity",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "files": [
       "next.config.js",
       "components/DataFreshnessIndicator.tsx",
@@ -2985,7 +2985,9 @@
     ],
     "notes_2026_09_20": "Found while measuring Q-120, and it is NOT what that ticket was about. Reproduced on production and on a local build 2026-09-20: install the service worker, go fully offline, reload, and the page renders 4786 characters — byte-identical to online — including 'XLK $189.60 ▲0.82% | XLE $64.31 ▼0.26%' with direction arrows and percentage changes. The body contains no 'offline', no 'stale', no 'cached', and no age anywhere. MECHANISM: the `start-url` runtime cache created by extendDefaultRuntimeCaching serves `/` offline, and the immutable HTTP cache serves the chunks. It is NOT the precache — verified by emptying the precache (Q-120) and reloading offline, which rendered identically. So Q-120 neither caused nor fixed this. A CORRECTION TO MY OWN FIRST READING, recorded because it nearly went into the record as fact: I initially reported that the offline prices were labelled 'Live'. They are not. The 'Live' token on the page is the news panel's subtitle, 'Live from Yahoo Finance · 20 articles' — itself misleading offline, but it is not a price-freshness badge. A regex over innerText matched it and I nearly published a stronger claim than the evidence supported. The real finding is the ABSENCE of any data-state flag, not the presence of a false one. Why this matters here specifically: I2 says a broken feed must degrade the UI, not invisibly poison it, and the PRIME DIRECTIVE is calibrated confidence. A dashboard that looks identical with and without a network is the case that invariant exists to forbid. Related to Q-101 (which fixed the same class of defect for closed markets and vendor timestamps) and Q-114 (two divergent freshness vocabularies).",
     "notes_2026_12_25": "Reproduced on #317 with the server stopped: the start page now shows dashes, and every price on a stored page has its own time, so the original fault is gone. Left: nothing said that there is no connection, and a news request that failed read as a quiet news day. Both in draft #319 (14f5b10). Limit: when the device is online and only our server is down, the line does not show.",
-    "notes_2026_12_25b": "Independent check of #319: accepted. The offline line sticks to the bottom of the window, after the footer. The start page has no age limit in the service worker."
+    "notes_2026_12_25b": "Independent check of #319: accepted. The offline line sticks to the bottom of the window, after the footer. The start page has no age limit in the service worker.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#319). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-133",
@@ -3359,7 +3361,7 @@
     "title": "Dark-pool route reads fields that do not exist, so off-exchange share and float are always — and the panel's sub-label credits 'Finra BATS'",
     "domain": "Data/Integrity",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "files": [
       "app/api/darkpool/[ticker]/route.ts",
       "components/DarkPoolPanel.tsx"
@@ -3373,7 +3375,9 @@
       "npm run test"
     ],
     "notes_2026_10_17": "Found while fixing #240 (ordinarySharesNumber was also dead there) and red-team S2 on #239 (offExchangePct null for 11 of 11 sector ETFs on production).",
-    "notes_2026_12_25": "Built; part of the combined draft #297."
+    "notes_2026_12_25": "Built; part of the combined draft #297.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#251). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-150",
@@ -3446,7 +3450,7 @@
     "title": "ma200Regime copy issues trade instructions and unsourced forward-return claims on three surfaces, and its two-state slope calls a slowly rising average 'declining'",
     "domain": "Compliance",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "files": [
       "lib/quant/technicals.ts",
       "components/crypto/BtcQuantLab.tsx",
@@ -3465,7 +3469,9 @@
       "npm run test"
     ],
     "notes_2026_10_17": "Red-team R2-241-3 (HIGH, pre-existing). #241 hid this copy off daily candles, where it was never calibrated; on daily it is unchanged. The slope mislabel was found while fixing #241's display, which now shows the measured sign.",
-    "notes_2026_12_25": "Built; part of the combined draft #297."
+    "notes_2026_12_25": "Built; part of the combined draft #297.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#249). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-154",
@@ -3518,7 +3524,7 @@
     "title": "Options chain defaults a missing contract change to 0 (Number(raw.change ?? 0)), a measured-looking zero",
     "domain": "Data/Integrity",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "files": [
       "lib/options/chain.ts"
     ],
@@ -3530,14 +3536,16 @@
       "npm run test"
     ],
     "notes_2026_10_18": "Named residual of Q-145 (#248): the zero tripwire found it and pinned it; red-team Q145-R2-4 noted the id was cited before it was filed.",
-    "notes_2026_12_25": "Built; part of the combined draft #297."
+    "notes_2026_12_25": "Built; part of the combined draft #297.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#253). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-157",
     "title": "BTC price feed turns a missing 24h change into 0 (useBtcPriceWs, /api/crypto/btc/quote, BtcHeader)",
     "domain": "Data/Integrity",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "files": [
       "components/crypto/hooks/useBtcPriceWs.ts",
       "app/api/crypto/btc/quote/route.ts",
@@ -3552,7 +3560,9 @@
       "npm run test"
     ],
     "notes_2026_10_18": "Found by the #248 re-gate (Q145-R2-2): the same defect as Q-145 on field names outside the guard's list (useBtcPriceWs.ts:104-105, 124-125, :53; btc/quote route :35,38; BtcHeader :13,63). Pre-existing; Q-145 is scoped to the Yahoo quote producers.",
-    "notes_2026_12_25": "Built; part of the combined draft #297."
+    "notes_2026_12_25": "Built; part of the combined draft #297.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#253). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-161",
@@ -3738,7 +3748,7 @@
       "npm run lint"
     ],
     "human_blocker": "Edits lib/options/chain.ts, which open PR #253 also edits: start after #253 merges or stack on it.",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites.",
     "notes_2026_12_05": "Also owns Q165-R5, R6, R7, R9 and the missing-open-interest-as-0 sums in gex.ts and sentiment.ts (flow.ts fixed in #265).",
@@ -3747,7 +3757,9 @@
     "notes_2026_12_23_review": "Second review: open interest was the wrong weight for a partial total. Before the open 28% of GLD's open interest carried 76% of the estimated exposure and the shown total had the wrong sign, while MSFT had 74% and 97%. The rule now goes by the share of the exposure, the missing part estimated from the nearest strike (90b0d8b).",
     "notes_2026_12_23_review3": "Third review (quant-validator, 82 live chains at 14:55 and 15:12 UTC), OPEN, fix before a draft. (1) HIGH: the covered share is measured at today's price, but the zero-gamma level lies at another price. XLE: 98% at the price, 0.2% at the level; 10 of 14 and 6 of 14 levels shown had less than 95% there. Require the same share at the level, else no level, with its own reason. (2) MEDIUM: the panel blames missing bids and asks; during trading 87 to 92% of QQQ's missing exposure has both, and the cause is the 15-minute lag of option quotes (Q-224). (3) MEDIUM: the estimate takes the volatility of the in-the-money contract at the same strike, which is inflated, so sound totals are withheld (DIA, KO): use the nearest out-of-the-money contract, capped by the contract's own ask. (4) LOW: contracts without open interest are skipped as neighbours; the glossary promises a dash where the panel shows nothing; a share of the gross says nothing about the sign of the net. #297 contains this version, with the false assurance.",
     "notes_2026_12_24": "Findings of the third review fixed (07e2ded, 3,004 tests, 22 more faults planted: 21 caught, the last is a comparison at exactly 95%). (1) The covered share held only at today's price. On 2026-12-24 12 of 19 zero-gamma levels of the earlier version stood more than 1% away from any true one, on expiry day. The search now goes only as far as 95% is measured, and the panel names that range. (2) and (3) see Q-224. (4) The neighbour of a blank contract counts also when nobody holds it. Live after the fix: expiry day 15 of 30 totals and no level shown; four days out 23 totals and 12 levels, median 0.05% of the price from the true level, worst 0.43%; seven days out 24 and 18. No level further than 1% from a true one.",
-    "notes_2026_12_24_review4": "Fourth, independent review: accepted with limits, eight findings, all fixed but one that needs no change. (1) MEDIUM: near the price the volatility of a strike hung on one contract alone, and on expiry day the total jumped by a median of 12 to 19% when the price crossed a strike. Yahoo sets quotes 15 minutes old against a newer share price; that moves the two volatilities of a strike in opposite directions. Each is now weighted with the delta of the other: the error cancels to first order. Live 16:25 UTC, 30 tickers: gamma error on expiry day 6.8% now, 19.7% with the rule before (better in 17 of 18), and the totals 1.6% (median, worst 8%). (2) A strike whose out-of-the-money contract is not listed has no volatility, like one without a quote. (3) Three sentences of the panel and one of the glossary were not true in every state. (4) Calls and puts that cancel at every strike gave a level out of rounding noise. CORRECTION: the 'about 2%' of the third review's note comes from a reference of our own that shares Yahoo's simplifications (European options, no early exercise). The reviewer's stricter reference gives larger errors: gamma 11 to 13% and totals 4 to 5% (median) on expiry day before this fix. Second independent review of the final code: accepted. The wording of the volatility entry was corrected twice more (figures are rescaled; a mean only where both figures are usable), and the panel says when nothing could be searched. Limits it measured: where Yahoo sends its floor for the contract in the money the errors do not cancel (5 of 43 strikes on an expiry day); 3 of 41 expiries are slightly worse than with one contract, cause unknown."
+    "notes_2026_12_24_review4": "Fourth, independent review: accepted with limits, eight findings, all fixed but one that needs no change. (1) MEDIUM: near the price the volatility of a strike hung on one contract alone, and on expiry day the total jumped by a median of 12 to 19% when the price crossed a strike. Yahoo sets quotes 15 minutes old against a newer share price; that moves the two volatilities of a strike in opposite directions. Each is now weighted with the delta of the other: the error cancels to first order. Live 16:25 UTC, 30 tickers: gamma error on expiry day 6.8% now, 19.7% with the rule before (better in 17 of 18), and the totals 1.6% (median, worst 8%). (2) A strike whose out-of-the-money contract is not listed has no volatility, like one without a quote. (3) Three sentences of the panel and one of the glossary were not true in every state. (4) Calls and puts that cancel at every strike gave a level out of rounding noise. CORRECTION: the 'about 2%' of the third review's note comes from a reference of our own that shares Yahoo's simplifications (European options, no early exercise). The reviewer's stricter reference gives larger errors: gamma 11 to 13% and totals 4 to 5% (median) on expiry day before this fix. Second independent review of the final code: accepted. The wording of the volatility entry was corrected twice more (figures are rescaled; a mean only where both figures are usable), and the panel says when nothing could be searched. Limits it measured: where Yahoo sends its floor for the contract in the money the errors do not cancel (5 of 43 strikes on an expiry day); 3 of 41 expiries are slightly worse than with one contract, cause unknown.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#303). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-167",
@@ -3978,12 +3990,14 @@
       "npm run lint"
     ],
     "human_blocker": "Edits files in open PR #249; any directional label needs Q-083.",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "notes_2026_11_19": "Filed by the 2026-11-19 optimisation program; evidence in reviews/optimisation-program-2026-11-19/README.md and the specialist report it cites.",
     "notes_2026_12_25": "Draft #322. The blocker is gone (#249 is part of #297). The words BULLISH and BEARISH are gone for funding; the text of the draft says so, because an earlier review left them to the owner. The resting rate is measured: 40 of 40 payments follow the formula with 0.01% per 8 hours; 0.005% on 4 hours for 325 of 395 contracts.",
     "notes_2026_12_25b": "Independent check of #322: accepted. The card stated a running estimate as fact: an hour into the interval the other side paid in the end in 21 of 90 intervals (32 after two minutes, 16 after four hours; counted twice, by the checking agent and again here). It says so now, and says when the payment it names is over. The resting rate holds while the average premium is between -0.04% and +0.06%, not 'close to the index'. The second independent check doubted the range for 4-hour contracts; measured on 540 payments of 90 contracts, a 4-hour rate is half of the 8-hour one, so the range is the same for 8 and 4 hours. Other intervals were not measured; the page shows only BTCUSDT, which is on 8.",
-    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322)."
+    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#322). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-175",
@@ -4278,7 +4292,7 @@
     "title": "The site asks Yahoo for BRK.B but Yahoo uses BRK-B, so /stock/BRK.B has no price, chart or tabs",
     "domain": "Data/Identity",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "lib/data/securityId.ts",
@@ -4295,14 +4309,16 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Reproduced on production 2026-12-23: Yahoo answers BRK.B with a stub row that has no price. Q-080 made identity consistent for fixtures and Q110-P1 for the backtest API; live vendor calls were not covered. Built on fix/q186-share-class-symbol (3d5786b, stacked on #281): normalizeTicker applies the share-class rule. Checked live in the running app: price, chart, options, news and Quant Lab for BRK.B under both spellings; VOD.L unchanged. Independent review still to do. Draft PR #284 (merge #281 first). Review: 8 low findings, all fixed. When #251 also lands, 6 expectations in __tests__/api/degradedRoutes.test.ts change (the hyphen form is now sent first); its fallback stays useful for F/L/T/V classes such as MKC.V."
+    "notes_2026_12_23": "Reproduced on production 2026-12-23: Yahoo answers BRK.B with a stub row that has no price. Q-080 made identity consistent for fixtures and Q110-P1 for the backtest API; live vendor calls were not covered. Built on fix/q186-share-class-symbol (3d5786b, stacked on #281): normalizeTicker applies the share-class rule. Checked live in the running app: price, chart, options, news and Quant Lab for BRK.B under both spellings; VOD.L unchanged. Independent review still to do. Draft PR #284 (merge #281 first). Review: 8 low findings, all fixed. When #251 also lands, 6 expectations in __tests__/api/degradedRoutes.test.ts change (the hyphen form is now sent first); its fallback stays useful for F/L/T/V classes such as MKC.V.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#284). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-187",
     "title": "One failed first Yahoo handshake leaves the library failing until the process restarts",
     "domain": "Data/Integrity",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "lib/data/yahooQuotes.ts"
@@ -4316,14 +4332,16 @@
       "npm run test"
     ],
     "notes_2026_12_23": "Reproduced offline only; not seen in production logs. getCrumbClear from yahoo-finance2/lib/getCrumb recovers it. Do not add an abort signal before this is fixed.",
-    "progress_2026_12_23": "The same fault as Q-215: solved by draft PR #293. Close both together."
+    "progress_2026_12_23": "The same fault as Q-215: solved by draft PR #293. Close both together.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#293). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-188",
     "title": "Pages do not say when quotes are degraded: `unpriced` and the stream `degraded` event have no reader",
     "domain": "UI/Freshness",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "hooks/useLivePrices.ts",
@@ -4348,14 +4366,16 @@
     "notes_2026_12_23_b": "Part of this now has a reader: the landing page shows the stream's degraded reason (Q-209). Still open, reproduced by the Q-209 review: when 12 of the 13 funds stop and one goes on, nothing is reported and the page reads LIVE.",
     "notes_2026_12_25": "Draft #318 (after #317). The landing page is LIVE only when at least 7 of 13 funds traded in the last two minutes; a price five minutes behind the newest shows its own time. Four full sessions of one-minute bars: no sector fund was ever more than one minute behind. Desk page: Q-212.",
     "notes_2026_12_25b": "Independent check of #318: accepted. Three planted faults had gone unnoticed and have tests now. A connected page without prices says WAITING FOR PRICES. Corrected: on the commodities page at least one of 12 funds is five minutes behind in 83% of the minutes (12% was the share of all fund-minutes), so a time will usually stand there.",
-    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322)."
+    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#318). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-189",
     "title": "When Yahoo sends no percent change, it is computed on today's price instead of the prior close",
     "domain": "Data/Integrity",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "app/api/prices/route.ts",
@@ -4375,7 +4395,9 @@
     ],
     "notes_2026_12_23": "Behaviour kept as is in #281 on purpose. This is a number change, so it needs a migration note.",
     "progress_2026_12_23": "Draft PR #295, independent. Migration note: when Yahoo sends no percent, it is 100 * change / (price - change), measured from the previous close; before, it was measured from today's price. Also ends a fall of 98% or more being shown 100 times too large. 177 live rows: old and new equal. 2,802 tests, 9 of 9 faults caught.",
-    "notes_2026_12_23_review": "Reviewed 2026-12-23 with 78,096 invented quotes, no wrong result in the new code. One rounding case fixed (e5adb5f). The dark pool route's own formula is #251's."
+    "notes_2026_12_23_review": "Reviewed 2026-12-23 with 78,096 invented quotes, no wrong result in the new code. One rounding case fixed (e5adb5f). The dark pool route's own formula is #251's.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#295). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-190",
@@ -4411,7 +4433,7 @@
     "title": "The default DCF base case is below the price for most large companies, and nobody has explained why",
     "domain": "Quant/Valuation",
     "priority": "P2",
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Implementer",
     "files": [
       "lib/quant/dcf.ts",
@@ -4427,7 +4449,8 @@
       "npm run typecheck"
     ],
     "notes_2026_12_23": "Found while measuring #283: in 21 of 25 companies the base value was 2% to 81% of the price. Doubling every DCF leaves 13 of the 21 below the price, so the default rate and growth alone do not explain it. Accountant gate, recomputed: at the defaults (9% rate, 5% growth, 2.5% terminal, 5 years) the base value is 17.56 x Yahoo's free cash flow for every company, 74.5% of it terminal value, so it is below the price whenever basic market value exceeds that multiple. The open question is whether one default suits every company.",
-    "notes_2026_12_25": "Part of the answer: the starting cash flow is Yahoo's own figure with a fixed tax of about 37.5%, median 0.81 of the statement's (Q-148)."
+    "notes_2026_12_25": "Part of the answer: the starting cash flow is Yahoo's own figure with a fixed tax of about 37.5%, median 0.81 of the statement's (Q-148).",
+    "notes_2026_12_27": "Answered (accountant, 45 companies). 24 of 32 values are below the price, median 0.53 of it. Every company gets the same 17.56 times its cash flow, and Yahoo's cash flow is usually too low (statement 1.30 times as large at the median). With inputs of each company the median gap shrinks from 1.91 to 1.22 times, but the spread between companies stays: most single gaps remain unexplained. The price implies growth above 15% a year for 20 of 32. Repaired: the share count (#349). Proposed to the owner, all under Q-083: cash flow of the statement, and no value for REITs, health insurers and companies with a negative year (28 values, 20 below the price, median 0.64). Say the defaults on the page: Q-274."
   },
   {
     "id": "Q-192",
@@ -4499,7 +4522,7 @@
     "title": "Every price is shown in dollars whatever its currency: a London stock quoted in pence reads as dollars",
     "domain": "Data/Provenance",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "lib/format.ts",
@@ -4517,14 +4540,16 @@
       "npm run test"
     ],
     "notes_2026_12_23": "Seen in the running app on /stock/VOD.L while checking Q-186; pre-existing. formatCurrency hard-codes the dollar sign and YahooQuote has no currency field. First part built on fix/q195-price-currency (stacked on Q-186): quote, chart and both streams carry the unit; stock header and chart print it. Yahoo gives market cap in the full unit where the price is in hundredths (GBp, ZAc, ILA), and labels indexes USD although they are points. Still to do: Quant Lab tabs (after the #283 decision), DarkPoolPanel (after #251), /desk (^VIX, after Q-160). Draft PR #286 (merge #281, #284 first; small conflicts with #265, #268, #270). Review: 5 low findings, see Q195-R1..R4 in the ledger. Kuwaiti prices (KWF) are in thousandths of a dinar while the market cap is in dinars; handled. Also still to do: the chart's hover readout and screen-reader label (bare numbers, as before), and index and bond futures (ES=F, ZN=F), which Yahoo labels exactly like gold.",
-    "notes_2026_12_25": "The Quant Lab part is in #309. Left: the Options and Dark Pool tabs still print a dollar sign (Q-233)."
+    "notes_2026_12_25": "The Quant Lab part is in #309. Left: the Options and Dark Pool tabs still print a dollar sign (Q-233).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#286). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-196",
     "title": "Ticker leftovers: /stock/GC%3DF shows the encoded heading, and TECK-B.TO style symbols are rejected",
     "domain": "Data/Identity",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "lib/api/sanitize.ts",
@@ -4539,14 +4564,16 @@
       "npm run typecheck"
     ],
     "notes_2026_12_23": "Found by the Q-186 implementer; both pre-existing, not reproduced by the coordinator.",
-    "progress_2026_12_23": "Draft PR #296, after #281 and #284. Futures and index pages show their name; TECK-B.TO and DX-Y.NYB open with price and chart in the built app. 3,008 tests, 10 of 10 faults caught."
+    "progress_2026_12_23": "Draft PR #296, after #281 and #284. Futures and index pages show their name; TECK-B.TO and DX-Y.NYB open with price and chart in the built app. 3,008 tests, 10 of 10 faults caught.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#296). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-197",
     "title": "After the close the daily chart silently drops the newest session, so its last price and % change are a day old beside today's header",
     "domain": "Data/Freshness",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "app/api/chart/[ticker]/route.ts",
@@ -4564,14 +4591,16 @@
     ],
     "notes_2026_12_23": "Reproduced in the running app 2026-12-23 02:40 UTC on AAPL, BRK-B, XLK and VOD.L: Yahoo sends the 22 December row with a null close and the route filters it out. /stock/AAPL showed the header down 0.14% and the chart up 1.26%. ^VIX and 7203.T were complete. How long Yahoo leaves the row empty is not measured; the backtest path (Q-144) already stores settled bars only. CORRECTION: only the close is empty; open, high, low and volume are there, and the same answer's meta carries the session's last price. Built on fix/q197-chart-last-session (stacked on #286): the last bar is completed from that answer under four conditions, bars are named by the exchange's day (AU, NZ and FX were a day early), and the legend dates its price and its basis. Old against new on 34 live tickers: no old bar lost or changed, 17 gained the last session. NOT VERIFIED: that Yahoo later publishes the same US closes; compare with the saved snapshot before merge. In review, no PR yet. PUBLISHED as draft PR #287 (aimed at main, built on #286). Review by two agents: eight low findings, all reproduced; seven fixed (undated row crashed the route; futures and currencies could be completed with the next session's price; a Sunday-evening trade read as a missing Sunday; the canvas kept a stale bar after a refresh; 'vs <day>' named a basis the % did not use; three test gaps; three wrong comments), the eighth moved to Q-200. 3,127 tests pass. OPEN BEFORE MERGE: compare the completed US closes of 2026-12-22 with what Yahoo publishes; a snapshot is saved locally. 09:01 UTC: Yahoo has published the 22 December closes of the five European shares in the snapshot. All five closes equal the price used to complete the bar; one low differs by 0.006%. The other 15 symbols, US among them, are still unpublished.",
     "notes_2026_12_23_bars": "Independent check of the assumption behind #287 (a row without a close has its own day's open, high and low): the rows saved on 2026-12-23 at 03:29 UTC against the 5-minute bars of 22 December. Open equal for 19 of 19, high within 0.2 bp for 19 of 19, low within 0.3 bp for 17 of 19 (XOM 2.9 bp, VOD.L 11.9 bp). Close against the previous close Yahoo publishes on 23 December: equal for 13 of 20; JPM, XOM, XLK, XLE, SPY and KO differ by 1.1 to 3.3 bp (all listed on NYSE or Arca: the last trade is not the official closing auction), VWELX by 22 bp (a fund; its quote time is the time of publication, so the day is unclear). Decide with Yahoo's own row, once it is there. VWELX settled: the saved close equals the price of today (0.0 bp); Yahoo's previous close is one valuation older. So 14 of 20 equal, and 6 NYSE and Arca listings within 3.3 bp: what #287 shows is Yahoo's last trade until Yahoo publishes the close, not the official close.",
-    "notes_2026_12_24": "VERIFIED: Yahoo has published the rows of 2026-12-22 for the US symbols of the saved snapshot. No close differs from the one the chart had completed (one index by less than 0.001%). Open, high and low differ by at most 0.03%. The condition for merging #287 is met."
+    "notes_2026_12_24": "VERIFIED: Yahoo has published the rows of 2026-12-22 for the US symbols of the saved snapshot. No close differs from the one the chart had completed (one index by less than 0.001%). Open, high and low differ by at most 0.03%. The condition for merging #287 is met.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#287). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-198",
     "title": "Every stock page uses New York hours: a Tokyo or London stock reads CLOSED while its own market trades",
     "domain": "Data/Freshness",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "app/stock/[ticker]/page.tsx",
@@ -4587,14 +4616,16 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Seen in the running app 2026-12-23 on /stock/7203.T: quote time 02:24 UTC, labelled CLOSED, at close. The stream also polls on New York hours, so a foreign stock gets no live updates during its own session (read in the code, not run). Branch fix/q198-market-hours (on #286): Yahoo's marketState, market and time zone travel with each quote; the stream follows the security's own market; the pill says LIVE only for a trade under two minutes old, else OPEN. Checked on nine live symbols and seven pages. Independent review running, no PR yet. Review finished 05:35 UTC: two independent reviewers, no high finding, every confirmed finding fixed test-first except the one below. Futures that trade only by day no longer read OPEN at night; a closed market is asked once a minute, and every 15 s for an hour after the last trade, because Yahoo called Sydney closed at 05:12 UTC and its prices went on until 05:35; two failed updates in a row show DEGRADED; a slow first answer no longer replaces a newer tick; two tests that would have failed from 2027-01-01 are fixed. 3,167 tests pass, 33 of 33 new sabotages caught in the end. STILL OPEN before the PR: production build, live check and real pages on the final commit. Left as is: a US security priced only by Bloomberg reads HOURS UNKNOWN. Final build checked live at 08:30 UTC on 15 symbols and on the AAPL, 7203.T, VOD.L, LE=F, BTC-USD, ^GSPC and technology pages: all as intended. DEGRADED reaches the page (hook, pill, page test). ^W5000 can read OPEN at night because Yahoo files it under London. Open: a review of the code written after the first review (running), then the draft PR. Draft PR #288 (head 28645b2). The third review found one slow spot, fixed test-first: a reconnect during an outage no longer slows the stream. That last fix has no outside review. Fourth review: failed requests still slowed the stream in a closed market; fixed with five tests, head 33b8215, #288 text updated. Merges with #291 in either order."
+    "notes_2026_12_23": "Seen in the running app 2026-12-23 on /stock/7203.T: quote time 02:24 UTC, labelled CLOSED, at close. The stream also polls on New York hours, so a foreign stock gets no live updates during its own session (read in the code, not run). Branch fix/q198-market-hours (on #286): Yahoo's marketState, market and time zone travel with each quote; the stream follows the security's own market; the pill says LIVE only for a trade under two minutes old, else OPEN. Checked on nine live symbols and seven pages. Independent review running, no PR yet. Review finished 05:35 UTC: two independent reviewers, no high finding, every confirmed finding fixed test-first except the one below. Futures that trade only by day no longer read OPEN at night; a closed market is asked once a minute, and every 15 s for an hour after the last trade, because Yahoo called Sydney closed at 05:12 UTC and its prices went on until 05:35; two failed updates in a row show DEGRADED; a slow first answer no longer replaces a newer tick; two tests that would have failed from 2027-01-01 are fixed. 3,167 tests pass, 33 of 33 new sabotages caught in the end. STILL OPEN before the PR: production build, live check and real pages on the final commit. Left as is: a US security priced only by Bloomberg reads HOURS UNKNOWN. Final build checked live at 08:30 UTC on 15 symbols and on the AAPL, 7203.T, VOD.L, LE=F, BTC-USD, ^GSPC and technology pages: all as intended. DEGRADED reaches the page (hook, pill, page test). ^W5000 can read OPEN at night because Yahoo files it under London. Open: a review of the code written after the first review (running), then the draft PR. Draft PR #288 (head 28645b2). The third review found one slow spot, fixed test-first: a reconnect during an outage no longer slows the stream. That last fix has no outside review. Fourth review: failed requests still slowed the stream in a closed market; fixed with five tests, head 33b8215, #288 text updated. Merges with #291 in either order.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#288). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-199",
     "title": "The Quant Lab prints [object Object] when company data fails to load",
     "domain": "UI/Errors",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "components/stock/quantlab/hooks/useQuantLabFundamentals.ts"
@@ -4605,14 +4636,16 @@
     "verify_commands": [
       "npx vitest run __tests__/components/stock/QuantLabPanel.test.tsx"
     ],
-    "notes_2026_12_23": "Found by the Q-186 review, older than that change. Built on fix/q199-quantlab-error-text from main as draft PR #285. Review: 2 low findings, both fixed (the rate-limit code, and a broken 200 answer that printed OK)."
+    "notes_2026_12_23": "Found by the Q-186 review, older than that change. Built on fix/q199-quantlab-error-text from main as draft PR #285. Review: 2 low findings, both fixed (the rate-limit code, and a broken 200 answer that printed OK).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#285). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-200",
     "title": "The 2Y, 5Y and ALL charts show the current week or month as two bars, and date weeks and months wrongly east of London",
     "domain": "Data/Freshness",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "app/api/chart/[ticker]/route.ts",
@@ -4632,14 +4665,16 @@
     "notes_2026_12_23_build": "Built on fix/q200-weekly-bars (on top of integration/2026-12-23). Measured on 29 symbols: the newest day is a row of its own; the period's row stops the day before (24 of 29 by volume exactly). Known: Yahoo has no monthly row for futures when a month starts on a Sunday (44 gaps in ES=F, GC=F, CL=F).",
     "notes_2026_12_23_review3": "Third review, OPEN, fix before a draft: (1) MEDIUM the newest row can carry a wrong high or low (LE=F, CIBN, FRMO, BFYW, ^W5000), and the merge takes it over into a correct week or month: when that row closes outside its own range or has a zero price, take only its close; (2) MEDIUM after the US open the running week and month lack yesterday's session (Q-223): correct the comment, state the limit; (3) LOW a future's Sunday evening goes into the week before; a month without a row of its own is named as a month although it holds one day.",
     "notes_2026_12_24": "The three findings of the third review are fixed on fix/q200-weekly-bars (4d6e802, 4,463 tests, 13 faults planted, 13 caught). Live 15:41 UTC, 16 symbols: every weekly and monthly newest bar is sound. lastTradeDay is gone from the answer of the chart route: nothing read it any more. Limits: a futures trade on the last weekday evening of a month stays in the old month until 00:00 UTC; Yahoo has no futures row for a month that starts on a Sunday.",
-    "notes_2026_12_24_review4": "Fourth, independent review, all fixed (a507d5e): the volume of the newest day counted twice once Yahoo had settled it (10 of 22 symbols, 1.28 to 1.49 times too high); index funds have two monthly rows with a high and a low of zero; the first weekly bar began in the middle of its week. The reviewer's test for a settled day (both rows have the same close, 50 of 50) fails live: Sony closed on the 24th exactly where it closed on the 23rd. The rule now also wants 18 hours since the last trade: on 28 symbols no day was settled after 13 hours and all were after 23. A watcher measures the moment (settle.log). Live: for 22 symbols of 13 countries the first and the newest weekly volume equal the sum of Yahoo's daily volumes."
+    "notes_2026_12_24_review4": "Fourth, independent review, all fixed (a507d5e): the volume of the newest day counted twice once Yahoo had settled it (10 of 22 symbols, 1.28 to 1.49 times too high); index funds have two monthly rows with a high and a low of zero; the first weekly bar began in the middle of its week. The reviewer's test for a settled day (both rows have the same close, 50 of 50) fails live: Sony closed on the 24th exactly where it closed on the 23rd. The rule now also wants 18 hours since the last trade: on 28 symbols no day was settled after 13 hours and all were after 23. A watcher measures the moment (settle.log). Live: for 22 symbols of 13 countries the first and the newest weekly volume equal the sum of Yahoo's daily volumes.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#305). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-201",
     "title": "After the close the moving-average board and the sector ranking work on the day before",
     "domain": "Data/Freshness",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "app/api/ma-deviation/route.ts",
@@ -4655,14 +4690,16 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Measured live 2026-12-23 04:52-04:57 UTC, old build against new: 0 of 13 board prices equalled the header's, now 13 of 13; the distance from the 200-day average moved by up to 2.3 points (XLK); no label and no sector signal changed, the ranking order did. On 22 symbols every older bar is unchanged. Branch fix/q201-last-session-everywhere (on #287), 4 of 4 sabotages caught, not yet reviewed. The Quant Lab routes were split off as Q-203. Reviewed 08:39 UTC by two independent reviewers: numbers confirmed; both found that one fund could be a day behind the others without a word. Fixed test-first: the ranking ends all funds on the newest session they share and names it, the board names its session and dates a row that is behind. Known and older: just after an open Yahoo can empty the previous day's row for minutes (seen on two European shares at 08:33 UTC). Draft PR #289 (head 2b5ddcd), after #287. The third review showed that the first fix could still mix two days when a fund has a gap; now the ranking ends on a day every fund has, and a fund that stopped over a week ago is left out and named. That last fix has no outside review. Not changed: a close of exactly zero in the newest row ends the board a day early; none of 82,611 bars had one. Fourth round broke the 'day every fund has' rule: one row from the future threw out ten funds, and holes in one fund moved the ranking back three weeks. The ranking now uses the day of the past week that most funds have a close for; funds without it are left out and named. 12 of 12 faults caught, no outside review of this last rule. Head 06ba62f, #289 text updated."
+    "notes_2026_12_23": "Measured live 2026-12-23 04:52-04:57 UTC, old build against new: 0 of 13 board prices equalled the header's, now 13 of 13; the distance from the 200-day average moved by up to 2.3 points (XLK); no label and no sector signal changed, the ranking order did. On 22 symbols every older bar is unchanged. Branch fix/q201-last-session-everywhere (on #287), 4 of 4 sabotages caught, not yet reviewed. The Quant Lab routes were split off as Q-203. Reviewed 08:39 UTC by two independent reviewers: numbers confirmed; both found that one fund could be a day behind the others without a word. Fixed test-first: the ranking ends all funds on the newest session they share and names it, the board names its session and dates a row that is behind. Known and older: just after an open Yahoo can empty the previous day's row for minutes (seen on two European shares at 08:33 UTC). Draft PR #289 (head 2b5ddcd), after #287. The third review showed that the first fix could still mix two days when a fund has a gap; now the ranking ends on a day every fund has, and a fund that stopped over a week ago is left out and named. That last fix has no outside review. Not changed: a close of exactly zero in the newest row ends the board a day early; none of 82,611 bars had one. Fourth round broke the 'day every fund has' rule: one row from the future threw out ten funds, and holes in one fund moved the ranking back three weeks. The ranking now uses the day of the past week that most funds have a close for; funds without it are left out and named. 12 of 12 faults caught, no outside review of this last rule. Head 06ba62f, #289 text updated.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#289). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-202",
     "title": "The header's US market pill is wrong at night and on holidays",
     "domain": "UI/Freshness",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "lib/api/marketHours.ts",
@@ -4678,14 +4715,16 @@
       "npm run test"
     ],
     "notes_2026_12_23": "Rendered at five moments 2026-12-23: PRE at 02:00, AH at 23:40, RTH at 10:00 on Christmas Day. Found while building Q-198. Wider than first filed: no holiday or half day was known anywhere, so every US price would read stale from Christmas Day to 28 December and the landing page LIVE beside old prices. Draft PR #291, independent, CI green; wanted before 2026-12-24 18:00 UTC. The calendar equals the NYSE's published one for 2026 to 2028 at 315,648 five-minute steps. Known gaps: closures decided at short notice; Toronto, Sao Paulo and Mexico read closed on US holidays until #288 is in (next such day 2027-01-18).",
-    "notes_2026_12_23_combined": "Found in the combined branch: three comments still say that our clock knows no holidays (app/api/stream/route.ts twice, lib/backtest/engine.ts:57). Untrue once #291 is in. Also there: the dark-pool page no longer finds a share class typed with a dot and F, L, T or V (MKC.V), because the merge removed the second try with a hyphen. LOW."
+    "notes_2026_12_23_combined": "Found in the combined branch: three comments still say that our clock knows no holidays (app/api/stream/route.ts twice, lib/backtest/engine.ts:57). Untrue once #291 is in. Also there: the dark-pool page no longer finds a share class typed with a dot and F, L, T or V (MKC.V), because the merge removed the second try with a hyphen. LOW.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#291). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-203",
     "title": "Quant Lab: the last session is missing after the close, and beta and correlation to SPY mislead for markets that close before New York opens",
     "domain": "Quant/Data",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "app/api/analytics/[ticker]/route.ts",
@@ -4704,7 +4743,9 @@
       "npm run test"
     ],
     "notes_2026_12_23": "Measured 2026-12-23, about 250 days, correlation of daily returns with SPY on the same day and with SPY the day before: 7203.T -0.16 and +0.25 (beta -0.36 and +0.56), BHP.AX 0.13 and 0.34, CBA.AX -0.01 and 0.21, 0700.HK 0.04 and 0.16. The standard error is about 0.06. Both routes name Sydney's and Auckland's summer days one day early, which happens to pair them with the previous New York day; naming the days right lowers BHP.AX's shown beta from 0.79 to 0.28. So the names and the beta have to change together. References for non-synchronous trading: Scholes and Williams 1977, Dimson 1979. Start: branch fix/q203-quant-lab-sessions (the last-session half is done and tested there; do not publish it without the beta half). Second measurement, two years, 28 symbols: European shares are affected too (SAP.DE same-day beta 0.30, with the day before 0.81), exchanges in the Americas and Bitcoin are not. Built on the branch, head 3c9ed50: beta and both correlations are refused with a reason unless the exchange's zone is in the Americas or the instrument is a currency or crypto; pivots use Yahoo's trading period to decide whether the newest session has finished. Old against new on 32 live symbols: US betas unchanged. Open: production build, page check, quant-validator review, draft PR after Q-201's. Three review rounds; every confirmed finding fixed or stated. A refusal now names its true cause (history did not load, other hours, too few days, constant price). 3,204 tests, 54 of 54 faults caught. Draft PR #292, merge after #281, #284, #286, #287, #289. No outside review of the last two commits.",
-    "notes_2026_12_23_review": "Fourth review 2026-12-23: four sentences for a missing figure were false in rare cases; fixed in c311b26."
+    "notes_2026_12_23_review": "Fourth review 2026-12-23: four sentences for a missing figure were false in rare cases; fixed in c311b26.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#292). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-204",
@@ -4758,7 +4799,7 @@
     "title": "The Quant Lab shows every dividend yield 100 times too high",
     "domain": "Quant",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "app/api/analytics/[ticker]/route.ts"
@@ -4773,14 +4814,16 @@
       "npm run test"
     ],
     "notes_2026_12_23": "Found while checking Q-203 on real pages. Live in production since #41 (2026-06-02): Yahoo's quote gives percent, the page multiplies by 100. Draft PR on fix/q206-dividend-yield, built from main, independent.",
-    "notes_2026_12_23_seen_again": "Found again by the quant review, on a branch without the fix, and still on the live site. Fixed in draft #290; #297 contains it (checked on its build)."
+    "notes_2026_12_23_seen_again": "Found again by the quant review, on a branch without the fix, and still on the live site. Fixed in draft #290; #297 contains it (checked on its build).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#290). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-207",
     "title": "Options are priced with Yahoo's trailing dividend yield, which disagrees with its other yield field, most of all for funds",
     "domain": "Options",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Quant",
     "files": [
       "app/api/options/[ticker]/route.ts",
@@ -4800,14 +4843,16 @@
     "notes_2026_12_23_evidence": "Measured on 21 live symbols against the dividends really paid in the last 365 days (chart events=div) over price. dividendYield/100: 0.90 to 1.02 of the paid yield for eleven funds, 1.00 to 1.10 for ordinary quarterly payers; NVDA 1.30 (a raised dividend, the field looks forward), COST 0.17 (the paid sum holds a special dividend). trailingAnnualDividendYield, the field the options route uses now: 0.50 to 1.58 for the same funds, absent for XLRE, right for single stocks. GLD and TSLA: both fields 0 and nothing paid. options().quote carries the same two fields, so the separate quote call in the route could go. Effect on the front expiry is small (largest change of a delta 0.007, XLRE, 23 days); it grows with the time to expiry. Do after the expiry instant of Q-166.",
     "notes_2026_12_23_build": "Built on fix/q207-dividend-yield (on top of Q-166).",
     "notes_2026_12_23_review3": "Third review, OPEN, fix before a draft. (1) MEDIUM: 'close to what was paid' is false for some option-income funds (SPYI, QQQI, XDTE, QDTE, SVOL, QYLD: 2 to 138 times too low); the old field was 0 for them, so nothing got worse. Correct the comment and the draft text. (2) LOW: above 100% the yield drops to 0: show no Greeks instead. (3) LOW, old: Yahoo's volatility fits a rate and a yield of 0, ours use both (see Q-224). Put-call parity supports the new field for JEPQ, JEPI and TSM.",
-    "notes_2026_12_24": "Findings of the third review: the text names the funds for which Yahoo's field is far too low (SPYI, QQQI, XDTE, QDTE, SVOL, QYLD) and the receipts for which the old field was wrong; a yield above 100% now counts as 100%, no jump to 0. On top of the finished Q-166 (dfeffc9, 3,008 tests)."
+    "notes_2026_12_24": "Findings of the third review: the text names the funds for which Yahoo's field is far too low (SPYI, QQQI, XDTE, QDTE, SVOL, QYLD) and the receipts for which the old field was wrong; a yield above 100% now counts as 100%, no jump to 0. On top of the finished Q-166 (dfeffc9, 3,008 tests).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#304). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-208",
     "title": "Excess returns against SPY subtract a dollar return from a local-currency return and do not say so",
     "domain": "Quant/UI",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "lib/quant/buildFundamentalsPayload.ts",
@@ -4823,14 +4868,16 @@
       "npm run test"
     ],
     "notes_2026_12_23": "Found by the Q-203 review. Five years of rolling windows, local figure against the same share in dollars: 60 days median gap 2.3 points for SAP.DE and 4.1 for 7203.T; the sign differs in 10 to 14 percent of the windows; a lira share looks 8 points better on average. The one-day shift alone is small (0.8 to 0.9 points). It feeds the Research Score slightly.",
-    "notes_2026_12_25": "Draft #308 (36473c0, after #306). The page says when the exchange rate is left out; it does not convert. Over 60 days the excess differs by 1.6 to 3.6 points (median) and has the other sign in 3 to 12 percent of windows."
+    "notes_2026_12_25": "Draft #308 (36473c0, after #306). The page says when the exchange rate is left out; it does not convert. Over 60 days the excess differs by 1.6 to 3.6 points (median) and has the other sign in 3 to 12 percent of windows.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#308). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-209",
     "title": "The landing page says LIVE beside old prices during a Yahoo outage",
     "domain": "UI/Freshness",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "app/api/stream/route.ts",
@@ -4853,14 +4900,16 @@
     "notes_2026_12_23_review": "Second review: the page went by our clock only, so a holiday or an early close Yahoo knows read as open. Now open needs our clock AND Yahoo's marketState; an outage over the bell is not carried into the session (daf0d53).",
     "notes_2026_12_23_open": "Draft #300. Watched in the built app at the US open: closed until the bell, LIVE 41 s after it; Yahoo cut off for 103 s: DEGRADED after 22 s with the reason, LIVE 10 s after it was back.",
     "notes_2026_12_23_review3": "Third review: one failed update just before the closing bell, then an answer with the old state, left the page on LIVE for almost four minutes after the close. Fixed in #300 (e9656eb): a quote on this stream cannot say open once the clock says closed. 2 faults planted, 2 caught. To check in the combined branch: the same on a half day, which needs the calendar of #291.",
-    "notes_2026_12_24": "The stream of a stock page followed Yahoo's word only. For a day it also asked our own New York clock, for the minutes after an early close; that closed ^VIX and the Treasury yields, which trade before New York opens (second independent review). Taken back in 1b435ff (#300): Yahoo's word stands, a test holds it. Measured at the early close of 2026-12-24, 18:00 UTC: Yahoo changed all eleven US shares, funds and indices watched from REGULAR to POST within two seconds; ^VIX and ^TNX stayed REGULAR. No rule of our own is needed."
+    "notes_2026_12_24": "The stream of a stock page followed Yahoo's word only. For a day it also asked our own New York clock, for the minutes after an early close; that closed ^VIX and the Treasury yields, which trade before New York opens (second independent review). Taken back in 1b435ff (#300): Yahoo's word stands, a test holds it. Measured at the early close of 2026-12-24, 18:00 UTC: Yahoo changed all eleven US shares, funds and indices watched from REGULAR to POST within two seconds; ^VIX and ^TNX stayed REGULAR. No rule of our own is needed.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#297). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-210",
     "title": "A Yahoo request that times out keeps its place in the queue",
     "domain": "Data/Reliability",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "lib/data/yahooOptions.ts",
@@ -4878,14 +4927,16 @@
     "notes_2026_12_23": "yahoo-finance2 runs four requests at a time per process. withTimeout only stops waiting, so four hanging requests block every Yahoo price in that process for up to about five minutes. Reproduced by a reviewer.",
     "progress_2026_12_23": "Draft PR #294, after #281 and #293. Every client ends a request after 10 s (shared yahooOptions; ESLint refuses a client without them). Built app, local server that never answers: without the limit prices still failed 45 s after Yahoo was back; with it the first request succeeds in 1 s. Not independently reviewed yet. scripts/ are not covered.",
     "progress_2026_12_23_b": "Draft PR #294: all 10 checks pass.",
-    "notes_2026_12_23_review": "Reviewed 2026-12-23, fixes in 32bf368. The queue is shorter, not gone: requests nobody waits for still take their turn, up to 10 s each (see Q-220)."
+    "notes_2026_12_23_review": "Reviewed 2026-12-23, fixes in 32bf368. The queue is shorter, not gone: requests nobody waits for still take their turn, up to 10 s each (see Q-220).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#294). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-211",
     "title": "The sector ranking can take a running price for a close",
     "domain": "Quant/Data",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "app/api/sector-rotation/route.ts"
@@ -4900,7 +4951,9 @@
     ],
     "notes_2026_12_23": "Found by the Q-201 review. The answer may be stored for an hour. No page shows the ranking today. The timing helper from Q-203 (dayTiming) answers whether the newest day is finished.",
     "notes_2026_12_25": "Draft #319. The ranking stops at the last finished day; a day counts from two hours after the close.",
-    "notes_2026_12_25b": "Independent check of #319: the ranking now says so when Yahoo has no close for a later day."
+    "notes_2026_12_25b": "Independent check of #319: the ranking now says so when Yahoo has no close for a later day.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#319). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-212",
@@ -4928,7 +4981,7 @@
     "title": "Prices below about one cent print as 0.00 in the Quant Lab",
     "domain": "UI",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "components/stock/quantlab/tabs/TechnicalsTab.tsx"
@@ -4943,14 +4996,16 @@
     ],
     "notes_2026_12_23": "Found by the Q-203 review: on 12 of 61 sessions seven different pivot levels printed equal.",
     "notes_2026_12_25": "Draft #309 (6f98ca1, after #307 and #308). Every price in the Quant Lab has its currency and enough digits, chart axis and screen-reader text included. Yahoo itself rounds the daily history of tokens below about 0.0001 to six decimals.",
-    "notes_2026_12_25b": "Independent check accepted. 4,641 tests."
+    "notes_2026_12_25b": "Independent check accepted. 4,641 tests.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#309). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-214",
     "title": "The Quant Lab fails as a whole when Yahoo has no fundamentals",
     "domain": "UI/Data",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "app/api/fundamentals/[ticker]/route.ts"
@@ -4966,14 +5021,16 @@
     "notes_2026_12_23": "Seen on production 2026-12-23: VMFXX answers 502, although its price history is there.",
     "notes_2026_12_25": "Draft #320 (after #317). Opens for futures, currency pairs and money market funds. Also: a series without any spread had a Sharpe of minus three quadrillion; five old tests had recorded such figures as right.",
     "notes_2026_12_25b": "Independent check of #320: rejected, then fixed. Yahoo sends 0 for the open, high and low of the newest day of five money market funds (one of them only at times); the ATR took them for prices and showed a daily range of 7% for a price that never moves. A zero is no price in daily rows now, as in weekly ones. The same agent accepted the fix: 156 series of ordinary symbols are the same before and after it.",
-    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322)."
+    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#320). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-215",
     "title": "One failed Yahoo login breaks every quote of a server until it restarts",
     "domain": "Data/Reliability",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "package.json",
@@ -4991,7 +5048,9 @@
       "npm run build"
     ],
     "progress_2026_12_23": "Draft PR #293, independent. yahoo-finance2 3.13.2 kept a failed login; 3.15.4 does not. Found by starting the built app with Yahoo cut off: prices 500 and fundamentals 502 stayed after the network was back; with 3.15.4 both 200 within a second. No such case in seven days of production logs: rare, but total for that server.",
-    "notes_2026_12_23_review": "REJECTED by the review of 2026-12-23, then fixed (8a2eea3): 3.15.4 checks each quoteSummary answer against a fixed list of words and drops the whole answer when one is missing from it. The analyst history of 5 of 61 symbols holds such a word ('Removes'), so /api/fundamentals answered 502 for MSFT, JPM, XOM, KO and INTC. The first comparison (12 to 14 symbols) had not asked for one of them with the check on. All three quoteSummary calls now pass validateResult: false, guarded with the search calls. Built app, old against new, 50 symbols: 49 equal, PARA 502 before and 200 now."
+    "notes_2026_12_23_review": "REJECTED by the review of 2026-12-23, then fixed (8a2eea3): 3.15.4 checks each quoteSummary answer against a fixed list of words and drops the whole answer when one is missing from it. The analyst history of 5 of 61 symbols holds such a word ('Removes'), so /api/fundamentals answered 502 for MSFT, JPM, XOM, KO and INTC. The first comparison (12 to 14 symbols) had not asked for one of them with the check on. All three quoteSummary calls now pass validateResult: false, guarded with the search calls. Built app, old against new, 50 symbols: 49 equal, PARA 502 before and 200 now.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#293). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-216",
@@ -5042,7 +5101,7 @@
     "title": "The Quant Lab shows the earnings of a year ago as the last quarter, and never an earnings date",
     "domain": "Data/UI",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "lib/quant/earningsParse.ts",
@@ -5057,14 +5116,16 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Live on the site 2026-12-23 for AAPL, MSFT, NVDA, KO and JPM. Yahoo lists the oldest quarter first and the code took the first row; dates come as Date objects, which it did not read. 16 tests passed on a shape the library never returns. Draft #298."
+    "notes_2026_12_23": "Live on the site 2026-12-23 for AAPL, MSFT, NVDA, KO and JPM. Yahoo lists the oldest quarter first and the code took the first row; dates come as Date objects, which it did not read. 16 tests passed on a shape the library never returns. Draft #298.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#298). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-219",
     "title": "Sector briefs say LIVE and today over an old close",
     "domain": "Data/Freshness",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "app/briefs/sector/[sector]/LiveBriefClient.tsx",
@@ -5079,7 +5140,9 @@
       "npm run test"
     ],
     "notes_2026_12_23": "Found while reviewing Q-209: LiveBriefClient.tsx:106 and sectorBrief.ts:394.",
-    "notes_2026_12_23_build": "Draft #299. Left as it was: a brief writes '-19.3% below 52W high', a minus and a below."
+    "notes_2026_12_23_build": "Draft #299. Left as it was: a brief writes '-19.3% below 52W high', a minus and a below.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#299). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-220",
@@ -5159,7 +5222,7 @@
     "title": "Yesterday is missing from every US and Canadian daily chart after the open",
     "domain": "Data/Freshness",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "lib/data/yahooBars.ts",
@@ -5179,14 +5242,16 @@
     "notes_2026_12_23_reach": "Who else asks for days that end before today: nothing under app, lib or scripts sets period2 (searched on main and on the combined branch), so neither the site nor a data job is affected. quant_framework/data_engine.py get_daily() ends today by default: called during US trading its last row can hold today's open, high and low under yesterday's date. Used by two offline research tools; nothing is stored.",
     "notes_2026_12_23_build": "Draft #301: the chart names the missing day, from Yahoo's own rows; nothing is filled in. Also fixes a fault of #287: a fund's chart named today as missing, because Yahoo stamps the price of the evening before again in the morning. Live at 15:16 UTC with the market open: 22 of 22 affected symbols name 22 December, 9 of 9 complete ones name none. Open: the same note on the moving-average board, the sector ranking and the Quant Lab; no independent review yet.",
     "notes_2026_12_24": "On 2026-12-23 the row stayed empty from the open until after 22:00 UTC and was full again before the next open. On 2026-12-24 it did not happen at all: at 15:35 UTC the row of 23 December was complete for 30 of 30 symbols, and the chart names no missing day. So it is not a daily rule of Yahoo's.",
-    "notes_2026_12_24_review4": "Fourth, independent review: the chart would have named Sundays for the dollar index and US holidays for ^VIX and ^W5000, because Yahoo sends empty rows for days without a session. It now names only a day on which New York had one (the site's own calendar), any day for a cryptocurrency, none for futures and currencies. The holidays come with #291."
+    "notes_2026_12_24_review4": "Fourth, independent review: the chart would have named Sundays for the dollar index and US holidays for ^VIX and ^W5000, because Yahoo sends empty rows for days without a session. It now names only a day on which New York had one (the site's own calendar), any day for a cryptocurrency, none for futures and currencies. The holidays come with #291.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#301). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-224",
     "title": "On expiry day the option volatilities from Yahoo do not fit the time left: Yahoo counts whole days, today included",
     "domain": "Options/Quant",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "lib/options/chain.ts",
@@ -5205,7 +5270,9 @@
     "notes_2026_12_23": "Measured 2026-12-23 at 14:50 UTC on 28 front chains, most of them expiring the same day. The share price implied by put-call parity differed from the quoted one by up to 1.8%. At the same strike Yahoo's in-the-money volatility was 1.2 to 5 times the out-of-the-money one (parity says equal), and for many in-the-money contracts it is a placeholder although bid and ask are there. Against volatilities computed from bid and ask, the exposure per strike of the panel is off by a median of 67% of the gross, also where 98% is covered. Filling a gap from the other side of the strike raises the covered share (7 to 25 of 33 tickers above 95%) and not the accuracy. Own volatilities cover 97% or more for most tickers. The first 20 minutes of trading only; ref.log of that day has the later hours.",
     "notes_2026_12_23_narrowed": "NARROWED. The 67% above is from the front chains, most of them expiring the same day, in the first 20 minutes of trading. On an expiry 30 days out, 14 tickers at 15:00 UTC, Yahoo's figures and the ones computed from bid and ask differ by a median of 6% of the gross per strike (2% to 17%), and nearly every contract has a volatility. So this is a fault of expiry day, not of the panel in general, and the reference agrees with Yahoo where both are well defined. The reference is not validated on expiry day itself: Yahoo's out-of-the-money figures differ from it almost as much (62%). Do not build before the measurements after the close.",
     "notes_2026_12_24_cause": "CORRECTION of the cause. This row said that 15-minute-old option quotes against a newer share price were the reason. That is a small part. The main cause: Yahoo's volatility counts the time to expiry in whole calendar days, today included. Measured with volatilities of our own (middle of bid and ask, forward from put-call parity), over 1,000 contracts on 2026-12-24: 1.04, 4.86, 7.79 and 29.07 days for expiries 0, 4, 7 and 29 days ahead. The log of 2026-12-23 already showed it: 23.7 hours for an expiry of the same day, constant all session. I had read that log for something else. A month out the error is 2%, on expiry day a factor of two and more: that is why an expiry a month out agreed.",
-    "notes_2026_12_24_fix": "Fixed inside Q-166 (fix/q166-option-expiry-instant, 07e2ded): Yahoo's volatility is rescaled to the time really left, and a call and a put of one strike share the volatility of the one that is out of the money. Measured live 2026-12-24 15:28 UTC, 30 tickers, 2.5 hours before expiry, against the same panel with our own volatilities: error of the total as a share of gross 26% before, 2.1% now (worst 79% and 14%), one wrong sign before, none now. Four days out 2.3% and 0.7%. NOT measured: whether Yahoo's day rolls at midnight in New York or in UTC."
+    "notes_2026_12_24_fix": "Fixed inside Q-166 (fix/q166-option-expiry-instant, 07e2ded): Yahoo's volatility is rescaled to the time really left, and a call and a put of one strike share the volatility of the one that is out of the money. Measured live 2026-12-24 15:28 UTC, 30 tickers, 2.5 hours before expiry, against the same panel with our own volatilities: error of the total as a share of gross 26% before, 2.1% now (worst 79% and 14%), one wrong sign before, none now. Four days out 2.3% and 0.7%. NOT measured: whether Yahoo's day rolls at midnight in New York or in UTC.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#303). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-225",
@@ -5235,7 +5302,7 @@
     "title": "Small wording faults around minus signs and the live badge",
     "domain": "UI",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "app/stock/[ticker]/page.tsx",
@@ -5253,7 +5320,9 @@
       "npm run test"
     ],
     "notes_2026_12_24": "Seen in the running app on 2026-12-23 and 24 while other changes were checked.",
-    "notes_2026_12_24_done": "#306. All signed percentages, money figures and the option exposure take their sign from lib/format; a lint rule refuses a bare sign beside a number. The first version was rejected by an independent review: signs left in eight places, a rule that caught one spelling of eight. Fixed, with 20 planted faults. The desk page changes in one line, in the table the unpublished redesign (Q-160) touches too."
+    "notes_2026_12_24_done": "#306. All signed percentages, money figures and the option exposure take their sign from lib/format; a lint rule refuses a bare sign beside a number. The first version was rejected by an independent review: signs left in eight places, a rule that caught one spelling of eight. Fixed, with 20 planted faults. The desk page changes in one line, in the table the unpublished redesign (Q-160) touches too.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#306). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-227",
@@ -5282,7 +5351,7 @@
     "title": "The 3m chart always ends in an error",
     "domain": "Data/Charts",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "app/api/chart/[ticker]/route.ts"
@@ -5296,14 +5365,16 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_24": "Older than all open drafts and live today: the route asked for 10 days, Yahoo allows 8 per request. Now 7 days (#302, 6939697). Live on a built server: 1,100 bars for KO."
+    "notes_2026_12_24": "Older than all open drafts and live today: the route asked for 10 days, Yahoo allows 8 per request. Now 7 days (#302, 6939697). Live on a built server: 1,100 bars for KO.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#302). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-229",
     "title": "P/E, P/B and enterprise value of shares quoted in pence and of foreign companies",
     "domain": "Quant/Valuation",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "lib/quant/buildFundamentalsPayload.ts"
@@ -5318,14 +5389,16 @@
       "npm run test"
     ],
     "notes_2026_12_25": "Draft #307 (f32056f, after #297). Yahoo divides a price by per-share figures in the reporting currency. Enterprise value was up to 76 times off for 25 companies.",
-    "notes_2026_12_25b": "Independent check: figures right, one sentence on the page and one in the text were wrong; corrected. 4,477 tests."
+    "notes_2026_12_25b": "Independent check: figures right, one sentence on the page and one in the text were wrong; corrected. 4,477 tests.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#307). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-230",
     "title": "The Financials tab has no dates, no balance sheet and a gross profit of 0.00 for every company",
     "domain": "Data/Provenance",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "lib/data/yahooStatements.ts",
@@ -5343,14 +5416,16 @@
       "npm run test"
     ],
     "notes_2026_12_25": "Draft #310 (ccf846f, after #309); live today. Reads the statement service directly, because the library drops the currency of each figure. For 6 of 64 foreign listings the statement currency is not the company's stated one.",
-    "notes_2026_12_25b": "Independent check accepted. Two amounts still had a hyphen for a minus sign; corrected. 4,668 tests."
+    "notes_2026_12_25b": "Independent check accepted. Two amounts still had a hyphen for a minus sign; corrected. 4,668 tests.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#310). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-231",
     "title": "The Bitcoin page's bars are not as long as their label says",
     "domain": "Data/Charts",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "lib/btcBars.ts",
@@ -5369,14 +5444,16 @@
       "npm run test"
     ],
     "notes_2026_12_25": "Draft #311 (0f1b94d, after #297, because main would then show BUY THE DIP). Live today: 1D is four days a bar, 1H four hours, 5m and 15m thirty minutes, 1M one day. RSI was off by 14 points and ATR 1.8 times too high.",
-    "notes_2026_12_25b": "Independent check accepted. The Quant Lab half of the page is Q-236 (#314)."
+    "notes_2026_12_25b": "Independent check accepted. The Quant Lab half of the page is Q-236 (#314).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#311). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-232",
     "title": "The stock page shows sums of random dark-pool prints without saying that they are simulated",
     "domain": "Data/Provenance",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "components/SimulatedDarkPoolSummary.tsx",
@@ -5393,14 +5470,16 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_25": "Draft #312 (5bec7e1, after #306); live today, for every ticker. Found by the review of #297. Whether the figures stay at all is still Q-089 (owner)."
+    "notes_2026_12_25": "Draft #312 (5bec7e1, after #306); live today, for every ticker. Found by the review of #297. Whether the figures stay at all is still Q-089 (owner).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#312). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-233",
     "title": "The Options and Dark Pool tabs print a dollar sign for every security",
     "domain": "Data/Provenance",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "components/options",
@@ -5415,14 +5494,16 @@
       "npm run test"
     ],
     "notes_2026_12_25": "Rest of Q-195, found while #309 was checked.",
-    "notes_2026_12_25b": "Dark-pool prices name their unit and a security without options says so: in #312. Yahoo has option data for US securities only, so the dollar sign is right in the options panels."
+    "notes_2026_12_25b": "Dark-pool prices name their unit and a security without options says so: in #312. Yahoo has option data for US securities only, so the dollar sign is right in the options panels.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#312). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-234",
     "title": "The freshness badge on /ma-deviation shows the age of our calculation as the age of the data",
     "domain": "UI/Provenance",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "app/ma-deviation/page.tsx"
@@ -5436,14 +5517,16 @@
       "npm run test"
     ],
     "notes_2026_12_25": "Found by the review of #297; live today. The badge has no artifact mode there.",
-    "notes_2026_12_25b": "Draft #313, 4,447 tests."
+    "notes_2026_12_25b": "Draft #313, 4,447 tests.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#313). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-235",
     "title": "After an early close, ^VIX and shares in Paris, Sydney and Toronto can read OPEN",
     "domain": "Data/Sessions",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "lib/data/yahooQuotes.ts"
@@ -5459,14 +5542,16 @@
     "notes_2026_12_25": "Measured on 2026-12-24: Yahoo kept the state REGULAR for these after their early close. US shares, funds and indices were right.",
     "notes_2026_12_25b": "The check of #297 measured the difference to the live site: on this half day ^VIX last traded at 18:15 UTC. The live site said open until 21:00, #297 until 21:15, when Yahoo's own state changed. Both name the age of the price.",
     "notes_2026_12_25c": "The check of #297 made this a blocker: at some minutes only #297 said open. Fixed in #288 (b749ff4) and in both combined branches: open needs a trade in the last 45 minutes. Left: up to 45 minutes after such a close, and HOURS UNKNOWN in the first minutes of a foreign session.",
-    "notes_2026_12_25d": "The second check of #297 found that indices abroad can get fresh time stamps long after an early close: on 24 December at least 8 of 27, for one to four and a half hours. So 45 minutes prove nothing for them. Fixed in #288 (06db530, 8efe4db) and both combined branches: on the last weekday before 25 December and 1 January the stamp of an index is not used. Accepted on 25 December."
+    "notes_2026_12_25d": "The second check of #297 found that indices abroad can get fresh time stamps long after an early close: on 24 December at least 8 of 27, for one to four and a half hours. So 45 minutes prove nothing for them. Fixed in #288 (06db530, 8efe4db) and both combined branches: on the last weekday before 25 December and 1 January the stamp of an index is not used. Accepted on 25 December.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#288). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-236",
     "title": "The Bitcoin Quant Lab does not refresh its bars while it is open",
     "domain": "UI",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "app/crypto/btc/page.tsx"
@@ -5481,14 +5566,16 @@
     ],
     "notes_2026_12_25": "Older than Q-231 and live today. The page says that the tab uses the bars last loaded on the Chart tab, but not when.",
     "notes_2026_12_25b": "Draft #314 (after #311). The bars stay live on both tabs, and Kraken's stream is no longer added to bars from Coinbase, whose volumes were 2 to 6 times larger. 4,507 tests.",
-    "notes_2026_12_25c": "Second check: a timeframe seen before lost the name of its exchange, and Kraken's stream was added to Coinbase's bars again. Fixed in #314 (fc72fa7)."
+    "notes_2026_12_25c": "Second check: a timeframe seen before lost the name of its exchange, and Kraken's stream was added to Coinbase's bars again. Fixed in #314 (fc72fa7).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#314). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-237",
     "title": "Only the first expiry in the Options tab has contracts; every other date shows an empty table",
     "domain": "Data/Options",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "app/api/options/[ticker]/route.ts",
@@ -5506,14 +5593,16 @@
     ],
     "notes_2026_12_25": "Draft #315 (after #312); live today. Yahoo answers with one expiry per request. 4,538 tests.",
     "notes_2026_12_25b": "Second check: an index said \"server error 422\" instead of \"no options\"; no test failed when gamma, max pain or unusual volume kept the old date. Both done in #315 (582b938). For an index the page now says that it does not show options: Yahoo has them for ^SPX, ^NDX and ^VIX.",
-    "notes_2026_12_25c": "Midnight in New York checked at 06:59 UTC: the same figures as at 00:20. Yahoo's day count for options changes at midnight UTC only."
+    "notes_2026_12_25c": "Midnight in New York checked at 06:59 UTC: the same figures as at 00:20. Yahoo's day count for options changes at midnight UTC only.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#315). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-238",
     "title": "The trailing P/E is a dash for every company, and one valuation anchor can rest on an invented P/E of 18",
     "domain": "Quant/Valuation",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "lib/quant/buildFundamentalsPayload.ts"
@@ -5527,14 +5616,16 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_25": "Draft #316 (after #310); live today. Measured on 35 securities: the field that was read never comes. 4,672 tests."
+    "notes_2026_12_25": "Draft #316 (after #310); live today. Measured on 35 securities: the field that was read never comes. 4,672 tests.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#316). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-239",
     "title": "The lint rule for plus and minus signs misses three spellings",
     "domain": "Tooling",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "eslint.config.mjs"
@@ -5548,14 +5639,16 @@
       "npm run test"
     ],
     "notes_2026_12_25": "Found by the check of #306.",
-    "notes_2026_12_25b": "Draft #319 (after #317). The rule knows five more spellings. The wider rule found a fault: losing trades of exactly zero read avg net -0.00%."
+    "notes_2026_12_25b": "Draft #319 (after #317). The rule knows five more spellings. The wider rule found a fault: losing trades of exactly zero read avg net -0.00%.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#319). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-240",
     "title": "On the Bitcoin Quant Lab, funding and liquidations are hidden when there are fewer than 20 bars, although they need none",
     "domain": "UI",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "components/crypto/BtcQuantLab.tsx"
@@ -5571,14 +5664,16 @@
     "notes_2026_12_25": "Found by the check of #311. Happens for months when the bars come from Coinbase.",
     "notes_2026_12_25b": "Draft #319.",
     "notes_2026_12_25c": "Independent check of #319: accepted.",
-    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322)."
+    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#319). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-241",
     "title": "After an hour offline the 1m Bitcoin bars have a hole until the next request, up to 75 seconds",
     "domain": "Data/Charts",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "components/crypto/hooks/useBtcKlineWs.ts"
@@ -5594,14 +5689,16 @@
     "notes_2026_12_25": "Found by the check of #311.",
     "notes_2026_12_25b": "Draft #319. Kraken's stream opens with ten bars (measured). The page asks for the missing bars when the first new bar does not follow its last one.",
     "notes_2026_12_25c": "Independent check of #319: the request after a gap is now tested through the page itself.",
-    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322)."
+    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#319). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-242",
     "title": "The daily candles of a currency pair are flat, and its chart shows another change than its header",
     "domain": "Data/Sessions",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "app/stock/[ticker]/page.tsx"
@@ -5617,14 +5714,16 @@
     "notes_2026_12_25": "Seen on EURUSD=X during the check of #297. Cause not looked for.",
     "notes_2026_12_25b": "Cause: Yahoo closes the daily row of a currency pair at the price its day started with. Measured over 494 days of five pairs: 1 to 3 basis points from the first hour, 13 to 27 from the last. The next row's open is right to 1 to 3. So about 60 of the last 66 candles were flat lines. Weekly and monthly rows are right. Fixed in draft #320.",
     "notes_2026_12_25c": "A Friday closes at Monday's open: median error 7 to 11 basis points, largest 150 (99 Fridays of five pairs); with Yahoo's close 18 to 26, largest 459. Other days 1 to 3.",
-    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322)."
+    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#320). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-243",
     "title": "The column \"vs buy and hold\" of the backtest table is always a dash",
     "domain": "UI/Backtest",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "components/backtest/InstrumentTable.tsx"
@@ -5638,14 +5737,16 @@
       "npm run test"
     ],
     "notes_2026_12_25": "Seen during the check of #297; live today.",
-    "notes_2026_12_25b": "Draft #319: the column is gone. It was more than an empty column: its heading was the Greek letter alpha, a claim of skill, on the live site today. The guard looked for the word only; it knows the letter now."
+    "notes_2026_12_25b": "Draft #319: the column is gone. It was more than an empty column: its heading was the Greek letter alpha, a claim of skill, on the live site today. The guard looked for the word only; it knows the letter now.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#319). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-244",
     "title": "Two guards fail now and then on a file that another test creates and removes",
     "domain": "Tooling",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "__tests__/architecture"
@@ -5658,14 +5759,16 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_25": "Fixed in draft #319. Before 6 of 8 runs failed, after it none of 12."
+    "notes_2026_12_25": "Fixed in draft #319. Before 6 of 8 runs failed, after it none of 12.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#319). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-245",
     "title": "A currency pair and some futures show too few decimals",
     "domain": "UI",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "lib/format.ts",
@@ -5686,7 +5789,9 @@
     "notes_2026_12_25": "Seen on EURUSD=X: the price has two decimals and its change five. Yahoo sends the right number with every quote and chart (priceHint: 4 for currency pairs, 2 to 6 for futures).",
     "notes_2026_12_25b": "Draft #321 (after #320). By symbol and size: four decimals for a pair or a future from 1 to 10. All 13 of these among 66 securities have Yahoo's hint 4. Above 10 two decimals stay, although Yahoo names more for some.",
     "notes_2026_12_25c": "Independent check of #321: accepted. Fixed: dated contracts (HGH27.CMX) kept two decimals, and the ATR in the chart legend showed four beside a price with two. The rule agrees with Yahoo's hint for 72 of 74 pairs and futures between 1 and 10; AVA=F and LNK=F have three. Also fixed there: high and low in the chart legend were rounded to whole units from 100 up (on main too), so a low could read higher than the price.",
-    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322)."
+    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_27": "State corrected: the work is in main (#321). What is left has a row of its own in the findings ledger."
   },
   {
     "id": "Q-246",
@@ -6309,5 +6414,78 @@
       "npm run test:width"
     ],
     "notes_2026_12_27": "Two ways: the equal-width figures of Inter (hardly any change of width), or JetBrains Mono as written (figures about a fifth wider, measured with the standard monospace font). It changes how every page looks, so the owner decides. See Q269-N1."
+  },
+  {
+    "id": "Q-272",
+    "title": "The tabs of the stock, sector and Bitcoin pages do not work properly with the keyboard",
+    "domain": "Frontend/UX",
+    "priority": "P3",
+    "status": "in_progress",
+    "owner_role": "Implementer",
+    "files": [
+      "components/ui/Tabs.tsx",
+      "components/crypto/BtcTabBar.tsx",
+      "app/stock/[ticker]/page.tsx",
+      "app/sector/[slug]/page.tsx",
+      "app/crypto/btc/page.tsx"
+    ],
+    "acceptance_criteria": [
+      "An arrow key opens the next tab and the focus goes along",
+      "The row has a name, and no tab points at a panel that is not on the page",
+      "A row of tabs made by hand is refused by the lint"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test",
+      "npm run build"
+    ],
+    "notes_2026_12_27": "Draft #350 (c18eab15), starts from #348, so #348 goes first. Reviewed in two browsers: no regression; an older bug found and repaired (a crash of one tab of the Bitcoin page stayed over the other)."
+  },
+  {
+    "id": "Q-273",
+    "title": "The value per share counts the shares of one class only",
+    "domain": "Quant/Valuation",
+    "priority": "P1",
+    "status": "in_progress",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/quant/buildFundamentalsPayload.ts",
+      "components/stock/quantlab/tabs/ValuationTab.tsx"
+    ],
+    "acceptance_criteria": [
+      "The value of the company is divided by the shares of all classes",
+      "No value, band or label when Yahoo's count of all shares is not confirmed by another figure",
+      "Old and new code compared on real companies before the merge"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_27": "Draft #349 (4a360d2f). 134 securities: 85 values before, 75 after; 37 lower, none higher, 10 refused. Reviewed twice by the accountant."
+  },
+  {
+    "id": "Q-274",
+    "title": "The Valuation tab does not say what its defaults are and how much they matter",
+    "domain": "Quant/Valuation",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "components/stock/quantlab/tabs/ValuationTab.tsx",
+      "components/stock/quantlab/ui.tsx"
+    ],
+    "acceptance_criteria": [
+      "The page says that growth, terminal growth and the rate are the same for every company, and that the model looks 5 years ahead",
+      "It says how much one point of the rate changes",
+      "Accountant review of the wording"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_27": "From the answer to Q-191. After #349, which touches the same paragraph."
   }
 ]

@@ -548,5 +548,34 @@ runs, but five more weaknesses. All are repaired in #347, and each case was run 
 **Found on the way (Q-271, not started):** the style for figures points to a font that is never set. All 253 uses show the
 normal font, so figures under each other do not line up. Repairing it changes how every page looks: the owner decides.
 
+## 26 December, 23:15 UTC: why the value per share is so often below the price (Q-191), and two new drafts
+
+**The answer to Q-191, measured on 45 companies.** 24 of 32 values are below the price, and the median is about half of it.
+Every company gets the same multiple of its cash flow (17.56), and the cash flow Yahoo reports is usually too low: the one
+of the statement is 1.30 times as large at the median. With inputs of each company the median gap shrinks from 1.91 to 1.22
+times, but the companies stay just as far apart, so most single gaps remain unexplained. What to change is a decision for
+the owner (Q-083).
+
+**#349, the value per share counts all classes of shares (Q-273).** Found while measuring the above: the value of the whole
+company was divided by the shares of the quoted class. On 134 securities 37 values are lower now, 33 of them by more than
+10%, and none is higher. It took three versions:
+
+| Version | What the review found |
+|---|---|
+| Yahoo's count of all shares | wrong at times: KLBN11.SA would have become 5.8 times too low |
+| Only if a second figure confirms it, else no value | without the value, one analyst target moved KLBN4.SA to the buy side |
+| Else no value, no band and no label | not reviewed again; 8 of 8 planted faults noticed, no label moves to the buy side |
+
+10 securities lose their value. For about six of them it would have been right; no field tells them apart.
+
+**#350, tabs and keyboard (Q-272).** The stock, sector and Bitcoin pages use one row of tabs. The review found no
+regression, but a bug that was there before: a crash of one tab of the Bitcoin page stayed over the other. Repaired, and
+checked with the reviewer's own case: 0 of 28 drawing areas before, 28 after.
+
+**All four open drafts together** (#348, #350, #349, #347), merged in a throwaway copy: no conflict; 5,424 tests, types, lint and
+build pass; the width check finds none of 33 views too wide.
+
+**State of the backlog:** 52 rows were still marked as in progress although their work is in `main`; they are done now.
+
 **Next:** the weekly mutation run of Sunday, 27 December, after 08:00 UTC; Q-258 at a US
 opening on Monday, 28 December, after 14:30 UTC; Q-255 on Monday night.
