@@ -70,7 +70,8 @@ const richQuoteSummary = {
     earningsGrowth: 0.15,
   },
   defaultKeyStatistics: {
-    sharesOutstanding: 1_000_000_000,
+    sharesOutstanding: 400_000_000, // the quoted class only
+    impliedSharesOutstanding: 1_000_000_000,
     forwardEps: 8,
     forwardPE: 21,
     pegRatio: 1.8,
@@ -105,6 +106,13 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
     expect(payload.health).toMatchObject({
       debtToEquity: 55, returnOnEquity: 0.32, profitMargin: 0.25, revenueGrowth: 0.12,
     })
+  })
+
+  // Q-273: it used the count of the quoted class, so the value per share of Zillow's class A was 5.4 times too high.
+  it('spreads the value of the company over the shares of all classes', () => {
+    const { inputs, scenarios } = payload.dcf
+    expect(inputs.shares).toBe(1_000_000_000)
+    expect(scenarios.base!.valuePerShare * 1_000_000_000).toBeCloseTo(scenarios.base!.enterpriseValue, 0)
   })
 
   it('runs all three DCF scenarios with bear < base < bull ordering', () => {
@@ -380,7 +388,7 @@ describe('buildFundamentalsPayload — BRANCH fixture (fallback chains)', () => 
     const qs = {
       // Classification present: without it the DCF now refuses (fails closed, accountant B2).
       summaryProfile: { sector: 'Technology', industry: 'Software' },
-      defaultKeyStatistics: { sharesOutstanding: 1e9 },
+      defaultKeyStatistics: { impliedSharesOutstanding: 1e9 },
       cashflowStatementHistory: {
         cashflowStatements: [
           { totalCashFromOperatingActivities: 10e9, capitalExpenditures: -3e9 },
@@ -523,9 +531,9 @@ describe('Q-086 accountant B1 + B5: a refused name gets no bands, signal or band
 
   it('a missing input (not a refusal) still draws bands, and the methodology names only the anchors used', () => {
     const { defaultKeyStatistics, ...rest } = richQuoteSummary as Record<string, unknown>
-    const p = buildFundamentalsPayload('X', { ...rest, defaultKeyStatistics: { ...(defaultKeyStatistics as object), sharesOutstanding: undefined } },
+    const p = buildFundamentalsPayload('X', { ...rest, defaultKeyStatistics: { ...(defaultKeyStatistics as object), impliedSharesOutstanding: undefined } },
       closes, dates, ohlc, spy.closes, spy.dates, 150, Q, undefined, undefined, QUOTE_ROW)
-    expect(p.dcf.unavailable).toMatch(/no shares outstanding/)
+    expect(p.dcf.unavailable).toMatch(/no count of all shares/)
     expect(p.dcf.notApplicable).toBeNull()
     expect(p.bands?.methodology).toMatch(/median of 2 anchor\(s\) \(analyst mean target, forward EPS × P\/E heuristic\)/)
     expect(p.bands?.methodology).not.toMatch(/DCF/)

@@ -227,9 +227,9 @@ export function buildFundamentalsPayload(
   const keyStats = quoteSummary.defaultKeyStatistics as AnyRec | null
   const cashModule = quoteSummary.cashflowStatementHistory
 
-  // `ordinarySharesNumber` was a second fallback here; it is not a
-  // DefaultKeyStatistics field in yahoo-finance2 3.13.2, so it never fired.
-  const shares = num(keyStats?.sharesOutstanding)
+  // Q-273: all share classes, because the cash flow belongs to all of them. `sharesOutstanding`
+  // counts the quoted class only: too few for 44 of 95 securities, for one by a factor of 18.
+  const shares = num(keyStats?.impliedSharesOutstanding)
   const fcf0Pick = pickFcf0(cashModule, financialData)
   const fcf0 = fcf0Pick?.value ?? null
 
@@ -276,7 +276,7 @@ export function buildFundamentalsPayload(
 
   const fcfReason =
     fcf0 == null ? 'Yahoo supplied no positive free cash flow for this company, and a DCF needs one to grow.' : null
-  const sharesReason = shares == null || shares <= 0 ? 'Yahoo supplied no shares outstanding, so a per-share value cannot be computed.' : null
+  const sharesReason = shares == null || shares <= 0 ? 'Yahoo supplied no count of all shares, so a per-share value cannot be computed.' : null
   const spreadReason =
     // Compared with a tolerance (re-gate N5): 0.06 - 0.04 is 0.0199999… in
     // floating point, so an exact 2pp spread was refused on half the slider grid.

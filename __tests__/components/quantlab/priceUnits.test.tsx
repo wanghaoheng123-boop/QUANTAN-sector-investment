@@ -20,7 +20,7 @@ function payload(currency: string | null, scale = 1, symbol = 'X'): QuantLabPayl
   return buildFundamentalsPayload(symbol, {
     summaryProfile: { sector: 'Technology', industry: 'Software' },
     financialData: { freeCashflow: 8e9 * scale, targetMeanPrice: 180 * scale, financialCurrency: currency ?? undefined },
-    defaultKeyStatistics: { sharesOutstanding: 1e9, forwardEps: 8 * scale, forwardPE: 20 },
+    defaultKeyStatistics: { impliedSharesOutstanding: 1e9, forwardEps: 8 * scale, forwardPE: 20 },
   }, closes, dates, ohlc, [], [], 163.25 * scale, Q, currency, { running: false, endsWithNewYork: true }, { quoteType: 'EQUITY', marketCap: 1e11, forwardPE: 20 }) as unknown as QuantLabPayload
 }
 
