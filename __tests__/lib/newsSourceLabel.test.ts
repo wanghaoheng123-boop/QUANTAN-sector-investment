@@ -2,6 +2,8 @@
  * Q-090 — news sources are presented as reported, only ever downgraded, and
  * an absent badge is a classification, never a default (red-team R2-242-1).
  */
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { SOURCE_KIND_TEXT, sourceLabel, type SourceKind } from '@/lib/news/sourceLabel'
 
@@ -80,4 +82,10 @@ describe('sourceLabel', () => {
       expect(sourceLabel(p, YAHOO).kind, p).toBe(want)
     }
   })
+})
+
+it('no page prints a publisher without the badge (Q088-R2)', () => {
+  const files = execFileSync('git', ['ls-files', '--', 'app', 'components'], { encoding: 'utf8' }).split('\n').filter((f) => f.endsWith('.tsx'))
+  const bare = files.filter((f) => />\s*\{(?!\/\*)[^{}]*\bpublisher\b[^{}]*\}/.test(readFileSync(f, 'utf8')))
+  expect(bare).toEqual(['components/NewsSourceBadge.tsx'])
 })
