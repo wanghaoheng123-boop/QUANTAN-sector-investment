@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import YahooFinance from 'yahoo-finance2'
 import { yahooOptions } from '@/lib/data/yahooOptions'
 import { aggregateMinuteQuotesToN } from '@/lib/chartYahoo'
-import { dailyCandles, periodCandles, type YahooChartRow } from '@/lib/data/yahooBars'
+import { dailyCandles, foldLastTrade, periodCandles, type YahooChartRow } from '@/lib/data/yahooBars'
 import { priceUnit } from '@/lib/data/yahooQuotes'
 import { sortChartCandles } from '@/lib/sortChartCandles'
 import { applyRateLimit } from '@/lib/api/rateLimit'
@@ -224,7 +224,7 @@ export async function GET(
     //   2. Defensive Date coercion — Yahoo occasionally returns a number
     //      or string for `c.date` (older library versions, schema drift).
     //      Use new Date(...) which accepts Date | number | string.
-    const intraday = (): ServedCandle[] => sortChartCandles(
+    const intraday = (): ServedCandle[] => foldLastTrade(sortChartCandles(
       result.quotes
         .filter(
           (c: YahooChartRow) =>
@@ -245,7 +245,7 @@ export async function GET(
             volume: c.volume ?? 0,
           }
         }),
-    )
+    ), interval, result.meta?.tradingPeriods)
 
     // Only daily bars are sessions; a weekly bar has no day to complete or to be behind.
     const { candles, missingDay }: { candles: ServedCandle[]; missingDay: string | null } =

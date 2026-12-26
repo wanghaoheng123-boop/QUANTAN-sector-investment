@@ -65,8 +65,16 @@ interface KLineChartProps {
 const BAR_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 const barDay = (time: string | number) => BAR_DAY.format(chartTimeKey(time) * 1000)
 const BAR_MONTH = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })
-/** What a bar covers, for the intervals the legend names. */
-const BAR_NAME: Record<string, (time: string | number) => string> = {
+const BAR_TIME = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' })
+/** "Dec 23, 16:30 UTC", in the zone of the chart's time axis. */
+const barTime = (time: string | number) => `${BAR_TIME.format(chartTimeKey(time) * 1000)} UTC`
+/** A day, week or month, or the time Yahoo stamped: a bar's beginning, or its last trade. For the intervals of /api/chart. */
+export const BAR_NAME: Record<string, (time: string | number) => string> = {
+  '1m': barTime,
+  '3m (from 1m)': barTime,
+  '5m': barTime,
+  '15m': barTime,
+  '1h': barTime,
   '1d': barDay,
   '1wk': (time) => `week of ${barDay(time)}`,
   '1mo': (time) => BAR_MONTH.format(chartTimeKey(time) * 1000),
@@ -241,6 +249,19 @@ export default function KLineChart({
   const showBuiltinTimeframes = hideTimeframeSelector !== true && onTimeframeChange != null
 
   const sortedCandlesPreview = useMemo(() => sortChartCandles(candles), [candles])
+  // The longest price text belongs to the lowest price, the highest, or the one nearest to zero, which has the most decimals.
+  const extremes = useMemo(() => {
+    const r = { low: Infinity, high: -Infinity, least: Infinity, volume: 0 }
+    for (const c of sortedCandlesPreview) {
+      for (const price of [c.open, c.high, c.low, c.close]) {
+        r.low = Math.min(r.low, price)
+        r.high = Math.max(r.high, price)
+        if (price !== 0) r.least = Math.min(r.least, Math.abs(price))
+      }
+      r.volume = Math.max(r.volume, formatLegendVolume(c.volume).length)
+    }
+    return r
+  }, [sortedCandlesPreview])
 
   const [vis, setVis] = useState<Record<VisKey, boolean>>(() => buildVisFromProps(indicatorsProp))
 
@@ -324,8 +345,17 @@ export default function KLineChart({
   // so it must read from the same basis as the number it colours.
   const chgPctNum = legendChangePct(sortedCandlesPreview)
   const isUp = chgPctNum == null ? true : chgPctNum >= 0
-  const priceText = (value: number | null | undefined, unit = currency) => formatPrice(value, unit, priceDigits(value, ticker))
+  const priceText = (value: number | null | undefined) => formatPrice(value, currency, priceDigits(value, ticker))
   const priceStr = latestCandle ? priceText(latestCandle.close) : ''
+  // One figure of the hovered bar. It keeps the room of the longest one in the chart, so the line
+  // breaks at the same places for every bar (Q-261).
+  const barFigure = (label: string, text: string | null, longest: number, color: string) => (
+    <span className="text-slate-400">
+      {label} <span className={`inline-block ${color}`} style={{ minWidth: `${longest}ch` }}>{text}</span>
+    </span>
+  )
+  // With prices below zero, the one nearest to zero can have a minus sign as well.
+  const longestPrice = Math.max(...[extremes.low, extremes.high, extremes.low < 0 ? -extremes.least : extremes.least].map((p) => priceText(p).length))
   const volStr = latestCandle ? formatLegendVolume(latestCandle.volume) : ''
   const rangeStr = latestCandle
     ? `H ${priceText(latestCandle.high)} L ${priceText(latestCandle.low)}`
@@ -403,26 +433,18 @@ export default function KLineChart({
             unreachable in the product. Mouse-out clears crosshairData and the
             summary returns. Deliberately not aria-live — announcing every mouse
             move is an AT anti-pattern. */}
-        {crosshairData ? (
-          <span className="flex items-center gap-3 text-xs font-mono">
-            <span className="text-slate-400">
-              O <span className="text-slate-300">{priceText(crosshairData.open, null)}</span>
-            </span>
-            <span className="text-slate-400">
-              H <span className="text-green-400">{priceText(crosshairData.high, null)}</span>
-            </span>
-            <span className="text-slate-400">
-              L <span className="text-red-400">{priceText(crosshairData.low, null)}</span>
-            </span>
-            <span className="text-slate-400">
-              C <span className={crosshairData.close >= crosshairData.open ? 'text-green-400' : 'text-red-400'}>{priceText(crosshairData.close, null)}</span>
-            </span>
-            <span className="text-slate-400">
-              Vol <span className="text-slate-300">{formatLegendVolume(crosshairData.volume)}</span>
-            </span>
+        {/* Both lines stand in the same place and one is hidden, so the box keeps its height. When it
+            followed the line on show, the box grew under a still mouse, which ended the hover, which
+            shrank it again: about 60 times a second (Q261-R2). */}
+        <span className="grid min-w-0">
+          <span className="col-start-1 row-start-1 flex flex-wrap items-center gap-x-3 gap-y-1 py-0.5 text-xs font-mono whitespace-nowrap" style={{ visibility: crosshairData ? undefined : 'hidden' }}>
+            {barFigure('O', crosshairData && priceText(crosshairData.open), longestPrice, 'text-slate-300')}
+            {barFigure('H', crosshairData && priceText(crosshairData.high), longestPrice, 'text-green-400')}
+            {barFigure('L', crosshairData && priceText(crosshairData.low), longestPrice, 'text-red-400')}
+            {barFigure('C', crosshairData && priceText(crosshairData.close), longestPrice, crosshairData && crosshairData.close < crosshairData.open ? 'text-red-400' : 'text-green-400')}
+            {barFigure('Vol', crosshairData && formatLegendVolume(crosshairData.volume), extremes.volume, 'text-slate-300')}
           </span>
-        ) : (
-          <>
+          <span className="col-start-1 row-start-1 flex flex-wrap items-center gap-x-4 gap-y-1" style={{ visibility: crosshairData ? 'hidden' : undefined }}>
             {/* Live price summary */}
             <span className={`text-sm font-mono font-bold mr-1 ${isUp ? 'text-green-400' : 'text-red-400'}`}>
               {isUp ? '▲' : '▼'} {priceStr}
@@ -432,7 +454,7 @@ export default function KLineChart({
             </span>
             {latestName && (
               <span className="text-[10px] font-mono text-slate-400">
-                {latestName}{basisName && ` vs ${basisName}`}
+                {latestName}{basisName && basisName !== latestName && ` vs ${basisName.replace(`${latestName.split(',')[0]}, `, '')}`}
               </span>
             )}
             {missingSession && <span className="text-[10px] text-amber-300">{missingSession}</span>}
@@ -446,9 +468,9 @@ export default function KLineChart({
                 {rangeStr}
               </span>
             )}
-          </>
-        )}
-        <span className="border-l border-slate-700 pl-2 flex items-center gap-1.5">
+          </span>
+        </span>
+        <span className="border-l border-slate-700 pl-2 flex flex-wrap sm:flex-nowrap items-center gap-x-1.5 gap-y-1">
           {activeIndicators.map((d) => (
             <span key={d.key} className="flex items-center gap-1 shrink-0">
               <span className={`w-4 h-0.5 ${d.color} inline-block rounded`} />
