@@ -503,7 +503,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                         )}
                         {/* The badge says how far the vendor is behind. This says how old the answer itself is (Q-263). */}
                         <p>
-                          Fetched <LocalTime value={options.fetchedAt} withDate />. The panel asks again every {Math.floor(OPTIONS_RENEW_MS / 60_000)} minutes while this tab is open. In the last hour before an expiry closes it moves on to the next one, unless you chose the expiry.
+                          Fetched <LocalTime value={options.fetchedAt} withDate />. The panel asks again every {Math.floor(OPTIONS_RENEW_MS / 60_000)} minutes while this tab is open. In the last hour before an expiry closes it moves on to the next one when the vendor sends that, unless you switched the expiry yourself.
                         </p>
                         <div role="status" data-testid="options-notice" className="text-amber-400">
                           {renewError && <p>Newer figures failed to load ({renewError}). These are the last ones that arrived.</p>}

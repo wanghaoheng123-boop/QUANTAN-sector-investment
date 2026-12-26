@@ -119,7 +119,7 @@ export function useOptionsChain(ticker: string, open: boolean) {
         })
         if (over) return
         if (data.expirationDates?.length) {
-          const got = take(data, before, !wanted && !isGone)
+          const got = take(data, before, !wanted)
           const [was, is] = [before, got].map((f) => toIsoDate(f?.chain.currentExpiry, ''))
           onScreen.current = got
           setFigures(got)
@@ -136,7 +136,7 @@ export function useOptionsChain(ticker: string, open: boolean) {
         } else {
           setNone(true)
         }
-        next.current = { at: Date.now() + Math.max(COPY_MS - age, 0) + PAUSE_MS, isAfterFailure: false }
+        next.current = { at: Date.now() + COPY_MS - Math.min(Math.max(age, 0), COPY_MS) + PAUSE_MS, isAfterFailure: false }
       } catch (err: unknown) {
         if (over) return
         console.warn('[stock/options] fetch failed', ticker, err)

@@ -122,6 +122,16 @@ describe('useOptionsChain — the figures are renewed while they are on screen (
     expect([t.day(), t.spot(), t.now().moved, t.now().renewError]).toEqual([DAYS[0], 105, { from: DAYS[1], to: DAYS[0], isGone: true }, null])
   })
 
+  it.each([['an empty block', {}], ['no block at all', { currentExpiry: null }]])('a chosen expiry that is gone while the vendor sends %s for the nearest one: the table stays, and it is said', async (_name, more) => {
+    const left = [DAYS[0], DAYS[2]]
+    const t = await openTab(good, good, notListed, (day, n) => good(day, n, left, 0, { calls: [], ...more }), notListed, (day, n) => good(day, n, left))
+    await t.pick(DAYS[1])
+    await pass(OPTIONS_RENEW_MS)
+    expect([t.day(), t.spot(), t.now().moved, t.now().renewError]).toEqual([DAYS[1], 102, null, 'the answer holds no contracts'])
+    await pass(OPTIONS_RENEW_MS)
+    expect([t.day(), t.spot(), t.now().moved, t.now().renewError]).toEqual([DAYS[0], 106, { from: DAYS[1], to: DAYS[0], isGone: true }, null])
+  })
+
   it.each([['lists it still', good], ['lists nothing', () => json({ expirationDates: [] })]])('a 404 for a chosen expiry while the vendor %s: a failed renewal, and the choice stays', async (_name, nearest) => {
     const t = await openTab(good, good, notListed, nearest, good)
     await t.pick(DAYS[2])
@@ -147,9 +157,9 @@ describe('useOptionsChain — the figures are renewed while they are on screen (
   })
 
   it.each([
-    [0, OPTIONS_RENEW_MS], [200_000, 110_000], [299_000, 11_000], [900_000, 10_000],
+    [0, OPTIONS_RENEW_MS], [200_000, 110_000], [299_000, 11_000], [900_000, 10_000], [-1000, OPTIONS_RENEW_MS], [NaN, OPTIONS_RENEW_MS],
   ])('a copy that is %i ms old already: it asks again after %i ms, when the CDN has let go of it', async (ageMs, wait) => {
-    await openTab((day, n) => good(day, n, DAYS, ageMs), good)
+    await openTab((day, n) => { const r = good(day, n, DAYS, 0); r.headers.set('age', String(ageMs / 1000)); return r }, good)
     await pass(wait - 1)
     expect(asked).toHaveLength(1)
     await pass(1 + OPTIONS_RENEW_MS)
@@ -172,6 +182,12 @@ describe('useOptionsChain — the figures are renewed while they are on screen (
     expect([t.day(), t.spot(), t.now().renewError]).toEqual([DAYS[1], 103, null])
     await pass(OPTIONS_RENEW_MS)
     expect([t.spot(), t.now().renewError]).toEqual([104, null])
+  })
+
+  it('a table with puts alone is not emptied either', async () => {
+    const t = await openTab((day, n) => good(day, n, DAYS, 0, { calls: [], puts: [{ strike: n }] }), (day, n) => good(day, n, DAYS, 0, { calls: [] }))
+    await pass(OPTIONS_RENEW_MS)
+    expect([t.spot(), t.now().renewError]).toEqual([101, 'the answer holds no contracts'])
   })
 
   it('an answer with puts alone is not an empty one', async () => {
