@@ -52,7 +52,7 @@ import { buildVisFromIndicatorPreset, type ChartEmaKey } from '@/lib/chartEma'
 import { STOCK_CHART_RANGES, isStockIntradayPollRange, chartBarKindLabel } from '@/lib/chartYahoo'
 import { ChartErrorBoundary } from '@/components/ChartErrorBoundary'
 import { PanelSpinner } from '@/components/PanelSpinner'
-import { formatPrice, formatQuoteAge, formatSignedPoints, priceDigits } from '@/lib/format'
+import { formatPrice, formatQuoteAge, formatSignedPoints, priceDigits, toIsoDate } from '@/lib/format'
 import { displayTicker } from '@/lib/tickerNormalize'
 
 type VisKey = ChartEmaKey | 'vwap' | 'bollingerBands' | 'fibonacci' | 'volSma'
@@ -100,7 +100,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
   const [darkPoolApiError, setDarkPoolApiError] = useState<string | null>(null)
   const [activeTab, setActiveTab]       = useState<'chart' | 'quant' | 'options' | 'darkpool' | 'news'>('chart')
   const {
-    figures: options, none: noOptions, error: optionsError, renewError, goneExpiry, wantedExpiry, pickExpiry,
+    figures: options, none: noOptions, error: optionsError, renewError, movedFrom, wantedExpiry, pickExpiry,
   } = useOptionsChain(ticker, activeTab === 'options')
   const optionsDelayedMinutes = parseDelayedMinutes(options?.dataProvenance)
   const [activeRange, setActiveRange]   = useState('1Y')
@@ -503,11 +503,16 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                         )}
                         {/* The badge says how far the vendor is behind. This says how old the answer itself is (Q-263). */}
                         <p>
-                          Fetched <LocalTime value={options.fetchedAt} withDate />. Renewed every {OPTIONS_RENEW_MS / 60_000} minutes while this tab is open.
+                          Fetched <LocalTime value={options.fetchedAt} withDate />. The panel asks again every {Math.floor(OPTIONS_RENEW_MS / 60_000)} minutes while this tab is open.
                         </p>
                         <div role="status" data-testid="options-notice" className="text-amber-400">
                           {renewError && <p>Newer figures failed to load ({renewError}). These are the last ones that arrived.</p>}
-                          {goneExpiry && <p>The expiry {goneExpiry} is no longer listed. The panel shows the nearest one.</p>}
+                          {movedFrom && (
+                            <p>
+                              The expiry {movedFrom} {options.chain.expirationDates.some((d) => toIsoDate(d) === movedFrom) ? 'closes within the hour or has closed' : 'is no longer listed'}.
+                              {' '}The panel now shows {toIsoDate(options.chain.currentExpiry)}.
+                            </p>
+                          )}
                         </div>
                       </div>
                       {/* Chain table */}
@@ -647,7 +652,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                 <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none" />
                 <h3 className="text-sm font-bold text-white mb-2 relative z-10">How often this page updates</h3>
                 <p className="text-xs text-slate-400 leading-relaxed relative z-10">
-                  While the market is open, the price refreshes every 15 seconds. Charts up to 1W reload every 30 to 60 seconds. Prices, charts, fundamentals, options and news come from Yahoo Finance.
+                  While the market is open, the price refreshes every 15 seconds. Charts up to 1W reload every 30 to 60 seconds. The options tab asks for its figures again every {Math.floor(OPTIONS_RENEW_MS / 60_000)} minutes while it is open. Prices, charts, fundamentals, options and news come from Yahoo Finance.
                 </p>
               </div>
             </div>

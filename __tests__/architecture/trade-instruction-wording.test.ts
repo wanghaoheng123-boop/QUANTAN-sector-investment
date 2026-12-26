@@ -380,14 +380,15 @@ describe('Q-164 — calibration: glossary text matches the code it describes', (
     const cachedMin = (Number(cache![1]) + Number(cache![2])) / 60
     // Red-team re-gate: the CDN bound is not the page's bound. The panel asks again
     // every OPTIONS_RENEW_MS (Q-263) and keeps the old figures when that fails, so the
-    // copy must say they can be older still — never imply a ~30-minute ceiling.
+    // copy must say they are older still between two answers — never imply a ~30-minute ceiling.
     for (const k of ['iv', 'volumeToOI']) {
       expect(text(k)).toContain(`delayed by at least ${delay} minutes`)
       expect(text(k)).toContain(`up to ${cachedMin} minutes older`)
-      expect(text(k)).toContain(`asks again every ${OPTIONS_RENEW_MS / 60_000} minutes while it is open`)
-      expect(text(k)).toMatch(/older still/)
+      expect(text(k)).toContain(`asks again every ${Math.floor(OPTIONS_RENEW_MS / 60_000)} minutes while it is open. Between two answers, and when a request fails, the figures are older still`)
       expect(text(k)).not.toMatch(/\d+-minute delayed/)
     }
+    // Asked for sooner than that, the CDN gives back the copy that is on screen.
+    expect(OPTIONS_RENEW_MS / 1000).toBeGreaterThan(Number(cache![1]))
   })
 
   it('multiTfScore describes the stored alignment score, not a ±1 trend reading (red-team re-gate)', () => {

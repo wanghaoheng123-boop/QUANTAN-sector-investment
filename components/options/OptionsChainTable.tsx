@@ -236,8 +236,8 @@ function OptionsChainTableImpl({ chain, onExpiry, loading, error }: Props) {
 // Phase 14 wave 41 (task #15 perf) — React.memo wrapping. The parent stock
 // page re-renders on every quote tick (~every 15 s during market hours via
 // the SSE useLiveQuote subscription); without memo, the entire chain table
-// re-walked even when the chain prop reference was unchanged. The boot
-// fetch sets chain once; SSE updates rarely change it. memo skips the
+// re-walked even when the chain prop reference was unchanged. Only a new
+// answer of the options route changes it. memo skips the
 // re-render walk when chain prop is referentially stable.
 const OptionsChainTable = memo(OptionsChainTableImpl)
 export default OptionsChainTable

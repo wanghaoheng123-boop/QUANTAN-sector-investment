@@ -19,15 +19,16 @@ let answers: ((day: string, n: number) => Response | Promise<Response> | Error)[
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 /** The figures of answer number n: spot 100 + n, max pain 200 + n, gamma 300 + n, volume ratio n. */
-const good = (day: string, n: number, days = DAYS, ageMs = 0) => json({
+const good = (day: string, n: number, days = DAYS, ageMs = 0, more = {}) => json({
   symbol: 'TEST', underlyingPrice: 100 + n, expirationDates: days.map((d) => `${d}T00:00:00.000Z`),
   currentExpiry: `${day || days[0]}T00:00:00.000Z`, calls: [], puts: [],
   gex: { totalGex: 300 + n }, unusualFlow: [], sentiment: { maxPain: 200 + n, putCallVolumeRatio: n, putCallOiRatio: null },
-  fetchedAt: new Date(Date.now() - ageMs).toISOString(), dataProvenance: { delayedMinutes: 15, realtime: false },
+  fetchedAt: new Date(Date.now() - ageMs).toISOString(), dataProvenance: { delayedMinutes: 15, realtime: false }, ...more,
 })
+const notListed = () => json({ error: 'No options expire on that day' }, 404)
 /** No answer comes; a cancelled request fails, as in a browser. */
 const hang = () => new Promise<Response>((_, reject) => {
-  asked[asked.length - 1].signal.addEventListener('abort', () => reject(new DOMException('signal is aborted without reason', 'AbortError')))
+  asked[asked.length - 1].signal.addEventListener('abort', () => reject(asked[asked.length - 1].signal.reason))
 })
 const pass = async (ms: number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms) }) }
 const setHidden = async (to: boolean) => { hidden = to; await act(async () => { document.dispatchEvent(new Event('visibilitychange')); await vi.advanceTimersByTimeAsync(0) }) }
@@ -74,7 +75,7 @@ describe('useOptionsChain — the figures are renewed while they are on screen (
     expect(asked).toHaveLength(1)
     await pass(1)
     expect(asked.map((a) => a.at)).toEqual([0, OPTIONS_RENEW_MS])
-    expect(t.now().figures).toMatchObject({ chain: { underlyingPrice: 102 }, gex: { totalGex: 302 }, sentiment: { maxPain: 202 }, fetchedAt: '2031-03-03T15:05:00.000Z' })
+    expect(t.now().figures).toMatchObject({ chain: { underlyingPrice: 102 }, gex: { totalGex: 302 }, sentiment: { maxPain: 202 }, fetchedAt: '2031-03-03T15:05:10.000Z' })
     await pass(OPTIONS_RENEW_MS)
     expect(t.spot()).toBe(103)
     expect(vi.mocked(fetch).mock.calls.every(([, init]) => init?.cache === 'no-store')).toBe(true)
@@ -88,17 +89,93 @@ describe('useOptionsChain — the figures are renewed while they are on screen (
     expect([t.day(), t.spot()]).toEqual([DAYS[1], 103])
   })
 
-  it('an expiry that is no longer listed: the nearest one, once, and it is said until another is chosen', async () => {
-    const later = DAYS.slice(1)
-    const t = await openTab(good, (day, n) => later.includes(day) || !day ? good(day, n, later) : json({ error: 'No options expire on that day' }, 404))
+  it('without a choice it asks for the nearest expiry, and says so when that is another one', async () => {
+    // The day on screen is still listed: the route moves on an hour before the close.
+    const t = await openTab(good, (_day, n) => good(DAYS[1], n))
     await pass(OPTIONS_RENEW_MS)
-    expect(asked.map((a) => a.day)).toEqual(['', DAYS[0], ''])
-    expect([t.day(), t.now().goneExpiry, t.now().renewError]).toEqual([DAYS[1], DAYS[0], null])
+    expect(asked.map((a) => a.day)).toEqual(['', ''])
+    expect([t.day(), t.now().movedFrom]).toEqual([DAYS[1], DAYS[0]])
+    await pass(OPTIONS_RENEW_MS)
+    expect([t.day(), t.now().movedFrom]).toEqual([DAYS[1], DAYS[0]])
+    await t.pick(DAYS[2])
+    expect(t.now().movedFrom).toBeNull()
+  })
+
+  it('without a choice it does not go back to an earlier expiry', async () => {
+    const t = await openTab((_day, n) => good(DAYS[1], n), (_day, n) => good(DAYS[0], n), (_day, n) => good(DAYS[1], n))
+    await pass(OPTIONS_RENEW_MS)
+    expect([t.day(), t.spot(), t.now().movedFrom]).toEqual([DAYS[1], 101, null])
+    await pass(OPTIONS_RENEW_MS)
+    expect([t.day(), t.spot(), t.now().movedFrom]).toEqual([DAYS[1], 103, null])
+  })
+
+  it('a chosen expiry that is no longer listed: the nearest one from then on, and it is said', async () => {
+    const later = DAYS.slice(1)
+    const t = await openTab(good, good, (day, n) => later.includes(day) || !day ? good(day, n, later) : notListed())
+    await t.pick(DAYS[0])
+    await pass(2 * OPTIONS_RENEW_MS)
+    expect(asked.map((a) => a.day)).toEqual(['', DAYS[0], DAYS[0], '', ''])
+    expect([t.day(), t.spot(), t.now().movedFrom, t.now().renewError]).toEqual([DAYS[1], 105, DAYS[0], null])
+  })
+
+  it.each([['lists it still', good], ['lists nothing', () => json({ expirationDates: [] })]])('a 404 for a chosen expiry while the vendor %s: a failed renewal, and the choice stays', async (_name, nearest) => {
+    const t = await openTab(good, good, notListed, nearest, good)
+    await t.pick(DAYS[2])
+    await pass(OPTIONS_RENEW_MS)
+    expect([t.day(), t.spot(), t.now().movedFrom, t.now().renewError]).toEqual([DAYS[2], 102, null, 'server error 404'])
+    await pass(OPTIONS_RENEW_MS)
+    expect([t.day(), t.spot(), t.now().renewError]).toEqual([DAYS[2], 105, null])
+  })
+
+  it('a server error for a chosen expiry is not followed by a second question', async () => {
+    const t = await openTab(good, good, () => json({}, 503))
+    await t.pick(DAYS[2])
+    await pass(OPTIONS_RENEW_MS)
+    expect([asked.length, t.day(), t.now().renewError]).toEqual([3, DAYS[2], 'server error 503'])
+  })
+
+  it('an older copy does not replace what is on screen', async () => {
+    const t = await openTab(good, (day, n) => good(day, n, DAYS, 14 * MINUTE))
+    await pass(OPTIONS_RENEW_MS)
+    expect([asked.length, t.spot(), t.now().figures!.fetchedAt, t.now().renewError]).toEqual([2, 101, '2031-03-03T15:00:00.000Z', null])
+  })
+
+  it('an old copy: it asks once more ten seconds later, when the CDN has the new one', async () => {
+    const t = await openTab(good, (day, n) => good(day, n, DAYS, OPTIONS_RENEW_MS), good)
+    await pass(OPTIONS_RENEW_MS + 10_000)
+    expect([asked.map((a) => a.at), t.spot()]).toEqual([[0, OPTIONS_RENEW_MS, OPTIONS_RENEW_MS + 10_000], 103])
     await pass(OPTIONS_RENEW_MS)
     expect(asked).toHaveLength(4)
-    expect([t.day(), t.now().goneExpiry]).toEqual([DAYS[1], DAYS[0]])
-    await t.pick(DAYS[2])
-    expect(t.now().goneExpiry).toBeNull()
+  })
+
+  it('what an answer leaves out is missing, and does not stay from the answer before', async () => {
+    const t = await openTab(good, (day, n) => good(day, n, DAYS, 0, { gex: undefined, sentiment: undefined, fetchedAt: undefined }), good)
+    await pass(OPTIONS_RENEW_MS)
+    expect(t.now().figures).toMatchObject({ chain: { underlyingPrice: 102 }, gex: null, sentiment: null, fetchedAt: null })
+    await pass(OPTIONS_RENEW_MS)
+    expect(t.spot()).toBe(103)
+  })
+
+  it('a request without an answer is given up after 30 seconds, and the renewal goes on', async () => {
+    const t = await openTab(good, hang, good)
+    await pass(OPTIONS_RENEW_MS)
+    for (let i = 0; i < 20; i++) { await setHidden(true); await setHidden(false) }
+    expect(asked).toHaveLength(2)
+    await pass(30_000)
+    expect([t.spot(), t.now().renewError]).toEqual([101, 'no answer'])
+    await pass(OPTIONS_RENEW_MS)
+    expect([asked.length, t.spot(), t.now().renewError]).toEqual([3, 103, null])
+  })
+
+  it('back online after a failure: it asks at once; without a failure it waits', async () => {
+    const online = async () => { await act(async () => { window.dispatchEvent(new Event('online')); await vi.advanceTimersByTimeAsync(0) }) }
+    const t = await openTab(good, () => new Error('Failed to fetch'), good)
+    await online()
+    expect(asked).toHaveLength(1)
+    await pass(OPTIONS_RENEW_MS)
+    expect(t.now().renewError).toBe('Failed to fetch')
+    await online()
+    expect([asked.length, t.spot(), t.now().renewError]).toEqual([3, 103, null])
   })
 
   it.each([
@@ -142,14 +219,14 @@ describe('useOptionsChain — the figures are renewed while they are on screen (
     expect([asked.length, t.spot()]).toEqual([2, 102])
   })
 
-  it('an answer that is already 14 minutes old does not make it ask again at once', async () => {
+  it('answers that stay 14 minutes old are asked for twice per renewal, not without end', async () => {
     await openTab((day, n) => good(day, n, DAYS, 14 * MINUTE))
-    await pass(OPTIONS_RENEW_MS - 1)
-    expect(asked).toHaveLength(1)
+    await pass(2 * OPTIONS_RENEW_MS + 10_000)
+    expect(asked.map((a) => a.at)).toEqual([0, 10_000, OPTIONS_RENEW_MS + 10_000, OPTIONS_RENEW_MS + 20_000])
   })
 
   it('a clock that is set back does not stop the renewal', async () => {
-    const t = await openTab()
+    const t = await openTab(good, (day, n) => good(day, n, DAYS, -24 * 60 * MINUTE)) // The server's clock is right.
     vi.setSystemTime(START - 24 * 60 * MINUTE)
     await pass(OPTIONS_RENEW_MS)
     expect([asked.length, t.spot()]).toEqual([2, 102])
@@ -187,15 +264,18 @@ describe('useOptionsChain — the figures are renewed while they are on screen (
     await pass(4 * MINUTE)
     await t.pick(DAYS[2])
     expect([t.day(), t.spot(), t.now().error, t.now().renewError]).toEqual([DAYS[0], 101, `${DAYS[2]} failed to load (server error 503).`, null])
-    await pass(MINUTE)
-    expect(asked.map((a) => [a.day, a.at])).toEqual([['', 0], [DAYS[2], 4 * MINUTE], [DAYS[0], 5 * MINUTE]])
-    expect([t.spot(), t.now().error]).toEqual([103, null])
+    await pass(OPTIONS_RENEW_MS - 4 * MINUTE)
+    expect(asked.map((a) => [a.day, a.at])).toEqual([['', 0], [DAYS[2], 4 * MINUTE], ['', OPTIONS_RENEW_MS]])
+    // The reader still has to know why the click changed nothing.
+    expect([t.spot(), t.now().error]).toEqual([103, `${DAYS[2]} failed to load (server error 503).`])
+    await t.pick(DAYS[1])
+    expect([t.day(), t.now().error]).toEqual([DAYS[1], null])
   })
 
   it('a chosen expiry that is not listed is an error, not another expiry', async () => {
-    const t = await openTab(good, (day, n) => day === DAYS[2] ? json({ error: 'No options expire on that day' }, 404) : good(day, n))
+    const t = await openTab(good, (day, n) => day === DAYS[2] ? notListed() : good(day, n))
     await t.pick(DAYS[2])
-    expect([t.day(), t.spot(), t.now().error, t.now().goneExpiry, asked.length]).toEqual([DAYS[0], 101, `${DAYS[2]} failed to load (server error 404).`, null, 2])
+    expect([t.day(), t.spot(), t.now().error, t.now().movedFrom, asked.length]).toEqual([DAYS[0], 101, `${DAYS[2]} failed to load (server error 404).`, null, 2])
   })
 
   it('a first load that fails is tried again after five minutes, not at once', async () => {

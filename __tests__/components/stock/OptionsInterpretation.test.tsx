@@ -208,7 +208,7 @@ describe('stock page options tab — choosing an expiry (Q-237)', () => {
   const pressed = () => screen.getAllByRole('button', { name: /^Show expiry/, pressed: true }).map((b) => b.textContent)
   const choose = (i: number) => act(async () => { fireEvent.click(screen.getByRole('button', { name: `Show expiry ${day(i)}` })) })
 
-  async function openTab(answer: (query: string) => Promise<Response> = ask) {
+  async function openTab(answer: (query: string) => Promise<Response> = ask, ready = () => expect(strikes()).toContain('200')) {
     optionsMock.mockImplementation(vendor)
     const asked: string[] = []
     vi.stubGlobal('localStorage', memoryStorage())
@@ -225,7 +225,7 @@ describe('stock page options tab — choosing an expiry (Q-237)', () => {
     })
     expect(asked).toEqual([])
     fireEvent.click(screen.getByRole('tab', { name: 'Options' }))
-    await waitFor(() => expect(strikes()).toContain('200'))
+    await waitFor(ready)
     return asked
   }
 
@@ -315,34 +315,43 @@ describe('stock page options tab — choosing an expiry (Q-237)', () => {
   it('says when the figures were fetched, and renews them with that time (Q-263)', async () => {
     let n = 0
     const asked = await openTab(async (query) => json({ ...await (await ask(query)).json(), underlyingPrice: 190 + n, fetchedAt: `2040-01-02T0${3 + n++}:04:05Z` }))
-    await waitFor(() => expect(banner()).toHaveTextContent(`Fetched ${formatLocalDateTime('2040-01-02T03:04:05Z')}. Renewed every 5 minutes while this tab is open.`))
+    await waitFor(() => expect(banner()).toHaveTextContent(`Fetched ${formatLocalDateTime('2040-01-02T03:04:05Z')}. The panel asks again every 5 minutes while this tab is open.`))
     expect(document.getElementById('panel-options')).toHaveTextContent('Spot:$190.00')
-    await later(5)
+    await later(6)
     await waitFor(() => expect(banner()).toHaveTextContent(`Fetched ${formatLocalDateTime('2040-01-02T04:04:05Z')}.`))
     expect(document.getElementById('panel-options')).toHaveTextContent('Spot:$191.00')
-    expect(asked).toEqual(['?date=', `?date=${day(0)}`])
+    expect(asked).toEqual(['?date=', '?date='])
+    // A screen reader hears of a failure, not of every renewal.
+    expect(screen.getByTestId('options-notice')).toHaveAttribute('role', 'status')
+    expect(banner().closest('[role=status], [aria-live]')).toBeNull()
+  })
+
+  it('a first load that fails is said, and nothing seems to load any more (Q-263)', async () => {
+    await openTab(async () => new Response('{}', { status: 503 }), () => expect(screen.getByTestId('options-error')).toHaveTextContent('Options data failed to load (server error 503).'))
+    expect(screen.queryByText(/Loading options chain/)).toBeNull()
   })
 
   it('a renewal that fails leaves the figures and their time, and says so (Q-263)', async () => {
     const payload = { ...await (async () => { optionsMock.mockImplementation(vendor); return (await ask('')).json() })(), fetchedAt: '2040-01-02T03:04:05Z' }
-    await openTab(async (query) => query === '?date=' ? json(payload) : new Response('{}', { status: 503 }))
+    let n = 0
+    await openTab(async () => n++ ? new Response('{}', { status: 503 }) : json(payload))
     expect(screen.getByTestId('options-notice')).toBeEmptyDOMElement()
-    await later(5)
+    await later(6)
     await waitFor(() => expect(screen.getByTestId('options-notice')).toHaveTextContent('Newer figures failed to load (server error 503). These are the last ones that arrived.'))
     expect(banner()).toHaveTextContent(`Fetched ${formatLocalDateTime('2040-01-02T03:04:05Z')}.`)
     expect(strikes()).toContain('200')
   })
 
-  it('an expiry that is no longer listed: the nearest one is shown, and it is said (Q-263)', async () => {
-    let over = false
+  it.each([[1, 'is no longer listed'], [0, 'closes within the hour or has closed']])('the nearest expiry is another one: it is shown, and why is said (Q-263), listed from %i', async (from, why) => {
+    let n = 0
     await openTab(async (query) => {
-      if (query === `?date=${day(0)}`) { over = true; return new Response('{}', { status: 404 }) }
-      return ask(over ? `?date=${day(1)}` : query)
+      const answer = await (await ask(n++ ? `?date=${day(1)}` : query)).json()
+      return json({ ...answer, fetchedAt: `2040-01-02T0${n}:04:05Z`, expirationDates: n > 1 ? answer.expirationDates.slice(from) : answer.expirationDates })
     })
-    await later(5)
+    await later(6)
     await waitFor(() => expect(strikes()).toContain('201'))
     expect(pressed()).toEqual([day(1)])
-    expect(screen.getByTestId('options-notice')).toHaveTextContent(`The expiry ${day(0)} is no longer listed. The panel shows the nearest one.`)
+    expect(screen.getByTestId('options-notice')).toHaveTextContent(`The expiry ${day(0)} ${why}. The panel now shows ${day(1)}.`)
   })
 
   it.each([['?date=tomorrow', 400], ['?date=2040-13-45', 400], ['?date=', 200], ['', 200], ['?date=2040-01-16', 404], [`?date=2041-01-15`, 200]])('/api/options%s answers %i', async (query, status) => {
