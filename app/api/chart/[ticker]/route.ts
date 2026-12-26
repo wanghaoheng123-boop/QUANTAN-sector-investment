@@ -39,8 +39,28 @@ function evictCacheIfNeeded() {
   }
 }
 
+const DAY_MS = 86_400_000
+
+/** The bars of the last `days` days before the newest one; all of them without `days`. */
+function lastDays(candles: ServedCandle[], days = Infinity): ServedCandle[] {
+  const newest = Number(candles.at(-1)?.time)
+  return candles.filter((c) => Number(c.time) > newest - (days * DAY_MS) / 1000)
+}
+
 /** Yahoo chart `interval` values we use (library accepts string). */
 type YahooInterval = '1m' | '2m' | '5m' | '15m' | '1h' | '2h' | '4h' | '1d' | '1wk' | '1mo'
+
+/**
+ * Charts that show the last `days` days up to the newest bar, not up to now: after a weekend
+ * or holidays nothing was traded in the days before now (Q-257). `ask` is how far back the
+ * newest bar is looked for. Yahoo gives one-minute bars for at most 8 days a request.
+ */
+const FROM_NEWEST_BAR = new Map<string, { interval: '1m' | '5m' | '15m' | '1h'; days: number; ask: number }>([
+  ['1m', { interval: '1m', days: 2, ask: 7 }],
+  ['5m', { interval: '5m', days: 2, ask: 14 }],
+  ['15m', { interval: '15m', days: 3, ask: 14 }],
+  ['1H', { interval: '1h', days: 5, ask: 14 }],
+])
 
 export async function GET(
   req: NextRequest,
@@ -93,10 +113,6 @@ export async function GET(
     let interval: YahooInterval = '1d'
 
     switch (range) {
-      case '1m':
-        period1.setDate(period1.getDate() - 2)
-        interval = '1m'
-        break
       case '3m': {
         period1.setDate(period1.getDate() - 7) // Yahoo gives one-minute bars for at most 8 days a request
         const result3 = await yahooFinance.chart(ticker, { period1, interval: '1m' })
@@ -143,18 +159,6 @@ export async function GET(
           }
         )
       }
-      case '5m':
-        period1.setDate(period1.getDate() - 2)
-        interval = '5m'
-        break
-      case '15m':
-        period1.setDate(period1.getDate() - 3)
-        interval = '15m'
-        break
-      case '1H':
-        period1.setDate(period1.getDate() - 5)
-        interval = '1h'
-        break
       case '4H':
         period1.setDate(period1.getDate() - 15)
         interval = '1h'
@@ -199,6 +203,12 @@ export async function GET(
         period1.setFullYear(period1.getFullYear() - 1)
         interval = '1d'
         break
+    }
+
+    const recent = FROM_NEWEST_BAR.get(range)
+    if (recent) {
+      period1.setTime(now - recent.ask * DAY_MS)
+      interval = recent.interval
     }
 
     if (interval === '1wk') {
@@ -250,7 +260,7 @@ export async function GET(
     // Only daily bars are sessions; a weekly bar has no day to complete or to be behind.
     const { candles, missingDay }: { candles: ServedCandle[]; missingDay: string | null } =
       interval === '1d' ? dailyCandles(result.quotes, result.meta)
-        : { candles: interval === '1wk' || interval === '1mo' ? periodCandles(result.quotes, result.meta, interval) : intraday(), missingDay: null }
+        : { candles: interval === '1wk' || interval === '1mo' ? periodCandles(result.quotes, result.meta, interval) : lastDays(intraday(), recent?.days), missingDay: null }
     const currency = priceUnit(result.meta?.currency, result.meta?.instrumentType)
     evictCacheIfNeeded()
     _chartCache.set(cacheKey, {
