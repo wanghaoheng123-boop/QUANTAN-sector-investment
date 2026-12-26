@@ -165,12 +165,16 @@ export function answer(url) {
   }
 }
 
-/** Runs in the page: Coinbase's stream sends the price of Bitcoin straight to the browser. Kraken's stays silent. */
+/** Runs in the page: Coinbase's stream sends the price of Bitcoin straight to the browser. Kraken's stays silent. Any other is a real one, which the check reports. */
 export function inventedStreams() {
+  const Real = globalThis.WebSocket
   globalThis.WebSocket = class {
     static OPEN = 1
     readyState = 1
-    constructor() { setTimeout(() => this.onopen?.({})) }
+    constructor(url) {
+      if (!['ws-feed.exchange.coinbase.com', 'ws.kraken.com'].includes(new URL(url).host)) return new Real(url)
+      setTimeout(() => this.onopen?.({}))
+    }
     send(text) {
       if (!text.includes('BTC-USD')) return
       const ticker = { type: 'ticker', product_id: 'BTC-USD', price: '198765.43', open_24h: '876543.21', high_24h: '876543.21', low_24h: '176543.21', volume_24h: '98765.43', time: new Date().toISOString() }

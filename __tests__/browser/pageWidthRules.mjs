@@ -5,12 +5,9 @@ import { FIGURES } from './inventedVendors.mjs'
  * holdings; the ticker is long and has no hyphen, where a line could break. */
 const EXAMPLES = { '[slug]': 'technology', '[sector]': 'technology', '[ticker]': 'HINDUNILVR.NS' }
 
-/** What must be on a view before its width counts: invented figures, or words that come with our stored results. */
-const MARKS = { ...FIGURES, backtest: ['EXCESS VS B&H'], signals: ['AAPL'] }
-
 /**
- * What each page of `app` must show: '' as it opens, then behind each of its tabs. An empty
- * list: no figures, a fixed example, or what the page has loaded already.
+ * What must be on a view before its width counts: '' as the page opens, then behind each of its
+ * tabs. A kind of invented figure, or words that the page itself writes.
  */
 const BITCOIN = { '': ['coin', 'bars'], Chart: ['bars'], 'Quant Lab': ['funding', 'openInterest', 'longShort'] }
 export const SHOWS = {
@@ -25,21 +22,22 @@ export const SHOWS = {
   'ma-deviation': { '': ['bars'] },
   'sector/[slug]': { '': ['quote', 'bars'], Chart: ['bars'], News: ['news'], 'Short Interest': ['shortInterest'] },
   'stock/[ticker]': { '': ['quote', 'bars'], Chart: ['bars'], 'Quant Lab': ['company'], Options: ['options'], 'Short Interest': ['shortInterest'], News: ['news'] },
-  'auth/signin': { '': [] },
-  backtest: { '': ['backtest'], Overview: [], Signals: ['signals'], Instruments: [], Trades: [], Analysis: [] },
-  portfolio: { '': [] },
-  'portfolio/factor-attribution': { '': [] },
-  'risk/scenarios': { '': [] },
+  'auth/signin': { '': ['By signing in you agree'] },
+  backtest: { '': ['EXCESS VS B&H'], Overview: ['tickers'], Signals: ['AAPL'], Instruments: ['AAPL'], Trades: ['Winning Trades'], Analysis: ['AAPL'] },
+  portfolio: { '': ['No claim of skill is supported'] },
+  'portfolio/factor-attribution': { '': ['The calculation itself is not built yet'] },
+  'risk/scenarios': { '': ['Hypothetical: equity'] },
 }
 
 /** undefined: nobody has written it down. */
 export const kindsOf = (page, tab = '') => SHOWS[page]?.[tab]
+const marksOf = (kind) => FIGURES[kind] ?? [kind]
 
 /** All pages, from the files in `app`: a new page is opened without being added to a list. */
 export function pagesFrom(files) {
   return files
     .map((f) => f.replaceAll('\\', '/'))
-    .filter((f) => /(^|\/)page\.tsx$/.test(f))
+    .filter((f) => /(^|\/)page\.[jt]sx?$/.test(f))
     .map((f) => {
       const parts = f.split('/').slice(0, -1)
       const missing = parts.find((part) => part.startsWith('[') && !EXAMPLES[part])
@@ -53,7 +51,7 @@ export function pagesFrom(files) {
 /** The kinds that are not on it yet. A page writes figures with commas, and spaces of any kind. */
 export function missingKinds(kinds, text) {
   const plain = text.replaceAll(',', '').replace(/\s+/g, ' ')
-  return (kinds ?? []).filter((kind) => !MARKS[kind].some((mark) => plain.includes(mark)))
+  return (kinds ?? []).filter((kind) => !marksOf(kind).some((mark) => plain.includes(mark)))
 }
 
 function problemOf({ page, tab, status, over, parts, text, isDone }) {
@@ -63,7 +61,7 @@ function problemOf({ page, tab, status, over, parts, text, isDone }) {
   if (over > 0) return `${over} px too wide\n       ${parts.join('\n       ')}`
   // Without its figures a page is short, so it would fit for the wrong reason.
   const [missing] = missingKinds(kinds, text)
-  if (missing) return `its width says nothing: ${missing} (${MARKS[missing].join(' or ')}) is not on it`
+  if (missing) return `its width says nothing: ${missing}${FIGURES[missing] ? ` (${FIGURES[missing].join(' or ')})` : ''} is not on it`
   return !isDone && 'its width says nothing: it was still loading when the time was up'
 }
 

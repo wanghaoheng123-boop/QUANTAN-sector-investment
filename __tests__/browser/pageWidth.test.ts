@@ -23,7 +23,7 @@ describe('which pages the check opens', () => {
   })
 
   it('a new page is opened without being added to a list', () => {
-    expect(pagesFrom(['new/thing/page.tsx', 'new/thing/homepage.tsx', 'layout.tsx', '(group)/inner/page.tsx', 'page.tsx']))
+    expect(pagesFrom(['new/thing/page.jsx', 'new/thing/homepage.tsx', 'layout.tsx', '(group)/inner/page.tsx', 'page.tsx']))
       .toEqual([{ page: '', address: '/' }, { page: 'inner', address: '/inner' }, { page: 'new/thing', address: '/new/thing' }])
   })
 
@@ -35,6 +35,7 @@ describe('which pages the check opens', () => {
 describe('which figures a view must show', () => {
   it('is written down for every page, and for no page that is gone', () => {
     expect(pages.filter(({ page }) => !kindsOf(page))).toEqual([])
+    expect(Object.values(SHOWS).flatMap((tabs) => Object.values(tabs)).filter((kinds) => !kinds.length)).toEqual([]) // An empty page would pass.
     expect(Object.keys(SHOWS).filter((page) => !files.includes(`${page && `${page}/`}page.tsx`))).toEqual([])
   })
 
@@ -43,7 +44,7 @@ describe('which figures a view must show', () => {
     expect(kindsOf('stock/[ticker]', 'News')).toEqual(['news'])
     expect(kindsOf('stock/[ticker]', 'Quant Lab')).toEqual(['company'])
     expect(kindsOf('crypto/btc', 'Quant Lab')).toEqual(['funding', 'openInterest', 'longShort'])
-    expect(kindsOf('backtest', 'Signals')).toEqual(['signals'])
+    expect(kindsOf('backtest', 'Trades')).toEqual(['Winning Trades'])
     expect(kindsOf('stock/[ticker]', 'Dividends')).toBeUndefined()
     expect(kindsOf('new/thing')).toBeUndefined()
   })
@@ -51,13 +52,14 @@ describe('which figures a view must show', () => {
 
 describe('the verdict', () => {
   it('passes a view that fits and shows its invented figures', () => {
-    expect(verdict([view, { page: 'auth/signin', address: '/auth/signin', status: 200, over: 0, parts: [], text: 'Sign in', isDone: true }], []))
+    expect(verdict([view, { page: 'auth/signin', address: '/auth/signin', status: 200, over: 0, parts: [], text: 'By signing in you agree', isDone: true }], []))
       .toEqual({ isOk: true, lines: ['ok   /auth/signin', 'ok   /desk', '2 views, 0 failed'] })
   })
 
   it.each([
     ['is too wide', { over: 1, parts: ['ends at 321 px: <p class="x">'] }, 'FAIL /desk: 1 px too wide\n       ends at 321 px: <p class="x">'],
     ['shows no figures: it may be short only for that', { text: 'Prices are unavailable' }, 'FAIL /desk: its width says nothing: quote (765432.1 or 76.54%) is not on it'],
+    ['has no figures and is empty', { page: 'auth/signin', text: 'Markets Portfolio' }, 'FAIL /desk: its width says nothing: By signing in you agree is not on it'],
     ['was still loading when the time was up', { isDone: false }, 'FAIL /desk: its width says nothing: it was still loading when the time was up'],
     ['has a status other than 200', { status: 500, text: undefined }, 'FAIL /desk: status 500'],
     ['did not finish', { status: 'not ready after 30 s', text: undefined }, 'FAIL /desk: status not ready after 30 s'],

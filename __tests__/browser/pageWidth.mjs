@@ -12,15 +12,21 @@
  * Firefox; other timeframes and expiries.
  */
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inventedStreams } from './inventedVendors.mjs'
 import { kindsOf, missingKinds, pagesFrom, verdict } from './pageWidthRules.mjs'
 
-/** 320 less 4%: the site's font comes from the network and is that much wider than the one Chrome takes without it. */
-const WIDTH = 308
+const WIDTH = 320
+/**
+ * The site's font comes from the network, and what Chrome takes without it differs from computer
+ * to computer. So a font that comes with Next stands in, made 8% larger: in samples of
+ * words, capitals and figures nothing was narrower than in Inter, and bold words were 9% wider.
+ */
+const FONT = readFileSync('node_modules/next/dist/next-devtools/server/font/geist-latin.woff2', 'base64')
+const useFont = (font) => document.fonts.add(new FontFace('Inter', Uint8Array.from(atob(font), (c) => c.charCodeAt(0)), { weight: '100 900', sizeAdjust: '108%' }))
 /** Rows grow when figures arrive: a view is watched until it has all of them and has been quiet for a while. */
 const QUIET_MS = 1_000
 const LONGEST_MS = 15_000
@@ -35,11 +41,11 @@ const within = (ms, what, promise) => {
   return Promise.race([promise, new Promise((_, fail) => { timer = setTimeout(() => fail(new Error(`${what} within ${ms / 1000} s`)), ms) })]).finally(() => clearTimeout(timer))
 }
 
-/** What has been started, so that it also ends after an error or Ctrl-C. */
+/** What has been started, so that it also ends after an error or Ctrl-C. SIGKILL, because something frozen does not listen to less. */
 const started = []
 let stopping
 const stopAll = () => (stopping ??= Promise.allSettled(started.map((stop) => stop())))
-for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => stopAll().finally(() => process.exit(1)))
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => stopAll().finally(() => process.exit(1)))
 
 /** Runs in the page. `inTab`: read the text of the open tab only, not of the page around it. */
 function look(inTab) {
@@ -64,7 +70,7 @@ async function startApp() {
     const probe = createServer().on('error', fail).listen(0, () => { const { port } = probe.address(); probe.close(() => done(port)) })
   })
   const app = spawn(process.execPath, ['--import', new URL('./inventedVendors.mjs', import.meta.url).href, 'node_modules/next/dist/bin/next', 'start', '-p', String(port)], { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, NODE_ENV: 'production', QUANTAN_SHADOW_LOG: '0' } })
-  started.push(async () => app.kill())
+  started.push(async () => app.kill('SIGKILL'))
   const unanswered = new Set()
   let said = ''
   app.stderr.on('data', (d) => {
@@ -87,7 +93,7 @@ async function openChrome() {
   const chrome = spawn(path, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${folder}`, '--no-first-run', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost', ...(process.env.CI ? ['--no-sandbox'] : []), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
   started.push(async () => {
     const gone = new Promise((done) => chrome.once('exit', done))
-    if (chrome.exitCode === null && chrome.signalCode === null && chrome.kill()) await gone
+    if (chrome.exitCode === null && chrome.signalCode === null && chrome.kill('SIGKILL')) await gone
     chrome.stderr.destroy() // On a Mac a helper of Chrome lives on and holds it open, and this script would never end.
     rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
   })
@@ -113,7 +119,7 @@ async function openChrome() {
     else done(result)
   }
   socket.onclose = () => { for (const { fail } of waiting.values()) fail(new Error('Chrome closed')) }
-  const send = (method, params = {}, sessionId) => within(CHROME_LIMIT_MS, 'Chrome did not answer', new Promise((done, fail) => {
+  const send = (method, params = {}, sessionId) => within(CHROME_LIMIT_MS, `no answer to ${method}`, new Promise((done, fail) => {
     if (socket.readyState !== WebSocket.OPEN) return fail(new Error('Chrome closed'))
     waiting.set(++last, { done, fail })
     socket.send(JSON.stringify({ id: last, method, params, sessionId }))
@@ -123,17 +129,17 @@ async function openChrome() {
 
 /** The page and each of its tabs. `n` makes every page a visitor of its own for the rate limit. */
 async function viewsOf({ send, listeners }, { base, unanswered }, { page, address }, n) {
-  const { browserContextId } = await send('Target.createBrowserContext')
-  const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId })
-  const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
+  let browserContextId
+  let sessionId
   /** Requests that have no answer yet. The live stream never ends. */
   const open = new Set()
-  listeners.set(sessionId, (method, { requestId, request, type }) => {
-    if (method === 'Network.requestWillBeSent') {
+  const listen = (method, { requestId, request, type, url }) => {
+    if (method === 'Network.webSocketCreated') unanswered.add(`${address}: ${url}`)
+    else if (method === 'Network.requestWillBeSent') {
       if (type !== 'EventSource') open.add(requestId)
       if (/^http/.test(request.url) && !request.url.startsWith(base) && !request.url.startsWith(SITE_FONTS)) unanswered.add(`${address}: ${request.url.split('?')[0]}`)
     } else if (method === 'Network.loadingFinished' || method === 'Network.loadingFailed') open.delete(requestId)
-  })
+  }
   const run = async (code) => {
     const { result, exceptionDetails } = await send('Runtime.evaluate', { expression: code, returnByValue: true, awaitPromise: true }, sessionId)
     if (exceptionDetails) throw new Error(`${address}: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`)
@@ -158,11 +164,15 @@ async function viewsOf({ send, listeners }, { base, unanswered }, { page, addres
     return { page, address, tab, status: 200, over: widest.over, parts: widest.parts, text: now.text, isDone }
   }
   try {
+    browserContextId = (await send('Target.createBrowserContext')).browserContextId
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId })
+    sessionId = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId
+    listeners.set(sessionId, listen)
     await send('Network.enable', {}, sessionId)
     await send('Network.setExtraHTTPHeaders', { headers: { 'x-real-ip': `10.0.0.${n}` } }, sessionId)
     await send('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: 800, deviceScaleFactor: 2, mobile: true }, sessionId)
     await send('Page.enable', {}, sessionId)
-    await send('Page.addScriptToEvaluateOnNewDocument', { source: `(${inventedStreams})()` }, sessionId)
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `(${inventedStreams})(); (${useFont})('${FONT}')` }, sessionId)
     const { errorText } = await send('Page.navigate', { url: base + address }, sessionId)
     if (errorText) return [{ page, address, status: errorText }]
     const start = Date.now()
