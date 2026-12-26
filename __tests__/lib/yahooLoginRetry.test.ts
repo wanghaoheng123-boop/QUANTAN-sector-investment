@@ -12,12 +12,13 @@ afterEach(() => { vi.unstubAllGlobals() })
 
 // One case for all: the library keeps its login as long as it is loaded.
 it('a failed login is tried again by the next request, also when the failure looks like an answer', async () => {
-  const CODE = 'aB1.c/D-_e\\u002F'
-  let login: () => Response = () => { throw new TypeError('fetch failed') }
+  const CODE = 'aB1.c/D-_e\\u002F'.padEnd(64, 'x') // unusual and long, and still a code
+  let login: (() => Response) | null = null
   const asked: string[] = []
   vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
     const url = new URL(String(input instanceof Request ? input.url : input))
     asked.push(url.pathname)
+    if (!login) throw new TypeError('fetch failed')
     if (url.pathname === '/v1/test/getcrumb') return login()
     if (url.pathname === '/v7/finance/quote') {
       if (url.searchParams.get('crumb') !== CODE) return Response.json({ finance: { result: null, error: { code: 'Unauthorized', description: 'Invalid Crumb' } } }, { status: 401 })
@@ -33,7 +34,7 @@ it('a failed login is tried again by the next request, also when the failure loo
   const yahoo = new YahooFinance(yahooOptions)
 
   await expect(yahoo.quote('TEST')).rejects.toThrow('fetch failed')
-  for (const text of ['<!DOCTYPE html><title>Yahoo</title>', 'Too Many Requests', '{"finance":{"result":null}}', 'x'.repeat(65)]) {
+  for (const text of ['<html></html>', 'Too Many Requests', 'Unauthorized\n', '{"finance":{"result":null}}', 'x'.repeat(65)]) {
     login = () => new Response(text)
     await expect(yahoo.quote('TEST'), text).rejects.toThrow('Failed to get crumb')
   }

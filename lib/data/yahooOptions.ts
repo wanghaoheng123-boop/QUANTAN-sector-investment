@@ -11,13 +11,13 @@
 /** As long as the most patient caller waits for one request (the fundamentals summary). */
 export const YAHOO_REQUEST_LIMIT_MS = 10_000
 
-/** Q-251 — a request that Yahoo has not begun to answer after this long is logged with its address, without the login code. */
+/** Q-251 — a request that Yahoo has not begun to answer (a login: has not finished answering) after this long is logged with its address, without the login code. */
 export const YAHOO_SLOW_MS = 2_000
 
 /**
- * Q-222 — the library keeps the text of a login answer with status 200 as the login code, whatever
- * it says, and sends it until the process ends. A code has about 11 characters; a page, a sentence
- * or JSON is a failed login, which the next request tries again.
+ * Q-222 — the library keeps the text of a login answer with status 200 as the login code and sends
+ * it with quotes, company figures and options until the process ends. The codes seen have 11
+ * characters. A page, a sentence or a JSON object is a failed login: the next request tries again.
  */
 async function refuseFalseLogin(answer: Response): Promise<Response> {
   const text = answer.ok ? await answer.clone().text() : ''
