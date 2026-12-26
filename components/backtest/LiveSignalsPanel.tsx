@@ -12,7 +12,7 @@
  * is a pure move — body identical, only imports differ.
  */
 
-import { formatLocalTime, UI_LOCALE, formatSignedPoints, formatSignedPercent } from '@/lib/format'
+import { formatLocalTime, formatPrice, UI_LOCALE, formatSignedPoints, formatSignedPercent } from '@/lib/format'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
 import { MetricTooltip } from '@/components/MetricTooltip'
@@ -441,7 +441,7 @@ export function LiveSignalsPanel() {
                   <td className="px-3 py-2 font-mono font-bold text-white">{ticker ?? '—'}</td>
                   <td className="px-3 py-2 text-slate-400 text-[10px]">{sector ?? '—'}</td>
                   <td className="px-3 py-2 font-mono text-white">
-                    {price != null ? `$${price.toLocaleString('en-US', { maximumFractionDigits: 0 })}` : '—'}
+                    {formatPrice(price, 'USD')}
                   </td>
                   <td className={`px-3 py-2 font-mono font-medium ${changePctColor}`}>
                     {formatSignedPoints(changePct)}

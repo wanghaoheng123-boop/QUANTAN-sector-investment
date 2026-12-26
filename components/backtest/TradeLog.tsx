@@ -1,6 +1,6 @@
 'use client'
 
-import { UI_LOCALE, formatSignedPercent } from '@/lib/format'
+import { formatCurrency, formatSignedPercent } from '@/lib/format'
 import { useState, useMemo } from 'react'
 import type { Trade } from '@/lib/backtest/engine'
 import { ENGINE_MAX_HOLD_DAYS } from '@/lib/backtest/strategyConstants'
@@ -172,7 +172,7 @@ export default function TradeLog({ trades }: Props) {
                     {t.pnlPct !== null ? formatSignedPercent(pnl) : 'Open'}
                   </td>
                   <td className="px-3 py-2.5 font-mono text-slate-400">{t.shares}</td>
-                  <td className="px-3 py-2.5 font-mono text-slate-400">${t.value.toLocaleString(UI_LOCALE)}</td>
+                  <td className="px-3 py-2.5 font-mono text-slate-400">{formatCurrency(t.value)}</td>
                   <td className="px-3 py-2.5 text-[10px] text-slate-400">{t.regime}</td>
                   <td className="px-3 py-2.5 text-[10px] text-slate-400">{t.dipSignal}</td>
                   <td className="px-3 py-2.5 font-mono text-slate-400">{t.confidence}</td>

@@ -1,5 +1,7 @@
 'use client'
 
+import { formatPrice } from '@/lib/format'
+
 interface Props {
   /**
    * Phase 14 wave 7: tightened to `number | null` because
@@ -51,7 +53,7 @@ export default function MaxPainGauge({ maxPain, spot }: Props) {
     <div className="space-y-3">
       <div className="flex items-center justify-between text-xs">
         <span className="text-gray-400">Max Pain</span>
-        <span className="text-yellow-400 font-mono font-bold">${maxPain.toFixed(2)}</span>
+        <span className="text-yellow-400 font-mono font-bold">{formatPrice(maxPain, 'USD')}</span>
         <span className="text-gray-400 text-xs">
           {direction === 'at' ? 'At spot' : `${Math.abs(diff).toFixed(1)}% ${direction} spot`}
         </span>
@@ -81,9 +83,9 @@ export default function MaxPainGauge({ maxPain, spot }: Props) {
 
       {/* Scale labels */}
       <div className="flex justify-between text-xs text-gray-400 font-mono">
-        <span>${min.toFixed(0)}</span>
-        <span className="text-gray-400">Spot: <span className="text-indigo-300">${spot.toFixed(2)}</span></span>
-        <span>${max.toFixed(0)}</span>
+        <span>{formatPrice(min, 'USD')}</span>
+        <span className="text-gray-400">Spot: <span className="text-indigo-300">{formatPrice(spot, 'USD')}</span></span>
+        <span>{formatPrice(max, 'USD')}</span>
       </div>
 
       <p className="text-xs text-gray-500">{DEFINITION}</p>
