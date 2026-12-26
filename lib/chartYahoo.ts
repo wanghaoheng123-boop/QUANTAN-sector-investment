@@ -23,7 +23,7 @@ export function isStockIntradayPollRange(range: string): boolean {
  * daily bars over a short lookback, polled because they track the live
  * session. Labelling those "INTRADAY" would trade one wrong badge for another.
  *
- * Mirrors the interval switch in app/api/chart/[ticker]/route.ts, which stays
+ * Mirrors the intervals in app/api/chart/[ticker]/route.ts, which stays
  * the authority on what is actually fetched (1m→1m, 3m→3m aggregated from 1m,
  * 5m→5m, 15m→15m, 1H/4H→1h, 1D/1W/1M/3M/6M/1Y→1d, 2Y/5Y→1wk, ALL→1mo).
  * Keep the two in sync; an unknown token falls through to DAILY+, matching the
