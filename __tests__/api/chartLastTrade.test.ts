@@ -11,13 +11,15 @@ const { chartMock } = vi.hoisted(() => ({ chartMock: vi.fn() }))
 vi.mock('yahoo-finance2', () => ({ default: class { chart = chartMock } }))
 vi.mock('@/lib/api/rateLimit', () => ({ applyRateLimit: vi.fn(async () => null) }))
 
-const at = (time: string) => new Date(`2026-12-23T${time}Z`)
+/** "21:00" of 23 December, or "22 21:00". */
+const at = (time: string) => new Date(`2026-12-${time.includes(' ') ? time.replace(' ', 'T') : `23T${time}`}Z`)
 const bar = (time: string) => ({ date: at(time), open: 500, high: 510, low: 490, close: 505, volume: 7 })
 const trade = (time: string, price = 507) => ({ date: at(time), open: price, high: price, low: price, close: price, volume: 0 })
 /** A US share: every part of the day is listed, as dates. */
-const US = { pre: [[{ start: at('09:00') }]], regular: [[{ start: at('14:30') }]], post: [[{ start: at('21:00') }]] }
-/** Every other security: regular hours only, in seconds. */
-const REGULAR_ONLY = [[{ start: at('08:00').getTime() / 1000 }]]
+const days = (from: string, to: string) => ['22', '23'].map((day) => [{ start: at(`${day} ${from}`), end: at(`${day} ${to}`) }])
+const US = { pre: days('09:00', '14:30'), regular: days('14:30', '21:00'), post: days('21:00', '23:59') }
+/** Most others: regular hours only, in seconds. */
+const REGULAR_ONLY = [[{ start: at('08:00').getTime() / 1000, end: at('16:30').getTime() / 1000 }]]
 
 async function served(range: string, quotes: object[], tradingPeriods?: object) {
   chartMock.mockResolvedValue({ meta: { currency: 'USD', tradingPeriods }, quotes })
@@ -50,8 +52,16 @@ describe('the last trade', () => {
   })
 })
 
+it('is folded when Yahoo leaves out a part of the day, and no other bar changes', async () => {
+  const before = Array.from({ length: 150 }, (_, i) => ({ ...bar('22 16:00'), date: new Date(at('22 16:00').getTime() + i * 60_000), close: 500 + i / 100 }))
+  const quotes = [...before, bar('15:00')]
+  const { candles } = await served('1m', [...quotes, trade('15:00:40')], { regular: US.regular })
+  expect(candles).toHaveLength(151)
+  expect(candles.slice(0, -1)).toEqual((await served('1m', quotes, US)).candles.slice(0, -1))
+})
+
 describe('a bar stays a bar', () => {
-  it.each([['14:00', '14:30'], ['14:00', '14:30:20'], ['20:30', '21:00'], ['20:30', '21:00:20'], ['08:30', '09:00']])(
+  it.each([['14:00', '14:30'], ['14:00', '14:30:20'], ['20:30', '21:00'], ['20:30', '21:00:20'], ['22 14:00', '22 14:30']])(
     'when a part of the US day opens between it and the one before: %s, %s', async (before, first) => {
       expect(await times('1H', [bar(before), trade(first)], US)).toHaveLength(2)
     })
@@ -63,8 +73,13 @@ describe('a bar stays a bar', () => {
     expect(await times('1H', [bar('15:00'), row], US)).toHaveLength(2)
   })
 
-  it('when Yahoo does not say when trading opens', async () => {
-    expect(await times('1H', [bar('15:00'), trade('15:20')])).toHaveLength(2)
+  it.each([['nothing', undefined], ['an empty list', []], ['no part of the day', {}], ['other days only', { regular: [US.regular[0]] }]])(
+    'when Yahoo says %s about the hours of trading', async (_what, periods) => {
+      expect(await times('1H', [bar('14:00'), trade('14:30:05')], periods)).toHaveLength(2)
+    })
+
+  it('when the bar before is of another day', async () => {
+    expect(await times('1H', [bar('22 16:00'), trade('16:20')], REGULAR_ONLY)).toHaveLength(2)
   })
 
   it('when it is the only one', async () => {

@@ -267,15 +267,16 @@ export function dayTiming(newestDay: string | undefined, meta: ChartMeta | undef
 }
 
 const BAR_SECONDS: Readonly<Record<string, number>> = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600 }
-type Periods = Array<Array<{ start: Date }>>
+type Periods = Array<Array<{ start: Date; end: Date }>>
 
 /**
  * Yahoo can end a series with the last trade: a row without volume, at one price, stamped inside
  * the bar that runs. It becomes the close of that bar (Q-258).
  *
- * A bar looks the same in the moment it opens. US shares begin new bars when pre-market, regular
- * hours and after-hours open, so an hour can hold two; `periods` lists these openings by name.
- * For other securities it is a plain list of the regular hours, and no bar begins inside another.
+ * A bar looks the same in the moment it opens. Where Yahoo names the parts of the day (most US
+ * shares), each part begins its own bars, so an hour can hold two: bar and trade must be of one
+ * part. Elsewhere `periods` is a plain list of regular hours. There a bar can begin inside another
+ * too, at 18:00 UTC on a US half-day for futures; it is taken for a trade until it has a second price.
  */
 export function foldLastTrade<T extends { time: number | string; high: number; low: number; close: number; volume: number }>(
   bars: T[], interval: string, periods: Periods | { pre?: Periods; regular?: Periods; post?: Periods } | undefined,
@@ -285,7 +286,10 @@ export function foldLastTrade<T extends { time: number | string; high: number; l
   const from = Number(bar.time)
   const to = Number(trade.time)
   if (!(to - from < BAR_SECONDS[interval])) return bars
-  const openings = Array.isArray(periods) ? [] : [periods.pre, periods.regular, periods.post].flatMap((days) => days?.flat() ?? [])
-  if (openings.some(({ start }) => +start / 1000 > from && +start / 1000 <= to)) return bars
+  const together = Array.isArray(periods)
+    ? periods.length > 0
+    : [periods.pre, periods.regular, periods.post].flatMap((days) => days?.flat() ?? [])
+      .some(({ start, end }) => +start / 1000 <= from && to < +end / 1000)
+  if (!together) return bars
   return [...bars.slice(0, -2), { ...bar, high: Math.max(bar.high, trade.high), low: Math.min(bar.low, trade.low), close: trade.close }]
 }
