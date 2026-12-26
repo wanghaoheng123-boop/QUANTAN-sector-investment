@@ -230,16 +230,14 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     howToUse: 'The worst decline in one historical path. Future declines can be deeper: the window contains only the declines that happened in it, so this is not a limit on what is possible.',
   },
   // Q-164 / QV-2: "50% baseline" and "60% WR + 1:1 R/R is great" judged the
-  // figure against the wrong null. What is on file (scripts/benchmark-results.json
-  // alwaysBuyBaseline) is an always-long base rate above 50% at a 20-day hold;
-  // it has not been measured at the engine's 60-bar hold, and it differs by
-  // instrument and by year. No number is written here: it moves with every
+  // figure against the wrong null. The right one is on the page: the Win Rate tile
+  // measures it (lib/backtest/engineBaseRate.ts). No number here: it moves with every
   // data refresh.
   winRate: {
     label: 'Win Rate',
     definition: 'Share of closed trades whose profit, net of the modelled trading cost, was positive.',
     range: '0–100%. With few trades it can land almost anywhere in that range by chance.',
-    howToUse: 'The comparison that matters is the base rate, not 50%: how often an always-long position held for the same period, over the same window and universe, would also have ended positive. On this platform\'s present-day survivor universe that base rate has measured above 50% at a 20-day hold; it has not been measured at the 60-bar hold these trades use, and it differs by instrument, so a win rate above 50% is not by itself evidence of anything. Win rate also says nothing about the size of wins against losses.',
+    howToUse: 'The comparison that matters is the base rate, not 50%: how often a position opened on every day and held for the engine\'s full holding period ended positive after the same costs. Only complete holding periods count. When the page shows a Win Rate tile, the base rate of the instruments it counts stands on it; it differs by instrument. A win rate above 50% is not by itself evidence of anything. Win rate also says nothing about the size of wins against losses.',
   },
 
   // -------- Risk / Stops --------
@@ -438,8 +436,8 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
   // line") into definitions of what lib/options/* computes. The panels read
   // Yahoo option chains, which carry no trade side. R3: the route
   // (app/api/options/[ticker]/route.ts) declares delayedMinutes 15 ("≈ 15-20
-  // min") and is CDN-cached s-maxage=300 + stale-while-revalidate=600, so a
-  // quote can be 15 minutes older still. Open interest is normally published
+  // min") and is CDN-cached s-maxage=300, so a quote can be 5 minutes older
+  // still. Open interest is normally published
   // once a day for the previous session; Yahoo does not stamp it.
   gex: {
     label: 'GEX (Gamma Exposure)',
@@ -475,7 +473,7 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     label: 'Implied Volatility (IV)',
     definition: 'The annualised volatility that, put into an option-pricing model, reproduces the option\'s quoted price in the time left until the close of its expiry day. It is based on the vendor\'s figures, which leave out interest and dividends, rescaled to that time. The call and the put of a strike share one. Where the vendor has a usable figure for both, it is their weighted mean, in which the contract that is out of the money counts more the further the strike is from the price; otherwise it is the figure of the contract that is out of the money.',
     range: 'Annualised percentage. Varies widely by underlying, strike and expiry. Shown as "—" when the out-of-the-money contract of the strike has no bid and ask to take it from, or when that contract\'s figure is below 0.1% or above 500%.',
-    howToUse: 'The market\'s price of volatility, not a forecast this platform has validated. The platform computes no IV rank or percentile, so there is no history here to say whether a given IV is high or low for this name. Quotes are delayed by at least 15 minutes at the vendor, the response can come from a cache up to 15 minutes older, and the panel loads an expiry when you choose it and does not refresh it by itself, so the figures can be older still.',
+    howToUse: 'The market\'s price of volatility, not a forecast this platform has validated. The platform computes no IV rank or percentile, so there is no history here to say whether a given IV is high or low for this name. Quotes are delayed by at least 15 minutes at the vendor, the response can come from a cache up to 5 minutes older, and the panel asks again every 5 minutes while it is open. Between two answers, and when a request fails, the figures are older still.',
   },
   delta: {
     label: 'Delta (Δ)',
@@ -508,7 +506,7 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     // direction, because the vendor data carries no trade side.
     definition: 'Today\'s traded volume on a contract divided by its open interest. Open interest is normally published once a day for the previous session; the vendor does not say when its figure was last updated.',
     range: '0 upward. The unusual-flow screen lists a contract when its volume is at least 3× its open interest and at least 500 contracts; when open interest is 0 the ratio is undefined and the contract is shown as "new (OI 0)".',
-    howToUse: 'A screen, not a reading of intent. Quotes are delayed by at least 15 minutes at the vendor, the response can come from a cache up to 15 minutes older, and the panel loads an expiry when you choose it and does not refresh it by itself, so the figures can be older still. The data carries no trade side, so it cannot say whether contracts were bought or sold, or opened or closed. A high ratio says today\'s volume was large relative to prior open interest, and nothing about direction.',
+    howToUse: 'A screen, not a reading of intent. Quotes are delayed by at least 15 minutes at the vendor, the response can come from a cache up to 5 minutes older, and the panel asks again every 5 minutes while it is open. Between two answers, and when a request fails, the figures are older still. The data carries no trade side, so it cannot say whether contracts were bought or sold, or opened or closed. A high ratio says today\'s volume was large relative to prior open interest, and nothing about direction.',
   },
 
   // -------- Volume / Flow --------

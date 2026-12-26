@@ -19,7 +19,7 @@
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Suspense } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 const { optionsMock, toast } = vi.hoisted(() => ({
   optionsMock: vi.fn(),
@@ -41,6 +41,7 @@ vi.mock('next/navigation', () => ({
 }))
 
 import { GET } from '@/app/api/options/[ticker]/route'
+import { formatLocalDateTime } from '@/lib/format'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -207,7 +208,7 @@ describe('stock page options tab — choosing an expiry (Q-237)', () => {
   const pressed = () => screen.getAllByRole('button', { name: /^Show expiry/, pressed: true }).map((b) => b.textContent)
   const choose = (i: number) => act(async () => { fireEvent.click(screen.getByRole('button', { name: `Show expiry ${day(i)}` })) })
 
-  async function openTab(answer: (query: string) => Promise<Response> = ask) {
+  async function openTab(answer: (query: string) => Promise<Response> = ask, ready = () => expect(strikes()).toContain('200')) {
     optionsMock.mockImplementation(vendor)
     const asked: string[] = []
     vi.stubGlobal('localStorage', memoryStorage())
@@ -222,8 +223,9 @@ describe('stock page options tab — choosing an expiry (Q-237)', () => {
     await act(async () => {
       render(<Suspense fallback={null}><StockPage params={Promise.resolve({ ticker: 'TEST' })} /></Suspense>)
     })
+    expect(asked).toEqual([])
     fireEvent.click(screen.getByRole('tab', { name: 'Options' }))
-    await waitFor(() => expect(strikes()).toContain('200'))
+    await waitFor(ready)
     return asked
   }
 
@@ -299,6 +301,68 @@ describe('stock page options tab — choosing an expiry (Q-237)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show less' }))
     expect(pressed()).toEqual([day(9)])
     expect(screen.getByRole('button', { name: 'Show 1 more' })).toBeInTheDocument()
+  })
+
+  /** Moves the clock on and says the page is in view again, which makes a renewal due (Q-263). */
+  const later = async (minutes: number) => {
+    const now = Date.now() + minutes * 60_000
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+    onTestFinished(() => { clock.mockRestore() })
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+  }
+  const banner = () => screen.getByText(/^Fetched /).parentElement!
+
+  it('says when the figures were fetched, and renews them with that time (Q-263)', async () => {
+    let n = 0
+    const asked = await openTab(async (query) => json({ ...await (await ask(query)).json(), underlyingPrice: 190 + n, fetchedAt: `2040-01-02T0${3 + n++}:04:05Z` }))
+    await waitFor(() => expect(banner()).toHaveTextContent(`Fetched ${formatLocalDateTime('2040-01-02T03:04:05Z')}. The panel asks again every 5 minutes while this tab is open.`))
+    expect(document.getElementById('panel-options')).toHaveTextContent('Spot:$190.00')
+    await later(6)
+    await waitFor(() => expect(banner()).toHaveTextContent(`Fetched ${formatLocalDateTime('2040-01-02T04:04:05Z')}.`))
+    expect(document.getElementById('panel-options')).toHaveTextContent('Spot:$191.00')
+    expect(asked).toEqual(['?date=', '?date='])
+    // A screen reader hears of a failure, not of every renewal.
+    expect(screen.getByTestId('options-notice')).toHaveAttribute('role', 'status')
+    expect(banner().closest('[role=status], [aria-live]')).toBeNull()
+  })
+
+  it('a first load that fails is said, and nothing seems to load any more (Q-263)', async () => {
+    await openTab(async () => new Response('{}', { status: 503 }), () => expect(screen.getByTestId('options-error')).toHaveTextContent('Options data failed to load (server error 503).'))
+    expect(screen.queryByText(/Loading options chain/)).toBeNull()
+  })
+
+  it('a renewal that fails leaves the figures and their time, and says so (Q-263)', async () => {
+    const payload = { ...await (async () => { optionsMock.mockImplementation(vendor); return (await ask('')).json() })(), fetchedAt: '2040-01-02T03:04:05Z' }
+    let n = 0
+    await openTab(async () => n++ ? new Response('{}', { status: 503 }) : json(payload))
+    expect(screen.getByTestId('options-notice')).toBeEmptyDOMElement()
+    await later(6)
+    await waitFor(() => expect(screen.getByTestId('options-notice')).toHaveTextContent('Newer figures failed to load (server error 503). These are the last ones that arrived.'))
+    expect(banner()).toHaveTextContent(`Fetched ${formatLocalDateTime('2040-01-02T03:04:05Z')}.`)
+    expect(strikes()).toContain('200')
+  })
+
+  it('the nearest expiry is another one: it is shown, and that is said (Q-263)', async () => {
+    let n = 0
+    await openTab(async (query) => json({ ...await (await ask(n++ ? `?date=${day(1)}` : query)).json(), fetchedAt: `2040-01-02T0${n}:04:05Z` }))
+    await later(6)
+    await waitFor(() => expect(strikes()).toContain('201'))
+    expect(pressed()).toEqual([day(1)])
+    expect(screen.getByTestId('options-notice').textContent).toBe(`The panel moved from the expiry ${day(0)} to ${day(1)}.`)
+  })
+
+  it('the chosen expiry is gone from the list: the nearest one is shown, and both are said (Q-263)', async () => {
+    let n = 0
+    await openTab(async (query) => {
+      if (n++ > 1 && query === `?date=${day(1)}`) return new Response('{}', { status: 404 })
+      const answer = await (await ask(query)).json()
+      return json({ ...answer, fetchedAt: `2040-01-02T0${n}:04:05Z`, expirationDates: answer.expirationDates.filter((_: string, k: number) => n < 3 || k !== 1) })
+    })
+    fireEvent.click(screen.getByRole('button', { name: `Show expiry ${day(1)}` }))
+    await waitFor(() => expect(pressed()).toEqual([day(1)]))
+    await later(6)
+    await waitFor(() => expect(pressed()).toEqual([day(0)]))
+    expect(screen.getByTestId('options-notice').textContent).toBe(`The vendor's list did not hold the expiry ${day(1)} any more. The panel moved from the expiry ${day(1)} to ${day(0)}.`)
   })
 
   it.each([['?date=tomorrow', 400], ['?date=2040-13-45', 400], ['?date=', 200], ['', 200], ['?date=2040-01-16', 404], [`?date=2041-01-15`, 200]])('/api/options%s answers %i', async (query, status) => {
