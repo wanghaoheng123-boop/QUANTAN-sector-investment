@@ -20,11 +20,11 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 const labs = [
-  ['of a stock', () => <QuantLabPanel ticker="TEST" />, 'Quant Lab sections', ['Summary', 'Technicals & RS', 'Financials', 'Valuation', 'LLM Agents', 'Investing frameworks'], 'LLM Agents', /API key/i],
-  ['of Bitcoin', () => <BtcQuantLab candles={__SYNTHETIC__CANDLES} />, 'Derivatives metrics', ['Funding & OI', 'Liquidations', 'Analysis'], 'Analysis', /Trend/],
+  ['of a stock', () => <QuantLabPanel ticker="TEST" />, 'Quant Lab sections', ['Summary', 'Technicals & RS', 'Financials', 'Valuation', 'LLM Agents', 'Investing frameworks'], 'LLM Agents', /API key/i, ['p-4', 'focus-visible:-outline-offset-2']],
+  ['of Bitcoin', () => <BtcQuantLab candles={__SYNTHETIC__CANDLES} />, 'Derivatives metrics', ['Funding & OI', 'Liquidations', 'Analysis'], 'Analysis', /Trend/, ['mt-4']],
 ] as const
 
-it.each(labs)('the Quant Lab %s names its sections and says which one is open', async (_, lab, name, sections, other, shown) => {
+it.each(labs)('the Quant Lab %s names its sections and says which one is open', async (_, lab, name, sections, other, shown, look) => {
   render(lab())
   const list = await screen.findByRole('tablist', { name })
   const tabs = within(list).getAllByRole('tab')
@@ -35,6 +35,8 @@ it.each(labs)('the Quant Lab %s names its sections and says which one is open', 
   fireEvent.click(within(list).getByRole('tab', { name: other }))
   expect(within(list).getByRole('tab', { selected: true })).toHaveTextContent(other)
   expect(screen.getByRole('tabpanel', { name: other })).toHaveTextContent(shown)
+  // The distance to the list; and the card of a stock cuts off a focus ring that is drawn outside.
+  expect(screen.getByRole('tabpanel', { name: other })).toHaveClass(...look)
 })
 
 it.each(labs)('the arrow keys move through the sections %s', async (_, lab, name, sections) => {

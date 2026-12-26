@@ -141,7 +141,7 @@ exports[`QuantLabPanel (Q-058-NEW snapshot precondition) > renders error state w
     </div>
     <div
       aria-labelledby="_r_1_-tab-0"
-      class="p-4 sm:p-6"
+      class="p-4 sm:p-6 focus-visible:-outline-offset-2"
       id="_r_1_-panel-0"
       role="tabpanel"
       tabindex="0"
@@ -333,7 +333,7 @@ exports[`QuantLabPanel (Q-058-NEW snapshot precondition) > renders loading skele
     </div>
     <div
       aria-labelledby="_r_0_-tab-0"
-      class="p-4 sm:p-6"
+      class="p-4 sm:p-6 focus-visible:-outline-offset-2"
       id="_r_0_-panel-0"
       role="tabpanel"
       tabindex="0"

@@ -82,7 +82,7 @@ export default function QuantLabPanel({ ticker }: { ticker: string }) {
         aria-label="Quant Lab sections"
         listClassName="flex flex-wrap gap-1 px-3 sm:px-4 py-2 border-b border-slate-800/80 bg-slate-950/40"
         tabClassName={(isSelected) => `px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${isSelected ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white hover:bg-slate-800/80'}`}
-        panelClassName="p-4 sm:p-6"
+        panelClassName="p-4 sm:p-6 focus-visible:-outline-offset-2"
         value={sub}
         onValueChange={setSub}
         items={QUANT_LAB_TABS.map(({ key, label }) => ({ id: key, label, content: key === sub && (<>
