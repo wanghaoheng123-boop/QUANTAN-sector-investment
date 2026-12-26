@@ -29,9 +29,9 @@ vi.mock('@/hooks/useKLineChart', () => {
   }) }
 })
 
-const bar = (time: string, close: number, day?: string) => ({ time, day, open: 500, high: 510, low: 490, close, volume: 7 })
+const bar = (time: string | number, close: number, day?: string) => ({ time, day, open: 500, high: 510, low: 490, close, volume: 7 })
 const CANDLES = [bar('2026-12-21', 500), bar('2026-12-22', 505)]
-const chart = (candles: typeof CANDLES, missingDay: string | null = null, interval: string | null = '1d') =>
+const chart = (candles: ReturnType<typeof bar>[], missingDay: string | null = null, interval: string | null = '1d') =>
   render(<KLineChart candles={candles} missingDay={missingDay} interval={interval} range="1M" currency="USD" color="#3b82f6" ticker="TEST" />)
 const text = () => document.body.textContent ?? ''
 const label = () => screen.getByRole('img', { name: /Price chart for/ }).getAttribute('aria-label')
@@ -86,9 +86,23 @@ describe('KLineChart legend', () => {
     expect(label()).toContain(`Latest close $505.00 (${latest}), range`)
   })
 
-  it.each([null, '5m', '3m (from 1m)'])('prints no day when the bars are shorter than a day: %s', (interval) => {
-    chart(CANDLES, null, interval)
-    expect(text()).not.toMatch(/Dec \d|not in Yahoo/)
+  const at = (iso: string) => Date.parse(iso) / 1000
+
+  // Q-258: after a closure these bars are days old, and the axis shows their times without a zone.
+  it.each(['1m', '3m (from 1m)', '5m', '15m', '1h'])('bars shorter than a day name their day and time: %s', (interval) => {
+    chart([bar(at('2026-12-23T16:25Z'), 500), bar(at('2026-12-23T16:30Z'), 505)], null, interval)
+    expect(text()).toContain('+1.00%Dec 23, 16:30 UTC vs 16:25 UTC')
+    expect(label()).toContain('Latest close $505.00 (Dec 23, 16:30 UTC), range')
+  })
+
+  it('the first bar of a session is measured from a bar of another day', () => {
+    chart([bar(at('2026-12-23T16:30Z'), 500), bar(at('2026-12-28T00:00Z'), 505)], null, '5m')
+    expect(text()).toContain('+1.00%Dec 28, 00:00 UTC vs Dec 23, 16:30 UTC')
+  })
+
+  it('a chart that is given no interval names no time', () => {
+    chart([bar(at('2026-12-23T16:25Z'), 500), bar(at('2026-12-23T16:30Z'), 505)], null, null)
+    expect(text()).not.toMatch(/Dec \d|UTC/)
     expect(label()).toContain('Latest close $505.00, range')
   })
 })

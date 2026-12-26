@@ -65,8 +65,16 @@ interface KLineChartProps {
 const BAR_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 const barDay = (time: string | number) => BAR_DAY.format(chartTimeKey(time) * 1000)
 const BAR_MONTH = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })
-/** What a bar covers, for the intervals the legend names. */
+const BAR_TIME = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' })
+/** "Dec 23, 16:30 UTC", in the zone of the chart's time axis. */
+const barTime = (time: string | number) => `${BAR_TIME.format(chartTimeKey(time) * 1000)} UTC`
+/** What a bar covers, or when it began, for the intervals /api/chart names. */
 const BAR_NAME: Record<string, (time: string | number) => string> = {
+  '1m': barTime,
+  '3m (from 1m)': barTime,
+  '5m': barTime,
+  '15m': barTime,
+  '1h': barTime,
   '1d': barDay,
   '1wk': (time) => `week of ${barDay(time)}`,
   '1mo': (time) => BAR_MONTH.format(chartTimeKey(time) * 1000),
@@ -432,7 +440,7 @@ export default function KLineChart({
             </span>
             {latestName && (
               <span className="text-[10px] font-mono text-slate-400">
-                {latestName}{basisName && ` vs ${basisName}`}
+                {latestName}{basisName && ` vs ${basisName.replace(`${latestName.split(',')[0]}, `, '')}`}
               </span>
             )}
             {missingSession && <span className="text-[10px] text-amber-300">{missingSession}</span>}
@@ -448,7 +456,7 @@ export default function KLineChart({
             )}
           </>
         )}
-        <span className="border-l border-slate-700 pl-2 flex items-center gap-1.5">
+        <span className="border-l border-slate-700 pl-2 flex flex-wrap items-center gap-x-1.5 gap-y-1">
           {activeIndicators.map((d) => (
             <span key={d.key} className="flex items-center gap-1 shrink-0">
               <span className={`w-4 h-0.5 ${d.color} inline-block rounded`} />
