@@ -6036,7 +6036,7 @@
       "eslint.config.mjs"
     ],
     "acceptance_criteria": [
-      "Every price in these panels goes through lib/format and keeps its cents",
+      "No price in these panels is shown in whole dollars",
       "The gauge and the GEX panel write the same price the same way",
       "A lint rule refuses the two old ways of writing it"
     ],
@@ -6045,6 +6045,6 @@
       "npm run typecheck",
       "npm run lint"
     ],
-    "notes_2026_12_26": "Closes Q245-R3 and Q245-R4; the ends of the max-pain scale were found while searching for more. Reviewed: ok after text fixes, all taken over. Draft #339 (77a328e6)."
+    "notes_2026_12_26": "Closes Q245-R3 and Q245-R4; the ends of the max-pain scale were found while searching for more. Reviewed: ok after text fixes, all taken over. Draft #339 (33974075)."
   }
 ]
