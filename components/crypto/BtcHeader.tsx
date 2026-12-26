@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useState } from 'react'
 import Link from 'next/link'
+import { formatCurrency } from '@/lib/format'
 import { priceFeedBadge, type BtcPriceFeed, type BtcPriceSnapshot, type FeedBadge } from '@/lib/btcSnapshot'
 
 export interface BtcHeaderProps {
@@ -19,8 +20,6 @@ const BADGE_STYLE: Record<FeedBadge['state'], { box: string; dot: string; text: 
   stale: { box: 'bg-red-500/10 border-red-500/30', dot: 'bg-red-400', text: 'text-red-300' },
   connecting: { box: 'bg-slate-800/50 border-slate-700', dot: 'bg-slate-500', text: 'text-slate-400' },
 }
-
-const fmtWhole = (v: number | null) => (v == null ? '—' : `$${v.toLocaleString('en-US', { maximumFractionDigits: 0 })}`)
 
 function BtcHeader({ btcPrice, feed }: BtcHeaderProps) {
   const [nowMs, setNowMs] = useState(() => Date.now())
@@ -71,7 +70,7 @@ function BtcHeader({ btcPrice, feed }: BtcHeaderProps) {
             {btcPrice ? (
               <div className="text-right">
                 <div className="text-2xl font-bold text-white font-mono">
-                  ${btcPrice.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  {formatCurrency(btcPrice.price)}
                 </div>
                 {pct == null ? (
                   <div className="text-sm font-mono text-slate-400">— (no change data)</div>
@@ -81,7 +80,7 @@ function BtcHeader({ btcPrice, feed }: BtcHeaderProps) {
                   </div>
                 )}
                 <div className="text-[10px] text-slate-400 mt-1 font-mono">
-                  H {fmtWhole(btcPrice.high24h)} · L {fmtWhole(btcPrice.low24h)}
+                  H {formatCurrency(btcPrice.high24h)} · L {formatCurrency(btcPrice.low24h)}
                 </div>
               </div>
             ) : (
