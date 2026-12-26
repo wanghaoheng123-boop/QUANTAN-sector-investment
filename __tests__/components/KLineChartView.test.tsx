@@ -72,6 +72,8 @@ const settled = () => act(() => new Promise<void>((done) => requestAnimationFram
 async function mount(first: Bars) {
   const utils = render(chartOf(first))
   await waitFor(() => expect(charts).toHaveLength(4))
+  // The bars come one render after the charts: on a busy machine that is later than the two frames below.
+  await waitFor(() => expect(drawn.candles?.data()).toHaveLength(first.length))
   await settled()
   /** As with the wheel or by dragging: the input on the pane, then the library's own range. */
   const zoom = async (from: number, to: number, input = () => fireEvent.wheel(utils.getByRole('img'))) => {
