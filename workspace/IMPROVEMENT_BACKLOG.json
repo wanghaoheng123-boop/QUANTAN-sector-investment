@@ -6036,7 +6036,7 @@
     "title": "Prices are rounded to whole dollars in four panels, beside prices with cents",
     "domain": "Frontend/UX",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "frontend-engineer",
     "files": [
       "components/crypto/BtcHeader.tsx",
@@ -6057,14 +6057,16 @@
       "npm run typecheck",
       "npm run lint"
     ],
-    "notes_2026_12_26": "Closes Q245-R3 and Q245-R4; the ends of the max-pain scale were found while searching for more. Reviewed: ok after text fixes, all taken over. Draft #339 (33974075)."
+    "notes_2026_12_26": "Closes Q245-R3 and Q245-R4; the ends of the max-pain scale were found while searching for more. Reviewed: ok after text fixes, all taken over. Draft #339 (33974075).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_26_merged": "Merged 26 December 2026, 19:02 UTC (#339, main is 30e50b7d), on the owner's word (\"Merge all seven\"). Checked on the live site."
   },
   {
     "id": "Q-261",
     "title": "The bar under the pointer shows prices without a unit, and on a phone its volume is cut off",
     "domain": "Frontend/UX",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "frontend-engineer",
     "files": [
       "components/KLineChart.tsx"
@@ -6079,7 +6081,9 @@
       "npm run typecheck",
       "npm run lint"
     ],
-    "notes_2026_12_26": "Closes Q195-R3 and Q258-R3. Contains #337 and #338, because they change the same lines. Draft #340 (c097ae6a)."
+    "notes_2026_12_26": "Closes Q195-R3 and Q258-R3. Contains #337 and #338, because they change the same lines. Draft #340 (c097ae6a).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_26_merged": "Merged 26 December 2026, 19:02 UTC (#340, main is 30e50b7d), on the owner's word (\"Merge all seven\"). Checked on the live site."
   },
   {
     "id": "Q-262",
@@ -6107,7 +6111,7 @@
     "title": "The options tab loads its figures once and never again",
     "domain": "Frontend/UX",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "frontend-engineer",
     "files": [
       "hooks/useOptionsChain.ts",
@@ -6128,14 +6132,16 @@
       "npm run typecheck",
       "npm run lint"
     ],
-    "notes_2026_12_26": "Closes Q164-R12. Draft #345 (bfb4de75)."
+    "notes_2026_12_26": "Closes Q164-R12. Draft #345 (bfb4de75).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_26_merged": "Merged 26 December 2026, 19:02 UTC (#345, main is 30e50b7d), on the owner's word (\"Merge all seven\"). Checked on the live site."
   },
   {
     "id": "Q-264",
     "title": "The win-rate explanation denies the figure beside it",
     "domain": "Frontend/UX",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "frontend-engineer",
     "files": [
       "lib/metricGlossary.ts"
@@ -6148,14 +6154,16 @@
       "npm run typecheck",
       "npm run lint"
     ],
-    "notes_2026_12_26": "Closes Q168-R2. Draft #341 (884321f6)."
+    "notes_2026_12_26": "Closes Q168-R2. Draft #341 (884321f6).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_26_merged": "Merged 26 December 2026, 19:02 UTC (#341, main is 30e50b7d), on the owner's word (\"Merge all seven\"). Checked on the live site."
   },
   {
     "id": "Q-265",
     "title": "On a phone the first tap on an explanation shows nothing",
     "domain": "Frontend/UX",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "frontend-engineer",
     "files": [
       "components/MetricTooltip.tsx"
@@ -6169,14 +6177,16 @@
       "npm run typecheck",
       "npm run lint"
     ],
-    "notes_2026_12_26": "Draft #342 (730a438c)."
+    "notes_2026_12_26": "Draft #342 (730a438c).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_26_merged": "Merged 26 December 2026, 19:02 UTC (#342, main is 30e50b7d), on the owner's word (\"Merge all seven\"). Checked on the live site."
   },
   {
     "id": "Q-266",
     "title": "On a phone the headlines of the news tab are a strip of 48 px; the home page hides the kind of source",
     "domain": "Frontend/UX",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "frontend-engineer",
     "files": [
       "components/NewsFeed.tsx",
@@ -6193,14 +6203,16 @@
       "npm run typecheck",
       "npm run lint"
     ],
-    "notes_2026_12_26": "Closes Q088-R2. Draft #343 (ba8006c4)."
+    "notes_2026_12_26": "Closes Q088-R2. Draft #343 (ba8006c4).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_26_merged": "Merged 26 December 2026, 19:02 UTC (#343, main is 30e50b7d), on the owner's word (\"Merge all seven\"). Checked on the live site."
   },
   {
     "id": "Q-268",
     "title": "Sector pages and briefs are wider than a narrow phone; \"H:\" on a brief is the 52-week high",
     "domain": "Frontend/UX",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "frontend-engineer",
     "files": [
       "app/briefs/BriefCard.tsx",
@@ -6216,7 +6228,9 @@
       "npm run typecheck",
       "npm run lint"
     ],
-    "notes_2026_12_26": "Closes Q266-R2. Draft #346 (22d39a1e)."
+    "notes_2026_12_26": "Closes Q266-R2. Draft #346 (22d39a1e).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_26_merged": "Merged 26 December 2026, 19:02 UTC (#346, main is 30e50b7d), on the owner's word (\"Merge all seven\"). Checked on the live site."
   },
   {
     "id": "Q-269",
@@ -6226,8 +6240,9 @@
     "status": "in_progress",
     "owner_role": "frontend-engineer",
     "files": [
-      "scripts/check-page-width.mjs",
-      "scripts/lib/pageWidth.mjs",
+      "__tests__/browser/pageWidth.mjs",
+      "__tests__/browser/pageWidthRules.mjs",
+      "__tests__/browser/inventedVendors.mjs",
       ".github/workflows/ci.yml"
     ],
     "acceptance_criteria": [
@@ -6237,8 +6252,35 @@
     ],
     "verify_commands": [
       "npm run build",
-      "npm run check:width"
+      "npm run test:width"
     ],
-    "notes_2026_12_26": "The same mistake was made three times (Q-260, Q-266, Q-268). First version reviewed and held back, see Q268-R2. Needs #339, #343 and #346 on main."
+    "notes_2026_12_26": "The same mistake was made three times (Q-260, Q-266, Q-268). First version reviewed and held back, see Q268-R2. Needs #339, #343 and #346 on main.",
+    "notes_2026_12_26_draft": "Draft #347. 33 views, 0 failed; 8 failed on main before #339, #343 and #346. Those three are merged now."
+  },
+  {
+    "id": "Q-270",
+    "title": "The sections of both Quant Labs are plain buttons, not tabs; on a phone the box with the ticker is squeezed",
+    "domain": "Frontend/UX",
+    "priority": "P3",
+    "status": "in_progress",
+    "owner_role": "frontend-engineer",
+    "files": [
+      "components/ui/Tabs.tsx",
+      "components/stock/QuantLabPanel.tsx",
+      "components/crypto/BtcQuantLab.tsx",
+      "app/stock/[ticker]/page.tsx"
+    ],
+    "acceptance_criteria": [
+      "A screen reader names the sections and says which one is open",
+      "Arrow keys, Home and End move through them",
+      "They look as before",
+      "The letters of the ticker stay inside their box at 320 px"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/components/quantLabSections.test.tsx",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "notes_2026_12_26": "Closes Q268-R3. Draft #348."
   }
 ]

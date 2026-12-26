@@ -479,5 +479,34 @@ pages, the list of briefs and some briefs. The card of a brief wrote "H:" for th
 used the figures of the day; the reviewer showed that it says "ok" when the vendor is down or the names are short.
 It is rebuilt with invented long figures.
 
+## 26 December, 19:15 UTC: seven more drafts are merged and live
+
+The owner answered "Merge all seven": #339, #340, #341, #342, #343, #345, #346. They were tested together first
+(5,372 tests, types, lint, build), then merged in order, each pinned to the tested commit. `main` (30e50b7d) has the
+same files as the tested combination.
+
+**Measured on the live site, before and after**
+
+| What | Before | After |
+|---|---|---|
+| High and low of the day in the Bitcoin header (#339) | whole dollars | with cents |
+| Options tab at 375 px (#339) | 17 px too wide | fits |
+| Bar under the pointer at 375 px (#340) | no unit, the box changes from 98 to 90 px | unit on every price, 98 px |
+| Explanation of the win rate (#341) | "has not been measured" | points to the base rate |
+| First tap on an explanation (#342) | nothing opens | opens, completely on the screen |
+| News of a stock at 375 px (#343) | narrowest headline 46 px, page 37 px too wide | 309 px, fits |
+| Kind of source on the home page (#343) | not named | named |
+| Options tab (#345) | no time | "Fetched" with date and time |
+| Technology sector, briefs, technology brief at 320 px (#346) | 55, 17 and 8 px too wide | fit |
+| 52-week high on the card of a brief (#346) | "H:" | "52W High:" |
+
+The cache no longer hands out old options figures (#345): asked again after 5 minutes and 11 seconds, the site loaded
+new ones instead of sending the old copy. The smoke test passed. The server log has one error, the missing `NEXTAUTH_SECRET`, as before.
+
+**Q-269, draft #347: a check that no page is wider than 320 px,** with invented long figures. An independent review is running.
+
+**Q-270, draft #348: the sections of both Quant Labs are tabs** for screen readers and the arrow keys. On a phone the
+box with the ticker keeps its width.
+
 **Next:** the weekly mutation run of Sunday, 27 December, after 08:00 UTC; Q-258 at a US
 opening on Monday, 28 December, after 14:30 UTC; Q-255 on Monday night.
