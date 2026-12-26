@@ -44,6 +44,8 @@ interface CrosshairParam {
   time?: string | number
   seriesData: Map<unknown, Record<string, number>>
   point?: { x: number; y: number }
+  /** Only when a pointer moved it: after new data, a scroll or a zoom the library sends none. */
+  sourceEvent?: object
 }
 
 interface TimeScaleStub {
@@ -58,6 +60,10 @@ interface ChartStub {
   series: SeriesStub[]
   /** Handlers registered via subscribeCrosshairMove — invoked to simulate hover. */
   crosshairHandlers: Array<(p: CrosshairParam) => void>
+  /** What the crosshair of this chart marks: `[value, time]`, or null. */
+  mark: [number, string | number] | null
+  /** First and last bar in view, by their place in the data. */
+  view: [number, number]
   addCandlestickSeries: ReturnType<typeof vi.fn>
   addHistogramSeries: ReturnType<typeof vi.fn>
   addLineSeries: ReturnType<typeof vi.fn>
@@ -110,10 +116,16 @@ const lwc = vi.hoisted(() => {
       getVisibleRange: vi.fn(() => null),
       setVisibleLogicalRange: vi.fn(),
       subscribeVisibleLogicalRangeChange: vi.fn(),
+      // Bars are 10 px wide.
+      width: () => (Math.min(chart.view[1], times().length - 1) - chart.view[0]) * 10,
+      timeToCoordinate: (time: number) => { const i = times().indexOf(time); return i < 0 ? null : (i - chart.view[0]) * 10 },
     }
-    return {
+    const times = () => [...new Set(series.flatMap((s) => s.data().map((d) => d.time)))].sort()
+    const chart = {
       series,
       crosshairHandlers,
+      mark: null as ChartStub['mark'],
+      view: [0, Infinity] as ChartStub['view'],
       addCandlestickSeries: vi.fn((o: Record<string, unknown>) => {
         const s = makeSeries('candle', o); series.push(s); return s
       }),
@@ -126,11 +138,18 @@ const lwc = vi.hoisted(() => {
       subscribeCrosshairMove: vi.fn((cb: (p: CrosshairParam) => void) => {
         crosshairHandlers.push(cb)
       }),
-      setCrosshairPosition: vi.fn(),
+      // As the library does: a series of another chart is ignored, a bar out of view becomes the nearest in view.
+      setCrosshairPosition: vi.fn((value: number, time: number, of: SeriesStub) => {
+        if (!series.includes(of)) return
+        const all = times()
+        chart.mark = [value, all[Math.min(Math.max(all.indexOf(time), chart.view[0]), chart.view[1])]]
+      }),
+      clearCrosshairPosition: vi.fn(() => { chart.mark = null }),
       timeScale: vi.fn(() => timeScale),
       applyOptions: vi.fn(),
       remove: vi.fn(),
-    } as unknown as ChartStub
+    }
+    return chart as unknown as ChartStub
   }
 
   return {
@@ -178,7 +197,7 @@ function flags(overrides: Flags = {}): Flags {
 }
 
 /** Renders the chart and resolves once the async init + first data effect ran. */
-async function mountChart(indicators: Flags, candles: typeof CANDLES = CANDLES, currency: string | null = 'USD') {
+async function mountChart(indicators: Flags, candles: typeof CANDLES = CANDLES, currency: string | null = 'USD', showRSI = false) {
   const utils = render(
     <KLineChart
       currency={currency}
@@ -186,12 +205,12 @@ async function mountChart(indicators: Flags, candles: typeof CANDLES = CANDLES, 
       candles={candles}
       color="#3b82f6"
       ticker="TEST"
-      showRSI={false}
+      showRSI={showRSI}
       indicators={indicators}
     />,
   )
   await waitFor(() => expect(lwc.charts.length).toBeGreaterThan(0))
-  const chart = lwc.charts[lwc.charts.length - 1]
+  const chart = lwc.charts[lwc.charts.length - (showRSI ? 4 : 1)]
   const candle = chart.series.find((s) => s.kind === 'candle')!
   // setData on the candle series is the last step of the data effect, after
   // which renderFib has run — so awaiting it guarantees the full path executed.
@@ -455,7 +474,7 @@ describe('KLineChart crosshair OHLCV readout (UX-37)', () => {
       [candle, bar],
       [volSeries, { value: volume }],
     ])
-    act(() => { chart.crosshairHandlers[0]({ time: '2024-01-10', seriesData }) })
+    act(() => { chart.crosshairHandlers[0]({ time: '2024-01-10', seriesData, point: { x: 90, y: 73 }, sourceEvent: {} }) })
   }
 
   it('shows the hovered bar OHLCV in the legend the pages actually render', async () => {
@@ -487,6 +506,169 @@ describe('KLineChart crosshair OHLCV readout (UX-37)', () => {
     act(() => { chart.crosshairHandlers[0]({ seriesData: new Map() }) })
     expect(summary()).toBeInTheDocument()
     expect(getByText('Vol 1.29M')).toBeInTheDocument() // last bar volume is back
+  })
+})
+
+// ─── Q-259: one crosshair over the price chart and the panels below it ───────
+
+describe('KLineChart crosshair', () => {
+  // MACD needs more than the 30 bars of CANDLES.
+  const BARS = Array.from({ length: 60 }, (_, i) => ({ ...CANDLES[i % 30], time: new Date(Date.UTC(2024, 0, 1 + i)).toISOString().slice(0, 10) }))
+  const DAY = '2024-02-20'
+  const NEXT = '2024-02-21'
+  const NAMES = ['main', 'rsi', 'macd', 'atr'] as const
+  const point = { x: 300, y: 73 }
+  const send = (chart: ChartStub, p: Partial<CrosshairParam>) =>
+    act(() => { chart.crosshairHandlers.forEach((h) => h({ seriesData: new Map(), ...p })) })
+  const pointAt = (chart: ChartStub, time?: string | number) =>
+    send(chart, { time, point, sourceEvent: {}, seriesData: new Map([[chart.series[0], valueAt(chart, time)]]) })
+  const leave = (chart: ChartStub) => send(chart, {})
+  /** New data, a scroll or a zoom: the crosshair keeps its place on the screen, so it marks another bar. */
+  const shift = (chart: ChartStub, time: string) => {
+    if (chart.mark) chart.mark = [chart.mark[0], time]
+    send(chart, { time, point, seriesData: new Map([[chart.series[0], valueAt(chart, time)]]) })
+  }
+  /** The crosshair of a chart without a mark sends nothing here. */
+  const scrollTo = (chart: ChartStub, view: [number, number]) => {
+    chart.view = view
+    act(() => { chart.timeScale().subscribeVisibleLogicalRangeChange.mock.calls.forEach(([handler]) => handler()) })
+  }
+  const valueAt = (chart: ChartStub, time?: string | number) => chart.series[0].data().find((d) => d.time === time)!
+  const own = (chart: ChartStub, time: string | number) => [valueAt(chart, time).close ?? valueAt(chart, time).value, time]
+
+  async function panels(bars: object[] = BARS) {
+    const view = await mountChart(flags(), bars as typeof CANDLES, 'USD', true)
+    const [main, rsi, macd, atr] = lwc.charts.slice(-4)
+    const all = { main, rsi, macd, atr }
+    const others = (name: keyof typeof all) => NAMES.filter((n) => n !== name).map((n) => all[n])
+    return { ...view, ...all, all, others, newest: () => view.queryByText(/^[▲▼] \$/) !== null }
+  }
+
+  it.each(NAMES)('marks the bar under the pointer in every other chart, at its own value: %s', async (name) => {
+    const { all, others } = await panels()
+    for (const day of [DAY, NEXT]) {
+      pointAt(all[name], day)
+      for (const c of others(name)) expect(c.mark).toEqual(own(c, day))
+      expect(all[name].mark).toBeNull()
+    }
+  })
+
+  it('does so for bars shorter than a day, and for a value of 0', async () => {
+    const minutes = BARS.map((b, i) => ({ ...b, time: 1_800_000_000 + i * 300 }))
+    const time = minutes[50].time
+    const usual = await panels(minutes)
+    pointAt(usual.main, time)
+    expect(usual.rsi.mark).toEqual(own(usual.rsi, time))
+    const flat = await panels(minutes.map((b) => ({ ...b, open: 5, high: 5, low: 5, close: 5 })))
+    pointAt(flat.main, time)
+    expect(flat.macd.mark).toEqual([0, time])
+  })
+
+  it('marks nothing where a panel has no value yet, or right of the newest bar', async () => {
+    const { main, others } = await panels()
+    for (const day of ['2024-01-02', undefined]) {
+      pointAt(main, DAY)
+      pointAt(main, day)
+      for (const c of others('main')) expect(c.mark).toBeNull()
+    }
+  })
+
+  it('marks nothing where the bar is out of view: the charts share no zoom', async () => {
+    const { main, rsi, macd, atr } = await panels()
+    main.view = [0, 40]
+    const all: (string | number)[] = [...new Set(macd.series.flatMap((x) => x.data().map((d) => d.time)))].sort()
+    macd.view = [all.indexOf(DAY) + 1, all.length - 1]
+    pointAt(rsi, DAY) // right of the view of the prices, left of the view of MACD
+    expect([main.mark, macd.mark]).toEqual([null, null])
+    expect(atr.mark).toEqual(own(atr, DAY))
+    main.view = [50, 53]
+    pointAt(rsi, DAY)
+    expect(main.mark).toEqual(own(main, DAY))
+    pointAt(rsi, '2024-02-28') // bar 58 of the prices, right of their view only
+    expect(main.mark).toBeNull()
+    expect(atr.mark).toEqual(own(atr, '2024-02-28'))
+  })
+
+  it.each(NAMES)('marks the bar again when a scroll brings it back into view: %s', async (name) => {
+    const { all, others, main } = await panels()
+    for (const c of others(name)) {
+      pointAt(all[name], DAY)
+      const full = c.view
+      scrollTo(c, [0, 2])
+      expect(c.mark).toBeNull()
+      scrollTo(c, full)
+      expect(c.mark).toEqual(own(c, DAY))
+    }
+    leave(all[name])
+    scrollTo(main, [0, 40])
+    expect(main.mark).toBeNull()
+  })
+
+  it.each(NAMES)('leaves no mark behind, and the legend is the newest bar again: %s', async (name) => {
+    const { main, all, others, newest } = await panels()
+    pointAt(all[name], DAY)
+    shift(main, DAY)
+    leave(all[name])
+    for (const c of others(name)) expect(c.mark).toBeNull()
+    expect(newest()).toBe(true)
+  })
+
+  it.each(NAMES)('follows when a scroll or new data brings another bar under the pointer: %s', async (name) => {
+    const { all, others } = await panels()
+    pointAt(all[name], DAY)
+    shift(all[name], NEXT)
+    for (const c of others(name)) expect(c.mark).toEqual(own(c, NEXT))
+  })
+
+  it('puts a mark back that the library has moved', async () => {
+    const { main, rsi, macd } = await panels()
+    pointAt(main, DAY)
+    shift(rsi, NEXT)
+    expect(rsi.mark).toEqual(own(rsi, DAY))
+    expect(macd.mark).toEqual(own(macd, DAY))
+  })
+
+  it('the legend shows the bar while the pointer is on the price chart, and only then', async () => {
+    const { main, rsi, others, newest } = await panels()
+    for (const panel of others('main')) {
+      pointAt(main, DAY)
+      expect(newest()).toBe(false)
+      send(panel, { point }) // moved by the library to a place without a bar
+      expect(newest()).toBe(false)
+      pointAt(panel, DAY)
+      expect(newest()).toBe(true)
+    }
+    pointAt(rsi, DAY)
+    shift(main, NEXT)
+    expect(newest()).toBe(true)
+    leave(main) // late, after the pointer has reached the next chart
+    expect(main.mark).toEqual(own(main, DAY))
+  })
+
+  it('the legend follows when a scroll or new data brings another bar under the pointer', async () => {
+    const { main, rsi, newest, getByTestId } = await panels()
+    const legend = () => getByTestId('kline-legend').textContent
+    pointAt(main, DAY)
+    const first = legend()
+    shift(main, NEXT)
+    expect(legend()).not.toBe(first)
+    pointAt(main, undefined) // right of the newest bar
+    expect(newest()).toBe(true)
+    shift(main, DAY)
+    expect(legend()).toBe(first)
+    expect(rsi.mark).toEqual(own(rsi, DAY))
+  })
+
+  it.each(['1D', '5D'])('marks the bar at its new value once all charts have new data: %s', async (range) => {
+    const { main, rsi, rerender } = await panels()
+    pointAt(main, DAY)
+    const before = rsi.mark
+    rsi.mark = null
+    rerender(
+      <KLineChart currency="USD" missingDay={null} interval={null} range={range} candles={BARS.map((b, i) => ({ ...b, close: b.close + (i % 3) }))} color="#3b82f6" ticker="TEST" showRSI indicators={flags()} />
+    )
+    await waitFor(() => expect(rsi.mark).toEqual(own(rsi, DAY)))
+    expect(rsi.mark).not.toEqual(before)
   })
 })
 
@@ -568,7 +750,7 @@ describe('KLineChart price unit (Q-195)', () => {
 
   it('hovered prices below 1 keep their figures', async () => {
     const { chart, candle, container } = await mountChart(flags())
-    act(() => { chart.crosshairHandlers[0]({ time: '2024-01-10', seriesData: new Map([[candle, { open: 0.000001, high: 0.000004, low: 0.0000005, close: 0.000003 }]]) }) })
+    act(() => { chart.crosshairHandlers[0]({ point: { x: 90, y: 73 }, sourceEvent: {}, time: '2024-01-10', seriesData: new Map([[candle, { open: 0.000001, high: 0.000004, low: 0.0000005, close: 0.000003 }]]) }) })
     expect(container.textContent).toContain('O 0.000001000H 0.000004000L 0.0000005000C 0.000003000')
   })
 
@@ -581,7 +763,7 @@ describe('KLineChart price unit (Q-195)', () => {
     for (const shown of ['▲ $1.2346', 'H $1.2446 L $1.2246', 'Latest close $1.2346', 'range $1.2246–$1.2446']) expect(text).toContain(shown)
     await waitFor(() => expect(lwc.charts[0].crosshairHandlers.length).toBeGreaterThan(0))
     const candle = lwc.charts[0].series.find((s) => s.kind === 'candle')
-    act(() => { lwc.charts[0].crosshairHandlers[0]({ time: '2024-01-10', seriesData: new Map([[candle, { open: 1.23456, high: 1.24456, low: 1.22456, close: 1.23654 }]]) }) })
+    act(() => { lwc.charts[0].crosshairHandlers[0]({ point: { x: 90, y: 73 }, sourceEvent: {}, time: '2024-01-10', seriesData: new Map([[candle, { open: 1.23456, high: 1.24456, low: 1.22456, close: 1.23654 }]]) }) })
     expect(document.body.textContent).toContain('O 1.2346H 1.2446L 1.2246C 1.2365')
   })
 
