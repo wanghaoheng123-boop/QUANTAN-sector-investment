@@ -308,7 +308,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
                 Vol: <span className="text-white font-mono ml-1">{formatCompactNumber(quote.volume)}</span>
                 <MetricTooltip metricKey="volume" compact />
               </span>
-              <span className="flex items-center gap-2">
+              <span className="flex flex-wrap items-center gap-2">
                 <span className="flex items-center">
                   Top Holdings:
                   <MetricTooltip metricKey="topHoldings" compact />
