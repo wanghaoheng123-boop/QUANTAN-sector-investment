@@ -42,14 +42,6 @@ function mapQuoteRow(quote: {
   }
 }
 
-/** Single-token symbol guess: AAPL, BRK-B, BRK.B, 9988.HK, GC=F, ^VIX */
-function looksLikeTickerToken(s: string): string | null {
-  const t = s.trim().toUpperCase()
-  if (t.length < 1 || t.length > 24) return null
-  if (!/^[A-Z0-9^.\-=*]+$/.test(t)) return null
-  return yahooSymbolFromParam(t)
-}
-
 /** When Yahoo `search()` fails or returns nothing, map common names → ticker for direct `quote()`. */
 const COMPANY_NAME_HINTS: Record<string, string> = {
   apple: 'AAPL',
@@ -62,7 +54,7 @@ const COMPANY_NAME_HINTS: Record<string, string> = {
 }
 
 async function resolveDirectQuote(raw: string) {
-  const symbol = looksLikeTickerToken(raw)
+  const symbol = yahooSymbolFromParam(raw)
   if (!symbol) return null
   try {
     const quoteResult = await yahooFinance.quote(symbol)
@@ -170,7 +162,7 @@ async function handleSearchGet(request: NextRequest) {
     if (direct) pushUnique(direct)
   }
 
-  if (out.length === 0 || looksLikeTickerToken(q)) {
+  if (out.length === 0 || yahooSymbolFromParam(q)) {
     const direct = await resolveDirectQuote(q)
     if (direct) {
       const sym = direct.symbol.toUpperCase()

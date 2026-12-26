@@ -16,13 +16,6 @@ interface Quote {
   typeDisp: string
 }
 
-function looksLikeDirectTicker(s: string): string | null {
-  const t = s.trim().toUpperCase()
-  if (t.length < 1 || t.length > 24) return null
-  if (!/^[A-Z0-9^.\-=*]+$/.test(t)) return null
-  return yahooSymbolFromParam(t)
-}
-
 /** The spelling the page behind the row is headed with. */
 const inOurSpelling = (quotes: Quote[]) => quotes.map((q) => ({ ...q, symbol: displayTicker(q.symbol) }))
 
@@ -170,7 +163,7 @@ export default function GlobalSearch() {
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault()
-      const direct = looksLikeDirectTicker(query)
+      const direct = yahooSymbolFromParam(query)
       if (direct) {
         goToStock(direct)
         return

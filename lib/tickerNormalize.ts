@@ -8,9 +8,10 @@ import { canonicalSecurityId } from '@/lib/data/securityId'
  * ask for a Toronto Venture listing, so MKC-V stays MKC-V.
  *
  * An address writes GC=F as GC%3DF, and lists saved before Q-196 hold it that way.
+ * A link that was encoded twice holds GC%253DF. No symbol has a % of its own.
  */
 export function displayTicker(raw: string): string {
-  const t = decoded(raw).trim().toUpperCase()
+  const t = decoded(decoded(raw)).trim().toUpperCase()
   const id = canonicalSecurityId(t)
   return id !== null && normalizeTicker(id) === normalizeTicker(t) ? id : t
 }
@@ -33,12 +34,13 @@ function decoded(raw: string): string {
  * an SSOT footgun; this one now has a distinct name (`canonicalizeTickerCase`)
  * so the import site is unambiguous.
  *
- * - This function only applies `displayTicker` and fixes the VIX prefix.
+ * - This function only applies `displayTicker` and gives a US index its caret,
+ *   so GSPC and ^GSPC are one entry.
  * - For ANY API input from a request body / URL, use the strict
  *   `normalizeTicker` from `@/lib/api/sanitize`.
  */
 export function canonicalizeTickerCase(ticker: string): string {
   const s = displayTicker(ticker)
-  if (s === 'VIX' || s === '^VIX') return '^VIX'
-  return s
+  const index = `^${s}`
+  return normalizeTicker(s) === index ? index : s
 }

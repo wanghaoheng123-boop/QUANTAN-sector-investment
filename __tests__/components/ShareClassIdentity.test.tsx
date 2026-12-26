@@ -12,10 +12,10 @@ import WatchlistButton from '@/components/WatchlistButton'
 import { useWatchlist } from '@/hooks/useWatchlist'
 import { SECTORS } from '@/lib/sectors'
 
-const { path } = vi.hoisted(() => ({ path: { current: '/' } }))
+const { path, push } = vi.hoisted(() => ({ path: { current: '/' }, push: vi.fn() }))
 vi.mock('next-auth/react', () => ({ useSession: () => ({ data: null, status: 'unauthenticated' }) }))
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: () => {}, replace: () => {}, prefetch: () => {} }),
+  useRouter: () => ({ push, replace: () => {}, prefetch: () => {} }),
   usePathname: () => path.current,
   useSearchParams: () => new URLSearchParams(),
 }))
@@ -97,7 +97,8 @@ describe('/stock/[ticker]', () => {
     })
 
   // Q-196. The browser writes = as %3D and ^ as %5E, and the search box links that way.
-  it.each([['GC%3DF', 'GC=F'], ['gc%3df', 'GC=F'], ['%5EGSPC', '^GSPC'], ['EURUSD%3DX', 'EURUSD=X']])(
+  it.each([['GC%3DF', 'GC=F'], ['gc%3df', 'GC=F'], ['%5EGSPC', '^GSPC'], ['EURUSD%3DX', 'EURUSD=X'],
+    ['M%26M.NS', 'M&M.NS'], ['%255EGSPC', '^GSPC']])(
     '/stock/%s is headed %s, priced, and saved under that name', async (inAddress, expected) => {
       __SYNTHETIC__quotes = [{ ticker: expected, price: 100, change: 1, changePct: 1.01, marketCap: 'N/A' }]
       await openStock(inAddress)
@@ -139,6 +140,14 @@ describe('the watchlist holds one entry per security', () => {
     expect(saved()).toEqual(['AAPL'])
   })
 
+  it.each([['GSPC', '^GSPC'], ['^GSPC', 'GSPC'], ['tnx', '%5ETNX']])('/stock/%s shows an index saved as %s, and removes it', async (ticker, savedAs) => {
+    store.set(KEY, JSON.stringify(['AAPL', savedAs]))
+    await openStock(ticker)
+    await waitFor(() => expect(star()).toHaveAttribute('aria-pressed', 'true'))
+    fireEvent.click(star())
+    expect(saved()).toEqual(['AAPL'])
+  })
+
   it('other entries are stored as before, a malformed one included', async () => {
     store.set(KEY, JSON.stringify(['vix', '^VIX', ' mkc-v ', 'btc-usd', 'GC=F', ' vod.l ', 'not a ticker']))
     render(<WatchlistButton ticker="AAPL" />)
@@ -174,6 +183,17 @@ describe('the search box names the security as its page does', () => {
     expect(listed()).toEqual(['BRK.B', 'MKC-V', 'VOD.L'])
     fireEvent.click(screen.getByLabelText('Remove BRK.B from recent searches'))
     expect(listed()).toEqual(['MKC-V', 'VOD.L'])
+  })
+
+  // AT&T is a name, not a symbol: Enter opens the first result, not /stock/AT&T.
+  it.each([['AT&T', 'T'], ['M&M.NS', 'M%26M.NS'], ['nvda', 'NVDA']])('%s and Enter opens /stock/%s', async (typed, opened) => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ quotes: [row('T')] }))))
+    render(<GlobalSearch />)
+    const box = screen.getByLabelText('Search stocks and ETFs')
+    fireEvent.change(box, { target: { value: typed } })
+    await screen.findAllByText('Example', {}, { timeout: 3000 })
+    fireEvent.keyDown(box, { key: 'Enter' })
+    expect(push).toHaveBeenLastCalledWith(`/stock/${opened}`)
   })
 
   it('a result Yahoo calls BRK-B is listed and saved as BRK.B', async () => {
