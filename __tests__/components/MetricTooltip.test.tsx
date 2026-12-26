@@ -18,7 +18,7 @@ function press(el: Element) {
   const target = el.closest<HTMLElement>('button, [tabindex]')
   if (!safari) act(() => { if (target) target.focus(); else (document.activeElement as HTMLElement | null)?.blur() })
   fireEvent.mouseUp(el)
-  fireEvent.click(el)
+  return fireEvent.click(el, { detail: 1 }) // The keyboard's click has 0.
 }
 function tap(el: Element) {
   fireEvent.pointerOver(el, touch); fireEvent.pointerEnter(el, touch); fireEvent.pointerDown(el, touch)
@@ -77,10 +77,43 @@ describe('MetricTooltip — how it opens and closes (Q-265)', () => {
     expect(shown()).toBeNull()
   })
 
+  it('a click without a pointer, as some screen readers send it, opens and closes it after a tap too', () => {
+    tap(icon())
+    for (const open of [false, true, false]) { fireEvent.click(icon(), { detail: 1 }); expect(shown() !== null).toBe(open) }
+  })
+
   it('Enter closes what a tap has opened', () => {
     tap(icon())
     fireEvent.click(icon())
     expect(shown()).toBeNull()
+  })
+
+  it('a mouse button that is released elsewhere does not swallow the next Enter', () => {
+    enter(icon())
+    fireEvent.pointerDown(icon(), mouse)
+    leave(icon())
+    act(() => { icon().focus() })
+    fireEvent.click(icon())
+    expect(shown()).toBeNull()
+  })
+
+  it.each(['Escape', 'Tab'])('after a click on the text %s goes on from the icon', (key) => {
+    tap(icon())
+    tap(screen.getByText(/Share of closed trades/))
+    expect(shown()).toHaveFocus()
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' }) // Reads on.
+    expect(shown()).toHaveFocus()
+    fireEvent.keyDown(document.activeElement!, { key })
+    expect(icon()).toHaveFocus()
+    // The browser then moves the focus itself, and leaving the icon closes the text.
+    expect(shown() === null).toBe(key === 'Escape')
+  })
+
+  it('Escape does not take the focus from another place', () => {
+    enter(icon())
+    act(() => { screen.getByText('elsewhere').focus() })
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect([shown(), document.activeElement === icon()]).toEqual([null, false])
   })
 
   it('it closes when the keyboard moves on from the text', () => {
@@ -139,6 +172,41 @@ describe('MetricTooltip — where it stands (Q-265)', () => {
     expect(box.style.top).toBe('200px')
     fireEvent.scroll(document)
     expect(box.style.top).toBe('150px')
+  })
+
+  it('keeps the place in a long text when the page is scrolled or the window changes', () => {
+    at(180, 300, 700)
+    const box = shown()!, text = box.firstElementChild!
+    // A swipe on the text scrolls the text alone. (That it can be scrolled was tried in a browser: jsdom has no layout.)
+    expect(text).toHaveClass('min-h-0', 'overflow-y-auto', 'overscroll-contain')
+    // A browser puts the text back to its start when there is nothing to scroll for a moment.
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      if (this === box && !box.style.maxHeight) text.scrollTop = 0
+      return this.matches('button') ? new DOMRect(180, 200, 14, 14) : new DOMRect(0, 0, 288, 700)
+    })
+    for (const [target, event] of [[document, 'scroll'], [window, 'resize']] as const) {
+      text.scrollTop = 60
+      box.style.top = ''
+      fireEvent(target, new Event(event))
+      expect([box.style.top, box.style.maxHeight, text.scrollTop]).toEqual(['214px', '578px', 60])
+    }
+  })
+
+  it('a text that was cut gets its full height again when there is room', () => {
+    at(180, 600, 700)
+    const box = shown()!
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      return this.matches('button') ? new DOMRect(180, 750, 14, 14) : new DOMRect(0, 0, 288, Math.min(700, parseFloat(box.style.maxHeight) || Infinity))
+    })
+    fireEvent.scroll(document)
+    expect([box.style.top, box.style.maxHeight]).toEqual(['50px', '742px'])
+  })
+
+  it('a tap does not follow the link around the icon', () => {
+    render(<a href="#there"><MetricTooltip metricKey="winRate" /></a>)
+    fireEvent.pointerDown(icon(), touch)
+    expect(press(icon())).toBe(false) // preventDefault was called.
+    expect(shown()).not.toBeNull()
   })
 
   it('is not a part of the box around the icon, which would cut it off or give it capitals', () => {

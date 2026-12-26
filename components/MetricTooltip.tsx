@@ -42,7 +42,7 @@ export function MetricTooltip({ metricKey, label, content, compact = false }: Pr
   const id = useId()
   const icon = useRef<HTMLButtonElement>(null)
   const box = useRef<HTMLSpanElement>(null)
-  /** What a pointer found when it went down on the icon; null for the keyboard. Its focus opens the text before its click comes. */
+  /** What a pointer found when it went down on the icon. Its focus opens the text before its click comes. */
   const press = useRef<{ mouse: boolean; open: boolean } | null>(null)
 
   const isInside = (t: EventTarget | null) => [icon, box].some((r) => r.current?.contains(t as Node | null))
@@ -50,7 +50,12 @@ export function MetricTooltip({ metricKey, label, content, compact = false }: Pr
   useEffect(() => {
     if (!open) return
     const onAway = (e: PointerEvent) => { if (!isInside(e.target)) setOpen(false) }
-    const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      // After a click on the text the keyboard goes on from the icon, not from the top of the page. Its focus opens the text.
+      if (box.current?.contains(document.activeElement)) icon.current?.focus()
+      setOpen(false)
+    }
     document.addEventListener('pointerdown', onAway)
     document.addEventListener('keydown', onEsc)
     return () => {
@@ -63,8 +68,12 @@ export function MetricTooltip({ metricKey, label, content, compact = false }: Pr
   useLayoutEffect(() => {
     if (!open) return
     const place = (e?: Event) => {
-      if (!icon.current || !box.current || (e && box.current.contains(e.target as Node | null))) return
+      if (!icon.current || !box.current) return
+      // The target of a resize is the window, which is no Node.
+      if (e?.target instanceof Node && box.current.contains(e.target)) return
       const { style } = box.current
+      const text = box.current.firstElementChild!
+      const readTo = text.scrollTop // Lost when the text gets its full height for a moment.
       const at = icon.current.getBoundingClientRect()
       style.maxHeight = ''
       const { width, height } = box.current.getBoundingClientRect()
@@ -75,6 +84,7 @@ export function MetricTooltip({ metricKey, label, content, compact = false }: Pr
       style.left = `${Math.max(EDGE, Math.min(at.left + at.width / 2 - width / 2, right))}px`
       style.maxHeight = `${isAbove ? above : below}px`
       style.top = `${isAbove ? at.top - Math.min(height, above) : at.bottom}px`
+      text.scrollTop = readTo
     }
     place()
     window.addEventListener('scroll', place, true)
@@ -111,11 +121,11 @@ export function MetricTooltip({ metricKey, label, content, compact = false }: Pr
           e.stopPropagation()
           e.preventDefault()
           // A mouse has opened it by pointing, so its click changes nothing.
-          const p = press.current
+          // `detail` is 0 for the keyboard, also when a press before it ended somewhere else.
+          const p = e.detail ? press.current : null
           press.current = null
           setOpen(p ? p.mouse || !p.open : !open)
         }}
-        onPointerCancel={() => { press.current = null }}
         onFocus={() => setOpen(true)}
         className="text-slate-400 hover:text-cyan-400 transition-colors focus:outline-none focus:ring-1 focus:ring-cyan-500 rounded ml-1"
         aria-label={`Explain ${displayLabel}`}
@@ -134,9 +144,11 @@ export function MetricTooltip({ metricKey, label, content, compact = false }: Pr
           role="tooltip"
           tabIndex={-1}
           onClick={(e) => e.stopPropagation()}
+          // Tab goes on from the icon.
+          onKeyDown={(e) => { if (e.key === 'Tab') icon.current?.focus() }}
           className="fixed z-[210] flex w-72 max-w-[calc(100vw-1rem)] flex-col py-2 focus:outline-none"
         >
-          <span className="block min-h-0 overflow-y-auto rounded-lg border border-cyan-500/30 bg-slate-900/98 px-3 py-2.5 text-left shadow-2xl backdrop-blur-md">
+          <span className="block min-h-0 overflow-y-auto overscroll-contain rounded-lg border border-cyan-500/30 bg-slate-900/98 px-3 py-2.5 text-left shadow-2xl backdrop-blur-md">
           <span className="block text-cyan-300 text-xs font-semibold tracking-wide mb-1">{displayLabel}</span>
           {meta ? (
             <>
