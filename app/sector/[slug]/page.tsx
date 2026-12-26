@@ -2,7 +2,7 @@
 
 import { bootQuoteFrom, FAILED_REASON, mergeSectorBoot, mergeSectorTick, type SectorQuoteState } from '@/lib/liveQuoteState'
 import { QuoteChangeLine, QuoteUnavailable, StreamStatusPill } from '@/components/QuoteHeadline'
-import { useState, useEffect, useMemo, useCallback, use } from 'react'
+import { useState, useEffect, useMemo, use } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import dynamic from 'next/dynamic'
@@ -18,26 +18,16 @@ const NewsFeed = dynamic(() => import('@/components/NewsFeed'), {
 })
 import WatchlistButton from '@/components/WatchlistButton'
 import { SECTORS, getSectorBySlug } from '@/lib/sectors'
-import { assertNotSynthetic } from '@/lib/synthetic'
 import type { DarkPoolAnalysis } from '@/lib/darkpool'
 import { sessionMoveFor } from '@/lib/sessionMoves'
 import { tradingDefaultEmaFlags } from '@/lib/chartEma'
-import { STOCK_CHART_RANGES, isStockIntradayPollRange, chartBarKindLabel } from '@/lib/chartYahoo'
+import { STOCK_CHART_RANGES } from '@/lib/chartYahoo'
 import { formatCompactNumber, formatCurrency, formatQuoteAge } from '@/lib/format'
-import { ChartErrorBoundary } from '@/components/ChartErrorBoundary'
+import { TickerChart, useChartBars } from '@/components/TickerChart'
 import { DashboardGuide } from '@/components/DashboardGuide'
 import { MetricTooltip } from '@/components/MetricTooltip'
 import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
 import { useLiveQuote } from '@/hooks/useLiveQuote'
-
-const CHART_POLL_MS = (range: string) =>
-  ['1m', '3m', '5m'].includes(range) ? 30_000 : 60_000
-
-const KLineChart = dynamic(() => import('@/components/KLineChart'), { ssr: false })
-
-interface Candle {
-  time: string; open: number; high: number; low: number; close: number; volume: number;
-}
 
 const SECTOR_MAIN_TABS = [
   ['chart', 'Chart'],
@@ -50,9 +40,6 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
   const sector = getSectorBySlug(slug)
   if (!sector) notFound()
 
-  const [candles, setCandles] = useState<Candle[]>([])
-  const [barInterval, setBarInterval] = useState<string | null>(null)
-  const [missingDay, setMissingDay] = useState<string | null>(null)
   // Q-145: every field Yahoo may omit is nullable and renders "—", never 0.
   const [quote, setQuote] = useState<SectorQuoteState | null>(null)
   // Q-145 (red-team R2): why there is no price, when the boot fetch says so.
@@ -63,86 +50,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
   const [activeTab, setActiveTab] = useState('chart')
   const [activeRange, setActiveRange] = useState('6M')
   const [quoteError, setQuoteError] = useState<string | null>(null)
-  const [chartError, setChartError] = useState<string | null>(null)
-  const [chartCached, setChartCached] = useState(false)
-  const [chartLoading, setChartLoading] = useState(true)
-
-  // Phase 14 wave 18: AbortSignal-aware fetch. Prior code was vulnerable to
-  // the same race conditions fixed in stock/[ticker]/page.tsx (waves 8/9) —
-  // rapid sector navigation could leave stale responses in flight that
-  // overwrote state for the new sector.
-  const fetchChartData = useCallback(
-    (range: string, signal?: AbortSignal) => {
-      setChartLoading(true)
-      setChartError(null)
-      fetch(`/api/chart/${encodeURIComponent(sector.etf)}?range=${encodeURIComponent(range)}`, { signal })
-        .then((r) => {
-          if (!r.ok) return Promise.reject(new Error(`HTTP ${r.status}`))
-          return r.json()
-        })
-        .then((data) => {
-          if (signal?.aborted) return
-          // I3 — the FIRABLE boundary. `r.json()` is `any`, so the type system
-          // has stopped protecting us here: a payload carrying `__SYNTHETIC__`
-          // would flow straight into the chart. The assertions deeper in
-          // (KLineChart, backtestInstrument) sit behind typed parameters and
-          // therefore cannot fire in practice — red-team RT-3. This one can.
-          assertNotSynthetic(data, 'chart API response')
-          assertNotSynthetic(data?.candles, 'chart API candles')
-          // I2 — the cache flag finally has a consumer. Three API routes set
-          // `_cached: true` and NOTHING read it, so a stored copy was served in
-          // place of a live fetch with no visible flag. That is the clause the
-          // Q-079 audit rated I2 VIOLATED on.
-          setChartCached(data._cached === true)
-          if (data.error) {
-            throw new Error(typeof data.error === 'string' ? data.error : 'Chart data unavailable')
-          }
-          const next = data.candles ?? []
-          if (next.length === 0) {
-            setCandles([])
-              setChartError('No historical data returned for this range')
-            return
-          }
-          setCandles(next)
-          setBarInterval(data.interval ?? null)
-          setMissingDay(data.missingDay ?? null)
-        })
-        .catch((err) => {
-          if (signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) return
-          const msg = err instanceof Error ? err.message : 'Chart fetch failed'
-          console.warn('[sector] chart fetch failed for', sector.etf, err)
-          setChartError(msg)
-          setCandles([])
-        })
-        .finally(() => {
-          if (!signal?.aborted) setChartLoading(false)
-        })
-    },
-    [sector.etf]
-  )
-
-  useEffect(() => {
-    const controller = new AbortController()
-    fetchChartData(activeRange, controller.signal)
-    return () => controller.abort()
-  }, [sector.etf, activeRange, fetchChartData])
-
-  // Intraday chart candles only — quote header uses useLiveQuote (SSE), not this interval.
-  useEffect(() => {
-    if (activeTab !== 'chart') return
-    if (!isStockIntradayPollRange(activeRange)) return
-    const ms = CHART_POLL_MS(activeRange)
-    let activeController = new AbortController()
-    const id = setInterval(() => {
-      activeController.abort()
-      activeController = new AbortController()
-      fetchChartData(activeRange, activeController.signal)
-    }, ms)
-    return () => {
-      clearInterval(id)
-      activeController.abort()
-    }
-  }, [activeTab, activeRange, fetchChartData])
+  const chart = useChartBars(sector.etf, activeRange, activeTab === 'chart')
 
   // Phase 14 wave 37 — REAL-TIME QUOTE STREAM (replaces 15 s polling).
   //
@@ -233,8 +141,6 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
     }),
     []
   )
-
-  const barKind = chartBarKindLabel(activeRange)
 
   // newsMarkers removed — live news headlines now shown in NewsFeed panel below chart
 
@@ -387,68 +293,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
 
             {/* Chart tab */}
             {activeTab === 'chart' && (
-              <div role="tabpanel" id="panel-chart" aria-labelledby="tab-chart" className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
-                <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-                  <span className="text-sm font-semibold text-white">{sector.etf} · Candlestick Chart</span>
-                  <div className="flex items-center gap-3 text-xs text-slate-400 font-mono">
-                    {isStockIntradayPollRange(activeRange) && (
-                      <span className="text-green-400/60">● {CHART_POLL_MS(activeRange) / 1000}s</span>
-                    )}
-                    {quoteError && <span className="text-amber-400/70">QUOTE DEGRADED</span>}
-                    <span>
-                      {barKind} · {activeRange}
-                    </span>
-                  </div>
-                </div>
-                {chartLoading && candles.length === 0 ? (
-                  <div className="h-80 bg-slate-800/30 rounded-xl animate-pulse flex items-center justify-center">
-                    <span className="text-slate-400 text-sm">Loading chart data...</span>
-                  </div>
-                ) : chartError ? (
-                  <div className="h-[480px] bg-slate-800/10 rounded-xl flex flex-col items-center justify-center gap-3 border border-dashed border-amber-500/30">
-                    <span className="text-amber-400/90 text-sm font-medium">Chart unavailable</span>
-                    <p className="text-slate-400 text-xs font-mono max-w-md text-center px-4">{chartError}</p>
-                    <button
-                      type="button"
-                      onClick={() => fetchChartData(activeRange)}
-                      className="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-xs hover:border-cyan-500/40 hover:text-cyan-400"
-                    >
-                      Retry chart
-                    </button>
-                  </div>
-                ) : candles.length > 0 ? (
-                  <ChartErrorBoundary label={sector.etf} fallbackHeight={480}>
-                    {chartCached && (
-                      <div className="mb-1 flex justify-end">
-                        <DataFreshnessIndicator cached label="chart" />
-                      </div>
-                    )}
-                    <KLineChart
-                      candles={candles}
-                      color={sector.color}
-                      ticker={sector.etf}
-                      currency="USD"
-                      interval={barInterval}
-                      missingDay={missingDay}
-                      range={activeRange}
-                      hideTimeframeSelector
-                      showRSI
-                      indicators={sectorIndicators}
-                    />
-                  </ChartErrorBoundary>
-                ) : (
-                  <div className="h-[480px] bg-slate-800/10 rounded-xl flex flex-col items-center justify-center gap-3 border border-dashed border-slate-800">
-                    <span className="text-slate-400 text-sm">No chart data for {sector.etf}</span>
-                    <button
-                      type="button"
-                      onClick={() => fetchChartData(activeRange)}
-                      className="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-xs hover:border-cyan-500/40 hover:text-cyan-400"
-                    >
-                      Retry chart
-                    </button>
-                  </div>
-                )}
-              </div>
+              <TickerChart chart={chart} title="Candlestick Chart" currency="USD" color={sector.color} indicators={sectorIndicators} quoteDegraded={quoteError !== null} />
             )}
 
             {/* Short Interest tab */}

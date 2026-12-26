@@ -756,10 +756,17 @@ describe('I3 — the runtime assertion has a FIRABLE executing instance', () => 
     //
     // `r.json()` returns `any`. THAT is where a marker can actually arrive, so
     // that is where the guard has to be.
-    for (const page of ['app/stock/[ticker]/page.tsx', 'app/sector/[slug]/page.tsx']) {
-      const src = readFileSync(join(ROOT, page), 'utf8')
-      expect(src).toMatch(/assertNotSynthetic\(data\?*\.?c?a?n?d?l?e?s?,/)
-    }
+    //
+    // One module loads these bars for the stock and the sector page (Q-256). Any other
+    // module that names the address outside a comment fails here. An address put
+    // together from parts is not seen.
+    const loaders = realFiles
+      .filter((f) => !/^(__tests__\/|scripts\/|app\/api\/|eslint\.config)/.test(f.path))
+      .map((f) => ({ path: f.path, code: stripComments(f.source) }))
+      .filter((f) => f.code.includes('/api/chart/'))
+    expect(loaders.map((f) => f.path)).toEqual(['components/TickerChart.tsx'])
+    expect(loaders[0].code).toMatch(/assertNotSynthetic\(data,/)
+    expect(loaders[0].code).toMatch(/assertNotSynthetic\(data\?\.candles,/)
   })
 
   it('the marker SURVIVES a JSON round-trip, so the boundary guard can fire', () => {
@@ -916,7 +923,7 @@ export const rows: Synthetic<number[]> = loose`,
     expect(v.map((x) => x.rule)).not.toContain('brand-cast')
   })
 
-  it('the runtime backstop covers FOUR sites, not every boundary', () => {
+  it('the runtime backstop covers THREE sites, not every boundary', () => {
     // Scope stated so the assertions are not read as blanket coverage. Nothing
     // in lib/quant, lib/data or app/api asserts; a runtime-branded value
     // produced and consumed entirely inside those trees is unguarded.
@@ -928,9 +935,8 @@ export const rows: Synthetic<number[]> = loose`,
     )
     const paths = guarded.map((f) => f.path).sort()
     expect(paths).toEqual([
-      'app/sector/[slug]/page.tsx',
-      'app/stock/[ticker]/page.tsx',
       'components/KLineChart.tsx',
+      'components/TickerChart.tsx',
       'lib/backtest/core.ts',
     ])
     expect(paths.some((p) => p.startsWith('lib/quant/'))).toBe(false)
