@@ -5995,7 +5995,7 @@
       "npm run typecheck",
       "npm run lint"
     ],
-    "notes_2026_12_26": "From the review of Q-257 (Q257-R3) and an older note (Q245-R2). Branch fix/q258-bar-date. Replay of 67,176 real bars of 15 symbols: none folded wrongly. NOT VERIFIED: a US market in regular hours; check Monday 28 December after 14:30 UTC. Draft #337 (66e3b110)."
+    "notes_2026_12_26": "From the review of Q-257 (Q257-R3) and an older note (Q245-R2). Branch fix/q258-bar-date. Replay of 67,176 real bars of 15 symbols: none folded wrongly. NOT VERIFIED: a US market in regular hours; check Monday 28 December after 14:30 UTC. Draft #337 (0c8407d3)."
   },
   {
     "id": "Q-259",
@@ -6017,6 +6017,6 @@
       "npm run typecheck",
       "npm run lint"
     ],
-    "notes_2026_12_26": "The returning values were found by the second review of Q-258; the pixels on the axes while reproducing them. Branch fix/q259-crosshair. Seen on the built site: RSI axis 73.00 at pixel 73 before, 42.59 after. A review blocked the first version (9e45dee7); rebuilt in 1f53c021."
+    "notes_2026_12_26": "The returning values were found by the second review of Q-258; the pixels on the axes while reproducing them. Branch fix/q259-crosshair. Seen on the built site: RSI axis 73.00 at pixel 73 before, 42.59 after. A review blocked the first version (9e45dee7); rebuilt in 1f53c021. Draft #338 (12546d2c)."
   }
 ]

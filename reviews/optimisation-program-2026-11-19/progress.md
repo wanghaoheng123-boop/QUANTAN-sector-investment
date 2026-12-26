@@ -353,7 +353,7 @@ refresh at 17:26:56, the view stayed. First backtest call after this deployment:
 
 **Next:** Q-256 (a failed refresh must not take the chart away); Q-255 needs the measurement of Monday night.
 
-## 26 December: four fixes, as drafts
+## 26 December: six fixes, as drafts
 
 **Q-256, draft #334: a failed refresh keeps the chart.** Stock and sector pages share one chart panel now.
 The first version still hid a failure: the refresh came from the copy the browser keeps for 30 seconds and
@@ -375,10 +375,22 @@ bar was left, as before. Every full 24 hours without a bar does not count now, s
 **Q-222, draft #335: a login answered with a page is a failed login.** Reproduced with the real library: after such an
 answer quotes, company figures and options of that server failed; charts need no login. Not seen in production.
 
+**Q-258, draft #337: the last trade is the close of its bar.** Yahoo ends many minute and hour series with the last
+trade. It was drawn as a bar of its own, and the change was measured from the bar it belongs to: Apple's 5m chart
+said 0.00%. The chart also names day and time of the newest bar now. The simple rule (closer than one interval) would
+have swallowed 75 real first bars of a session; Yahoo's list of the parts of the day tells them apart (VERIFIED on 67,214
+real bars; one would be folded, gold at 18:00 UTC on a US half-day, a named gap). A US market in regular hours: NOT
+VERIFIED, it is a Saturday.
+
+**Q-259, draft #338: the crosshair marks one bar in all charts, at true values.** Found while checking Q-258. The charts
+handed each other the pointer's height in pixels as a value. The first version was blocked by the reviewer: right for a
+moving pointer, wrong for a scroll, a pinch and different zooms. The library sends no pointer event for those. Now
+one chart has the pointer, and the marks are set again whenever the library moves one.
+
 **The GitHub check `coverage` failed once on #258.** The cause was my own test from #332: it read the view
 before the bars were in. Proven by delaying React by 4, 12 and 20 ms: the old test fails with the same
-numbers, the new one passes. The fix is on #258 and #334; until one of them is merged, `main` can fail the
-same way now and then.
+numbers, the new one passes. The fix is on #258, #334, #337 and #338; until one of them is merged, `main` can fail the
+same way now and then. It did on #337. Holding back every render by 12 and 40 ms showed no other test like it (830 pass).
 
 **Q-246 checked on a real Saturday:** it holds. **The service worker** cannot be registered in the browser I
 have here: INCONCLUSIVE, no action.
@@ -387,7 +399,11 @@ have here: INCONCLUSIVE, no action.
 - A page that states when something was loaded must not load it from the browser's stored copy.
 - A fix for one moment (Saturday) has to be tried at the next one too (the first trade on Monday).
 - A test must wait for what the reader sees (the bars), not for the box around it.
+- A stand-in for a library must do what the library does where it matters. Mine ignored the view and the owner of a
+  series, so seven faults passed. Read the library's code for "who else calls this" before writing the stand-in.
+- Invented bars must look like the thin ones, not like the busy ones: no volume, one price, a day that ends after midnight.
 - A guard that lists the folders to look at misses the next folder. It now looks everywhere except in named
   places.
 
-**Next:** the weekly mutation run of Sunday, 27 December, after 08:00 UTC; Q-255 on Monday night.
+**Next:** the weekly mutation run of Sunday, 27 December, after 08:00 UTC; Q-258 at a US
+opening on Monday, 28 December, after 14:30 UTC; Q-255 on Monday night.
