@@ -53,7 +53,7 @@ import { normalizeTicker } from '@/lib/api/sanitize'
  * act with a written justification, not a regex edit that keeps two copies in
  * step.
  */
-const SAFE_CHARS = /^[A-Z0-9.\-=]+$|^[A-Z0-9&_]+\.[A-Z]{1,3}$/
+const SAFE_CHARS = /^[A-Z0-9.\-=]+$|^[A-Z0-9]+([&_][A-Z0-9]+)+\.[A-Z]{1,3}$/
 const MAX_LEN = 26 // ^ + 15 + '-' + 10, the widest shape the spec admits
 
 /** Adversarial alphabet: valid-ish symbols mixed with everything forbidden. */
@@ -106,6 +106,21 @@ describe('normalizeTicker fuzz (Q-015)', () => {
     // proves nothing.
     expect(sawMetachar).toBeGreaterThan(1000)
     expect(reached).toBeGreaterThan(50)
+  })
+
+  it('holds for a name with & after any character is put at any place in it', () => {
+    const name = 'AB&CD.NS' // two letters each, so that a character can also come between letters
+    let reached = 0
+    for (let code = 0; code < 128; code++) {
+      for (let at = 0; at <= name.length; at++) {
+        const typed = name.slice(0, at) + String.fromCharCode(code) + name.slice(at)
+        const result = normalizeTicker(typed)
+        if (result === null) continue
+        reached++
+        expect(result, JSON.stringify(typed)).toMatch(SAFE_CHARS)
+      }
+    }
+    expect(reached).toBeGreaterThan(200) // a letter or a digit fits in most places
   })
 
   it('is idempotent — normalising an accepted value changes nothing', () => {

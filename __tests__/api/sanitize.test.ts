@@ -89,9 +89,20 @@ describe('normalizeTicker', () => {
     })
 
   it('accepts & and _ only between the letters of a name on a named exchange', () => {
-    for (const bad of ['AT&T', 'H&M', 'AAPL&X=1', 'AAPL&X=1.NS', 'M&M.NS&X=1', 'M&M.NS&X', '&M.NS', 'M&.NS', 'M&&M.NS', '^M&M.NS', 'M&M.', 'M&M.NSEI', 'A_B', '_A.NS', 'M&M-B.NS', `${'A&'.repeat(12)}A.NS`]) {
+    for (const bad of ['AT&T', 'H&M', 'AAPL&X=1', 'AAPL&X=1.NS', 'M&M.NS&X=1', 'M&M.NS&X', '&M.NS', 'M&.NS', 'M&&M.NS', '^M&M.NS', 'M&M.', 'M&M.NSEI', 'A_B', '_A.NS', 'M&M-B.NS', 'M&M.N&S']) {
       expect(normalizeTicker(bad), bad).toBeNull()
     }
+  })
+
+  it('a name on an exchange has at most 24 characters', () => {
+    const name = `${'A&'.repeat(10)}A.NS`
+    expect(name).toHaveLength(24)
+    expect(normalizeTicker(name)).toBe(name)
+    expect(normalizeTicker(`A${name}`)).toBeNull()
+  })
+
+  it('normalising twice changes nothing: a long name keeps its dot', () => {
+    expect(normalizeTicker('BERKSHIREHATHAWAY.B')).toBe('BERKSHIREHATHAWAY.B')
   })
 
   it('rejects oversized strings', () => {

@@ -187,7 +187,7 @@ describe('the search box names the security as its page does', () => {
 
   // AT&T is a name, not a symbol: Enter opens the first result, not /stock/AT&T.
   it.each([['AT&T', 'T'], ['M&M.NS', 'M%26M.NS'], ['nvda', 'NVDA']])('%s and Enter opens /stock/%s', async (typed, opened) => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ quotes: [row(typed === 'AT&T' ? 'T' : typed.toUpperCase())] }))))
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ quotes: [row('T')] }))))
     render(<GlobalSearch />)
     const box = screen.getByLabelText('Search stocks and ETFs')
     fireEvent.change(box, { target: { value: typed } })

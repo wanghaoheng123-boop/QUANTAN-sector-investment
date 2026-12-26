@@ -188,6 +188,14 @@ describe('single-ticker routes', () => {
 })
 
 describe('/api/search', () => {
+  it('asks Yahoo for M&M.NS itself, and for no symbol when a name is typed (Q-221)', async () => {
+    const { GET } = await import('@/app/api/search/route')
+    expect((await (await GET(req('/api/search?q=m%26m.ns'))).json()).quotes[0].symbol).toBe('M&M.NS')
+    expect(symbolsSent('quote')).toEqual(['M&M.NS'])
+    await GET(req('/api/search?q=AT%26T'))
+    expect(symbolsSent('quote')).toEqual(['M&M.NS'])
+  })
+
   it('a typed BRK.B is looked up directly as BRK-B', async () => {
     const { GET } = await import('@/app/api/search/route')
     const body = await (await GET(req('/api/search?q=BRK.B'))).json()

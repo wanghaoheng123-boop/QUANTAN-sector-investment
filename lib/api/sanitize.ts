@@ -53,7 +53,8 @@ const TICKER_REGEX = /^\^?[A-Z0-9][A-Z0-9.=]{0,14}(-[A-Z0-9]{1,10}(\.[A-Z]{1,3})
  * J&KBANK.BO, NIFTY_FIN_SERVICE.NS. Yahoo priced them on 2026-12-26.
  *
  * & separates parameters in an address, so it is accepted only between letters
- * or digits and only before an exchange: AT&T and AAPL&X=1 stay refused.
+ * or digits, and only with an ending of one to three letters: AT&T and AAPL&X=1
+ * stay refused. The ending is not checked against a list: AT&T.COM passes.
  */
 const NAME_ON_EXCHANGE = /^(?=.{1,24}$)[A-Z0-9]+([&_][A-Z0-9]+)*\.[A-Z]{1,3}$/
 
@@ -82,8 +83,8 @@ export function normalizeTicker(raw: string): string | null {
   if (u.startsWith('^')) return TICKER_REGEX.test(u) ? u : null
   // Known plain index → prepend ^ for Yahoo compatibility.
   const candidate = US_INDEX_SYMBOLS.has(u) ? `^${u}` : u
-  if (!TICKER_REGEX.test(candidate) && !NAME_ON_EXCHANGE.test(candidate)) return null
-  return candidate.replace(DOTTED_SHARE_CLASS, '$1-$2')
+  if (TICKER_REGEX.test(candidate)) return candidate.replace(DOTTED_SHARE_CLASS, '$1-$2')
+  return NAME_ON_EXCHANGE.test(candidate) ? candidate : null
 }
 
 /**
