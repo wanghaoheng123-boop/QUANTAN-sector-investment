@@ -353,7 +353,7 @@ refresh at 17:26:56, the view stayed. First backtest call after this deployment:
 
 **Next:** Q-256 (a failed refresh must not take the chart away); Q-255 needs the measurement of Monday night.
 
-## 26 December: seven fixes, as drafts
+## 26 December: twelve fixes, as drafts
 
 **Q-256, draft #334: a failed refresh keeps the chart.** Stock and sector pages share one chart panel now.
 The first version still hid a failure: the refresh came from the copy the browser keeps for 30 seconds and
@@ -392,6 +392,45 @@ the worst was the scale of the max-pain gauge, "$5" at both ends for a $5 share.
 names what it does not see. The reviewer found that the GEX panel beside the gauge then wrote the same price
 differently, and that seven swapped values passed my tests: every fixture had used equal values. Both are closed.
 
+**Q-261, draft #340: the hovered bar names its unit, and the box above the chart keeps its height.** The line said
+"$101.50" and, for the bar under the pointer, "98.20", which means points there. On a phone it was cut off as well.
+My first version passed all tests and my own look in the browser. The reviewer rested the mouse at the edge of the
+box: it grew under the mouse, the hover ended, it shrank, about 60 times a second. Both lines stand in one place now
+and each figure keeps the room of the longest one. A second review broke that as well, on a chart whose prices reach
+zero; closed (VERIFIED: 0 px in 36 of 36 cases, and every width from 320 to 900 px on that chart).
+
+**Q-262: the list of known problems was out of date.** An agent compared the 94 open rows of medium severity or
+higher with the code on main, and I checked its evidence for the serious ones. 48 were fixed long ago, one of them
+could never happen (tried in a browser), 17 are fixed in part, 10 wait for the owner, 19 are still true. The 101 low
+rows are not checked yet.
+
+**Q-263, draft #345: the options tab renews its figures.** From that list. The tab loaded once per visit: after three
+hours it had sent one request and still said "delayed by approximately 15 minutes". A test on main demanded the old
+line of code word for word, because two explanations described it. Two reviews broke my first two versions, a third one found one path left (closed), and most of
+the faults had one source: our own cache rule let the CDN hand out expired copies, and the hook tried to recognise them,
+in the end with the reader's clock. The third version removes that rule for this route (**a decision for the owner**:
+0.4 instead of 0.1 seconds when no copy is there, and an error instead of an old copy when the vendor is down) and reads
+the age that the cache states. VERIFIED: on the preview build a copy after 21 seconds and a new answer after 322, on
+production under the old rule still the old copy after 310; twelve situations in a browser with the clock moved on.
+During trading hours: NOT VERIFIED, it was a Saturday.
+
+**Q-264, draft #341: the win-rate explanation no longer denies the figure beside it.** Also from that list.
+
+**Q-265, draft #342: an explanation opens at the first tap.** Found while checking Q-264 on a phone's screen: nothing
+opened. There was no test for this component, and with a mouse the text opens by pointing, so nobody saw it.
+A real iPhone: NOT VERIFIED; the engine of Safari on a Mac: VERIFIED, 24 of 24 icons.
+
+**Q-266, draft #343: headlines in the news tab have the width of a phone.** Found while giving the home page the
+label for the kind of source: the label stood beside the headline and left it 48 px (VERIFIED with real articles).
+
+**A duplicate, closed.** A chart test failed now and then on a busy computer, because its helper did not wait for the
+bars. I fixed it as Q-267 (#344) and found while merging that #334 has the same two lines already.
+
+**Q161-R2 is not done, on purpose.** Telling a screen reader about every stored copy would talk over the reader
+every minute.
+
+**The Bitcoin chart keeps its zoom (Q252-R3): already fixed by #332.** Checked in a real browser before writing code.
+
 **The GitHub check `coverage` failed once on #258.** The cause was my own test from #332: it read the view
 before the bars were in. Proven by delaying React by 4, 12 and 20 ms: the old test fails with the same
 numbers, the new one passes. The fix is on #258, #334, #337, #338 and #339; until one of them is merged, `main` can fail the
@@ -401,6 +440,9 @@ same way now and then. It did on #337. Holding back every render by 12 and 40 ms
 have here: INCONCLUSIVE, no action.
 
 **Mistakes worth remembering**
+- After the second failed version, look for what the faults share, not for the next special case. Here it was one word in a cache header.
+- Before fixing something new, search the open drafts for the same fix (#344 repeated two lines of #334).
+- What changes size under the pointer can flicker. Rest the pointer at its edge and sweep over the whole chart; one spot proves nothing.
 - Two values that are shown side by side need different values in the test, or a swap passes.
 - A page that states when something was loaded must not load it from the browser's stored copy.
 - A fix for one moment (Saturday) has to be tried at the next one too (the first trade on Monday).

@@ -6046,5 +6046,141 @@
       "npm run lint"
     ],
     "notes_2026_12_26": "Closes Q245-R3 and Q245-R4; the ends of the max-pain scale were found while searching for more. Reviewed: ok after text fixes, all taken over. Draft #339 (33974075)."
+  },
+  {
+    "id": "Q-261",
+    "title": "The bar under the pointer shows prices without a unit, and on a phone its volume is cut off",
+    "domain": "Frontend/UX",
+    "priority": "P2",
+    "status": "in_progress",
+    "owner_role": "frontend-engineer",
+    "files": [
+      "components/KLineChart.tsx"
+    ],
+    "acceptance_criteria": [
+      "Every price of the hovered bar names its unit; an index has none",
+      "No figure of that line is cut off from 320 to 1280 px",
+      "The box above the chart has one height, at rest and for every bar, and does not flicker under a still mouse"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/components/KLineChart.test.tsx",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "notes_2026_12_26": "Closes Q195-R3 and Q258-R3. Contains #337 and #338, because they change the same lines. Draft #340 (c097ae6a)."
+  },
+  {
+    "id": "Q-262",
+    "title": "The list of known problems keeps rows open that were fixed long ago",
+    "domain": "Frontend/UX",
+    "priority": "P2",
+    "status": "in_progress",
+    "owner_role": "frontend-engineer",
+    "files": [
+      "reviews/findings-ledger.csv"
+    ],
+    "acceptance_criteria": [
+      "Every open row of MEDIUM or higher is compared with the code on main",
+      "A row is closed only with the file and line that replaced the fault"
+    ],
+    "verify_commands": [
+      "npx vitest run findings-ledger",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "notes_2026_12_26": "Main 38abe519: 94 rows compared, 48 closed, 17 fixed in part, 10 with the owner, 19 still true. Left: 101 LOW rows."
+  },
+  {
+    "id": "Q-263",
+    "title": "The options tab loads its figures once and never again",
+    "domain": "Frontend/UX",
+    "priority": "P2",
+    "status": "in_progress",
+    "owner_role": "frontend-engineer",
+    "files": [
+      "hooks/useOptionsChain.ts",
+      "app/stock/[ticker]/page.tsx",
+      "app/api/options/[ticker]/route.ts",
+      "lib/metricGlossary.ts"
+    ],
+    "acceptance_criteria": [
+      "The figures are renewed every five minutes while the tab is open and the page is visible",
+      "The chosen expiry stays; without a choice the panel shows what a new visitor would see, and says when the expiry changes",
+      "Every answer is shown or said to be missing",
+      "The cache of the options route hands out no expired copy",
+      "The panel says when its figures were fetched, and when a renewal failed"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/hooks/useOptionsChain.test.tsx",
+      "npx vitest run __tests__/components/stock",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "notes_2026_12_26": "Closes Q164-R12. Draft #345 (bfb4de75)."
+  },
+  {
+    "id": "Q-264",
+    "title": "The win-rate explanation denies the figure beside it",
+    "domain": "Frontend/UX",
+    "priority": "P2",
+    "status": "in_progress",
+    "owner_role": "frontend-engineer",
+    "files": [
+      "lib/metricGlossary.ts"
+    ],
+    "acceptance_criteria": [
+      "The explanation points to the base rate that the tile shows"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/architecture/trade-instruction-wording.test.ts",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "notes_2026_12_26": "Closes Q168-R2. Draft #341 (884321f6)."
+  },
+  {
+    "id": "Q-265",
+    "title": "On a phone the first tap on an explanation shows nothing",
+    "domain": "Frontend/UX",
+    "priority": "P2",
+    "status": "in_progress",
+    "owner_role": "frontend-engineer",
+    "files": [
+      "components/MetricTooltip.tsx"
+    ],
+    "acceptance_criteria": [
+      "The first tap opens the explanation, a second tap or a tap elsewhere closes it",
+      "It is completely on the screen and is not cut off by the box around the icon"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/components/MetricTooltip.test.tsx",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "notes_2026_12_26": "Draft #342 (730a438c)."
+  },
+  {
+    "id": "Q-266",
+    "title": "On a phone the headlines of the news tab are a strip of 48 px; the home page hides the kind of source",
+    "domain": "Frontend/UX",
+    "priority": "P2",
+    "status": "in_progress",
+    "owner_role": "frontend-engineer",
+    "files": [
+      "components/NewsFeed.tsx",
+      "components/NewsSourceBadge.tsx",
+      "app/page.tsx"
+    ],
+    "acceptance_criteria": [
+      "A headline has the width of its card on a phone",
+      "Every page shows a publisher with the shared label"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/lib/newsSourceLabel.test.ts",
+      "npx vitest run __tests__/components/LandingNewsFailure.test.tsx",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "notes_2026_12_26": "Closes Q088-R2. Draft #343 (ba8006c4)."
   }
 ]
