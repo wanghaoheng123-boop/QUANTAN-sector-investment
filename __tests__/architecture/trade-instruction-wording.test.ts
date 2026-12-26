@@ -422,8 +422,10 @@ describe('Q-164 — calibration: glossary text matches the code it describes', (
   it('winRate points to the base rate that the tile measures, and not to 50%', () => {
     const t = text('winRate')
     expect(t).not.toMatch(/50% baseline|\bgreat\b|well above 50%/i)
-    expect(t).toMatch(/base rate, not 50%: how often a position opened on every day and held for the engine's full holding period/)
-    expect(t).toContain('The Win Rate tile shows it')
+    expect(t).toMatch(/base rate, not 50%: how often a position opened on every day and held for the engine's full holding period ended positive after the same costs\. Only complete holding periods count\./)
+    // The table of instruments has the same explanation, also when the page shows no tile.
+    expect(t).toContain('When the page shows a Win Rate tile, the base rate of the instruments it counts stands on it; it differs by instrument.')
+    expect(t).toContain('A win rate above 50% is not by itself evidence of anything.')
     // It said that nobody had measured the figure that stands beside it (Q168-R2).
     expect(t).not.toMatch(/not been measured/)
     expect(read('components/backtest/KeyMetricsStrip.tsx')).toMatch(/base rate \$\{pct1\(base\)\}% \(entry on every day, same hold\)/)

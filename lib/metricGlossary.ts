@@ -237,7 +237,7 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     label: 'Win Rate',
     definition: 'Share of closed trades whose profit, net of the modelled trading cost, was positive.',
     range: '0–100%. With few trades it can land almost anywhere in that range by chance.',
-    howToUse: 'The comparison that matters is the base rate, not 50%: how often a position opened on every day and held for the engine\'s full holding period, in the same instruments over the same window and after the same costs, also ended positive. The Win Rate tile shows it for all instruments together; it differs by instrument. Where the base rate is above 50%, a win rate above 50% is not by itself evidence of anything. Win rate also says nothing about the size of wins against losses.',
+    howToUse: 'The comparison that matters is the base rate, not 50%: how often a position opened on every day and held for the engine\'s full holding period ended positive after the same costs. Only complete holding periods count. When the page shows a Win Rate tile, the base rate of the instruments it counts stands on it; it differs by instrument. A win rate above 50% is not by itself evidence of anything. Win rate also says nothing about the size of wins against losses.',
   },
 
   // -------- Risk / Stops --------
