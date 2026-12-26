@@ -6259,7 +6259,7 @@
     ],
     "notes_2026_12_26": "The same mistake was made three times (Q-260, Q-266, Q-268). First version reviewed and held back, see Q268-R2. Needs #339, #343 and #346 on main.",
     "notes_2026_12_26_draft": "Draft #347. 33 views, 0 failed; 8 failed on main before #339, #343 and #346. Those three are merged now.",
-    "notes_2026_12_27": "Reviewed and repaired (Q269-R1 to R6). 33 views, 0 failed; 6 fail on main 30e50b7d, which #348 repairs, and 12 on main before #339, #343 and #346. Merge #348 first."
+    "notes_2026_12_27": "Reviewed twice and repaired (Q269-R1 to R6, R10 to R14). 33 views, 0 failed; 6 fail on main 30e50b7d, which #348 repairs, and 12 on main before #339, #343 and #346. Merge #348 first."
   },
   {
     "id": "Q-270",
@@ -6287,5 +6287,27 @@
     ],
     "notes_2026_12_26": "Closes Q268-R3. Draft #348.",
     "notes_2026_12_27": "Reviewed and repaired (Q270-R1 to R3)."
+  },
+  {
+    "id": "Q-271",
+    "title": "Figures do not have equal widths: the style for them points to a font that is never set",
+    "domain": "Frontend/UX",
+    "priority": "P3",
+    "status": "pending",
+    "owner_role": "frontend-engineer",
+    "files": [
+      "tailwind.config.js",
+      "app/layout.tsx"
+    ],
+    "acceptance_criteria": [
+      "Figures under each other line up",
+      "Every page still fits 320 px (npm run test:width)",
+      "No font is asked for that no page uses"
+    ],
+    "verify_commands": [
+      "npm run build",
+      "npm run test:width"
+    ],
+    "notes_2026_12_27": "Two ways: the equal-width figures of Inter (hardly any change of width), or JetBrains Mono as written (figures about a fifth wider, measured with the standard monospace font). It changes how every page looks, so the owner decides. See Q269-N1."
   }
 ]

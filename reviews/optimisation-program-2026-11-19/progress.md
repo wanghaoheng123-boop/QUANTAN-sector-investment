@@ -530,5 +530,23 @@ example has no hyphen now, and the check fails on `main` and passes with #348.
 
 5,396 tests, types, lint and build pass; 26 of 27 planted faults are noticed, and the other one changes no width.
 
+## 26 December, 21:29 UTC: the width check was reviewed a second time
+
+Most of the check was rewritten after its first review, so a new reviewer looked at the result. No false alarm in seven
+runs, but five more weaknesses. All are repaired in #347, and each case was run before and after:
+
+| Case | Before | After |
+|---|---|---|
+| The app or the browser freezes | waits for ever | fails within 90 s, nothing left |
+| A page is empty, or a tab does not open | ok | fails |
+| A page opens an unknown live stream | ok | fails |
+| Bold figures of 340 px, on a computer with Arial | ok | fails |
+| Ctrl-C through npm | a folder stays | nothing left |
+
+5,397 tests, types and lint pass; 29 of 30 planted faults are noticed, and the other one changes no width.
+
+**Found on the way (Q-271, not started):** the style for figures points to a font that is never set. All 253 uses show the
+normal font, so figures under each other do not line up. Repairing it changes how every page looks: the owner decides.
+
 **Next:** the weekly mutation run of Sunday, 27 December, after 08:00 UTC; Q-258 at a US
 opening on Monday, 28 December, after 14:30 UTC; Q-255 on Monday night.
