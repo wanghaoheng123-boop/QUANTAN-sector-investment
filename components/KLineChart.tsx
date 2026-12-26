@@ -249,10 +249,19 @@ export default function KLineChart({
   const showBuiltinTimeframes = hideTimeframeSelector !== true && onTimeframeChange != null
 
   const sortedCandlesPreview = useMemo(() => sortChartCandles(candles), [candles])
-  // The longest price text belongs to the lowest or to the highest price: digits grow in both directions.
-  const extremes = useMemo(() => sortedCandlesPreview.reduce((r, c) => ({
-    low: Math.min(r.low, c.low), high: Math.max(r.high, c.high), volume: Math.max(r.volume, formatLegendVolume(c.volume).length),
-  }), { low: Infinity, high: -Infinity, volume: 0 }), [sortedCandlesPreview])
+  // The longest price text belongs to the lowest price, the highest, or the one nearest to zero, which has the most decimals.
+  const extremes = useMemo(() => {
+    const r = { low: Infinity, high: -Infinity, least: Infinity, volume: 0 }
+    for (const c of sortedCandlesPreview) {
+      for (const price of [c.open, c.high, c.low, c.close]) {
+        r.low = Math.min(r.low, price)
+        r.high = Math.max(r.high, price)
+        if (price !== 0) r.least = Math.min(r.least, Math.abs(price))
+      }
+      r.volume = Math.max(r.volume, formatLegendVolume(c.volume).length)
+    }
+    return r
+  }, [sortedCandlesPreview])
 
   const [vis, setVis] = useState<Record<VisKey, boolean>>(() => buildVisFromProps(indicatorsProp))
 
@@ -345,7 +354,8 @@ export default function KLineChart({
       {label} <span className={`inline-block ${color}`} style={{ minWidth: `${longest}ch` }}>{text}</span>
     </span>
   )
-  const longestPrice = Math.max(priceText(extremes.low).length, priceText(extremes.high).length)
+  // With prices below zero, the one nearest to zero can have a minus sign as well.
+  const longestPrice = Math.max(...[extremes.low, extremes.high, extremes.low < 0 ? -extremes.least : extremes.least].map((p) => priceText(p).length))
   const volStr = latestCandle ? formatLegendVolume(latestCandle.volume) : ''
   const rangeStr = latestCandle
     ? `H ${priceText(latestCandle.high)} L ${priceText(latestCandle.low)}`

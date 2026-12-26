@@ -779,14 +779,24 @@ describe('KLineChart price unit (Q-195)', () => {
 
   // Where the line breaks, and so the height of the box, must be the same for every bar and at rest. When it was not,
   // the box grew under a still mouse, the hover ended, and the box shrank again: about 60 times a second.
-  it.each([
-    ['dollars that gain a digit', 'USD', 'TEST', 96, 1.02], ['won', 'KRW', 'TEST', 61_000, 1.03], ['no unit', null, '^TEST', 6_900, 1],
-    ['a pair from four decimals to two', 'USD', 'AAABBB=X', 9.6, 1.01], ['from below 1 to above', 'USD', 'TEST', 0.08, 1.12],
-  ])('the hover line keeps the same room for every bar and at rest: %s (Q-261)', async (_name, currency, ticker, first, step) => {
-    const bars = CANDLES.map((c, i) => { const p = first * step ** i; return { ...c, open: p, high: p * 1.01, low: p * 0.99, close: p * 1.005, volume: 9 ** (i % 9) * 10 } })
+  const grows = (from: number, step: number) => (i: number) => from * step ** i
+  /** From 4.9 down to -4.9, past 0.0012 and 0. */
+  const throughZero = (i: number) => [0.0012, 0, -0.0034][i - 20] ?? 4.9 * (1 - i / 21)
+  it.each<[string, string | null, string, (i: number) => number]>([
+    ['dollars that gain a digit', 'USD', 'TEST', grows(96, 1.02)], ['won', 'KRW', 'TEST', grows(61_000, 1.03)], ['no unit', null, '^TEST', grows(6_900, 1)],
+    ['a pair from four decimals to two', 'USD', 'AAABBB=X', grows(9.6, 1.01)], ['from below 1 to above', 'USD', 'TEST', grows(0.08, 1.12)],
+    ['a rate that falls through zero', null, '^TEST', throughZero], ['a rate that rises through zero', null, '^TEST', (i) => -throughZero(i)],
+    ['a price that falls far below zero', 'USD', 'TEST', (i) => 20 - 6 * i],
+  ])('the hover line keeps the same room for every bar and at rest: %s (Q-261)', async (_name, currency, ticker, price) => {
+    const bars = CANDLES.map((c, i) => {
+      const p = price(i), spread = Math.abs(p) * 0.01
+      // One bar crosses zero: its close is the price nearest to it, and not its high or low.
+      const crossing = Math.abs(p) === 0.0012 && { low: -0.002, high: 0.002, close: Math.sign(p) * 0.00009 }
+      return { ...c, open: p, high: p + spread, low: p - spread, close: p + spread / 2, volume: 9 ** (i % 9) * 10, ...crossing }
+    })
     const { getByTestId } = render(<KLineChart currency={currency} missingDay={null} interval={null} range="1D" candles={bars} color="#3b82f6" ticker={ticker} indicators={flags()} />)
     await waitFor(() => expect(lwc.charts[0].crosshairHandlers.length).toBeGreaterThan(0))
-    const chart = lwc.charts[0], [price, volume] = ['candle', 'histogram'].map((kind) => chart.series.find((s) => s.kind === kind))
+    const chart = lwc.charts[0], [candle, volume] = ['candle', 'histogram'].map((kind) => chart.series.find((s) => s.kind === kind))
     const [line, summary] = getByTestId('kline-legend').firstElementChild!.children
     const figures = () => [...line.children].map((f) => f.lastElementChild as HTMLElement)
     const room = () => figures().map((f) => f.style.minWidth)
@@ -794,14 +804,19 @@ describe('KLineChart price unit (Q-195)', () => {
     expect(line).not.toBeVisible()
     expect(summary).toBeVisible()
     for (const { time, volume: value, ...bar } of bars) {
-      act(() => { chart.crosshairHandlers[0]({ point: { x: 90, y: 73 }, sourceEvent: {}, time, seriesData: new Map<unknown, Record<string, number>>([[price, bar], [volume, { value }]]) }) })
+      act(() => { chart.crosshairHandlers[0]({ point: { x: 90, y: 73 }, sourceEvent: {}, time, seriesData: new Map<unknown, Record<string, number>>([[candle, bar], [volume, { value }]]) }) })
       expect(line).toBeVisible()
       expect(summary).not.toBeVisible()
       expect(room()).toEqual(atRest)
       for (const f of figures()) expect(`${f.textContent} ${f.textContent!.length <= parseFloat(f.style.minWidth)}`).toBe(`${f.textContent} true`)
     }
-    // Both stand in one grid cell, so the higher one sets the height.
-    for (const l of [line, summary]) expect([...l.classList]).toEqual(expect.arrayContaining(['col-start-1', 'row-start-1', 'flex-wrap']))
+    // Both stand in one grid cell, so the higher one sets the height. jsdom has no layout: the height itself was measured in a browser.
+    expect(line.parentElement).toHaveClass('grid', 'min-w-0')
+    for (const l of [line, summary]) expect(l).toHaveClass('col-start-1', 'row-start-1', 'flex-wrap')
+    expect(line).toHaveClass('whitespace-nowrap')
+    expect([line, summary].map((l) => (l as HTMLElement).style.cssText)).toEqual(['', 'visibility: hidden;'])
+    // `min-width` does nothing for an inline element, and only `ch` counts characters.
+    for (const f of figures()) expect([f.classList.contains('inline-block'), f.style.minWidth]).toEqual([true, expect.stringMatching(/^\d+ch$/)])
   })
 
   it('hovered prices below 1 keep their figures', async () => {
