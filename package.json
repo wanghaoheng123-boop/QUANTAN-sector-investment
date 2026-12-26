@@ -26,6 +26,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "test:width": "node --experimental-websocket __tests__/browser/pageWidth.mjs",
     "benchmark": "npx tsx --tsconfig tsconfig.json scripts/benchmark-signals.ts",
     "benchmark:oos": "npx tsx --tsconfig tsconfig.json scripts/oos-validation.ts",
     "benchmark:oos:wf": "npx tsx --tsconfig tsconfig.json scripts/oos-walkforward.ts",
