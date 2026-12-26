@@ -528,6 +528,11 @@ describe('KLineChart crosshair', () => {
     if (chart.mark) chart.mark = [chart.mark[0], time]
     send(chart, { time, point, seriesData: new Map([[chart.series[0], valueAt(chart, time)]]) })
   }
+  /** The crosshair of a chart without a mark sends nothing here. */
+  const scrollTo = (chart: ChartStub, view: [number, number]) => {
+    chart.view = view
+    act(() => { chart.timeScale().subscribeVisibleLogicalRangeChange.mock.calls.forEach(([handler]) => handler()) })
+  }
   const valueAt = (chart: ChartStub, time?: string | number) => chart.series[0].data().find((d) => d.time === time)!
   const own = (chart: ChartStub, time: string | number) => [valueAt(chart, time).close ?? valueAt(chart, time).value, time]
 
@@ -576,9 +581,27 @@ describe('KLineChart crosshair', () => {
     pointAt(rsi, DAY) // right of the view of the prices, left of the view of MACD
     expect([main.mark, macd.mark]).toEqual([null, null])
     expect(atr.mark).toEqual(own(atr, DAY))
-    main.view = [50, 59]
+    main.view = [50, 53]
     pointAt(rsi, DAY)
     expect(main.mark).toEqual(own(main, DAY))
+    pointAt(rsi, '2024-02-28') // bar 58 of the prices, right of their view only
+    expect(main.mark).toBeNull()
+    expect(atr.mark).toEqual(own(atr, '2024-02-28'))
+  })
+
+  it.each(NAMES)('marks the bar again when a scroll brings it back into view: %s', async (name) => {
+    const { all, others, main } = await panels()
+    for (const c of others(name)) {
+      pointAt(all[name], DAY)
+      const full = c.view
+      scrollTo(c, [0, 2])
+      expect(c.mark).toBeNull()
+      scrollTo(c, full)
+      expect(c.mark).toEqual(own(c, DAY))
+    }
+    leave(all[name])
+    scrollTo(main, [0, 40])
+    expect(main.mark).toBeNull()
   })
 
   it.each(NAMES)('leaves no mark behind, and the legend is the newest bar again: %s', async (name) => {
@@ -620,6 +643,20 @@ describe('KLineChart crosshair', () => {
     expect(newest()).toBe(true)
     leave(main) // late, after the pointer has reached the next chart
     expect(main.mark).toEqual(own(main, DAY))
+  })
+
+  it('the legend follows when a scroll or new data brings another bar under the pointer', async () => {
+    const { main, rsi, newest, getByTestId } = await panels()
+    const legend = () => getByTestId('kline-legend').textContent
+    pointAt(main, DAY)
+    const first = legend()
+    shift(main, NEXT)
+    expect(legend()).not.toBe(first)
+    pointAt(main, undefined) // right of the newest bar
+    expect(newest()).toBe(true)
+    shift(main, DAY)
+    expect(legend()).toBe(first)
+    expect(rsi.mark).toEqual(own(rsi, DAY))
   })
 
   it('marks the bar again once all charts have new data', async () => {

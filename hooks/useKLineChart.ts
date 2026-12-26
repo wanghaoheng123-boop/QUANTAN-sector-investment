@@ -620,12 +620,14 @@ export function useKLineChart({
       }
       for (const [chart] of panels) {
         chart.subscribeCrosshairMove((param) => {
-          // Without a pointer event the library has moved a mark itself: new data, a scroll or a zoom.
+          // Without a pointer event the library has moved a mark itself (new data, a scroll, a zoom) or the pointer has left.
           if (param.sourceEvent || chart === pointed?.chart) pointed = param.point ? { chart, time: param.time } : null
           if (pointed?.chart !== main) setCrosshairData(null)
           else if (chart === main) showBar(param)
           markOthersRef.current()
         })
+        // A chart without a mark sends no event when the bar comes into its view.
+        chart.timeScale().subscribeVisibleLogicalRangeChange(() => markOthersRef.current())
       }
 
       resizeRef.current = new ResizeObserver((entries) => {
