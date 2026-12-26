@@ -2579,3 +2579,249 @@ The lesson I keep re-learning: **a guard written to catch the defect you just fi
 - An untracked file at a path the new base adds makes `git rebase` refuse with "could not detach HEAD". My chained test run then passed on the OLD base and I nearly pushed it as rebased.
 
 Open and next: Q-145 (quote producers emit 0 for a missing price or change), Q-153 (the daily 200-MA regime copy still gives trade instructions and unsourced forward returns), Q-144 (BTC frozen by a 0.002% restatement), and the owner-gated items in SESSION_STATE.
+
+
+## 2026-11-19 → 2026-11-29 — Optimisation program: diagnose, package, implement, red-team, draft-publish
+
+The user asked to optimise the whole interface and the quant/risk algorithms using specialist agents with a coordinating manager, Fable 5.2 for thinking and Opus 5.5 for execution. **Fable 5.2 could not run** ("requires usage credits"; extra usage is off on this Pro plan), so every agent ran on Opus 5.5. "Better" was held to the PRIME DIRECTIVE's meaning — calibrated, correct, honest about what is missing — never higher backtest numbers.
+
+**Diagnosis.** Five specialists plus a rendered pass, filed under `reviews/optimisation-program-2026-11-19/` with seeded evidence. Headlines: the engine and label pipelines have no look-ahead and the DSR/PBO/n_eff maths is sound; the problems are presentation and fail-open paths — a Research Score that imputed 50 for every missing input, a win rate judged against 50% when the base rate is ~59%, a backtest Sharpe measured against idle cash (−7.48; correct construction ~+1.05 vs a basket 0.97, z ≈ 0.26), 96.6% idle capital never disclosed, options time-to-expiry running to 00:00 UTC instead of 16:00 ET, a GEX "flip" that is not a zero-gamma level, tooltips that instructed trades, risk maths that "passed" tests it never ran, and freshness badges that called hour-old artifacts "Live". Fourteen packages filed as Q-161..Q-174, later Q-175..Q-179.
+
+**Owner decisions (in chat, 2026-11-19):** label the illustrative risk pages; show the corrected Sharpe only beside its comparator; keep the Research Score with a dash when sparse; publish verified packages as draft PRs and never merge.
+
+**Shipped as drafts (not merged):** #255 Q-162, #256 Q-161, #257 Q-163 — each test-first, red-teamed, gate-verified by the coordinator, CI green. Every review changed the result: the accountant found NaN/zero volatility still sized bands; the Q-161 red-team found "Stale with age" reached no live-quote surface because the only vendor-quote badges are compact; the Q-163 red-team found four fail-open stress paths and then a RUIN floor that understated a computable −120% loss behind a test that pinned it. Residuals are in `reviews/findings-ledger.csv` (Q161-R2/R3, Q162-R1..R5, Q163-R9, R11..R14).
+
+**Process lessons.** Four parallel agents exhausted the 5-hour window before any finished; two at a time worked. Subagents here cannot write report files, so the manager transcribed reports into `reviews/` — and the scratchpad (including the node_modules cache the worktrees link to) was wiped between days, twice. The debt/equity percent-vs-ratio defect (Q-175) was found by the accountant gate and confirmed on production by the red-team; it moves nearly every ticker's score, so it is its own package with a migration note.
+
+**Single next action:** finish the Q-164 review and publish it; then Q-165, then Q-167 stage 1.
+
+### 2026-12-06 — Q-181: owner adopted CAT's 2026-10-09 volume revision (PR #252)
+
+Owner answered "Yes, adopt it". PR #252 `adfb746` records the decision in the CAT row (decidedAt 2026-12-06,
+expires 2027-01-05) and commits the saved exit-path hardening. The test that failed after the edit pinned the old,
+unevidenced expiry (2026-11-08); it now pins the decision date and the new expiry. Effect shown on live vendor data with
+the pure `planSave` and main's fixture as `prev`: refused without the row, ok with it (+39 bars, one restated bar adopted
+at +21.84% inside [0.20, 0.24]). Not merged: the row expires 2027-01-05, after which a merge needs a new decision.
+
+### 2026-12-06 — Q-168 published as draft PR #271
+
+Red-team on c9f14be: publish as draft, merge only after #261 (R1) with #261's winRate "not measured at the 60-bar hold"
+clause rewritten in the merge (R2). Fixed in 8d2e563: R3 return-on-capital neutral, R4 the win-rate tile shows one Wilson
+interval on n_eff at CLAIM_Z = 3 and marks only when it excludes the base rate (computed in the component; payload
+unchanged), R5 neutral RSI, R8 zero instruments is blamed on the selection only when every token is unmatched, R9
+URL-encoded tokens. Each fix mutated back and a test failed (5/5); full suite 210 files / 3089 tests. 12 rows Q168-R1..R12
+in the ledger. Weekly usage 89%, 5-hour 87%: no agents spawned this stretch.
+
+### 2026-12-22 — Q-175 published as draft PR #276; Q-179 and Q-180 in flight
+
+The weekly limit stopped work from 2026-12-06 to 2026-12-21 (the Q-175 red-team was cut off twice by DNS failures,
+then by the weekly limit, and resumed after the reset with its transcript intact). Red-team of 56bdada: the code held
+(14/15 mutations killed) but the claims did not. The unit was assumed, not checked (R1). ROE was still scored on
+negative equity (R2). The note said Q-083 applied when it never has (R3). The evidence was cited to a ledger row on
+another branch (R4). The note's "Before" value was wrong (R5). And a text-mode Python edit had flipped
+buildFundamentalsPayload.ts from CRLF to LF (R7); a scan of every file this program edited found no other instance.
+All were fixed in 4 commits; my own mutation pass then found the factor bound's upper direction untested. Lesson,
+again: text-mode Python rewrites line endings. Use a byte-preserving edit helper.
+CAT refresh still red every week (CAT only); #252 merge is the owner's.
+
+### 2026-12-22 — Q-179 (#277) and Q-180 (#278) published
+
+Q-179: correct but under-tested; three guard mutants survived until a large-magnitude constant and a 5e-17 genuine-variance
+fixture were added (6/6 killed). LATENT: 0 of 341,756 real return windows affected. Q-183 filed for the remaining
+exact-zero variance guards (incl. a duplicate Pearson feeding n_eff in the flattering direction).
+Q-180: Opus implementer + Opus red-team. The red-team reproduced "no number moved" against the base commit itself
+(56 fixtures both flags; 74,881 bars). It found the Stryker quant-indicators dry run already 5 s from its implicit
+5-minute limit (fixed: explicit 15 min + a Stryker-only vitest config); a test suite that could not see the speed-up
+being reverted (fixed: count ADX builds); and the 2.2x scaling criterion unmet and partly unreachable (2.45x warm-up
+ceiling; per-bar slices remain, Q-184). Process slip: a mutation driver's `git checkout` ate uncommitted comment edits;
+recovered from the scratch edit script; the driver now refuses dirty targets.
+
+### 2026-12-23 — Codebase audit and Q-097 (#279, #280)
+
+Audit of main@d0e3c36 (no edits): all gates green; top 5 ranked for the owner, who chose item 1. #279 adds the CI
+production build. #280 makes the weekly bot land through CI. The red-team caught a false claim of mine: GitHub does not
+count workflow_dispatch checks toward a ruleset, so results are also recorded as commit statuses.
+Near miss: a rehearsal used a sed-edited copy of a script that hard-coded main; the sed failed silently and
+`! grep -q` does not trip `set -e`, so a scratch run would have pushed to main. Cancelled before it could; main never
+moved. The target is now a required argument. Lesson: never rehearse with an edited copy, and write preflight checks as
+`if …; then exit 1`, not `! cmd`.
+
+### 2026-12-23 — Yahoo quote boundary (#281) and the PBO's label (#282)
+
+#281 (Q-185, owner-approved audit item 2, first step): one checked reader for Yahoo quotes on /api/prices and both
+streams. It fixes a live bug: AAPL,BRK.B answered 500 for both. Review of #280 and #281: 18 findings confirmed, all LOW.
+One was a regression of mine: an answer with no prices blanked good ones on three pages. Q-186 to Q-189 filed.
+Slip: a script committed and pushed over a failing test because its steps were not gated; the next commit fixed it.
+#282 (Q-172): the benchmark's PBO ranked a research grid. Now labelled. Measuring the production rule's own PBO is
+INCONCLUSIVE, so the 1,240 lines that tried were kept on a branch and not merged; the trial is on the registry.
+The reviewer's second implementation, written blind, found a wrong day count that a rerun of the same code could not:
+rerunning proves repeatability, not correctness. It led to Q-190 (holidays counted as trading days; n_eff 126, not 121).
+Also: a wording scan crashed and `|| echo none` printed a clean result. A check must fail loudly when it cannot run.
+
+### 2026-12-23 — The fair value that was the price (#283)
+
+Q-176 and Q-177. Forward EPS x forward P/E is the current price, so the median of three estimates was the price itself in
+21 of 25 companies. The first fix averaged the other two and passed every test; running it on live tickers showed it would
+label 15 of 32 companies "Above sell-zone". The final rule refuses a composite when the two estimates disagree.
+The red-team then found what I had missed: the analyst target was above the price in 32 of 32, so the label can now only
+be neutral or buy-side. That is stated in the PR for the owner instead of tuned away. I had also written that the DCF's
+inputs "are too pessimistic"; the 21 companies were selected for a low DCF, so the ratio was no evidence. Corrected.
+Lessons: constructed fixtures did not show either problem, the live distribution did; and a rule that looks symmetric
+must be checked against the data for the side it can actually reach. Filed Q-191 to Q-193.
+Accountant gate, run after the PR opened (it should have run before): approved dropping the circular anchor and the
+two-estimate minimum, and rejected my words "the estimates disagree". The target is a price about 12 months ahead and the
+DCF is a value today; in 8 of the 21 refusals that gap alone could explain the two sides. The text now names each date.
+Slip: I ran the type check and the build in parallel; the build rewrites .next/types, so the type check failed for a
+reason that had nothing to do with the code. Those two must run one after the other. Q-194 filed.
+
+### 2026-12-23 — One security, one unit, one readable error (#284, #285, #286)
+
+Q-186: Yahoo prices a US share class only with a hyphen, so /stock/BRK.B had no price. One rule in normalizeTicker fixes
+every route. Q-195: every price was printed with a dollar sign, including pence, yen and the VIX; quotes and chart
+answers now carry their own unit. Q-199: the Quant Lab printed [object Object] on an outage.
+Two reviews: 15 findings, all confirmed, all low. The reviewer could not reach Yahoo and left two questions; one live
+check answered both, and one was a real bug (Kuwaiti market caps labelled 1,000 times too small).
+Slip: my tests used a real Yahoo price as the example number, and my scan before pushing looked only for paths and email.
+The advisor caught it before the push; the unpushed commits were rewritten with an invented price. Use invented numbers
+in fixtures from the start, and compare them with the vendor's before publishing.
+Slip: two sabotage runs in parallel shared one temporary file, and six of them never ran. The runner printed TARGET
+MISSING, not SURVIVED, which is why it was noticed.
+Found on the way: Q-197 (the daily chart drops the newest session after the close) and Q-198 (New York hours everywhere).
+
+### 2026-12-23 — The daily chart was one day behind after the close (#287)
+
+Q-197: after most US and European closes Yahoo's newest daily row lacks only its close, and we dropped the row. The same
+answer has the price, so the chart completes the bar under four conditions and names its days. I had first assumed the
+whole row was empty and nearly built a second vendor call: look at which fields are missing before designing.
+The review reproduced eight low findings. The useful one was a class: futures and currencies trade through the night, so
+"the price on that day" can belong to the next session. They are now never completed.
+Slip: my draft PR text said seven pages were checked; two had been opened, the rest were API arithmetic, and the checks
+were older than the last fixes. The advisor caught it; all seven were then opened on the final build. A sentence in a PR
+about what was looked at is a claim like any other.
+Open: the completed US closes are not yet confirmed against Yahoo's own. Q-200 now also covers the wrong week dates.
+
+### 2026-12-23 — The security's own market, and boards on the last session (#288, #289)
+
+Q-198: every stock page asked New York's clock. Yahoo states the market with each quote; the pill, the text and the stream
+now read that one quote. Q-201: the moving-average board and the sector ranking dropped the session that had just ended.
+Slip: my fix for "one fund a day behind" took the oldest last day and called it the day all funds share. A fund can lack a
+close on exactly that day, so two days were still mixed, now under one date. A third reviewer who saw only the new code found
+it. A fix made after a review is new code: have it reviewed too, and test the sentence in the comment, not only the case.
+Slip: three of 16 faults in those last fixes got through at first. Each was a limit I had written and not tested.
+Yahoo published five of the 20 saved closes (Europe): all equal the price Q-197 used. The US ones are still open.
+
+### 2026-12-23 — A dividend yield 100 times too high (#290)
+
+Found by reading the whole Technicals box while checking something else in it: a dividend yield read 100 times too high, live since 2 June.
+Yahoo sends this field in percent and other yield fields as fractions. 2,799 tests were green on it, because no test read the
+printed number. A reader would have seen it at once: when a page is opened for one figure, read the figures beside it.
+Slip: this entry first quoted the real yield, which is vendor data in a public repository. Corrected; the old text stays in the
+git history. The scan before a push looks for paths and email, not for numbers: read every number in a record before pushing.
+
+### 2026-12-23 — Holidays, and a beta that compared different days (#291, #292)
+
+Q-202 was filed as a wrong label at night. Two days before Christmas it turned out that no part of the site knew a holiday: every
+US price would have read stale for three days, and the landing page LIVE beside old prices. A small row can hide a dated one: ask
+when a fault will next show.
+Q-203: Tokyo's day and New York's day carry the same date and cover different hours, so beta to SPY was meaningless there. It is
+refused with a reason. The third review found that the reason itself was false when a history had not loaded ("there are 0"). A
+refusal is a claim like any other: each cause needs its own test.
+Slip: `set -euo pipefail` does nothing at the top level of the tool I run commands in; twice the next step ran after a failed one.
+Join steps with && or put them in a script file.
+Slip: #292 first said four review rounds; the transcript shows three. Corrected within minutes. Count from the record.
+The options chain took the date stamp of an expiry for its moment, so on every expiry day all gammas were zero, all session (Q-166,
+first slice, not published yet). Without a bid and an ask Yahoo's volatility is a placeholder: 999 of 1,007 were steps of a search.
+
+### 2026-12-23 — The library kept a failed login (#293)
+
+Q-209 needed a server that loses Yahoo, so the built app was started with Yahoo cut off by a switch. The page read DEGRADED, as
+planned, and stayed so after the switch was turned back: yahoo-finance2 3.13.2 shares one login between all calls and also keeps a
+failed one. No test had shown it, because every test replaces the library. Run the real thing against a broken network once: a mock
+answers only the questions its author thought of.
+
+### 2026-12-23 — 33 drafts in one branch, and what only showed there
+
+Merged one by one, the open drafts conflict in about a dozen places. All 33 finished ones are now in integration/2026-12-23. 14 of
+4,352 tests failed only there: tests that named wording or fields another draft had changed, and two answers to the same question
+(#251 tried two spellings of a share class, #284 spells it once for the whole site; the second try is deleted). Lesson: many open
+drafts are a debt; combine them early.
+
+Two reviews (Q-166, Q-209) found what my own planted faults had not: a total made from part of the open interest that looked like
+the whole, and an empty answer that counted as success. My faults changed the code I had thought about; the reviewers changed the input.
+
+### 2026-12-23 — Two reviews and two faults that every test had passed (#293, #298)
+
+The library update of #293 broke company data for MSFT, JPM, XOM, KO and INTC (502). My check had compared the old and new library on
+12 to 14 symbols and found every field equal, and the draft said so. The reviewer asked for more symbols. The new version drops a whole
+answer when one word in it is not on its list. Lesson: "identical on a sample" says nothing about the inputs that make the new version
+refuse. Compare what each version REJECTS, not only what it returns, and take 50 symbols when 50 cost a minute.
+
+Q-218 came from one line in that review ("the next earnings date never shows"). Before fixing it, the shape of Yahoo's answer was
+printed for 16 symbols, and the quarters stood oldest first: the box had shown the earnings of a year ago as the last quarter. The dash
+where the date should be had hidden it. 16 tests were green, with a comment that their shape was "verified against" Yahoo. When a field
+is always empty, look at its neighbours before filling it.
+
+Q-166: a total from part of the contracts was judged by open interest. The reviewer showed a chain with 28% of it and the wrong sign,
+and others with 60% and a total within 2%. The weight has to be the quantity that is summed. Measure the rule on the thing it protects.
+
+## 2026-12-23, US session: the third review, and a fix that was withdrawn
+
+- After the US open Yahoo's row of the day before is empty. A second request seemed to return it. It returned the running day under yesterday's date. 3,227 tests were green, because the fixtures repeated the assumption. Live data and a range check showed the fault. The published fix (#301) names the missing day and fills nothing in.
+- The third review found that one failed update before the bell could leave the landing page on LIVE for almost four minutes after the close. Fixed in #300.
+- Yahoo's option volatilities were first recorded as wrong in general. An expiry a month out agrees with a separate calculation to about 6%: the fault belongs to expiry day (Q-224, now P2).
+- The rule behind #287 was checked against five-minute prices: a row without a close has its own day's open, high and low.
+
+## 2026-12-24, a US half day: the cause I had recorded was wrong
+
+- Q-224 said that old option quotes were why Yahoo's volatilities do not fit on expiry day. The main cause is that Yahoo counts whole days, today included. My own log of the day before already showed a constant 23.7 hours for an option with six hours to live. I had opened that log with another question. Lesson: before building on a cause, ask what else each saved measurement says about it.
+- With that corrected and one volatility per strike, the error of the exposure total on expiry day fell from 26% of the gross to 2%.
+- 12 of 19 zero-gamma levels of the version before were more than 1% off, although the panel said that 95% or more was measured. The share was true at today's price and not at the level. A quality figure holds for the point where it was measured.
+- Yahoo did not empty yesterday's row today. Two days are needed before a text may say "every day".
+- The closes that #287 completes are the ones Yahoo published later.
+
+## 2026-12-24, evening: the reviewer's own rule failed on Sony
+
+Two independent reviewers looked at the option panel and the charts. Both accepted, with
+17 findings between them; the ones that change something for the user are fixed, test first.
+
+- **A suggested fix is a claim too.** The reviewer had checked "same close means already
+  counted" on 50 of 50 symbols. The first live run of my version of it failed on Sony, which
+  closed at the same price two days running. My next rule (the day is over at the exchange)
+  failed twenty minutes later, on the same share. What holds is time: 18 hours.
+- **My accuracy figure was too kind.** "About 2%" came from a reference that shares Yahoo's
+  simplifications. A stricter one gives 4 to 5% before the last fix. The PR text states both.
+- **A chart range had never worked.** 3m asked for 10 days where Yahoo allows 8. No test let
+  the vendor refuse. The new one does, for seven ranges (Q-228, #302).
+
+## 2026-12-25, night (UTC): fields and choices nobody had ever seen work
+
+- The trailing P/E has been a dash for every company, because the block we read never contains
+  it. A dash looks like missing data, so nobody asked. Lesson: a field that is empty for every
+  security is a fault on our side until the vendor's answer shows otherwise.
+- The expiry buttons never worked beyond the first one. No test clicked a second date.
+- When Yahoo had no forward P/E, a value used 18. A passing test said that this was right.
+- The live comparison of old and new build caught a mistake the tests had not: a fund and a
+  preferred share got a score from a P/E that does not rate a company. (#316)
+
+## 2026-12-25, morning (UTC): the vendor's "close" that was the day's start
+
+- Every daily candle of a currency pair was a flat line. Yahoo fills "close" with the price at
+  the start of the day. It passed for months because the chart looked calm, not broken. Lesson:
+  for each kind of security, compare one vendor field with a finer series once.
+- A time stamp proves that a value was published, not that the market is open. Indices abroad
+  went on for up to four and a half hours after an early close on 24 December.
+- I counted 33 indices where 26 had answered. A count names who answered, not who was asked.
+- The backlog said "pending" for six rows that were merged or built. A list nobody checks
+  against the repository is a memory, not a record.
+- The computer slept for five hours, and two watchers with it. Their logs say so; what they
+  missed is marked NOT VERIFIED instead of being filled in.
+
+- "14 of 63" was a count by eye; a script said 13 of 66. No number goes into a text without the
+  script that counts it.
+- Before copying a formula from a help page I could not open, I tested it on the exchange's own
+  data: 40 of 40 payments fit. That is better proof than the page would have been.
+- A list made from a general sentence ("all cryptocurrency futures trade around the clock") was
+  wrong for six of its entries. One exception stood in the FAQ of the same exchange. Check each
+  entry, not the sentence.
+- The chart's line rounded high and low, so a low could read above the price, for months. The test had
+  the rounded values in it and passed. Looking at one page found it.

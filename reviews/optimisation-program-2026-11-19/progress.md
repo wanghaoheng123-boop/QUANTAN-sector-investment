@@ -1,0 +1,457 @@
+# Progress: optimisation programme
+
+Where the work stands, why, and what comes next. Goal and limits are in `spec.md`; details of
+every task are in `workspace/IMPROVEMENT_BACKLOG.json`. Newest entry first.
+
+## 2026-12-24, night (UTC)
+
+**State.** Six more draft pull requests. Nothing is merged or deployed. Two agents that did not do
+the work are checking #297 and #306 to #311.
+
+| What | Where | State |
+|---|---|---|
+| P/E, P/B, enterprise value for pence shares and foreign companies (Q-229) | #307, after #297 | under review, 4,470 tests |
+| Comparison with SPY names the exchange rate (Q-208) | #308, after #306 | under review, 4,531 tests |
+| Quant Lab prices with currency and digits (Q-213, Q-195) | #309, after #307 and #308 | under review, 4,634 tests |
+| Annual statements with dates, currency, balance sheet (Q-230) | #310, after #309 | under review, 4,651 tests |
+| Bitcoin bars as long as their label (Q-231) | #311, after #297 | under review |
+| Simulated dark-pool tiles labelled (Q-232) | #312, after #306 | 4,519 tests, not yet reviewed |
+
+**Decisions and why**
+- *Bitcoin bars come from Kraken, and every answer is checked for its bar length.* CoinGecko picks
+  its own length. The label said one day, the bars were four. One check for whoever answers is
+  better than a repair per timeframe.
+- *#311 waits for #297.* With true daily bars the 200-day card has enough history to appear, and
+  on `main` that card can say "BUY THE DIP".
+- *Statement amounts are "currency unknown" when Yahoo's labels change from year to year.* For two
+  companies the labels alternate while the amounts run on smoothly.
+- *Revenue is gross profit plus cost of revenue, or a dash.* Yahoo's total is empty in the new
+  service and was up to 2.6 times too low in the old one.
+- *Simulated figures carry their label inside the component.* A page cannot forget it.
+
+**What went wrong, and what now stops it**
+- The text of #310 claimed a comparison of the final build that had been made one change earlier.
+  The script failed when it was run again; it was adapted and the claim is now true.
+- The first test run for #311 counted failures that came from the request limiter. The number was
+  taken again without it: 39 of 50 tests fail on the old code.
+- #312 first replaced a better tile from #297 with the old one. A test of #297 caught it.
+- #311 said that only the long averages are empty for months. In fact the whole panel was hidden.
+  The reviewer found it.
+
+## 2026-12-24, evening (UTC)
+
+**State.** Everything is on its own branch and in a draft pull request. Nothing is merged or
+deployed.
+
+| What | Where | State |
+|---|---|---|
+| 38 finished changes in one | #297 | 4,443 tests, types, lint, build pass; benchmark equal to `main` |
+| Option figures for the time left (Q-166) | #303, in #297 | reviewed three times |
+| Dividend yield in the option figures (Q-207) | #304, in #297 | reviewed |
+| Weekly and monthly bars (Q-200) | #305, after #297 | reviewed twice, 4,501 tests |
+| Signs from one place (Q-226) | #306, after #305 | first version rejected, all findings fixed, 4,515 tests |
+
+**Decisions and why**
+- *Our own clock does not overrule Yahoo on the page of one security.* The rule was added for
+  the minutes after an early close. It also closed ^VIX and the Treasury yields, which trade
+  before New York opens. Measured at the early close of 24 December: Yahoo changed all eleven US
+  shares, funds and indices watched within two seconds, so nothing is lost.
+- *Each strike takes a weighted mean of the call's and the put's volatility.* The price error
+  that comes from quotes 15 minutes older than the share price then cancels to first order. It
+  does not where Yahoo has no usable figure for one of the two; the text says so.
+- *A finished day counts as part of its week 18 hours after its last trade.* Yahoo does not say
+  when it adds the day. Two rules built on prices failed on live data within an hour.
+- *The lint rule for signs looks for a bare sign, not for one spelling.* The first rule caught
+  one form of eight.
+
+**Early close of 24 December, 18:00 UTC (measured, branch of #297 against the live site)**
+
+| | #297 | Live site |
+|---|---|---|
+| Landing page says closed | in the same second | not in the two minutes until its stream ended |
+| Options panel moves to the next expiry | by 17:02:30, one hour before | still the old one at 18:07 |
+| Stock page (AAPL, ^GSPC, ^VIX) at 18:08 | closed, closed, open: all right | not looked at |
+
+**What went wrong, and what now stops it**
+- A page scan that loaded pages in frames returned zero characters for each and looked clean.
+  The site forbids frames. A scan now prints how much text it saw.
+- A commit went in with one failing test, because the test run did not stop the commit. It was
+  not pushed. The full checks run before every push.
+- One planted fault had not been applied, because its line had moved; the summary still counted
+  it. It was planted again and is caught.
+- A test waited for a clock that ticks once a second and had one second to do it. It failed once
+  in the full run. It no longer waits (Q-168, #271).
+
+**Next**
+1. An agent that did not do the work checks #297 against `spec.md`. Then say in #297 whether it is
+   ready. Its text, title and numbers are up to date.
+2. Read the logs of midnight in UTC and New York, and of the moment Yahoo adds a day to its week.
+3. The next tasks that wait for nobody: Q-212, Q-216, Q-184, Q-188, Q-191 to Q-194, Q-205, Q-208,
+   Q-211, Q-213, Q-214, Q-220 to Q-222, Q-225, Q-227.
+
+## 2026-12-25, night (UTC)
+
+**State.** Nothing is merged or deployed. Two combined branches hold the changes to the site
+that wait for no decision: #297 (38 changes), then #317 (the twelve after it, #305 to #316).
+
+| What | Where | State |
+|---|---|---|
+| Second combined branch | #317 | 4,763 tests, types, lint, build and data check pass; benchmark figures equal to #297 |
+| Independent check of #306 to #311 | done | four accepted; two needed corrected sentences, now corrected |
+| Independent check of #297 | done | one blocker (Q-235), fixed; the fix is not yet checked by someone else |
+| #312 to #317 | not checked by someone else | next |
+
+**Decisions and why**
+- *An expiry is loaded when it is chosen.* Yahoo sends one per request, and a large share
+  has more than twenty.
+- *Kraken's stream is only added to Kraken's bars.* Coinbase counts 2 to 6 times the volume, so
+  the last bars changed scale.
+- *A P/E is shown for ordinary shares only.* A fund's P/E is that of its holdings, and a
+  preferred share's uses the earnings of the common share.
+- *Without a P/E from Yahoo there is no value from forward earnings.* A made-up 18 gave 3.1, 1.6
+  and 0.8 times the price for three foreign shares.
+
+- *A market is open when Yahoo says so and there was a trade in the last 45 minutes.* On the
+  half day Yahoo said open for up to three hours too long. 34 foreign shares were measured over
+  five sessions: 32 reach that age only at lunch or for up to 1% of the time. Without a trade a
+  US security follows our calendar; any other says that its hours are unknown.
+
+**What went wrong, and what now stops it**
+- The first version of #316 gave SPY a score. All tests passed; the comparison of 31 live
+  securities showed it. There is a test for it now.
+- Two planted faults slipped through at first (#314, #315). Each got a test.
+- Two sentences in drafts were wrong although the figures were right. The reviewer found both.
+
+**Next**
+1. After the usage limit resets, an agent that did not do the work checks the fix in #297 and
+   #312 to #317. Then say in #297 whether it is ready.
+2. Watch the opening of Tokyo on 25 December: the label should change from unknown to open.
+3. Then Q-212, Q-216, Q-188, Q-184 and the small findings Q-239 to Q-243.
+
+## 2026-12-25, morning (UTC)
+
+**State.** Nothing is merged or deployed. #297 is ready for the owner; #317 follows it. Three
+drafts stand on #317: #318, #319 and #320.
+
+| What | Where | Result |
+|---|---|---|
+| Second check of #297 by an agent that did not do the work | #288, #297 | rejected for one fault, accepted after the fix |
+| Check of #312 to #316 and of the merges in #317 | same agent | accepted; its findings are fixed |
+| Benchmark on #297, #317 and #320 | newest code | the same figures as before |
+| Tokyo's opening on 25 December | built app | hours unknown until 00:14:53 UTC, open from 00:16:03 |
+| Tokyo's lunch break | not watched | the computer slept from 01:05 to 06:15 UTC. NOT VERIFIED live; calculated from earlier bars |
+| Yahoo's day count for options at midnight in New York | measured at 06:59 UTC | VERIFIED: it changes at midnight UTC only; the figures of 00:20 stood |
+| #318 to #320 | an agent that did not do the work | accepted; its findings are fixed or named in the texts |
+| Decimals of currency pairs and futures (Q-245) | #321 | accepted by the same check; its findings are fixed |
+| #318 to #322 against `spec.md` | a second agent that did not do the work | code accepted; four texts had a false or missing sentence. All corrected and looked at once more by the same agent |
+| #318 to #322 merged together on #317 | newest code | VERIFIED: no conflict; 4,996 tests, types, lint, build; benchmark the same |
+| Bitcoin funding rate, futures that trade around the clock (Q-174, Q-246) | #322 | accepted by the same check; its findings are fixed |
+| What Yahoo's free cash flow contains (Q-148) | `reviews/q148-yahoo-free-cash-flow-2026-12-25.md` | answered; nothing changed in the product |
+
+**Decisions and why**
+- *On the last weekday before Christmas and New Year the time stamp of an index proves nothing.*
+  On 24 December at least 8 of 27 indices went on for one to four and a half hours after an early
+  close. A list of half days for every exchange would be the complete answer, and one more thing
+  to keep up to date.
+- *Yahoo's daily row of a currency pair closes with the next row's open.* Over 494 days of five
+  pairs Yahoo's own close is the price at the start of the day.
+- *A hole in the live bars is seen by the page, not guessed from the time offline.* The first new
+  bar does not follow the last one.
+- *The offline page keeps its stored copy.* Every price on it has its own time now, and a line
+  says that there is no connection.
+- *The funding rate is called an estimate on the card.* An hour into the interval the other side
+  paid in the end in 21 of 90 intervals (measured twice).
+- *The list of futures that trade around the clock follows CME's notices, not Yahoo's letters.*
+  BCH=F is scrap steel. Each entry was then checked in Yahoo's hourly bars since the change: all
+  20 on the list traded on weekends. The four spot-quoted and the two euro contracts never did,
+  so they are not on it.
+- *The range in which the resting rate holds is one fixed sentence.* A 4-hour rate is half of the
+  8-hour one (180 of 186 payments of 90 contracts). The page had calculated another range.
+- *High and low in the line above the chart keep their decimals.* From 100 up they were rounded
+  to whole units, on `main` too, so a low could read higher than the price. A passing test had
+  the rounded values written down as right. Found by looking at the page, not by any test.
+- *A dated contract counts as its product.* One helper, `futuresRoot`, answers this for the
+  decimals and for the hours.
+
+**What went wrong, and what now stops it**
+- I counted 33 indices, but seven had no data that day, and one symbol did not exist. The count
+  stood in a comment, a test and two texts. A count now names the securities that answered.
+- The checks of one draft ran while I was still changing it, so their result did not count. They
+  ran again.
+- Two pushes hung: Google Drive had taken 7,663 files of the repository off the disk. Reading them
+  brings them back.
+
+- I added six futures to the list because CME says "all cryptocurrency futures". I took four off
+  again myself; the second independent check found the other two. A list from a general sentence
+  needs one check per entry, by a script that goes through the whole list.
+- One new test failed only while the machine was busy: it looked before the time was on the page.
+  It waits for the text now.
+- Two planted faults seemed to survive. One had hit a line that changes nothing, one met a test
+  that changed two things at once. Both are caught when planted properly.
+
+**Next**
+1. No new drafts on top of #322 before the owner has merged #297. Measuring and reading go on:
+   Q-191, Q-147, Q-220 to Q-222, Q-225.
+2. ^GDAXI on 30 December after 13:00 UTC: does it stop with its shares?
+
+## 25 December, 08:55 to 09:12 UTC: merged and live
+
+The owner gave the go-ahead ("do it, close them") for the seven drafts in the order given.
+
+| Draft | Merge commit | Checked after the deploy |
+|---|---|---|
+| #297 | 9d7c84f | VERIFIED: 22 of 22 addresses answer, `main` equals the tested code |
+| #317 | 6c3b68f | VERIFIED: the same |
+| #318 to #322 | 2b67ab7, fc4c03d, 6e8cc19, a601316, 9574cd7 | VERIFIED: the same after the last one; `main` equals the tested combination (4,996 tests) |
+
+- GitHub marked #305 to #316 as merged by itself. #300 is closed: merging it would have changed nothing.
+- No new errors in Vercel's log after each deploy. The missing `NEXTAUTH_SECRET` is still reported.
+- Way back: `git revert -m 1 <merge commit>`.
+
+**Found on the live site: the funding rate and the open interest never load there.** The site's
+servers are in the US (`iad1`), and Bybit does not answer them: 4 of 4 calls. OKX does answer.
+Earlier checks of the funding card (Q-174, #322) used a local preview, where Bybit answers. So the
+new wording is correct but nobody sees it yet. Q-247.
+
+**Next:** the owner's second instruction, dead, slow and inaccurate code.
+
+## 25 December, from 09:15 UTC: dead, slow and inaccurate code
+
+| Step | Result |
+|---|---|
+| #278, the faster backtest, brought up to `main` | VERIFIED: 5,278 tests, benchmark unchanged, the whole backtest answer the same on `main`, on the branch and on the live site; 8.1 to 9.6 s before, 0.9 to 1.2 s after. Pushed, still a draft |
+| Q-248, dead code | Cut with a script that removes whole functions and the tests that belong to them; four tests of living code were put back after reading the list of removed tests. Checks are running |
+
+- **Decision:** one draft for code that nobody can miss, a second one for the parked portfolio
+  modules (Q-249). Reason: the owner may want to keep those, and can then decline that draft alone.
+- **Decision:** the Python files that are started by hand are not deleted, only listed for the owner.
+- **Mistake found:** the first comparison of the backtest ran on the research path (60 trades),
+  because the route looks at `NODE_ENV`. It was repeated as production computes it (246 trades).
+- The trial run of the mutation tool stopped at one test that took longer than 60 s while the
+  computer was busy. It is being repeated on `main` and on #278, on a quiet computer.
+
+## 25 December, from 10:30 UTC: nine drafts, looked at in a browser, checked by others
+
+| Draft | What it changes | Tests |
+|---|---|---|
+| #323 (Q-248) | code that only tests reach, and the SQLite store that nothing filled | 4,896 |
+| #324 (Q-247) | the Bitcoin funding rate, open interest and long/short ratio come from OKX | 5,015 |
+| #325 (Q-251) | one log line for each Yahoo request that is not answered within 2 s | 4,999 |
+| #326 (Q-250) | the VWAP covers the last 20 bars, on the card and in the chart; the legend says when a line has too few bars or no volume | 4,899 |
+| #327 (Q-252) | the buttons EMA, VWAP, BB, Fib and All of the Bitcoin chart work; hidden lines leave no old bars on the axis | 5,001 |
+| #328 (Q-089) | the invented dark-pool trades are gone | 4,897 |
+| #329 (Q-249) | seven modules that only their own tests used | 4,740 |
+| #330 (Q-190) | exchange holidays no longer count as trading days in the effective sample | 5,005 |
+| #331 (Q-253) | the static page `/launcher.html`, which told visitors what action to take | 4,996 |
+
+Types, lint and build pass on each. All ten open drafts of this phase merged together in a
+throwaway copy (with #278): no conflict; types, lint, 5,061 tests and the build pass.
+Merge order: #323 before #326, #328 and #329; #326 before #329. The others stand alone.
+
+**Measured**
+- *Slow first calls (Q-251):* six addresses of a fresh preview, first call each: about a second. The
+  12 seconds did not come back. Likely cause, NOT PROVEN: two of the three slow addresses were asked
+  while `/api/backtest` ran (12.7 s), and it lets its server answer nobody else until it is done
+  (4.4 to 4.8 s on this computer, 0.55 s with #278). Against it: on the warm live site 18 other
+  addresses were asked together with a full backtest, and again without one, three times. Slowest
+  other address with and without it: 3.9 and 2.0 s; 9.4 and 6.1 s; 1.9 and 2.0 s. The backtest itself
+  took 12.8, 19.9 and 11.3 s, so nobody waited for its end. The second trial says little, because the one
+  without a backtest was slow too: the asking computer was very busy. Not tried right after a deploy.
+- *The weekly mutation run would stop before its first mutant.* The trial found three tests that
+  end it: one asks git for a file list and gets an empty one in Stryker's copy; two simulate
+  portfolios for minutes when the code is instrumented. The fix is in #278. The next run is on
+  Sunday, 27 December, 08:00 UTC, and it uses `main`: the fix helps only if #278 is merged before.
+- *Node 25 crashed in the trial, four times.* With Node 22 and without the native database add-on
+  it did not. GitHub runs Node 20.
+
+**Found by looking at the pages, not by a test**
+- The VWAP line of the Bitcoin chart stood 48% above the price.
+- The five chart buttons changed their colour and nothing else (Q-252).
+
+**Decisions and why**
+- *The invented trades are deleted, not labelled better.* The owner asked to remove what makes the
+  site less accurate, and no source for real ones exists here. It is a draft of its own, because
+  the backlog calls it a product decision.
+- *The guard against invented data looks at every JavaScript and TypeScript file of the site.* Its rule
+  against `Math.random()` knew five folders, so a module at the root of `lib/` passed.
+- *VWAP over 20 bars.* A sum over everything that is loaded is no VWAP a reader can name.
+
+**What the independent reviews found.** Four agents that had not written the code. All findings are
+in `reviews/findings-ledger.csv`; these are the high and medium ones.
+
+| Finding | Severity | What was done |
+|---|---|---|
+| A page could mark its own invented prices and pass every check | HIGH | fixed in #328, planted in three real files |
+| Lines that were switched off kept old bars on the axis: the candles filled half the chart | HIGH | fixed in #327, checked with the real chart library on five click paths |
+| The resting rate was shown for 8 hours whatever the interval | MEDIUM | fixed in #324. My earlier evidence ("211 of 213 contracts have the same 0.01%") counted the published field, not the rate that was paid |
+| The time that OKX gives with a figure was ignored | MEDIUM | fixed in #324, limit 30 minutes; normal is up to 6 minutes, measured |
+| The VWAP line is missing on short ranges, and for an index or a currency pair, and the legend did not say why | MEDIUM | fixed in #326 |
+| The log of slow requests does not see a slow body | MEDIUM | open; the text says so |
+| `/launcher.html` gives trading advice and describes features that do not exist | MEDIUM | #331 |
+| The benchmark could go back to the old list of trading days and no test noticed | MEDIUM | a test in #330; two more faults that nobody noticed have one too |
+
+**The done list in `spec.md`, marked by an agent that did not do the work** (before the last
+corrections)
+
+| Statement | Mark |
+|---|---|
+| 1 faster backtest, same answer | VERIFIED: 0.48 to 0.60 s against 4.2 to 4.5 s, same answer except run id and times |
+| 2 nothing uses what was removed | FALSE as it was worded: comments and tests still name it. No code, script or workflow uses it; the sentence in `spec.md` is corrected |
+| 3 no test of living code is lost | VERIFIED |
+| 4 funding rate from a source the live servers reach | NOT VERIFIED then. VERIFIED at 14:38 UTC: the last version (625f64a) on a Vercel preview in the US gives every figure |
+| 5 the VWAP names its period and does not depend on what is loaded | VERIFIED |
+| 6 the 12 seconds are proven or recorded as not proven | VERIFIED: recorded as not proven |
+| 7 drafts only | VERIFIED |
+
+**Mistakes worth remembering**
+- A field name is not its meaning. I read `interestRate` as "per payment", because most contracts
+  published the same value. Only the rate that was paid could settle it.
+- The computer restarted at 14:17 UTC and the scratch folder was gone. Every draft had been pushed, so
+  nothing was lost there; the unpublished records had to be written again. Publish records earlier.
+  Lost for good: the logs of two running measurements (when Yahoo settles a day, and on which day it
+  counts an option's expiry; the second was finished and is recorded), and a kept copy of the Q-172 work
+  (its branches are on GitHub). The scripts were recovered from the session's own log.
+
+**Found in what was left of the first log: a rule on `main` is wrong at the edge (Q-255).** The weekly and
+monthly chart takes a day as settled at Yahoo 18 hours after its last trade. The S&P 500 was settled
+after 12.4 hours and BHP in Sydney after 15.7. Until 18 hours are over, the day's volume is counted
+twice in the running week and month. Prices are not affected. To measure again: Monday, 28 December,
+21:00 UTC, to Tuesday, 15:00 UTC.
+
+**Not reviewed by anybody else yet:** the last commits on #324, #326, #327, #328 and #331 (625f64a, 2fca963,
+2c9db27, 89c3677, 46f5e17). They answer the last check, are small, and pass all tests.
+
+## 25 December, 16:50 UTC: the ten drafts are merged and live
+
+The owner answered "All ten": #278 and #323 to #331. Merged in the tested order, each pinned to the tested
+commit. `main` (3e93793d) has the same files as the combination that was tested before. All ten runs of the
+GitHub checks on `main` passed.
+
+**Measured on the live site, 16:56 UTC**
+
+| What | Before | After |
+|---|---|---|
+| First backtest call after a deployment | 11 to 13 s | 3.2 s, sent after 18 other requests |
+| Bitcoin funding rate and open interest | missing | there, from OKX |
+| `/launcher.html` | 200 | 404 |
+| Buttons EMA, VWAP, BB, Fib, All on the Bitcoin chart | only the colour changed | each shows its own lines |
+| Errors in the server log | | only the missing `NEXTAUTH_SECRET`, as before |
+
+**Q-254, draft #332: a refresh keeps the zoom.** Not part of the owner's answer, so not merged. The first
+version was wrong in a way that my own tests did not show: it kept the position although the bars there were
+gone, and the chart was almost empty. The independent review found it. My cases all kept the bars in view
+inside the data; the question I had not asked was what happens when they leave it.
+
+**Q-183 is closed without code.** The near-zero variance it warns about does not occur: the smallest one
+in the stored prices is 0.46, the limit is 1e-20.
+
+**New: Q-256.** One failed refresh takes the whole chart away on the stock and sector pages.
+
+**17:22 UTC: #332 (Q-254) is merged too**, on the owner's word; live since 17:25 UTC. `main` is 38abe519, the same
+files as the tested commit. Checked on the live Bitcoin page with 1-minute bars: zoomed to four hours, one automatic
+refresh at 17:26:56, the view stayed. First backtest call after this deployment: 3.1 s.
+
+**Next:** Q-256 (a failed refresh must not take the chart away); Q-255 needs the measurement of Monday night.
+
+## 26 December: twelve fixes, as drafts
+
+**Q-256, draft #334: a failed refresh keeps the chart.** Stock and sector pages share one chart panel now.
+The first version still hid a failure: the refresh came from the copy the browser keeps for 30 seconds and
+longer, so the notice came late and its time was false. My tests answer from a stub and could not show it; the
+reviewer found it in a real browser. I then stopped the server under the built page: notice at the first
+refresh, right minute, same chart (VERIFIED, on both pages). Vercel's CDN can still answer with a copy up to
+90 s old; the time counts its age (measured by the reviewer; a failing server behind the CDN: NOT VERIFIED).
+
+**Q-221, draft #333: `M&M.NS` and similar symbols open.** Of 567 symbols that Yahoo's search offered for 100
+words, 13 were refused before: 5 of these shapes, and 8 index codes that stay refused. Over 1.2 million
+generated inputs no name that was accepted before is refused or changed (VERIFIED by the reviewer).
+
+**Q-257, draft #336: charts of 1 and 5 minutes were empty after days without trading.** Found while checking Q-256: SAP on
+the live site, Saturday 01:35 UTC. The charts reached back from now, not from the newest bar. My first
+version fixed the empty chart only. The reviewer moved the clock on: with the first trade after the weekend one
+bar was left, as before. Every full 24 hours without a bar does not count now, so a weekend is as long as a night
+(VERIFIED on 19 real series, replayed in steps of 10 minutes; a real opening: NOT VERIFIED, it is a Saturday).
+
+**Q-222, draft #335: a login answered with a page is a failed login.** Reproduced with the real library: after such an
+answer quotes, company figures and options of that server failed; charts need no login. Not seen in production.
+
+**Q-258, draft #337: the last trade is the close of its bar.** Yahoo ends many minute and hour series with the last
+trade. It was drawn as a bar of its own, and the change was measured from the bar it belongs to: Apple's 5m chart
+said 0.00%. The chart also names day and time of the newest bar now. The simple rule (closer than one interval) would
+have swallowed 75 real first bars of a session; Yahoo's list of the parts of the day tells them apart (VERIFIED on 67,214
+real bars; one would be folded, gold at 18:00 UTC on a US half-day, a named gap). A US market in regular hours: NOT
+VERIFIED, it is a Saturday.
+
+**Q-259, draft #338: the crosshair marks one bar in all charts, at true values.** Found while checking Q-258. The charts
+handed each other the pointer's height in pixels as a value. The first version was blocked by the reviewer: right for a
+moving pointer, wrong for a scroll, a pinch and different zooms. The library sends no pointer event for those. Now
+one chart has the pointer, and the marks are set again whenever the library moves one.
+
+**Q-260, draft #339: prices keep their cents.** The list named two places in whole dollars. A search found four panels;
+the worst was the scale of the max-pain gauge, "$5" at both ends for a $5 share. A lint rule finds all 13 old places and
+names what it does not see. The reviewer found that the GEX panel beside the gauge then wrote the same price
+differently, and that seven swapped values passed my tests: every fixture had used equal values. Both are closed.
+
+**Q-261, draft #340: the hovered bar names its unit, and the box above the chart keeps its height.** The line said
+"$101.50" and, for the bar under the pointer, "98.20", which means points there. On a phone it was cut off as well.
+My first version passed all tests and my own look in the browser. The reviewer rested the mouse at the edge of the
+box: it grew under the mouse, the hover ended, it shrank, about 60 times a second. Both lines stand in one place now
+and each figure keeps the room of the longest one. A second review broke that as well, on a chart whose prices reach
+zero; closed (VERIFIED: 0 px in 36 of 36 cases, and every width from 320 to 900 px on that chart).
+
+**Q-262: the list of known problems was out of date.** An agent compared the 94 open rows of medium severity or
+higher with the code on main, and I checked its evidence for the serious ones. 48 were fixed long ago, one of them
+could never happen (tried in a browser), 17 are fixed in part, 10 wait for the owner, 19 are still true. The 101 low
+rows are not checked yet.
+
+**Q-263, draft #345: the options tab renews its figures.** From that list. The tab loaded once per visit: after three
+hours it had sent one request and still said "delayed by approximately 15 minutes". A test on main demanded the old
+line of code word for word, because two explanations described it. Two reviews broke my first two versions, a third one found one path left (closed), and most of
+the faults had one source: our own cache rule let the CDN hand out expired copies, and the hook tried to recognise them,
+in the end with the reader's clock. The third version removes that rule for this route (**a decision for the owner**:
+0.4 instead of 0.1 seconds when no copy is there, and an error instead of an old copy when the vendor is down) and reads
+the age that the cache states. VERIFIED: on the preview build a copy after 21 seconds and a new answer after 322, on
+production under the old rule still the old copy after 310; twelve situations in a browser with the clock moved on.
+During trading hours: NOT VERIFIED, it was a Saturday.
+
+**Q-264, draft #341: the win-rate explanation no longer denies the figure beside it.** Also from that list.
+
+**Q-265, draft #342: an explanation opens at the first tap.** Found while checking Q-264 on a phone's screen: nothing
+opened. There was no test for this component, and with a mouse the text opens by pointing, so nobody saw it.
+A real iPhone: NOT VERIFIED; the engine of Safari on a Mac: VERIFIED, 24 of 24 icons.
+
+**Q-266, draft #343: headlines in the news tab have the width of a phone.** Found while giving the home page the
+label for the kind of source: the label stood beside the headline and left it 48 px (VERIFIED with real articles).
+
+**A duplicate, closed.** A chart test failed now and then on a busy computer, because its helper did not wait for the
+bars. I fixed it as Q-267 (#344) and found while merging that #334 has the same two lines already.
+
+**Q161-R2 is not done, on purpose.** Telling a screen reader about every stored copy would talk over the reader
+every minute.
+
+**The Bitcoin chart keeps its zoom (Q252-R3): already fixed by #332.** Checked in a real browser before writing code.
+
+**The GitHub check `coverage` failed once on #258.** The cause was my own test from #332: it read the view
+before the bars were in. Proven by delaying React by 4, 12 and 20 ms: the old test fails with the same
+numbers, the new one passes. The fix is on #258, #334, #337, #338 and #339; until one of them is merged, `main` can fail the
+same way now and then. It did on #337. Holding back every render by 12 and 40 ms showed no other test like it (830 pass).
+
+**Q-246 checked on a real Saturday:** it holds. **The service worker** cannot be registered in the browser I
+have here: INCONCLUSIVE, no action.
+
+**Mistakes worth remembering**
+- After the second failed version, look for what the faults share, not for the next special case. Here it was one word in a cache header.
+- Before fixing something new, search the open drafts for the same fix (#344 repeated two lines of #334).
+- What changes size under the pointer can flicker. Rest the pointer at its edge and sweep over the whole chart; one spot proves nothing.
+- Two values that are shown side by side need different values in the test, or a swap passes.
+- A page that states when something was loaded must not load it from the browser's stored copy.
+- A fix for one moment (Saturday) has to be tried at the next one too (the first trade on Monday).
+- A test must wait for what the reader sees (the bars), not for the box around it.
+- A stand-in for a library must do what the library does where it matters. Mine ignored the view and the owner of a
+  series, so seven faults passed. Read the library's code for "who else calls this" before writing the stand-in.
+- Invented bars must look like the thin ones, not like the busy ones: no volume, one price, a day that ends after midnight.
+- A guard that lists the folders to look at misses the next folder. It now looks everywhere except in named
+  places.
+
+**Next:** the weekly mutation run of Sunday, 27 December, after 08:00 UTC; Q-258 at a US
+opening on Monday, 28 December, after 14:30 UTC; Q-255 on Monday night.
