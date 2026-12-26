@@ -45,7 +45,7 @@ export default function BriefCard({ brief }: { brief: SectorBrief }) {
             </div>
 
             {/* Price line */}
-            <div className="flex items-center gap-3 mb-2">
+            <div className="flex flex-wrap items-center gap-x-3 mb-2">
               <span className="text-lg font-bold text-white font-mono">{formatCurrency(brief.price)}</span>
               <span
                 className="text-sm font-mono font-semibold"
@@ -57,7 +57,7 @@ export default function BriefCard({ brief }: { brief: SectorBrief }) {
                 {formatSignedNumber(brief.change)}
               </span>
               <span className="ml-auto text-xs text-slate-400 font-mono">
-                H: {formatCurrency(brief.high52w)}
+                52W High: {formatCurrency(brief.high52w)}
               </span>
             </div>
 

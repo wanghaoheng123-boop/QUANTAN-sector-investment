@@ -138,4 +138,8 @@ describe('Q-219: complete data is not live data', () => {
     const res = await GET(new NextRequest('http://localhost/api/briefs/technology'), { params: Promise.resolve({ sector: 'technology' }) })
     expect(res.headers.get('Cache-Control')).toBe(cacheControl)
   })
+
+  it('the card says that its high is the 52-week high, not the high of the day', () => {
+    expect(text(renderToStaticMarkup(<BriefCard brief={brief({ high52w: 1234.5 })} />))).toMatch(/(?<!\S)52W High: \$1,234\.50/)
+  })
 })
