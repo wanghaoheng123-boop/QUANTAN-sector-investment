@@ -28,8 +28,8 @@ interface Props {
  * against the ask; the data carries no trade side, so it is gone.
  */
 function screenNote(delayedMinutes: number | null): string {
-  // R4: "the latest session's total as of the vendor's update" — the panel
-  // loads once and does not refresh, and outside the session the figure is
+  // R4: "the latest session's total as of the vendor's update" — the figures stay
+  // on screen between two answers, and outside the session the figure is
   // the previous session's, so "the day's total so far" was false.
   const delay = typeof delayedMinutes === 'number' && Number.isFinite(delayedMinutes) && delayedMinutes > 0
     ? `, delayed by at least ${delayedMinutes} minutes`
