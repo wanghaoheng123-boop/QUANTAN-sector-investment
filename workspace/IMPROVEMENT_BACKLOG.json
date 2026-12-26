@@ -6017,6 +6017,6 @@
       "npm run typecheck",
       "npm run lint"
     ],
-    "notes_2026_12_26": "The returning values were found by the second review of Q-258; the pixels on the axes while reproducing them. Branch fix/q259-crosshair. Seen on the built site: RSI axis 73.00 at pixel 73 before, 42.59 after. A review blocked the first version (9e45dee7); rebuilt in 1f53c021. Draft #338 (12546d2c)."
+    "notes_2026_12_26": "The returning values were found by the second review of Q-258; the pixels on the axes while reproducing them. Branch fix/q259-crosshair. Seen on the built site: RSI axis 73.00 at pixel 73 before, 42.59 after. A review blocked the first version (9e45dee7); rebuilt in 1f53c021. Draft #338 (5b1fad77)."
   }
 ]
