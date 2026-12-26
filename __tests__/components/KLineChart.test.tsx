@@ -659,15 +659,16 @@ describe('KLineChart crosshair', () => {
     expect(rsi.mark).toEqual(own(rsi, DAY))
   })
 
-  it('marks the bar again once all charts have new data', async () => {
+  it.each(['1D', '5D'])('marks the bar at its new value once all charts have new data: %s', async (range) => {
     const { main, rsi, rerender } = await panels()
     pointAt(main, DAY)
+    const before = rsi.mark
     rsi.mark = null
-    const element = (candles: typeof CANDLES) => (
-      <KLineChart currency="USD" missingDay={null} interval={null} range="1D" candles={candles} color="#3b82f6" ticker="TEST" showRSI indicators={flags()} />
+    rerender(
+      <KLineChart currency="USD" missingDay={null} interval={null} range={range} candles={BARS.map((b, i) => ({ ...b, close: b.close + (i % 3) }))} color="#3b82f6" ticker="TEST" showRSI indicators={flags()} />
     )
-    rerender(element(BARS.map((b) => ({ ...b, volume: 9 }))))
     await waitFor(() => expect(rsi.mark).toEqual(own(rsi, DAY)))
+    expect(rsi.mark).not.toEqual(before)
   })
 })
 
