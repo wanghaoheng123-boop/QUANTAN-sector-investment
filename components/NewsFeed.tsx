@@ -177,8 +177,8 @@ export default function NewsFeed({ sector, ticker, color }: NewsFeedProps) {
           rel="noopener noreferrer"
           className="block bg-slate-900/60 rounded-xl p-4 border border-slate-800 hover:border-slate-600 hover:bg-slate-800/40 transition-all group"
         >
-          <div className="flex items-start justify-between gap-3 mb-2">
-            <h4 className="text-sm font-semibold text-white group-hover:text-slate-200 leading-snug flex-1">
+          <div className="flex flex-col items-start gap-1.5 mb-2 sm:flex-row sm:gap-3">
+            <h4 className="text-sm font-semibold text-white group-hover:text-slate-200 leading-snug sm:flex-1">
               {item.title}
             </h4>
             {/* Q-090: the publisher is Yahoo's free text and every link is Yahoo-hosted,
