@@ -438,8 +438,8 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
   // line") into definitions of what lib/options/* computes. The panels read
   // Yahoo option chains, which carry no trade side. R3: the route
   // (app/api/options/[ticker]/route.ts) declares delayedMinutes 15 ("≈ 15-20
-  // min") and is CDN-cached s-maxage=300 + stale-while-revalidate=600, so a
-  // quote can be 15 minutes older still. Open interest is normally published
+  // min") and is CDN-cached s-maxage=300, so a quote can be 5 minutes older
+  // still. Open interest is normally published
   // once a day for the previous session; Yahoo does not stamp it.
   gex: {
     label: 'GEX (Gamma Exposure)',
@@ -475,7 +475,7 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     label: 'Implied Volatility (IV)',
     definition: 'The annualised volatility that, put into an option-pricing model, reproduces the option\'s quoted price in the time left until the close of its expiry day. It is based on the vendor\'s figures, which leave out interest and dividends, rescaled to that time. The call and the put of a strike share one. Where the vendor has a usable figure for both, it is their weighted mean, in which the contract that is out of the money counts more the further the strike is from the price; otherwise it is the figure of the contract that is out of the money.',
     range: 'Annualised percentage. Varies widely by underlying, strike and expiry. Shown as "—" when the out-of-the-money contract of the strike has no bid and ask to take it from, or when that contract\'s figure is below 0.1% or above 500%.',
-    howToUse: 'The market\'s price of volatility, not a forecast this platform has validated. The platform computes no IV rank or percentile, so there is no history here to say whether a given IV is high or low for this name. Quotes are delayed by at least 15 minutes at the vendor, the response can come from a cache up to 15 minutes older, and the panel loads an expiry when you choose it and does not refresh it by itself, so the figures can be older still.',
+    howToUse: 'The market\'s price of volatility, not a forecast this platform has validated. The platform computes no IV rank or percentile, so there is no history here to say whether a given IV is high or low for this name. Quotes are delayed by at least 15 minutes at the vendor, the response can come from a cache up to 5 minutes older, and the panel asks again every 5 minutes while it is open. Between two answers, and when a request fails, the figures are older still.',
   },
   delta: {
     label: 'Delta (Δ)',
@@ -508,7 +508,7 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     // direction, because the vendor data carries no trade side.
     definition: 'Today\'s traded volume on a contract divided by its open interest. Open interest is normally published once a day for the previous session; the vendor does not say when its figure was last updated.',
     range: '0 upward. The unusual-flow screen lists a contract when its volume is at least 3× its open interest and at least 500 contracts; when open interest is 0 the ratio is undefined and the contract is shown as "new (OI 0)".',
-    howToUse: 'A screen, not a reading of intent. Quotes are delayed by at least 15 minutes at the vendor, the response can come from a cache up to 15 minutes older, and the panel loads an expiry when you choose it and does not refresh it by itself, so the figures can be older still. The data carries no trade side, so it cannot say whether contracts were bought or sold, or opened or closed. A high ratio says today\'s volume was large relative to prior open interest, and nothing about direction.',
+    howToUse: 'A screen, not a reading of intent. Quotes are delayed by at least 15 minutes at the vendor, the response can come from a cache up to 5 minutes older, and the panel asks again every 5 minutes while it is open. Between two answers, and when a request fails, the figures are older still. The data carries no trade side, so it cannot say whether contracts were bought or sold, or opened or closed. A high ratio says today\'s volume was large relative to prior open interest, and nothing about direction.',
   },
 
   // -------- Volume / Flow --------

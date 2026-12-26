@@ -51,6 +51,7 @@
  * WHAT IT CANNOT DO is asserted as passing tests at the bottom, so a green run
  * is never read as "the glossary contains no advice".
  */
+import { OPTIONS_RENEW_MS } from '@/hooks/useOptionsChain'
 import { VWAP_BARS } from '@/lib/quant/indicators'
 import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync } from 'fs'
@@ -373,22 +374,22 @@ describe('Q-164 — calibration: glossary text matches the code it describes', (
   it('options staleness matches the route: delay plus CDN cache (Q164-R3)', () => {
     const route = read('app/api/options/[ticker]/route.ts')
     const delay = Number(route.match(/delayedMinutes:\s*(\d+)/)?.[1])
-    const cache = route.match(/s-maxage=(\d+), stale-while-revalidate=(\d+)/)
+    // The whole header: anything that lets the CDN hand out an older copy belongs in this sum.
+    const cache = route.match(/'Cache-Control': 's-maxage=(\d+)'/)
     expect(delay).toBeGreaterThan(0)
     expect(cache).not.toBeNull()
-    const cachedMin = (Number(cache![1]) + Number(cache![2])) / 60
-    // Red-team re-gate: the CDN bound is not the page's bound. The stock page
-    // loads an expiry when it is chosen and never by itself, so the copy must say the
-    // panel can be older still — never imply a ~30-minute ceiling.
-    const page = read('app/stock/[ticker]/page.tsx')
-    expect(page).toMatch(/if \(optionsChain && !wantedExpiry\) return/)
+    const cachedMin = Number(cache![1]) / 60
+    // Red-team re-gate: the CDN bound is not the page's bound. The panel asks again
+    // every OPTIONS_RENEW_MS (Q-263) and keeps the old figures when that fails, so the
+    // copy must say they are older still between two answers — never imply a ~30-minute ceiling.
     for (const k of ['iv', 'volumeToOI']) {
       expect(text(k)).toContain(`delayed by at least ${delay} minutes`)
       expect(text(k)).toContain(`up to ${cachedMin} minutes older`)
-      expect(text(k)).toMatch(/loads an expiry when you choose it and does not refresh it by itself/)
-      expect(text(k)).toMatch(/older still/)
+      expect(text(k)).toContain(`asks again every ${Math.floor(OPTIONS_RENEW_MS / 60_000)} minutes while it is open. Between two answers, and when a request fails, the figures are older still`)
       expect(text(k)).not.toMatch(/\d+-minute delayed/)
     }
+    // Asked for sooner than that, the CDN gives back the copy that is on screen.
+    expect(OPTIONS_RENEW_MS / 1000).toBeGreaterThan(Number(cache![1]))
   })
 
   it('multiTfScore describes the stored alignment score, not a ±1 trend reading (red-team re-gate)', () => {
