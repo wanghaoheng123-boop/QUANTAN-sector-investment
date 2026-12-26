@@ -39,12 +39,22 @@ function evictCacheIfNeeded() {
   }
 }
 
-const DAY_MS = 86_400_000
+const DAY_S = 86_400
 
-/** The bars of the last `days` days before the newest one; all of them without `days`. */
+/**
+ * The bars of the last `days` days before the newest one; all of them without `days`. Whole days
+ * without a bar do not count: a weekend is as long as a night, so Monday's first bar has Friday's
+ * before it (Q-257).
+ */
 function lastDays(candles: ServedCandle[], days = Infinity): ServedCandle[] {
-  const newest = Number(candles.at(-1)?.time)
-  return candles.filter((c) => Number(c.time) > newest - (days * DAY_MS) / 1000)
+  let left = days * DAY_S
+  let first = Math.max(0, candles.length - 1)
+  while (first > 0) {
+    left -= (Number(candles[first].time) - Number(candles[first - 1].time)) % DAY_S
+    if (left <= 0) break
+    first--
+  }
+  return candles.slice(first)
 }
 
 /** Yahoo chart `interval` values we use (library accepts string). */
@@ -52,8 +62,8 @@ type YahooInterval = '1m' | '2m' | '5m' | '15m' | '1h' | '2h' | '4h' | '1d' | '1
 
 /**
  * Charts that show the last `days` days up to the newest bar, not up to now: after a weekend
- * or holidays nothing was traded in the days before now (Q-257). `ask` is how far back the
- * newest bar is looked for. Yahoo gives one-minute bars for at most 8 days a request.
+ * or holidays nothing was traded in the days before now (Q-257). `ask` has room for these days
+ * and the closed ones. Yahoo gives one-minute bars for at most 8 days a request.
  */
 const FROM_NEWEST_BAR = new Map<string, { interval: '1m' | '5m' | '15m' | '1h'; days: number; ask: number }>([
   ['1m', { interval: '1m', days: 2, ask: 7 }],
@@ -207,7 +217,7 @@ export async function GET(
 
     const recent = FROM_NEWEST_BAR.get(range)
     if (recent) {
-      period1.setTime(now - recent.ask * DAY_MS)
+      period1.setTime(now - recent.ask * DAY_S * 1000)
       interval = recent.interval
     }
 
