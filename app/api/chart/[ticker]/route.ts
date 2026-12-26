@@ -42,9 +42,9 @@ function evictCacheIfNeeded() {
 const DAY_S = 86_400
 
 /**
- * The bars of the last `days` days before the newest one; all of them without `days`. Whole days
- * without a bar do not count: a weekend is as long as a night, so Monday's first bar has Friday's
- * before it (Q-257).
+ * The bars of the last `days` days before the newest one; all of them without `days`. Every full
+ * 24 hours without a bar does not count: a weekend is as long as a night, so Monday's first bar
+ * has Friday's before it (Q-257).
  */
 function lastDays(candles: ServedCandle[], days = Infinity): ServedCandle[] {
   let left = days * DAY_S
