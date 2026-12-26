@@ -241,6 +241,10 @@ export default function KLineChart({
   const showBuiltinTimeframes = hideTimeframeSelector !== true && onTimeframeChange != null
 
   const sortedCandlesPreview = useMemo(() => sortChartCandles(candles), [candles])
+  // The longest price text belongs to the lowest or to the highest price: digits grow in both directions.
+  const extremes = useMemo(() => sortedCandlesPreview.reduce((r, c) => ({
+    low: Math.min(r.low, c.low), high: Math.max(r.high, c.high), volume: Math.max(r.volume, formatLegendVolume(c.volume).length),
+  }), { low: Infinity, high: -Infinity, volume: 0 }), [sortedCandlesPreview])
 
   const [vis, setVis] = useState<Record<VisKey, boolean>>(() => buildVisFromProps(indicatorsProp))
 
@@ -326,6 +330,14 @@ export default function KLineChart({
   const isUp = chgPctNum == null ? true : chgPctNum >= 0
   const priceText = (value: number | null | undefined) => formatPrice(value, currency, priceDigits(value, ticker))
   const priceStr = latestCandle ? priceText(latestCandle.close) : ''
+  // One figure of the hovered bar. It keeps the room of the longest one in the chart, so the line
+  // breaks at the same places for every bar (Q-261).
+  const barFigure = (label: string, text: string | null, longest: number, color: string) => (
+    <span className="text-slate-400">
+      {label} <span className={`inline-block ${color}`} style={{ minWidth: `${longest}ch` }}>{text}</span>
+    </span>
+  )
+  const longestPrice = Math.max(priceText(extremes.low).length, priceText(extremes.high).length)
   const volStr = latestCandle ? formatLegendVolume(latestCandle.volume) : ''
   const rangeStr = latestCandle
     ? `H ${priceText(latestCandle.high)} L ${priceText(latestCandle.low)}`
@@ -403,26 +415,18 @@ export default function KLineChart({
             unreachable in the product. Mouse-out clears crosshairData and the
             summary returns. Deliberately not aria-live — announcing every mouse
             move is an AT anti-pattern. */}
-        {crosshairData ? (
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 py-0.5 text-xs font-mono whitespace-nowrap">
-            <span className="text-slate-400">
-              O <span className="text-slate-300">{priceText(crosshairData.open)}</span>
-            </span>
-            <span className="text-slate-400">
-              H <span className="text-green-400">{priceText(crosshairData.high)}</span>
-            </span>
-            <span className="text-slate-400">
-              L <span className="text-red-400">{priceText(crosshairData.low)}</span>
-            </span>
-            <span className="text-slate-400">
-              C <span className={crosshairData.close >= crosshairData.open ? 'text-green-400' : 'text-red-400'}>{priceText(crosshairData.close)}</span>
-            </span>
-            <span className="text-slate-400">
-              Vol <span className="text-slate-300">{formatLegendVolume(crosshairData.volume)}</span>
-            </span>
+        {/* Both lines stand in the same place and one is hidden, so the box keeps its height. When it
+            followed the line on show, the box grew under a still mouse, which ended the hover, which
+            shrank it again: about 60 times a second (Q261-R2). */}
+        <span className="grid min-w-0">
+          <span className="col-start-1 row-start-1 flex flex-wrap items-center gap-x-3 gap-y-1 py-0.5 text-xs font-mono whitespace-nowrap" style={{ visibility: crosshairData ? undefined : 'hidden' }}>
+            {barFigure('O', crosshairData && priceText(crosshairData.open), longestPrice, 'text-slate-300')}
+            {barFigure('H', crosshairData && priceText(crosshairData.high), longestPrice, 'text-green-400')}
+            {barFigure('L', crosshairData && priceText(crosshairData.low), longestPrice, 'text-red-400')}
+            {barFigure('C', crosshairData && priceText(crosshairData.close), longestPrice, crosshairData && crosshairData.close < crosshairData.open ? 'text-red-400' : 'text-green-400')}
+            {barFigure('Vol', crosshairData && formatLegendVolume(crosshairData.volume), extremes.volume, 'text-slate-300')}
           </span>
-        ) : (
-          <>
+          <span className="col-start-1 row-start-1 flex flex-wrap items-center gap-x-4 gap-y-1" style={{ visibility: crosshairData ? 'hidden' : undefined }}>
             {/* Live price summary */}
             <span className={`text-sm font-mono font-bold mr-1 ${isUp ? 'text-green-400' : 'text-red-400'}`}>
               {isUp ? '▲' : '▼'} {priceStr}
@@ -446,8 +450,8 @@ export default function KLineChart({
                 {rangeStr}
               </span>
             )}
-          </>
-        )}
+          </span>
+        </span>
         <span className="border-l border-slate-700 pl-2 flex items-center gap-1.5">
           {activeIndicators.map((d) => (
             <span key={d.key} className="flex items-center gap-1 shrink-0">
