@@ -103,6 +103,7 @@ export function TabList<K extends string>(props: TabListProps<K>) {
 
   return (
     <div
+      // eslint-disable-next-line no-restricted-syntax -- this file is where tabs are made
       role="tablist"
       aria-label={props['aria-label']}
       aria-labelledby={props['aria-labelledby']}
@@ -118,6 +119,7 @@ export function TabList<K extends string>(props: TabListProps<K>) {
               else tabRefs.current.delete(item.id)
             }}
             type="button"
+            // eslint-disable-next-line no-restricted-syntax -- this file is where tabs are made
             role="tab"
             id={tabId(base, index)}
             aria-selected={isSelected}

@@ -58,6 +58,12 @@ const PRICE_KEEPS_CENTS = {
   message: 'Use formatPrice or formatCurrency from @/lib/format: a price keeps its cents.',
 }
 
+// Q-272: a row of tabs made by hand lost the keyboard on three pages.
+const TABS_HAVE_ONE_HOME = {
+  selector: "JSXAttribute[name.name='role'] Literal[value=/^tab(list|panel)?$/]",
+  message: 'Use Tabs, or TabList with tabPanelProps, from @/components/ui/Tabs: they own the names, the arrow keys and the focus.',
+}
+
 const config = [
   {
     ignores: [
@@ -85,7 +91,7 @@ const config = [
   },
   {
     files: ['app/**', 'components/**', 'hooks/**', 'lib/**'],
-    rules: { 'no-restricted-syntax': ['error', YAHOO_CLIENT_NEEDS_LIMIT, SIGN_HAS_ONE_HOME, PRICE_KEEPS_CENTS] },
+    rules: { 'no-restricted-syntax': ['error', YAHOO_CLIENT_NEEDS_LIMIT, SIGN_HAS_ONE_HOME, PRICE_KEEPS_CENTS, TABS_HAVE_ONE_HOME] },
   },
   {
     files: ['app/**', 'components/**', 'hooks/**', 'lib/**'],
@@ -93,7 +99,7 @@ const config = [
     ignores: ['lib/data/yahooQuotes.ts', ...YAHOO_NOT_MOVED_YET.map((f) => f.replace(/[[\]]/g, '\\$&'))],
     rules: {
       'no-restricted-imports': ['error', { patterns: [{ group: ['yahoo-finance2', 'yahoo-finance2/*'], message: USE_YAHOO_ENTRY_POINT }] }],
-      'no-restricted-syntax': ['error', YAHOO_CLIENT_NEEDS_LIMIT, SIGN_HAS_ONE_HOME, PRICE_KEEPS_CENTS, { selector: 'ImportExpression[source.value=/^yahoo-finance2/]', message: USE_YAHOO_ENTRY_POINT }],
+      'no-restricted-syntax': ['error', YAHOO_CLIENT_NEEDS_LIMIT, SIGN_HAS_ONE_HOME, PRICE_KEEPS_CENTS, TABS_HAVE_ONE_HOME, { selector: 'ImportExpression[source.value=/^yahoo-finance2/]', message: USE_YAHOO_ENTRY_POINT }],
     },
   },
 ]
