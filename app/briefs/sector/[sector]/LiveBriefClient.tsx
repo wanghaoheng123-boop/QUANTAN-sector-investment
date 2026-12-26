@@ -177,7 +177,7 @@ export default function LiveBriefClient({ slug, initialBrief }: { slug: string; 
                 {brief.signals.map((s, i) => (
                   <div key={i} className="flex items-start justify-between gap-4">
                     <span className="text-sm text-slate-400">{s.key}</span>
-                    <span className="text-sm font-mono font-medium text-right shrink-0" style={{ color: impactColor(s.impact) }}>
+                    <span className="text-sm font-mono font-medium text-right" style={{ color: impactColor(s.impact) }}>
                       {s.value}
                     </span>
                   </div>

@@ -250,7 +250,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
           <div className="flex items-start justify-between flex-wrap gap-4">
             <div className="flex items-center gap-4">
               <div
-                className="w-12 h-12 rounded-xl flex items-center justify-center text-2xl shadow-lg"
+                className="w-12 h-12 shrink-0 rounded-xl flex items-center justify-center text-2xl shadow-lg"
                 style={{ backgroundColor: `${sector.color}20`, border: `1px solid ${sector.color}40` }}
               >
                 {sector.icon}
