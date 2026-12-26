@@ -80,7 +80,7 @@ jobs:
       - name: Production build
         run: npm run build
       # Q-269: a row that cannot wrap makes the whole page wider than a phone, and no
-      # unit test can see that. It happened three times. All figures are invented.
+      # unit test can see that. It happened three times. The vendors' figures are invented.
       - name: Every page fits 320 px
         run: npm run test:width
 

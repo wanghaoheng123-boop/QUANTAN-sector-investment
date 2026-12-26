@@ -2,50 +2,37 @@
 import { FIGURES } from './inventedVendors.mjs'
 
 /** One example for each variable part of an address. Technology has the longest row of holdings. */
-const EXAMPLES = { '[slug]': 'technology', '[sector]': 'technology', '[ticker]': 'AAPL' }
+const EXAMPLES = { '[slug]': 'technology', '[sector]': 'technology', '[ticker]': 'BAJAJ-AUTO.NS' }
 
 /** What must be on a view before its width counts: invented figures, or words that come with our stored results. */
-const MARKS = { ...FIGURES, backtest: ['EXCESS VS B&H'], signals: ['SECTOR REGIME MAP'] }
+const MARKS = { ...FIGURES, backtest: ['EXCESS VS B&H'], signals: ['AAPL'] }
 
-/** The marks a page must show, by its folder in `app`. */
+/**
+ * What each page of `app` must show: '' as it opens, then behind each of its tabs. An empty
+ * list: no figures, a fixed example, or what the page has loaded already.
+ */
+const BITCOIN = { '': ['coin', 'bars'], Chart: ['bars'], 'Quant Lab': ['funding', 'openInterest', 'longShort'] }
 export const SHOWS = {
-  '': ['quote', 'news'],
-  briefs: ['quote'],
-  'briefs/sector/[sector]': ['quote', 'news'],
-  commodities: ['quote'],
-  crypto: ['coin', 'bars'],
-  'crypto/btc': ['coin', 'bars'],
-  desk: ['quote'],
-  heatmap: ['quote'],
-  'ma-deviation': ['bars'],
-  'sector/[slug]': ['quote', 'bars'],
-  'stock/[ticker]': ['quote', 'bars'],
-  'auth/signin': [], // no figures
-  backtest: ['backtest'],
-  portfolio: [], // a fixed example
-  'portfolio/factor-attribution': [], // no figures
-  'risk/scenarios': [], // a fixed example
-}
-
-/** The same for what a tab opens. The tabs of the backtest open what the page has loaded already, except Signals. */
-const TAB_SHOWS = {
-  Analysis: [],
-  Chart: ['bars'],
-  Instruments: [],
-  News: ['news'],
-  Options: ['options'],
-  Overview: [],
-  'Quant Lab': ['company'],
-  'Short Interest': ['shortInterest'],
-  Signals: ['signals'],
-  Trades: [],
+  '': { '': ['quote', 'news'] },
+  briefs: { '': ['quote'] },
+  'briefs/sector/[sector]': { '': ['quote', 'news'] },
+  commodities: { '': ['quote'] },
+  crypto: BITCOIN,
+  'crypto/btc': BITCOIN,
+  desk: { '': ['quote'] },
+  heatmap: { '': ['quote'] },
+  'ma-deviation': { '': ['bars'] },
+  'sector/[slug]': { '': ['quote', 'bars'], Chart: ['bars'], News: ['news'], 'Short Interest': ['shortInterest'] },
+  'stock/[ticker]': { '': ['quote', 'bars'], Chart: ['bars'], 'Quant Lab': ['company'], Options: ['options'], 'Short Interest': ['shortInterest'], News: ['news'] },
+  'auth/signin': { '': [] },
+  backtest: { '': ['backtest'], Overview: [], Signals: ['signals'], Instruments: [], Trades: [], Analysis: [] },
+  portfolio: { '': [] },
+  'portfolio/factor-attribution': { '': [] },
+  'risk/scenarios': { '': [] },
 }
 
 /** undefined: nobody has written it down. */
-export function kindsOf(page, tab) {
-  if (!tab) return SHOWS[page]
-  return page.startsWith('crypto') && tab === 'Quant Lab' ? ['funding', 'openInterest', 'longShort'] : TAB_SHOWS[tab]
-}
+export const kindsOf = (page, tab = '') => SHOWS[page]?.[tab]
 
 /** All pages, from the files in `app`: a new page is opened without being added to a list. */
 export function pagesFrom(files) {
@@ -68,23 +55,28 @@ export function missingKinds(kinds, text) {
   return (kinds ?? []).filter((kind) => !MARKS[kind].some((mark) => plain.includes(mark)))
 }
 
-function problemOf({ page, tab, status, over, parts, text }) {
+function problemOf({ page, tab, status, over, parts, text, isDone }) {
   if (status !== 200) return `status ${status}`
   const kinds = kindsOf(page, tab)
   if (!kinds) return 'write down in SHOWS (__tests__/browser/pageWidthRules.mjs) what it shows'
   if (over > 0) return `${over} px too wide\n       ${parts.join('\n       ')}`
-  const [missing] = missingKinds(kinds, text)
   // Without its figures a page is short, so it would fit for the wrong reason.
-  return missing && `its width says nothing: ${missing} (${MARKS[missing].join(' or ')}) is not on it`
+  const [missing] = missingKinds(kinds, text)
+  if (missing) return `its width says nothing: ${missing} (${MARKS[missing].join(' or ')}) is not on it`
+  return !isDone && 'its width says nothing: it was still loading when the time was up'
 }
 
 /**
- * `views`: { page (folder in `app`), address, tab?, status, over (px), parts (what sticks out), text }
- * `unanswered`: addresses the app asked for and `inventedVendors.mjs` does not know
+ * `views`: { page (folder in `app`), address, tab?, status, over (px), parts (what sticks out), text, isDone }
+ * `unanswered`: addresses the app or a page asked for and `inventedVendors.mjs` does not know
  */
 export function verdict(views, unanswered) {
+  const lost = views.filter((v) => !v.tab && v.status === 200).flatMap(({ page, address }) =>
+    Object.keys(SHOWS[page] ?? {}).filter((tab) => tab && !views.some((v) => v.page === page && v.tab === tab))
+      .map((tab) => ({ name: `${address} [${tab}]`, problem: 'this tab is written down in SHOWS and is not on the page' })))
   const rows = views
     .map((v) => ({ name: v.address + (v.tab ? ` [${v.tab}]` : ''), problem: problemOf(v) }))
+    .concat(lost)
     .sort((a, b) => a.name.localeCompare(b.name))
   const failed = rows.filter((r) => r.problem).length
   const lines = [

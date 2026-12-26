@@ -12,13 +12,13 @@ import { SHOWS, kindsOf, pagesFrom, verdict } from './pageWidthRules.mjs'
 
 const files = (readdirSync('app', { recursive: true }) as string[]).map((f) => f.replaceAll('\\', '/'))
 const pages: { page: string; address: string }[] = pagesFrom(files)
-const view = { page: 'desk', address: '/desk', status: 200, over: 0, parts: [] as string[], text: '$765,432.10' }
+const view = { page: 'desk', address: '/desk', status: 200, over: 0, parts: [] as string[], text: '$765,432.10', isDone: true }
 
 describe('which pages the check opens', () => {
   it('every page of the app, with an example for each variable part', () => {
     expect(pages).toHaveLength(files.filter((f) => f.endsWith('page.tsx')).length)
     const addresses = pages.map(({ address }) => address)
-    expect(addresses).toEqual(expect.arrayContaining(['/', '/briefs/sector/technology', '/sector/technology', '/stock/AAPL', '/crypto/btc']))
+    expect(addresses).toEqual(expect.arrayContaining(['/', '/briefs/sector/technology', '/sector/technology', '/stock/BAJAJ-AUTO.NS', '/crypto/btc']))
     expect(addresses.join()).not.toMatch(/[[(]/)
   })
 
@@ -51,20 +51,31 @@ describe('which figures a view must show', () => {
 
 describe('the verdict', () => {
   it('passes a view that fits and shows its invented figures', () => {
-    expect(verdict([view, { page: 'auth/signin', address: '/auth/signin', status: 200, over: 0, parts: [], text: 'Sign in' }], []))
+    expect(verdict([view, { page: 'auth/signin', address: '/auth/signin', status: 200, over: 0, parts: [], text: 'Sign in', isDone: true }], []))
       .toEqual({ isOk: true, lines: ['ok   /auth/signin', 'ok   /desk', '2 views, 0 failed'] })
   })
 
   it.each([
     ['is too wide', { over: 1, parts: ['ends at 321 px: <p class="x">'] }, 'FAIL /desk: 1 px too wide\n       ends at 321 px: <p class="x">'],
     ['shows no figures: it may be short only for that', { text: 'Prices are unavailable' }, 'FAIL /desk: its width says nothing: quote (765432.1 or 76.54%) is not on it'],
+    ['was still loading when the time was up', { isDone: false }, 'FAIL /desk: its width says nothing: it was still loading when the time was up'],
     ['has a status other than 200', { status: 500, text: undefined }, 'FAIL /desk: status 500'],
     ['did not finish', { status: 'not ready after 30 s', text: undefined }, 'FAIL /desk: status not ready after 30 s'],
     ['is a page nobody wrote figures down for', { page: 'new/thing', address: '/new/thing' }, 'FAIL /new/thing: write down in SHOWS (__tests__/browser/pageWidthRules.mjs) what it shows'],
-    ['is a tab nobody wrote figures down for', { page: 'stock/[ticker]', address: '/stock/AAPL', tab: 'Dividends' }, 'FAIL /stock/AAPL [Dividends]: write down in SHOWS (__tests__/browser/pageWidthRules.mjs) what it shows'],
+    ['is a tab nobody wrote figures down for', { page: 'stock/[ticker]', address: '/stock/A', tab: 'Dividends' }, 'FAIL /stock/A [Dividends]: write down in SHOWS (__tests__/browser/pageWidthRules.mjs) what it shows'],
   ])('fails a view that %s', (_, change, line) => {
     const { isOk, lines } = verdict([{ ...view, address: '/a' }, { ...view, ...change }], [])
     expect([isOk, lines[1], lines[2]]).toEqual([false, line, '2 views, 1 failed'])
+  })
+
+  it('fails when a tab that is written down is not on the page', () => {
+    const bitcoin = { ...view, page: 'crypto/btc', address: '/crypto/btc', text: `${FIGURES.coin[0]} ${FIGURES.bars[0]} ${FIGURES.funding[0]} ${FIGURES.openInterest[0]} ${FIGURES.longShort[0]}` }
+    const views = [bitcoin, { ...bitcoin, tab: 'Chart' }, { ...bitcoin, tab: 'Quant Lab' }]
+    expect(verdict(views, []).isOk).toBe(true)
+    const elsewhere = { ...views[2], page: 'crypto', address: '/crypto' }
+    expect(verdict([...views.slice(0, 2), elsewhere], [])).toEqual({ isOk: false, lines: ['ok   /crypto [Quant Lab]', 'ok   /crypto/btc', 'ok   /crypto/btc [Chart]', 'FAIL /crypto/btc [Quant Lab]: this tab is written down in SHOWS and is not on the page', '4 views, 1 failed'] })
+    // A page that did not load has one line, not one for each tab.
+    expect(verdict([{ ...bitcoin, status: 500 }], []).lines).toEqual(['FAIL /crypto/btc: status 500', '1 views, 1 failed'])
   })
 
   it('needs every kind, not one of them', () => {
