@@ -5107,7 +5107,7 @@
     "title": "Some Yahoo symbols are refused or listed twice",
     "domain": "Data",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "lib/api/sanitize.ts",
@@ -5127,14 +5127,16 @@
     ],
     "notes_2026_12_23": "Three LOW findings of the review of Q-196.",
     "notes_2026_12_26": "Measured 26 December 2026: Yahoo prices M&M.NS, J&KBANK, ARE&M.NS and the NIFTY names with an underscore; the live site answers 400 for them although its own search lists them. Of 567 symbols that Yahoo's search offered for 100 words, 13 were refused: 5 of these shapes, and 8 S&P index codes such as ^768692-USD-GRTR, which stay refused. Branch fix/q221-symbols-refused.",
-    "notes_2026_12_26b": "Draft #333. The independent review found nothing that blocks it; its test gaps are closed."
+    "notes_2026_12_26b": "Draft #333. The independent review found nothing that blocks it; its test gaps are closed.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_26_merged": "Merged 26 December 2026, 17:07 UTC (#333, main is 092d9454), on the owner's word (\"merge all six\"). Checked on the live site."
   },
   {
     "id": "Q-222",
     "title": "A login answered with a page instead of a code is kept as the code",
     "domain": "Data",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "lib/data/yahooOptions.ts"
@@ -5148,7 +5150,9 @@
       "npm run test"
     ],
     "notes_2026_12_23": "The library checks the status, not the text, in 3.13.2 and 3.15.4. Not seen in production.",
-    "notes_2026_12_26": "Reproduced with the real library on main: after a page as the login answer quotes, company figures and options fail until the server restarts; charts need no login. Draft #335: an answer with white space, < or {, or more than 64 characters is a failed login. A real code has 11 characters (one login, looked at the shape only). The independent review found nothing that blocks it."
+    "notes_2026_12_26": "Reproduced with the real library on main: after a page as the login answer quotes, company figures and options fail until the server restarts; charts need no login. Draft #335: an answer with white space, < or {, or more than 64 characters is a failed login. A real code has 11 characters (one login, looked at the shape only). The independent review found nothing that blocks it.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_26_merged": "Merged 26 December 2026, 17:07 UTC (#335, main is 092d9454), on the owner's word (\"merge all six\"). Checked on the live site."
   },
   {
     "id": "Q-223",
@@ -5928,7 +5932,7 @@
     "title": "On the stock and sector pages one failed refresh replaces a chart that has bars with 'Chart unavailable'",
     "domain": "Frontend/UX",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "frontend-engineer",
     "files": [
       "components/TickerChart.tsx",
@@ -5948,14 +5952,16 @@
     "notes_2026_12_25": "Found by the review of #332, by reading: the catch branch empties the bars, and these pages ask again every 30 or 60 seconds. The Bitcoin page keeps its bars.",
     "notes_2026_12_26": "Reproduced on the real pages before the fix: 22 of 26 new cases failed on main, among them the late answer to Retry that put the old bars under the new timeframe's name (Q254-R4). Branch fix/q256-keep-chart-on-failed-refresh: components/TickerChart.tsx loads and shows the bars for both pages and replaces two copies of the code (312 lines less in the pages).",
     "notes_2026_12_26b": "The independent review found that a refresh could come from the copy the browser keeps for 30 s and longer: the first failure stayed hidden and the time in the notice was false. Refreshes now go to the server (no-store) and the time counts the Age header. Checked on the built page by stopping the server: the notice came at the first refresh, with the right minute, and the chart stayed.",
-    "notes_2026_12_26c": "Draft #334 (ddde113b): 5,147 tests, types, lint, build. A second look by the same reviewer found no way to show wrong bars; its three small findings are fixed (Q256-R8 to R10)."
+    "notes_2026_12_26c": "Draft #334 (ddde113b): 5,147 tests, types, lint, build. A second look by the same reviewer found no way to show wrong bars; its three small findings are fixed (Q256-R8 to R10).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_26_merged": "Merged 26 December 2026, 17:07 UTC (#334, main is 092d9454), on the owner's word (\"merge all six\"). Checked on the live site."
   },
   {
     "id": "Q-257",
     "title": "The charts of minutes and hours are empty after a weekend or holidays, and have one bar at the first trade after them",
     "domain": "Frontend/Data",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "frontend-engineer",
     "files": [
       "app/api/chart/[ticker]/route.ts"
@@ -5971,14 +5977,16 @@
       "npm run lint"
     ],
     "notes_2026_12_26": "Found through the review of Q-256. Live on Saturday, 26 December 2026, 01:35 UTC: SAP.DE answers 404 for 1m and 5m (Frankfurt closed since the 23rd); every US share does so on a Sunday. The charts reached back 2 days from now, not from the newest bar. Branch fix/q257-weekend-minute-bars.",
-    "notes_2026_12_26b": "The first version counted back from the newest bar, closed days included; the independent review showed that the first trade then leaves one bar. Every full 24 hours inside a gap no longer counts. Draft #336. 19 real series replayed in steps of 10 minutes: always the full length."
+    "notes_2026_12_26b": "The first version counted back from the newest bar, closed days included; the independent review showed that the first trade then leaves one bar. Every full 24 hours inside a gap no longer counts. Draft #336. 19 real series replayed in steps of 10 minutes: always the full length.",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_26_merged": "Merged 26 December 2026, 17:07 UTC (#336, main is 092d9454), on the owner's word (\"merge all six\"). Checked on the live site."
   },
   {
     "id": "Q-258",
     "title": "Minute and hour charts: the last trade is drawn as a bar, and nothing says how old the newest bar is",
     "domain": "Frontend/UX",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "frontend-engineer",
     "files": [
       "components/KLineChart.tsx",
@@ -5995,14 +6003,16 @@
       "npm run typecheck",
       "npm run lint"
     ],
-    "notes_2026_12_26": "From the review of Q-257 (Q257-R3) and an older note (Q245-R2). Branch fix/q258-bar-date. Replay of 67,176 real bars of 15 symbols: none folded wrongly. NOT VERIFIED: a US market in regular hours; check Monday 28 December after 14:30 UTC. Draft #337 (0c8407d3)."
+    "notes_2026_12_26": "From the review of Q-257 (Q257-R3) and an older note (Q245-R2). Branch fix/q258-bar-date. Replay of 67,176 real bars of 15 symbols: none folded wrongly. NOT VERIFIED: a US market in regular hours; check Monday 28 December after 14:30 UTC. Draft #337 (0c8407d3).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_26_merged": "Merged 26 December 2026, 17:07 UTC (#337, main is 092d9454), on the owner's word (\"merge all six\"). Checked on the live site."
   },
   {
     "id": "Q-259",
     "title": "The crosshair prints pixels as values on the RSI, MACD and ATR axes, and leaves marks and old values behind",
     "domain": "Frontend/UX",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "frontend-engineer",
     "files": [
       "hooks/useKLineChart.ts"
@@ -6017,7 +6027,9 @@
       "npm run typecheck",
       "npm run lint"
     ],
-    "notes_2026_12_26": "The returning values were found by the second review of Q-258; the pixels on the axes while reproducing them. Branch fix/q259-crosshair. Seen on the built site: RSI axis 73.00 at pixel 73 before, 42.59 after. A review blocked the first version (9e45dee7); rebuilt in 1f53c021. Draft #338 (5b1fad77)."
+    "notes_2026_12_26": "The returning values were found by the second review of Q-258; the pixels on the axes while reproducing them. Branch fix/q259-crosshair. Seen on the built site: RSI axis 73.00 at pixel 73 before, 42.59 after. A review blocked the first version (9e45dee7); rebuilt in 1f53c021. Draft #338 (5b1fad77).",
+    "completed_at": "2026-12-26",
+    "notes_2026_12_26_merged": "Merged 26 December 2026, 17:07 UTC (#338, main is 092d9454), on the owner's word (\"merge all six\"). Checked on the live site."
   },
   {
     "id": "Q-260",
@@ -6182,5 +6194,51 @@
       "npm run lint"
     ],
     "notes_2026_12_26": "Closes Q088-R2. Draft #343 (ba8006c4)."
+  },
+  {
+    "id": "Q-268",
+    "title": "Sector pages and briefs are wider than a narrow phone; \"H:\" on a brief is the 52-week high",
+    "domain": "Frontend/UX",
+    "priority": "P2",
+    "status": "in_progress",
+    "owner_role": "frontend-engineer",
+    "files": [
+      "app/briefs/BriefCard.tsx",
+      "app/briefs/sector/[sector]/LiveBriefClient.tsx",
+      "app/sector/[slug]/page.tsx"
+    ],
+    "acceptance_criteria": [
+      "No sector page and no brief needs sideways scrolling at 320 px (together with #343)",
+      "The card names the 52-week high"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/briefs/briefTimeHydration.test.tsx",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "notes_2026_12_26": "Closes Q266-R2. Draft #346 (22d39a1e)."
+  },
+  {
+    "id": "Q-269",
+    "title": "A check on every pull request that no page is wider than 320 px",
+    "domain": "CI/CD",
+    "priority": "P2",
+    "status": "in_progress",
+    "owner_role": "frontend-engineer",
+    "files": [
+      "scripts/check-page-width.mjs",
+      "scripts/lib/pageWidth.mjs",
+      ".github/workflows/ci.yml"
+    ],
+    "acceptance_criteria": [
+      "It opens every page of app and every tab with invented long figures, never with the figures of the day",
+      "It fails when the invented figures are not on the page",
+      "It names the news tab, the options tab and the sector pages on a build without their fixes"
+    ],
+    "verify_commands": [
+      "npm run build",
+      "npm run check:width"
+    ],
+    "notes_2026_12_26": "The same mistake was made three times (Q-260, Q-266, Q-268). First version reviewed and held back, see Q268-R2. Needs #339, #343 and #346 on main."
   }
 ]

@@ -453,5 +453,31 @@ have here: INCONCLUSIVE, no action.
 - A guard that lists the folders to look at misses the next folder. It now looks everywhere except in named
   places.
 
+## 26 December, 17:20 UTC: six drafts are merged and live
+
+The owner answered "merge all six": #333 to #338. The six alone were tested together first (5,258 tests, types,
+lint, build), then merged in order, each pinned to the tested commit. `main` (092d9454) has the same files as
+the tested combination.
+
+**Measured on the live site, before and after**
+
+| What | Before | After |
+|---|---|---|
+| Prices for `M&M.NS` (#333) | refused, status 400 | 200, page with a chart |
+| A refresh of the 5m chart that fails (#334) | the chart is gone, "Chart unavailable" | the bars stay, with "Refresh failed (HTTP 503)" |
+| Company figures and options (#335, login) | work | work |
+| SAP, 1m and 5m, on a day after a long closure (#336) | no chart | 1,008 and 205 bars |
+| Day and time of the newest bar in the legend (#337) | missing | there |
+| Pointer on Apple's chart (#338) | not measured again | the same day in all four charts, nothing left afterwards |
+
+The smoke test passed. The server log has one error, the missing `NEXTAUTH_SECRET`, as before.
+
+**Q-268, draft #346: sector pages and briefs fit a narrow phone.** The list said three pages; it was all eleven sector
+pages, the list of briefs and some briefs. The card of a brief wrote "H:" for the 52-week high beside today's price.
+
+**Q-269, not a draft yet: a check that no page is too wide.** The mistake was made three times. My first version
+used the figures of the day; the reviewer showed that it says "ok" when the vendor is down or the names are short.
+It is rebuilt with invented long figures.
+
 **Next:** the weekly mutation run of Sunday, 27 December, after 08:00 UTC; Q-258 at a US
 opening on Monday, 28 December, after 14:30 UTC; Q-255 on Monday night.
