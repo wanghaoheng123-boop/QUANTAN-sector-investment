@@ -374,10 +374,11 @@ describe('Q-164 — calibration: glossary text matches the code it describes', (
   it('options staleness matches the route: delay plus CDN cache (Q164-R3)', () => {
     const route = read('app/api/options/[ticker]/route.ts')
     const delay = Number(route.match(/delayedMinutes:\s*(\d+)/)?.[1])
-    const cache = route.match(/s-maxage=(\d+), stale-while-revalidate=(\d+)/)
+    // The whole header: anything that lets the CDN hand out an older copy belongs in this sum.
+    const cache = route.match(/'Cache-Control': 's-maxage=(\d+)'/)
     expect(delay).toBeGreaterThan(0)
     expect(cache).not.toBeNull()
-    const cachedMin = (Number(cache![1]) + Number(cache![2])) / 60
+    const cachedMin = Number(cache![1]) / 60
     // Red-team re-gate: the CDN bound is not the page's bound. The panel asks again
     // every OPTIONS_RENEW_MS (Q-263) and keeps the old figures when that fails, so the
     // copy must say they are older still between two answers — never imply a ~30-minute ceiling.

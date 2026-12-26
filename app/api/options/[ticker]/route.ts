@@ -93,7 +93,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
           realtime: false,
         },
       },
-      { headers: { 'Cache-Control': 's-maxage=300, stale-while-revalidate=600' } },
+      // No `stale-while-revalidate`: with it the CDN hands out a copy up to 15 minutes old as if it were
+      // the answer, and the panel cannot tell a new one from that (Q-263). Without it a reader waits
+      // about half a second longer when no copy is there.
+      { headers: { 'Cache-Control': 's-maxage=300' } },
     )
   } catch (e) {
     console.error('[Options API]', symbol, e)
