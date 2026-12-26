@@ -5,15 +5,16 @@
  * https://www.w3.org/WAI/ARIA/apg/patterns/tabs/
  *
  * `Tabs` is the row of tabs with its panels under it. `TabList` is the row alone, for a page
- * that puts its panels elsewhere; there `tabPanelProps` ties a panel to its tab.
+ * that puts its panels elsewhere; there `tabPanelProps` ties a panel to its tab, and `value`
+ * has to be one of the items.
  *
  * Contract:
  *   - role=tablist (named by `aria-label` or `aria-labelledby` — required),
  *     role=tab on native <button type="button">, role=tabpanel.
  *   - Every tab's aria-controls resolves to exactly ONE IDREF: element ids are
  *     built from the item's INDEX, never its `id` (an id with whitespace would
- *     make aria-controls an IDREF list naming nothing). A panel SHELL is
- *     rendered for every tab and carries `hidden` while inactive, WITHOUT
+ *     make aria-controls an IDREF list naming nothing). `Tabs` renders a panel
+ *     SHELL for every tab; it carries `hidden` while inactive, WITHOUT
  *     `panelClassName` — a display utility there (flex/grid/block) out-ranks
  *     Tailwind preflight's [hidden] rule and would un-hide it. Only the selected panel's
  *     content is mounted, so a heavy tab (a chart) costs nothing until shown.
@@ -23,14 +24,10 @@
  *     only focus moves and Enter/Space select — native <button> activation,
  *     deliberately not re-implemented (a keydown handler for Enter/Space
  *     double-fires against the browser's own click).
- *   - Controlled (`value` + `onValueChange`) or uncontrolled (`defaultValue`).
+ *   - `Tabs` is controlled (`value` + `onValueChange`) or not (`defaultValue`).
  *     A value matching no item falls back to the first item, so the tablist is
  *     never left with no Tab stop.
  *
- * Styling is the /crypto/btc tablist's (BtcTabBar: font-medium, no
- * `capitalize`). /backtest's differs slightly — normal weight, and its labels
- * are lower-case ids shown through `capitalize` — so adopting this there IS a
- * small visual change (medium weight; labels come from `label` as written).
  * Focus ring is the global :focus-visible rule in app/globals.css.
  */
 

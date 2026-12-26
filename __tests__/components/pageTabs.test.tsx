@@ -15,8 +15,10 @@ vi.mock('@/hooks/useErrorToast', () => ({ useErrorToast: () => ({ toasts: [], sh
 vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('notFound') }, useRouter: () => ({ push: () => {} }), usePathname: () => '/', useSearchParams: () => new URLSearchParams() }))
 vi.mock('@/components/WatchlistButton', () => ({ default: () => null }))
 vi.mock('@/components/TickerChart', async (original) => ({ ...await original<object>(), TickerChart: () => <p>the chart</p> }))
-vi.mock('@/components/crypto/BtcChartPanel', () => ({ default: () => <p>the chart</p> }))
-vi.mock('@/components/crypto/BtcQuantLab', () => ({ default: () => <p>the lab</p> }))
+const broken = vi.hoisted(() => new Set<string>())
+const standIn = vi.hoisted(() => (text: string) => () => { if (broken.has(text)) throw new Error('broken'); return text })
+vi.mock('@/components/crypto/BtcChartPanel', () => ({ default: standIn('the chart') }))
+vi.mock('@/components/crypto/BtcQuantLab', () => ({ default: standIn('the lab') }))
 vi.mock('@/components/stock/QuantLabPanel', () => ({ default: () => <p>the lab</p> }))
 
 beforeEach(() => {
@@ -26,7 +28,7 @@ beforeEach(() => {
   vi.stubGlobal('WebSocket', class { send() {} close() {} })
   for (const level of ['warn', 'error'] as const) vi.spyOn(console, level).mockImplementation(() => {})
 })
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+afterEach(() => { cleanup(); broken.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 const PAGES: [string, ReactNode, string[]][] = [
   ['stock', <StockPage key="stock" params={Promise.resolve({ ticker: 'ZZZ' })} />, ['Chart', 'Quant Lab', 'Options', 'Short Interest', 'News']],
@@ -80,4 +82,14 @@ describe.each(PAGES)('the tabs of the %s page', (_, page, names) => {
       for (const n of names) { const id = tab(n).getAttribute('aria-controls'); expect(id === null || document.getElementById(id) !== null).toBe(true) }
     }
   })
+})
+
+it.each([['Chart', 'the chart', 'Quant Lab', 'the lab'], ['Quant Lab', 'the lab', 'Chart', 'the chart']])('a crash of the %s tab of the Bitcoin page stays in that tab', async (crashed, content, other, itsContent) => {
+  broken.add(content)
+  await act(async () => { render(<BtcPage />) })
+  const open = (name: string) => act(async () => { fireEvent.click(screen.getByRole('tab', { name })) })
+  await open(crashed)
+  expect(screen.getByRole('tabpanel', { name: crashed }).textContent).toContain('crashed')
+  await open(other)
+  expect(screen.getByRole('tabpanel', { name: other }).textContent).toBe(itsContent)
 })

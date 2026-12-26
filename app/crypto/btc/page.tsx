@@ -80,8 +80,8 @@ export default function BtcPage() {
           onRangeChange={setActiveRange}
         />
 
-        {/* A boundary of its own for each tab: a crash takes that panel away, not the page. */}
-        <div {...btcPanel(activeTab)} className="space-y-6">
+        {/* A crash takes the panel of its tab away, not the page; the key makes the next tab start afresh. */}
+        <div key={activeTab} {...btcPanel(activeTab)} className="space-y-6">
           {activeTab === 'chart' ? (
             <CryptoChartBoundary title="BTC chart crashed">
               <BtcChartPanel
