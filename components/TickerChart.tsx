@@ -13,13 +13,14 @@ const KLineChart = dynamic(() => import('@/components/KLineChart'), { ssr: false
 
 /** Bars of 1 to 5 minutes are asked for twice a minute, to stay near the live quote. */
 const pollMs = (range: string) => (['1m', '3m', '5m'].includes(range) ? 30_000 : 60_000)
-/** /api/chart gives Yahoo two tries of 7 s. Whoever takes longer than this counts as failed, before the next poll. */
+/** Longer than Yahoo gets for its two tries, shorter than the time to the next refresh. */
 const ANSWER_WAIT_MS = 25_000
 
 /** One answer of /api/chart, with the ticker and timeframe it was asked for. */
 interface ChartBars extends Pick<KLineChartProps, 'candles' | 'currency' | 'interval' | 'missingDay' | 'range'> {
   ticker: string
   cached: boolean
+  /** When /api/chart gave this answer: a copy on the way can be older than the request. */
   loadedAt: Date
 }
 
@@ -38,18 +39,21 @@ export function useChartBars(ticker: string, range: string, active: boolean) {
     const timer = setTimeout(() => mine.abort(), ANSWER_WAIT_MS)
     setLoading(true)
     try {
-      const r = await fetch(`/api/chart/${encodeURIComponent(ticker)}?range=${encodeURIComponent(range)}`, { signal: mine.signal })
-      if (!r.ok) throw new Error(`HTTP ${r.status}`)
+      // The answers may be kept for 30 s and longer. A refresh from that copy would hide that the server has failed.
+      const r = await fetch(`/api/chart/${encodeURIComponent(ticker)}?range=${encodeURIComponent(range)}`, { signal: mine.signal, cache: 'no-store' })
+      // 404 is an answer: Yahoo has no bars in this period. Its text says so.
+      if (!r.ok && r.status !== 404) throw new Error(`HTTP ${r.status}`)
       const data = await r.json()
       if (current.current !== mine) return
       // I3: r.json() is `any`, so this is where invented bars could still get in.
       assertNotSynthetic(data, 'chart API response')
       assertNotSynthetic(data?.candles, 'chart API candles')
-      if (data.error) throw new Error(typeof data.error === 'string' ? data.error : 'Chart data unavailable')
-      if (!data.candles?.length) throw new Error('No historical data returned for this range')
+      if (data?.error) throw new Error(typeof data.error === 'string' ? data.error : 'Chart data unavailable')
+      if (!data?.candles?.length) throw new Error('No historical data returned for this range')
       setBars({
         ticker, range, candles: data.candles, currency: data.currency ?? null, interval: data.interval ?? null,
-        missingDay: data.missingDay ?? null, cached: data._cached === true, loadedAt: new Date(),
+        missingDay: data.missingDay ?? null, cached: data._cached === true,
+        loadedAt: new Date(Date.now() - 1000 * (Number(r.headers.get('age')) || 0)),
       })
       setError(null)
     } catch (e) {
@@ -94,11 +98,10 @@ export function TickerChart({ chart, title, currency, color, indicators, quoteDe
       onClick={reload}
       className="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-xs hover:border-cyan-500/40 hover:text-cyan-400"
     >
-      Retry chart
+      {loading ? 'Retrying…' : 'Retry chart'}
     </button>
   )
-  // While another timeframe loads, the header still names the bars on show.
-  const next = bars && bars.range !== range
+  const failed = bars && error
   return (
     <div role="tabpanel" id="panel-chart" aria-labelledby="tab-chart" className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4 shadow-xl">
       <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
@@ -109,20 +112,18 @@ export function TickerChart({ chart, title, currency, color, indicators, quoteDe
           )}
           {/* Announced, unlike the price itself: reading out every tick would be noise. */}
           {quoteDegraded && <span role="status" className="text-amber-400/70">QUOTE DEGRADED</span>}
-          {next && <span>Loading {range}…</span>}
+          {bars && bars.range !== range && <span>{bars.range} on show · Loading {range}…</span>}
           <span>{chartBarKindLabel(bars?.range ?? range)} BARS</span>
           {bars?.cached && <DataFreshnessIndicator cached label="chart" />}
         </div>
       </div>
-      {bars && error && !next && (
-        <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-950/20 px-3 py-2">
-          <p role="status" className="text-xs text-amber-200/90">
-            Refresh failed ({error}). These bars were loaded{' '}
-            {bars.loadedAt.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.
-          </p>
-          {retry}
-        </div>
-      )}
+      <div className={failed ? 'mb-3 flex items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-950/20 px-3 py-2' : undefined}>
+        {/* Always there: a screen reader announces a change in a status, not the arrival of one. */}
+        <p role="status" className="text-xs text-amber-200/90">
+          {failed && `Refresh failed (${error}). These ${bars.range} bars were loaded ${bars.loadedAt.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`}
+        </p>
+        {failed && retry}
+      </div>
       {bars ? (
         <ChartErrorBoundary label={ticker} fallbackHeight={480}>
           <KLineChart

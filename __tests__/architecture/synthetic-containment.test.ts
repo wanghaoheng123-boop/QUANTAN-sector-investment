@@ -757,12 +757,16 @@ describe('I3 — the runtime assertion has a FIRABLE executing instance', () => 
     // `r.json()` returns `any`. THAT is where a marker can actually arrive, so
     // that is where the guard has to be.
     //
-    // One module loads these bars for the stock and the sector page (Q-256). A
-    // second copy of the loading code fails here, whether it asserts or not.
-    const loaders = realFiles.filter((f) => !f.path.startsWith('__tests__/') && /fetch\(\s*[`'"]\/api\/chart\//.test(f.source))
+    // One module loads these bars for the stock and the sector page (Q-256). Any other
+    // module that names the address outside a comment fails here. An address put
+    // together from parts is not seen.
+    const loaders = realFiles
+      .filter((f) => !/^(__tests__\/|scripts\/|app\/api\/|eslint\.config)/.test(f.path))
+      .map((f) => ({ path: f.path, code: stripComments(f.source) }))
+      .filter((f) => f.code.includes('/api/chart/'))
     expect(loaders.map((f) => f.path)).toEqual(['components/TickerChart.tsx'])
-    expect(loaders[0].source).toMatch(/assertNotSynthetic\(data,/)
-    expect(loaders[0].source).toMatch(/assertNotSynthetic\(data\?\.candles,/)
+    expect(loaders[0].code).toMatch(/assertNotSynthetic\(data,/)
+    expect(loaders[0].code).toMatch(/assertNotSynthetic\(data\?\.candles,/)
   })
 
   it('the marker SURVIVES a JSON round-trip, so the boundary guard can fire', () => {
