@@ -49,6 +49,8 @@ instruction of the owner is added under "Instructions, in order". Progress is in
 | 2026-12-25 | The same working method again, word for word in substance. No new task. Applied to #318 to #322. |
 | 2026-12-25 | "do it, close them": the go-ahead to merge #297, #317 and #318 to #322 in the order given. It covers these seven only. |
 | 2026-12-25 | "kill the dead codes or codes that interrupts the performance and accuracy": audit item 5 is approved, together with code that slows the site down or makes a figure wrong. Still by draft PR, not merged without a go-ahead. |
+| 2026-12-25 | "All ten": the go-ahead to merge #278 and #323 to #331. It covers these ten only. |
+| 2026-12-25 | "Merge #332": the go-ahead for that one. |
 
 The task, context and limits were left blank both times. The text is therefore applied to the
 work in progress.

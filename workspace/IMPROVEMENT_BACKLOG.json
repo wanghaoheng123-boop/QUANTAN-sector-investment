@@ -5106,11 +5106,13 @@
     "title": "Some Yahoo symbols are refused or listed twice",
     "domain": "Data",
     "priority": "P3",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
+      "lib/api/sanitize.ts",
       "lib/tickerNormalize.ts",
-      "lib/data/yahooSymbol.ts"
+      "components/GlobalSearch.tsx",
+      "app/api/search/route.ts"
     ],
     "acceptance_criteria": [
       "M&M.NS and NIFTY_FIN_SERVICE.NS open",
@@ -5122,7 +5124,8 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Three LOW findings of the review of Q-196."
+    "notes_2026_12_23": "Three LOW findings of the review of Q-196.",
+    "notes_2026_12_26": "Measured 26 December 2026: Yahoo prices M&M.NS, J&KBANK, ARE&M.NS and the NIFTY names with an underscore; the live site answers 400 for them although its own search lists them. Of 567 symbols that Yahoo's search offered for 100 words, 13 were refused: 5 of these shapes, and 8 S&P index codes such as ^768692-USD-GRTR, which stay refused. Branch fix/q221-symbols-refused."
   },
   {
     "id": "Q-222",
@@ -5699,7 +5702,8 @@
     "notes_2026_12_25": "Seen by the second check of #297 on 2026-12-25 between 00:04 and 00:13 UTC, and on main too. First ask whether Yahoo's state or its time is right: the exchange was closed for Christmas Eve. The same check: on 24 December ^TNX and ^TYX read CLOSED for their last hour (main said open; next on such a day in 2029), and ^VIX on 24 and 31 December before 14:30 UTC (main too).",
     "notes_2026_12_25b": "Draft #322 (after #321) for the crypto futures: Yahoo's state is wrong, not its time. CME trades them around the clock since 2026-05-29; 16 of 18 traded after the S&P future had stopped, and all read CLOSED. For these 18 only a recent trade counts. Left: ^TNX, ^TYX and ^VIX for an hour or more on half days.",
     "notes_2026_12_25c": "Independent check of #322: the 18 symbols became 20 products by CME's notices: plus 1-ounce gold (since 2026-07-24) and 100-ounce silver (since 2026-09-11). Yahoo's hourly bars since then: all 20 traded on weekends; the four spot-quoted and the two euro contracts never did, so they are not on the list. A dated contract counts as its product. BCH=F is scrap steel.",
-    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322)."
+    "notes_2026_12_25_merged": "Merged and live since 25 December 2026, 09:12 UTC (#297, #317, #318 to #322).",
+    "notes_2026_12_26": "Measured on a Saturday, 26 December 2026, 01:12 UTC: all 18 crypto futures had traded after the S&P, gold and oil futures stopped, 7 of them within the last hour, and Yahoo calls all 18 CLOSED. The rule that went live on 25 December (only a recent trade counts) is right on a real weekend."
   },
   {
     "id": "Q-247",
@@ -5921,7 +5925,7 @@
     "title": "On the stock and sector pages one failed refresh replaces a chart that has bars with 'Chart unavailable'",
     "domain": "Frontend/UX",
     "priority": "P2",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "frontend-engineer",
     "files": [
       "app/stock/[ticker]/page.tsx",
@@ -5937,6 +5941,7 @@
       "npm run typecheck",
       "npm run lint"
     ],
-    "notes_2026_12_25": "Found by the review of #332, by reading: the catch branch empties the bars, and these pages ask again every 30 or 60 seconds. The Bitcoin page keeps its bars."
+    "notes_2026_12_25": "Found by the review of #332, by reading: the catch branch empties the bars, and these pages ask again every 30 or 60 seconds. The Bitcoin page keeps its bars.",
+    "notes_2026_12_26": "Reproduced on the real pages before the fix: 22 of 26 new cases failed on main, among them the late answer to Retry that put the old bars under the new timeframe's name (Q254-R4). Branch fix/q256-keep-chart-on-failed-refresh: components/TickerChart.tsx loads and shows the bars for both pages and replaces two copies of the code (312 lines less in the pages)."
   }
 ]
