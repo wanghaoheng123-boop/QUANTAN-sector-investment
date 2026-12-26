@@ -101,7 +101,7 @@ describe('FlowScanner — missing open interest is shown as missing (red-team R1
 
 /**
  * Red-team R4: the note said "the day's total so far" — false outside the
- * session, and the panel loads once and never refreshes — and hand-typed
+ * session, and the panel did not refresh then — and hand-typed
  * "15 minutes" instead of reading the route's dataProvenance.delayedMinutes.
  */
 describe('FlowScanner — volume timing and the vendor delay come from the payload (R4)', () => {
