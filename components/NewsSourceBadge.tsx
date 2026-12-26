@@ -9,7 +9,7 @@ export function NewsSourceBadge({ publisher, link, color }: { publisher: unknown
   const kind = SOURCE_KIND_TEXT[s.kind]
   return (
     <span
-      className="inline-flex items-center gap-1 text-[10px] font-mono shrink-0"
+      className="inline-flex max-w-full flex-wrap items-center gap-1 text-[10px] font-mono"
       title={`${s.publisher} — as reported by ${s.via}; the original publisher is not verified. Type: ${SOURCE_KIND_BASIS[s.kind]}.`}
       data-source-kind={s.kind}
     >
