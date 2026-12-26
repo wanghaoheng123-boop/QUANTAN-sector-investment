@@ -521,6 +521,7 @@ export function useKLineChart({
         visible: indMount.bollingerBands === true,
       })
 
+      const panels: Array<[IChartApi, ISeriesApi<'Candlestick'> | ISeriesApi<'Line'>]> = [[main, cs]]
       if (showRSI && rsiRef.current) {
         const rc = createChart(rsiRef.current, {
           layout: { background: { color: '#0a0a12' }, textColor: '#94a3b8' },
@@ -549,14 +550,7 @@ export function useKLineChart({
           lineStyle: LineStyle.Dashed,
         })
         rc.timeScale().fitContent()
-        main.subscribeCrosshairMove((param) => {
-          if (!param.time) return
-          rc.setCrosshairPosition(param.point ? param.point.y : 0, param.time, rl)
-        })
-        rc.subscribeCrosshairMove((param) => {
-          if (!param.time) return
-          main.setCrosshairPosition(param.point ? param.point.y : 0, param.time, cs)
-        })
+        panels.push([rc, rl])
       }
 
       if (showRSI && macdRef.current) {
@@ -579,14 +573,7 @@ export function useKLineChart({
         macdHistRef.current = hl
         macdZeroRef.current = zl
         mc.timeScale().fitContent()
-        main.subscribeCrosshairMove((param) => {
-          if (!param.time) return
-          mc.setCrosshairPosition(param.point ? param.point.y : 0, param.time, ml)
-        })
-        mc.subscribeCrosshairMove((param) => {
-          if (!param.time) return
-          main.setCrosshairPosition(param.point ? param.point.y : 0, param.time, cs)
-        })
+        panels.push([mc, ml])
       }
 
       // ATR(14) panel — volatility panel alongside RSI/MACD
@@ -610,13 +597,21 @@ export function useKLineChart({
         })
         atrLineRef.current = al
         ac.timeScale().fitContent()
-        main.subscribeCrosshairMove((param) => {
-          if (!param.time) return
-          ac.setCrosshairPosition(param.point ? param.point.y : 0, param.time, al)
-        })
-        ac.subscribeCrosshairMove((param) => {
-          if (!param.time) return
-          main.setCrosshairPosition(param.point ? param.point.y : 0, param.time, cs)
+        panels.push([ac, al])
+      }
+
+      // The bar under the pointer is marked in every chart, in each at its own value (Q-259).
+      for (const [chart] of panels) {
+        chart.subscribeCrosshairMove(({ time, point, sourceEvent }) => {
+          if (point && !sourceEvent) return // New data, not the pointer.
+          if (!time) setCrosshairData(null)
+          for (const [other, series] of panels) {
+            if (other === chart) continue
+            const bar: Partial<CandlestickData & LineData> | undefined = series.data().find((d) => d.time === time)
+            const value = bar?.close ?? bar?.value
+            if (time && value !== undefined) other.setCrosshairPosition(value, time, series)
+            else other.clearCrosshairPosition()
+          }
         })
       }
 

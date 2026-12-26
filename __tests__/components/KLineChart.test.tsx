@@ -44,6 +44,8 @@ interface CrosshairParam {
   time?: string | number
   seriesData: Map<unknown, Record<string, number>>
   point?: { x: number; y: number }
+  /** Only when a pointer moved it: after new data the library repeats the last position without. */
+  sourceEvent?: object
 }
 
 interface TimeScaleStub {
@@ -58,6 +60,8 @@ interface ChartStub {
   series: SeriesStub[]
   /** Handlers registered via subscribeCrosshairMove — invoked to simulate hover. */
   crosshairHandlers: Array<(p: CrosshairParam) => void>
+  /** Where the page put the crosshair of this chart: `[value, time]`, or null. */
+  crosshair: () => [number, string | number] | null
   addCandlestickSeries: ReturnType<typeof vi.fn>
   addHistogramSeries: ReturnType<typeof vi.fn>
   addLineSeries: ReturnType<typeof vi.fn>
@@ -104,6 +108,7 @@ const lwc = vi.hoisted(() => {
   function makeChart(): ChartStub {
     const series: SeriesStub[] = []
     const crosshairHandlers: Array<(p: CrosshairParam) => void> = []
+    let crosshair: [number, string | number] | null = null
     const timeScale = {
       fitContent: vi.fn(),
       getVisibleLogicalRange: vi.fn(() => ({ from: 0, to: 1000 })),
@@ -114,6 +119,7 @@ const lwc = vi.hoisted(() => {
     return {
       series,
       crosshairHandlers,
+      crosshair: () => crosshair,
       addCandlestickSeries: vi.fn((o: Record<string, unknown>) => {
         const s = makeSeries('candle', o); series.push(s); return s
       }),
@@ -126,7 +132,8 @@ const lwc = vi.hoisted(() => {
       subscribeCrosshairMove: vi.fn((cb: (p: CrosshairParam) => void) => {
         crosshairHandlers.push(cb)
       }),
-      setCrosshairPosition: vi.fn(),
+      setCrosshairPosition: vi.fn((value: number, time: string | number) => { crosshair = [value, time] }),
+      clearCrosshairPosition: vi.fn(() => { crosshair = null }),
       timeScale: vi.fn(() => timeScale),
       applyOptions: vi.fn(),
       remove: vi.fn(),
@@ -178,7 +185,7 @@ function flags(overrides: Flags = {}): Flags {
 }
 
 /** Renders the chart and resolves once the async init + first data effect ran. */
-async function mountChart(indicators: Flags, candles: typeof CANDLES = CANDLES, currency: string | null = 'USD') {
+async function mountChart(indicators: Flags, candles: typeof CANDLES = CANDLES, currency: string | null = 'USD', showRSI = false) {
   const utils = render(
     <KLineChart
       currency={currency}
@@ -186,12 +193,12 @@ async function mountChart(indicators: Flags, candles: typeof CANDLES = CANDLES, 
       candles={candles}
       color="#3b82f6"
       ticker="TEST"
-      showRSI={false}
+      showRSI={showRSI}
       indicators={indicators}
     />,
   )
   await waitFor(() => expect(lwc.charts.length).toBeGreaterThan(0))
-  const chart = lwc.charts[lwc.charts.length - 1]
+  const chart = lwc.charts[lwc.charts.length - (showRSI ? 4 : 1)]
   const candle = chart.series.find((s) => s.kind === 'candle')!
   // setData on the candle series is the last step of the data effect, after
   // which renderFib has run — so awaiting it guarantees the full path executed.
@@ -487,6 +494,60 @@ describe('KLineChart crosshair OHLCV readout (UX-37)', () => {
     act(() => { chart.crosshairHandlers[0]({ seriesData: new Map() }) })
     expect(summary()).toBeInTheDocument()
     expect(getByText('Vol 1.29M')).toBeInTheDocument() // last bar volume is back
+  })
+})
+
+// ─── Q-259: one crosshair over the price chart and the panels below it ───────
+
+describe('KLineChart crosshair', () => {
+  // MACD needs more than the 30 bars of CANDLES.
+  const BARS = Array.from({ length: 60 }, (_, i) => ({ ...CANDLES[i % 30], time: new Date(Date.UTC(2024, 0, 1 + i)).toISOString().slice(0, 10) }))
+  const POINT = { x: 300, y: 73 }
+  const send = (chart: ChartStub, p: Partial<CrosshairParam>) =>
+    act(() => { chart.crosshairHandlers.forEach((h) => h({ seriesData: new Map(), ...p })) })
+  const point = (chart: ChartStub, time: string) => send(chart, { time, point: POINT, sourceEvent: {} })
+  const leave = (chart: ChartStub) => send(chart, {})
+  const newData = (chart: ChartStub, time: string, seriesData = new Map()) => send(chart, { time, point: POINT, seriesData })
+  const valueAt = (s: SeriesStub, time: string) => s.data().find((d) => String(d.time) === time)!
+
+  async function panels() {
+    const view = await mountChart(flags(), BARS, 'USD', true)
+    const [main, rsi, macd, atr] = lwc.charts.slice(-4)
+    return { ...view, main, rsi, macd, atr, others: (c: ChartStub) => [main, rsi, macd, atr].filter((o) => o !== c) }
+  }
+
+  it('marks the same bar in every chart, each at its own value', async () => {
+    const { main, rsi, macd, atr } = await panels()
+    point(main, '2024-02-20')
+    for (const c of [rsi, macd, atr]) expect(c.crosshair()).toEqual([valueAt(c.series[0], '2024-02-20').value, '2024-02-20'])
+    expect(main.crosshair()).toBeNull()
+    point(rsi, '2024-02-21')
+    expect(main.crosshair()).toEqual([valueAt(main.series[0], '2024-02-21').close, '2024-02-21'])
+    for (const c of [macd, atr]) expect(c.crosshair()![1]).toBe('2024-02-21')
+  })
+
+  it('marks nothing where a panel has no value yet', async () => {
+    const { main, rsi, macd, atr } = await panels()
+    point(main, '2024-02-20')
+    point(main, '2024-01-02')
+    for (const c of [rsi, macd, atr]) expect(c.crosshair()).toBeNull()
+  })
+
+  it.each(['main', 'rsi', 'macd', 'atr'] as const)('leaves no mark behind when the pointer leaves: %s', async (name) => {
+    const all = await panels()
+    point(all[name], '2024-02-20')
+    leave(all[name])
+    for (const c of all.others(all[name])) expect(c.crosshair()).toBeNull()
+  })
+
+  it('new data moves no mark, and the legend is the newest bar again after a panel was left', async () => {
+    const { main, rsi, candle, queryByText } = await panels()
+    const summary = () => queryByText(/^[▲▼] \$/)
+    point(rsi, '2024-02-20')
+    newData(main, '2024-02-20', new Map([[candle, { open: 1, high: 4, low: 1, close: 2 }]]))
+    expect(rsi.crosshair()).toBeNull()
+    leave(rsi)
+    expect(summary()).toBeInTheDocument()
   })
 })
 
