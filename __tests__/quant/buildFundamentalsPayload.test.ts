@@ -126,6 +126,7 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
     ['every other count is a little lower', { sharesOutstanding: 6e8 }, { totalCash: 26.4e9, totalCashPerShare: 30 }, null],
     ['every other count is higher', { sharesOutstanding: 1.2e9 }, { totalCash: 60e9, totalCashPerShare: 30 }, null],
     ['there is no other count', {}, { totalCash: 0, totalCashPerShare: 0 }, null],
+    ['all counts are zero', { sharesOutstanding: 0, impliedSharesOutstanding: 0 }, { totalCash: 0, totalCashPerShare: 30 }, null],
   ])('uses the count of all shares only if another one agrees: %s', (_why, stats, cash, shares) => {
     const p = buildFundamentalsPayload('X', {
       ...richQuoteSummary,

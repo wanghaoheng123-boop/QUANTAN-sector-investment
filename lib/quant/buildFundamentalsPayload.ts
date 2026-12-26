@@ -54,7 +54,7 @@ const SHARE_COUNT_TOLERANCE = 0.1
  */
 function pickShares(keyStats: AnyRec | null, financialData: AnyRec | null): { shares: number | null; unavailable: string | null } {
   const all = num(keyStats?.impliedSharesOutstanding)
-  if (all === null || all <= 0) return { shares: null, unavailable: 'Yahoo supplied no count of all shares, so a per-share value cannot be computed.' }
+  if (all === null) return { shares: null, unavailable: 'Yahoo supplied no count of all shares, so a per-share value cannot be computed.' }
   const cash = num(financialData?.totalCash)
   const cashPerShare = num(financialData?.totalCashPerShare)
   const others = [num(keyStats?.sharesOutstanding), cash !== null && cashPerShare ? cash / cashPerShare : null]
