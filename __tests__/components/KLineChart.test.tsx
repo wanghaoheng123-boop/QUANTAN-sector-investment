@@ -571,8 +571,9 @@ describe('KLineChart crosshair', () => {
   it('marks nothing where the bar is out of view: the charts share no zoom', async () => {
     const { main, rsi, macd, atr } = await panels()
     main.view = [0, 40]
-    macd.view = [26, 34]
-    pointAt(rsi, DAY) // bar 50 of the prices is right of the view, bar 25 of MACD left of it
+    const all = [...new Set(macd.series.flatMap((x) => x.data().map((d) => d.time)))].sort()
+    macd.view = [all.indexOf(DAY) + 1, all.length - 1]
+    pointAt(rsi, DAY) // right of the view of the prices, left of the view of MACD
     expect([main.mark, macd.mark]).toEqual([null, null])
     expect(atr.mark).toEqual(own(atr, DAY))
     main.view = [50, 59]
