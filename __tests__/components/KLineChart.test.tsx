@@ -571,8 +571,8 @@ describe('KLineChart crosshair', () => {
   it('marks nothing where the bar is out of view: the charts share no zoom', async () => {
     const { main, rsi, macd, atr } = await panels()
     main.view = [0, 40]
-    macd.view = [20, 24]
-    pointAt(rsi, DAY) // bar 50 of the prices, bar 25 of MACD
+    macd.view = [26, 34]
+    pointAt(rsi, DAY) // bar 50 of the prices is right of the view, bar 25 of MACD left of it
     expect([main.mark, macd.mark]).toEqual([null, null])
     expect(atr.mark).toEqual(own(atr, DAY))
     main.view = [50, 59]
@@ -605,13 +605,16 @@ describe('KLineChart crosshair', () => {
   })
 
   it('the legend shows the bar while the pointer is on the price chart, and only then', async () => {
-    const { main, rsi, newest } = await panels()
-    pointAt(main, DAY)
-    expect(newest()).toBe(false)
-    shift(rsi, NEXT)
-    expect(newest()).toBe(false)
+    const { main, rsi, others, newest } = await panels()
+    for (const panel of others('main')) {
+      pointAt(main, DAY)
+      expect(newest()).toBe(false)
+      send(panel, { point }) // moved by the library to a place without a bar
+      expect(newest()).toBe(false)
+      pointAt(panel, DAY)
+      expect(newest()).toBe(true)
+    }
     pointAt(rsi, DAY)
-    expect(newest()).toBe(true)
     shift(main, NEXT)
     expect(newest()).toBe(true)
     leave(main) // late, after the pointer has reached the next chart
