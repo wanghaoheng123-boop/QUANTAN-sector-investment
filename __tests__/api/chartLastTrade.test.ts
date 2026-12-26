@@ -15,8 +15,8 @@ vi.mock('@/lib/api/rateLimit', () => ({ applyRateLimit: vi.fn(async () => null) 
 const at = (time: string) => new Date(`2026-12-${time.includes(' ') ? time.replace(' ', 'T') : `23T${time}`}Z`)
 const bar = (time: string) => ({ date: at(time), open: 500, high: 510, low: 490, close: 505, volume: 7 })
 const trade = (time: string, price = 507) => ({ date: at(time), open: price, high: price, low: price, close: price, volume: 0 })
-/** A US share: every part of the day is listed, as dates. */
-const days = (from: string, to: string) => ['22', '23'].map((day) => [{ start: at(`${day} ${from}`), end: at(`${day} ${to}`) }])
+/** A US share: every part of the day is listed, as dates, and the coming day can be there already. */
+const days = (from: string, to: string) => ['22', '23', '24'].map((day) => [{ start: at(`${day} ${from}`), end: at(`${day} ${to}`) }])
 const US = { pre: days('09:00', '14:30'), regular: days('14:30', '21:00'), post: days('21:00', '23:59') }
 /** Most others: regular hours only, in seconds. */
 const REGULAR_ONLY = [[{ start: at('08:00').getTime() / 1000, end: at('16:30').getTime() / 1000 }]]
@@ -45,6 +45,10 @@ describe('the last trade', () => {
     const last = new Date(at(end).getTime() - 1000).toISOString().slice(11, 19)
     expect(await times(range, [bar('14:00'), bar('15:00'), trade(last)], US)).toEqual(['14:00:00', '15:00:00'])
     expect(await times(range, [bar('14:00'), bar('15:00'), trade(end)], US)).toEqual(['14:00:00', '15:00:00', `${end}:00`])
+  })
+
+  it.each([['09:00', '09:20'], ['14:30', '15:10'], ['21:00', '21:40']])('in every part of a US day: %s, %s', async (start, last) => {
+    expect(await times('1H', [bar(start), trade(last)], US)).toEqual([`${start}:00`])
   })
 
   it('at the close of an exchange outside the US belongs to the last hour', async () => {
