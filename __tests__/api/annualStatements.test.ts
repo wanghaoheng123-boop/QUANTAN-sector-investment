@@ -26,7 +26,7 @@ beforeEach(() => {
   quoteSummaryMock.mockResolvedValue({
     __SYNTHETIC__: true,
     financialData: { financialCurrency: 'BRL', freeCashflow: 5e8, debtToEquity: 40, returnOnEquity: 0.2 },
-    defaultKeyStatistics: { impliedSharesOutstanding: 1e8 },
+    defaultKeyStatistics: { sharesOutstanding: 1e8, impliedSharesOutstanding: 1e8 },
     // As Yahoo answers since 2024: dates, half of the income figures, zeros for the rest.
     incomeStatementHistory: { incomeStatementHistory: [{ endDate: new Date('2025-12-31T00:00:00Z'), totalRevenue: 39, grossProfit: 0, netIncome: 6 }] },
     balanceSheetHistory: { balanceSheetStatements: [{ endDate: new Date('2025-12-31T00:00:00Z') }] },

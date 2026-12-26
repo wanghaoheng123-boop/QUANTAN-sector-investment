@@ -40,7 +40,7 @@ function series(bars: number, rate = 0.0015) {
 }
 
 /** Q-238: both P/Es come from the quote. */
-const QUOTE_ROW = { quoteType: 'EQUITY', marketCap: 1e11, trailingPE: 25, forwardPE: 20 }
+const QUOTE_ROW = { quoteType: 'EQUITY', marketCap: 1e11, sharesOutstanding: 4e8, impliedSharesOutstanding: 1e9, trailingPE: 25, forwardPE: 20 }
 
 const richQuoteSummary = {
   summaryProfile: {
@@ -59,6 +59,8 @@ const richQuoteSummary = {
     targetLowPrice: 120,
     recommendationMean: 2.1,
     numberOfAnalystOpinions: 30,
+    totalCash: 30_900_000_000, // 1.03e9 shares at 30 each: a count of its own, three percent off
+    totalCashPerShare: 30,
     debtToEquity: 55,
     currentRatio: 1.4,
     quickRatio: 1.1,
@@ -113,6 +115,27 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
     const { inputs, scenarios } = payload.dcf
     expect(inputs.shares).toBe(1_000_000_000)
     expect(scenarios.base!.valuePerShare * 1_000_000_000).toBeCloseTo(scenarios.base!.enterpriseValue, 0)
+  })
+
+  // Yahoo counts the single shares of a Brazilian unit of five, and a third too many for one class of Fox.
+  it.each([
+    ['the quoted class is all there is', { sharesOutstanding: 1e9 }, {}, 1e9],
+    ['cash per share gives the same count', { sharesOutstanding: 4e8 }, { totalCash: 30e9, totalCashPerShare: 30 }, 1e9],
+    ['a quarter of buybacks lies between', { sharesOutstanding: 4e8 }, { totalCash: 32.7e9, totalCashPerShare: 30 }, 1e9],
+    ['every other count is far lower', { sharesOutstanding: 2e8 }, { totalCash: 5.2e9, totalCashPerShare: 30 }, null],
+    ['every other count is a little lower', { sharesOutstanding: 6e8 }, { totalCash: 26.4e9, totalCashPerShare: 30 }, null],
+    ['every other count is higher', { sharesOutstanding: 1.2e9 }, { totalCash: 60e9, totalCashPerShare: 30 }, null],
+    ['there is no other count', {}, { totalCash: 0, totalCashPerShare: 0 }, null],
+  ])('uses the count of all shares only if another one agrees: %s', (_why, stats, cash, shares) => {
+    const p = buildFundamentalsPayload('X', {
+      ...richQuoteSummary,
+      financialData: { ...richQuoteSummary.financialData, totalCash: undefined, totalCashPerShare: undefined, ...cash },
+      defaultKeyStatistics: { ...richQuoteSummary.defaultKeyStatistics, sharesOutstanding: undefined, ...stats },
+    }, closes, dates, ohlc, spy.closes, spy.dates, 150, Q, undefined, undefined, QUOTE_ROW)
+    expect(p.dcf.inputs.shares).toBe(shares)
+    expect(p.dcf.scenarios.base === null).toBe(shares === null)
+    if (shares === null) expect(p.dcf.unavailable).toMatch(/share counts do not agree/)
+    else expect(p.dcf.unavailable).toBeNull()
   })
 
   it('runs all three DCF scenarios with bear < base < bull ordering', () => {
@@ -388,7 +411,7 @@ describe('buildFundamentalsPayload — BRANCH fixture (fallback chains)', () => 
     const qs = {
       // Classification present: without it the DCF now refuses (fails closed, accountant B2).
       summaryProfile: { sector: 'Technology', industry: 'Software' },
-      defaultKeyStatistics: { impliedSharesOutstanding: 1e9 },
+      defaultKeyStatistics: { sharesOutstanding: 1e9, impliedSharesOutstanding: 1e9 },
       cashflowStatementHistory: {
         cashflowStatements: [
           { totalCashFromOperatingActivities: 10e9, capitalExpenditures: -3e9 },

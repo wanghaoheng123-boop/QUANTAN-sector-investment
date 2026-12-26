@@ -45,7 +45,7 @@ const summary = (sector: string, industry: string, financialCurrency = 'USD') =>
   __SYNTHETIC__: true,
   summaryProfile: { longName: 'X Corp', sector, industry },
   financialData: { freeCashflow: 8e9, targetMeanPrice: 180, financialCurrency },
-  defaultKeyStatistics: { impliedSharesOutstanding: 1e9, forwardEps: 8, forwardPE: 20 },
+  defaultKeyStatistics: { sharesOutstanding: 1e9, impliedSharesOutstanding: 1e9, forwardEps: 8, forwardPE: 20 },
 })
 
 async function get(ticker: string) {

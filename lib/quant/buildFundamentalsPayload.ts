@@ -43,6 +43,25 @@ function extractStatementRows(moduleObj: unknown, fallbacks: string[]): AnyRec[]
   return []
 }
 
+/** How far two counts of one company's shares may lie apart: some months of buybacks or new shares. Of 131 securities, 115 are within 6% and 16 beyond 17%. */
+const SHARE_COUNT_TOLERANCE = 0.1
+
+/**
+ * Q-273: the shares of all classes, in units of the quoted one, because the cash flow belongs to all
+ * of them. `sharesOutstanding` leaves the other classes out: it is too low for 44 of 95 securities,
+ * for one by a factor of 18. Yahoo's total is wrong at times (FOXA; Brazilian units of several
+ * shares), so the quoted class or the count behind its cash per share has to agree with it.
+ */
+function pickShares(keyStats: AnyRec | null, financialData: AnyRec | null): { shares: number | null; unavailable: string | null } {
+  const all = num(keyStats?.impliedSharesOutstanding)
+  if (all === null || all <= 0) return { shares: null, unavailable: 'Yahoo supplied no count of all shares, so a per-share value cannot be computed.' }
+  const cash = num(financialData?.totalCash)
+  const cashPerShare = num(financialData?.totalCashPerShare)
+  const others = [num(keyStats?.sharesOutstanding), cash !== null && cashPerShare ? cash / cashPerShare : null]
+  if (others.some((n) => n !== null && Math.abs(n / all - 1) <= SHARE_COUNT_TOLERANCE)) return { shares: all, unavailable: null }
+  return { shares: null, unavailable: "Yahoo's share counts do not agree with each other, so a per-share value cannot be computed." }
+}
+
 /** Which field the DCF's starting cash flow came from (accountant S11). */
 export type Fcf0Source = 'financialData.freeCashflow' | 'statement.freeCashflow' | 'statement.ocfLessCapex'
 
@@ -227,9 +246,7 @@ export function buildFundamentalsPayload(
   const keyStats = quoteSummary.defaultKeyStatistics as AnyRec | null
   const cashModule = quoteSummary.cashflowStatementHistory
 
-  // Q-273: all share classes, because the cash flow belongs to all of them. `sharesOutstanding`
-  // counts the quoted class only: too few for 44 of 95 securities, for one by a factor of 18.
-  const shares = num(keyStats?.impliedSharesOutstanding)
+  const { shares, unavailable: sharesReason } = pickShares(keyStats, financialData)
   const fcf0Pick = pickFcf0(cashModule, financialData)
   const fcf0 = fcf0Pick?.value ?? null
 
@@ -276,7 +293,6 @@ export function buildFundamentalsPayload(
 
   const fcfReason =
     fcf0 == null ? 'Yahoo supplied no positive free cash flow for this company, and a DCF needs one to grow.' : null
-  const sharesReason = shares == null || shares <= 0 ? 'Yahoo supplied no count of all shares, so a per-share value cannot be computed.' : null
   const spreadReason =
     // Compared with a tolerance (re-gate N5): 0.06 - 0.04 is 0.0199999… in
     // floating point, so an exact 2pp spread was refused on half the slider grid.

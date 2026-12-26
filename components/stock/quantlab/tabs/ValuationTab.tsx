@@ -151,7 +151,7 @@ export function ValuationTab({
                 not verified by this platform. It is grown and discounted at the rate you set, with no net-debt bridge; the
                 bear case also caps terminal growth at {rates ? pct1(rates.bearTerminalGrowth) : '2.0%'}. The 9% default is one
                 placeholder for every company, not a company-specific cost of equity. Shares are those of
-                all classes (Yahoo&apos;s <code>impliedSharesOutstanding</code>), not diluted.
+                all classes, counted in units of the quoted one (Yahoo&apos;s <code>impliedSharesOutstanding</code>), not diluted.
               </p>
             </div>
     </div>
