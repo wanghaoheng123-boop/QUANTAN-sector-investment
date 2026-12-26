@@ -52,7 +52,7 @@ import { buildVisFromIndicatorPreset, type ChartEmaKey } from '@/lib/chartEma'
 import { STOCK_CHART_RANGES, isStockIntradayPollRange, chartBarKindLabel } from '@/lib/chartYahoo'
 import { ChartErrorBoundary } from '@/components/ChartErrorBoundary'
 import { PanelSpinner } from '@/components/PanelSpinner'
-import { formatPrice, formatQuoteAge, formatSignedPoints, priceDigits, toIsoDate } from '@/lib/format'
+import { formatPrice, formatQuoteAge, formatSignedPoints, priceDigits } from '@/lib/format'
 import { displayTicker } from '@/lib/tickerNormalize'
 
 type VisKey = ChartEmaKey | 'vwap' | 'bollingerBands' | 'fibonacci' | 'volSma'
@@ -100,7 +100,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
   const [darkPoolApiError, setDarkPoolApiError] = useState<string | null>(null)
   const [activeTab, setActiveTab]       = useState<'chart' | 'quant' | 'options' | 'darkpool' | 'news'>('chart')
   const {
-    figures: options, none: noOptions, error: optionsError, renewError, movedFrom, wantedExpiry, pickExpiry,
+    figures: options, none: noOptions, error: optionsError, renewError, moved, wantedExpiry, pickExpiry,
   } = useOptionsChain(ticker, activeTab === 'options')
   const optionsDelayedMinutes = parseDelayedMinutes(options?.dataProvenance)
   const [activeRange, setActiveRange]   = useState('1Y')
@@ -503,14 +503,14 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                         )}
                         {/* The badge says how far the vendor is behind. This says how old the answer itself is (Q-263). */}
                         <p>
-                          Fetched <LocalTime value={options.fetchedAt} withDate />. The panel asks again every {Math.floor(OPTIONS_RENEW_MS / 60_000)} minutes while this tab is open.
+                          Fetched <LocalTime value={options.fetchedAt} withDate />. The panel asks again every {Math.floor(OPTIONS_RENEW_MS / 60_000)} minutes while this tab is open. In the last hour before an expiry closes it moves on to the next one, unless you chose the expiry.
                         </p>
                         <div role="status" data-testid="options-notice" className="text-amber-400">
                           {renewError && <p>Newer figures failed to load ({renewError}). These are the last ones that arrived.</p>}
-                          {movedFrom && (
+                          {moved && (
                             <p>
-                              The expiry {movedFrom} {options.chain.expirationDates.some((d) => toIsoDate(d) === movedFrom) ? 'closes within the hour or has closed' : 'is no longer listed'}.
-                              {' '}The panel now shows {toIsoDate(options.chain.currentExpiry)}.
+                              {moved.isGone && `The vendor's list did not hold the expiry ${moved.from} any more. `}
+                              The panel moved from the expiry {moved.from} to {moved.to}.
                             </p>
                           )}
                         </div>

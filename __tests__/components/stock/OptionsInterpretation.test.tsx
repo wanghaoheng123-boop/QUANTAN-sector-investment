@@ -342,16 +342,27 @@ describe('stock page options tab — choosing an expiry (Q-237)', () => {
     expect(strikes()).toContain('200')
   })
 
-  it.each([[1, 'is no longer listed'], [0, 'closes within the hour or has closed']])('the nearest expiry is another one: it is shown, and why is said (Q-263), listed from %i', async (from, why) => {
+  it('the nearest expiry is another one: it is shown, and that is said (Q-263)', async () => {
     let n = 0
-    await openTab(async (query) => {
-      const answer = await (await ask(n++ ? `?date=${day(1)}` : query)).json()
-      return json({ ...answer, fetchedAt: `2040-01-02T0${n}:04:05Z`, expirationDates: n > 1 ? answer.expirationDates.slice(from) : answer.expirationDates })
-    })
+    await openTab(async (query) => json({ ...await (await ask(n++ ? `?date=${day(1)}` : query)).json(), fetchedAt: `2040-01-02T0${n}:04:05Z` }))
     await later(6)
     await waitFor(() => expect(strikes()).toContain('201'))
     expect(pressed()).toEqual([day(1)])
-    expect(screen.getByTestId('options-notice')).toHaveTextContent(`The expiry ${day(0)} ${why}. The panel now shows ${day(1)}.`)
+    expect(screen.getByTestId('options-notice').textContent).toBe(`The panel moved from the expiry ${day(0)} to ${day(1)}.`)
+  })
+
+  it('the chosen expiry is gone from the list: the nearest one is shown, and both are said (Q-263)', async () => {
+    let n = 0
+    await openTab(async (query) => {
+      if (n++ > 1 && query === `?date=${day(1)}`) return new Response('{}', { status: 404 })
+      const answer = await (await ask(query)).json()
+      return json({ ...answer, fetchedAt: `2040-01-02T0${n}:04:05Z`, expirationDates: answer.expirationDates.filter((_: string, k: number) => n < 3 || k !== 1) })
+    })
+    fireEvent.click(screen.getByRole('button', { name: `Show expiry ${day(1)}` }))
+    await waitFor(() => expect(pressed()).toEqual([day(1)]))
+    await later(6)
+    await waitFor(() => expect(pressed()).toEqual([day(0)]))
+    expect(screen.getByTestId('options-notice').textContent).toBe(`The vendor's list did not hold the expiry ${day(1)} any more. The panel moved from the expiry ${day(1)} to ${day(0)}.`)
   })
 
   it.each([['?date=tomorrow', 400], ['?date=2040-13-45', 400], ['?date=', 200], ['', 200], ['?date=2040-01-16', 404], [`?date=2041-01-15`, 200]])('/api/options%s answers %i', async (query, status) => {
