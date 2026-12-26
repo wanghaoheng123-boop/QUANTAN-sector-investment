@@ -324,7 +324,7 @@ export default function KLineChart({
   // so it must read from the same basis as the number it colours.
   const chgPctNum = legendChangePct(sortedCandlesPreview)
   const isUp = chgPctNum == null ? true : chgPctNum >= 0
-  const priceText = (value: number | null | undefined, unit = currency) => formatPrice(value, unit, priceDigits(value, ticker))
+  const priceText = (value: number | null | undefined) => formatPrice(value, currency, priceDigits(value, ticker))
   const priceStr = latestCandle ? priceText(latestCandle.close) : ''
   const volStr = latestCandle ? formatLegendVolume(latestCandle.volume) : ''
   const rangeStr = latestCandle
@@ -404,18 +404,18 @@ export default function KLineChart({
             summary returns. Deliberately not aria-live — announcing every mouse
             move is an AT anti-pattern. */}
         {crosshairData ? (
-          <span className="flex items-center gap-3 text-xs font-mono">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 py-0.5 text-xs font-mono whitespace-nowrap">
             <span className="text-slate-400">
-              O <span className="text-slate-300">{priceText(crosshairData.open, null)}</span>
+              O <span className="text-slate-300">{priceText(crosshairData.open)}</span>
             </span>
             <span className="text-slate-400">
-              H <span className="text-green-400">{priceText(crosshairData.high, null)}</span>
+              H <span className="text-green-400">{priceText(crosshairData.high)}</span>
             </span>
             <span className="text-slate-400">
-              L <span className="text-red-400">{priceText(crosshairData.low, null)}</span>
+              L <span className="text-red-400">{priceText(crosshairData.low)}</span>
             </span>
             <span className="text-slate-400">
-              C <span className={crosshairData.close >= crosshairData.open ? 'text-green-400' : 'text-red-400'}>{priceText(crosshairData.close, null)}</span>
+              C <span className={crosshairData.close >= crosshairData.open ? 'text-green-400' : 'text-red-400'}>{priceText(crosshairData.close)}</span>
             </span>
             <span className="text-slate-400">
               Vol <span className="text-slate-300">{formatLegendVolume(crosshairData.volume)}</span>

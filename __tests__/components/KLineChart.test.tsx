@@ -486,10 +486,10 @@ describe('KLineChart crosshair OHLCV readout (UX-37)', () => {
 
     hover(chart, candle, { open: 109, high: 115, low: 105, close: 111 }, 2_500_000)
 
-    expect(getByText('109.00')).toBeInTheDocument() // O
-    expect(getByText('115.00')).toBeInTheDocument() // H
-    expect(getByText('105.00')).toBeInTheDocument() // L
-    expect(getByText('111.00')).toBeInTheDocument() // C
+    expect(getByText('$109.00')).toBeInTheDocument() // O
+    expect(getByText('$115.00')).toBeInTheDocument() // H
+    expect(getByText('$105.00')).toBeInTheDocument() // L
+    expect(getByText('$111.00')).toBeInTheDocument() // C
     expect(getByText('2.50M')).toBeInTheDocument()  // Vol
   })
 
@@ -748,10 +748,25 @@ describe('KLineChart price unit (Q-195)', () => {
     if (currency !== 'USD') expect(text).not.toContain('$')
   })
 
+  it.each([
+    ['USD', 'O $1,249.50H $1,262.25L $1,231.00C $1,250.75Vol 2.34M'],
+    ['GBp', 'O 1,249.50 GBpH 1,262.25 GBpL 1,231.00 GBpC 1,250.75 GBpVol 2.34M'],
+    [null, 'O 1,249.50H 1,262.25L 1,231.00C 1,250.75Vol 2.34M'],
+  ])('%s: the hovered bar names its unit, and no figure is cut off on a phone (Q-261)', async (currency, shown) => {
+    const { chart, candle, getByTestId } = await mountChart(flags(), CANDLES, currency)
+    const volume = chart.series.find((s) => s.kind === 'histogram')
+    const bar = { open: 1249.5, high: 1262.25, low: 1231, close: 1250.75 }
+    act(() => { chart.crosshairHandlers[0]({ point: { x: 90, y: 73 }, sourceEvent: {}, time: '2024-01-10', seriesData: new Map<unknown, Record<string, number>>([[candle, bar], [volume, { value: 2_340_000 }]]) }) })
+    const line = getByTestId('kline-legend').firstElementChild!
+    expect(line.textContent).toBe(shown)
+    // The figures go to a second row, and none breaks between number and unit.
+    expect([...line.classList]).toEqual(expect.arrayContaining(['flex-wrap', 'whitespace-nowrap']))
+  })
+
   it('hovered prices below 1 keep their figures', async () => {
     const { chart, candle, container } = await mountChart(flags())
     act(() => { chart.crosshairHandlers[0]({ point: { x: 90, y: 73 }, sourceEvent: {}, time: '2024-01-10', seriesData: new Map([[candle, { open: 0.000001, high: 0.000004, low: 0.0000005, close: 0.000003 }]]) }) })
-    expect(container.textContent).toContain('O 0.000001000H 0.000004000L 0.0000005000C 0.000003000')
+    expect(container.textContent).toContain('O $0.000001000H $0.000004000L $0.0000005000C $0.000003000')
   })
 
   it('a high and low below 100 keep their decimals', async () => {
@@ -764,7 +779,7 @@ describe('KLineChart price unit (Q-195)', () => {
     await waitFor(() => expect(lwc.charts[0].crosshairHandlers.length).toBeGreaterThan(0))
     const candle = lwc.charts[0].series.find((s) => s.kind === 'candle')
     act(() => { lwc.charts[0].crosshairHandlers[0]({ point: { x: 90, y: 73 }, sourceEvent: {}, time: '2024-01-10', seriesData: new Map([[candle, { open: 1.23456, high: 1.24456, low: 1.22456, close: 1.23654 }]]) }) })
-    expect(document.body.textContent).toContain('O 1.2346H 1.2446L 1.2246C 1.2365')
+    expect(document.body.textContent).toContain('O $1.2346H $1.2446L $1.2246C $1.2365')
   })
 
   it.each([
