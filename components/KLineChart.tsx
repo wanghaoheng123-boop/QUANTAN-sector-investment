@@ -41,7 +41,7 @@ interface Candle {
 export type { KLineIndicatorFlags } from './klineTypes'
 import type { KLineIndicatorFlags } from './klineTypes'
 
-interface KLineChartProps {
+export interface KLineChartProps {
   candles: Candle[]
   color: string
   ticker: string
