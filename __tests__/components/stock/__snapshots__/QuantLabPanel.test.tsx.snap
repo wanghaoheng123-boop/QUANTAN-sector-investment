@@ -65,53 +65,128 @@ exports[`QuantLabPanel (Q-058-NEW snapshot precondition) > renders error state w
     </button>
   </div>
   <div
-    class="flex flex-wrap gap-1 px-3 sm:px-4 py-2 border-b border-slate-800/80 bg-slate-950/40"
-  >
-    <button
-      class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-blue-600 text-white"
-      type="button"
-    >
-      Summary
-    </button>
-    <button
-      class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
-      type="button"
-    >
-      Technicals & RS
-    </button>
-    <button
-      class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
-      type="button"
-    >
-      Financials
-    </button>
-    <button
-      class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
-      type="button"
-    >
-      Valuation
-    </button>
-    <button
-      class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
-      type="button"
-    >
-      LLM Agents
-    </button>
-    <button
-      class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
-      type="button"
-    >
-      Investing frameworks
-    </button>
-  </div>
-  <div
-    class="p-4 sm:p-6"
+    class=""
   >
     <div
-      class="rounded-xl border border-red-500/30 bg-red-950/20 p-4 text-sm text-red-200/90"
+      aria-label="Quant Lab sections"
+      class="flex flex-wrap gap-1 px-3 sm:px-4 py-2 border-b border-slate-800/80 bg-slate-950/40"
+      role="tablist"
     >
-      fundamentals_unavailable
+      <button
+        aria-controls="_r_1_-panel-0"
+        aria-selected="true"
+        class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-blue-600 text-white"
+        id="_r_1_-tab-0"
+        role="tab"
+        tabindex="0"
+        type="button"
+      >
+        Summary
+      </button>
+      <button
+        aria-controls="_r_1_-panel-1"
+        aria-selected="false"
+        class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
+        id="_r_1_-tab-1"
+        role="tab"
+        tabindex="-1"
+        type="button"
+      >
+        Technicals & RS
+      </button>
+      <button
+        aria-controls="_r_1_-panel-2"
+        aria-selected="false"
+        class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
+        id="_r_1_-tab-2"
+        role="tab"
+        tabindex="-1"
+        type="button"
+      >
+        Financials
+      </button>
+      <button
+        aria-controls="_r_1_-panel-3"
+        aria-selected="false"
+        class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
+        id="_r_1_-tab-3"
+        role="tab"
+        tabindex="-1"
+        type="button"
+      >
+        Valuation
+      </button>
+      <button
+        aria-controls="_r_1_-panel-4"
+        aria-selected="false"
+        class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
+        id="_r_1_-tab-4"
+        role="tab"
+        tabindex="-1"
+        type="button"
+      >
+        LLM Agents
+      </button>
+      <button
+        aria-controls="_r_1_-panel-5"
+        aria-selected="false"
+        class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
+        id="_r_1_-tab-5"
+        role="tab"
+        tabindex="-1"
+        type="button"
+      >
+        Investing frameworks
+      </button>
     </div>
+    <div
+      aria-labelledby="_r_1_-tab-0"
+      class="p-4 sm:p-6"
+      id="_r_1_-panel-0"
+      role="tabpanel"
+      tabindex="0"
+    >
+      <div
+        class="rounded-xl border border-red-500/30 bg-red-950/20 p-4 text-sm text-red-200/90"
+      >
+        fundamentals_unavailable
+      </div>
+    </div>
+    <div
+      aria-labelledby="_r_1_-tab-1"
+      hidden=""
+      id="_r_1_-panel-1"
+      role="tabpanel"
+      tabindex="-1"
+    />
+    <div
+      aria-labelledby="_r_1_-tab-2"
+      hidden=""
+      id="_r_1_-panel-2"
+      role="tabpanel"
+      tabindex="-1"
+    />
+    <div
+      aria-labelledby="_r_1_-tab-3"
+      hidden=""
+      id="_r_1_-panel-3"
+      role="tabpanel"
+      tabindex="-1"
+    />
+    <div
+      aria-labelledby="_r_1_-tab-4"
+      hidden=""
+      id="_r_1_-panel-4"
+      role="tabpanel"
+      tabindex="-1"
+    />
+    <div
+      aria-labelledby="_r_1_-tab-5"
+      hidden=""
+      id="_r_1_-panel-5"
+      role="tabpanel"
+      tabindex="-1"
+    />
   </div>
 </div>
 `;
@@ -182,58 +257,133 @@ exports[`QuantLabPanel (Q-058-NEW snapshot precondition) > renders loading skele
     </button>
   </div>
   <div
-    class="flex flex-wrap gap-1 px-3 sm:px-4 py-2 border-b border-slate-800/80 bg-slate-950/40"
-  >
-    <button
-      class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-blue-600 text-white"
-      type="button"
-    >
-      Summary
-    </button>
-    <button
-      class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
-      type="button"
-    >
-      Technicals & RS
-    </button>
-    <button
-      class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
-      type="button"
-    >
-      Financials
-    </button>
-    <button
-      class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
-      type="button"
-    >
-      Valuation
-    </button>
-    <button
-      class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
-      type="button"
-    >
-      LLM Agents
-    </button>
-    <button
-      class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
-      type="button"
-    >
-      Investing frameworks
-    </button>
-  </div>
-  <div
-    class="p-4 sm:p-6"
+    class=""
   >
     <div
-      class="space-y-3 animate-pulse"
+      aria-label="Quant Lab sections"
+      class="flex flex-wrap gap-1 px-3 sm:px-4 py-2 border-b border-slate-800/80 bg-slate-950/40"
+      role="tablist"
+    >
+      <button
+        aria-controls="_r_0_-panel-0"
+        aria-selected="true"
+        class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-blue-600 text-white"
+        id="_r_0_-tab-0"
+        role="tab"
+        tabindex="0"
+        type="button"
+      >
+        Summary
+      </button>
+      <button
+        aria-controls="_r_0_-panel-1"
+        aria-selected="false"
+        class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
+        id="_r_0_-tab-1"
+        role="tab"
+        tabindex="-1"
+        type="button"
+      >
+        Technicals & RS
+      </button>
+      <button
+        aria-controls="_r_0_-panel-2"
+        aria-selected="false"
+        class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
+        id="_r_0_-tab-2"
+        role="tab"
+        tabindex="-1"
+        type="button"
+      >
+        Financials
+      </button>
+      <button
+        aria-controls="_r_0_-panel-3"
+        aria-selected="false"
+        class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
+        id="_r_0_-tab-3"
+        role="tab"
+        tabindex="-1"
+        type="button"
+      >
+        Valuation
+      </button>
+      <button
+        aria-controls="_r_0_-panel-4"
+        aria-selected="false"
+        class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
+        id="_r_0_-tab-4"
+        role="tab"
+        tabindex="-1"
+        type="button"
+      >
+        LLM Agents
+      </button>
+      <button
+        aria-controls="_r_0_-panel-5"
+        aria-selected="false"
+        class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-slate-400 hover:text-white hover:bg-slate-800/80"
+        id="_r_0_-tab-5"
+        role="tab"
+        tabindex="-1"
+        type="button"
+      >
+        Investing frameworks
+      </button>
+    </div>
+    <div
+      aria-labelledby="_r_0_-tab-0"
+      class="p-4 sm:p-6"
+      id="_r_0_-panel-0"
+      role="tabpanel"
+      tabindex="0"
     >
       <div
-        class="h-24 bg-slate-800/60 rounded-xl"
-      />
-      <div
-        class="h-40 bg-slate-800/40 rounded-xl"
-      />
+        class="space-y-3 animate-pulse"
+      >
+        <div
+          class="h-24 bg-slate-800/60 rounded-xl"
+        />
+        <div
+          class="h-40 bg-slate-800/40 rounded-xl"
+        />
+      </div>
     </div>
+    <div
+      aria-labelledby="_r_0_-tab-1"
+      hidden=""
+      id="_r_0_-panel-1"
+      role="tabpanel"
+      tabindex="-1"
+    />
+    <div
+      aria-labelledby="_r_0_-tab-2"
+      hidden=""
+      id="_r_0_-panel-2"
+      role="tabpanel"
+      tabindex="-1"
+    />
+    <div
+      aria-labelledby="_r_0_-tab-3"
+      hidden=""
+      id="_r_0_-panel-3"
+      role="tabpanel"
+      tabindex="-1"
+    />
+    <div
+      aria-labelledby="_r_0_-tab-4"
+      hidden=""
+      id="_r_0_-panel-4"
+      role="tabpanel"
+      tabindex="-1"
+    />
+    <div
+      aria-labelledby="_r_0_-tab-5"
+      hidden=""
+      id="_r_0_-panel-5"
+      role="tabpanel"
+      tabindex="-1"
+    />
   </div>
 </div>
 `;

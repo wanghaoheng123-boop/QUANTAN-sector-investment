@@ -58,6 +58,9 @@ type TabsProps<K extends string> = Naming & {
   activation?: 'automatic' | 'manual'
   className?: string
   panelClassName?: string
+  /** For a list that looks different: these replace the classes of the list and of a tab. */
+  listClassName?: string
+  tabClassName?: (isSelected: boolean) => string
 }
 
 export function Tabs<K extends string>(props: TabsProps<K>) {
@@ -69,6 +72,9 @@ export function Tabs<K extends string>(props: TabsProps<K>) {
     activation = 'automatic',
     className = '',
     panelClassName = '',
+    listClassName = 'flex flex-wrap gap-1 bg-slate-900 rounded-lg p-1 border border-slate-800 w-fit',
+    tabClassName = (isSelected) =>
+      `px-4 py-1.5 min-h-6 text-xs font-medium rounded-md transition-all ${isSelected ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-300'}`,
   } = props
   const base = useId()
   const [inner, setInner] = useState<K | undefined>(defaultValue)
@@ -111,7 +117,7 @@ export function Tabs<K extends string>(props: TabsProps<K>) {
         role="tablist"
         aria-label={props['aria-label']}
         aria-labelledby={props['aria-labelledby']}
-        className="flex flex-wrap gap-1 bg-slate-900 rounded-lg p-1 border border-slate-800 w-fit"
+        className={listClassName}
       >
         {items.map((item, index) => {
           const isSelected = item.id === selectedId
@@ -130,9 +136,7 @@ export function Tabs<K extends string>(props: TabsProps<K>) {
               tabIndex={isSelected ? 0 : -1}
               onClick={() => select(item.id)}
               onKeyDown={(e) => onKeyDown(e, index)}
-              className={`px-4 py-1.5 min-h-6 text-xs font-medium rounded-md transition-all ${
-                isSelected ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-300'
-              }`}
+              className={tabClassName(isSelected)}
             >
               {item.label}
             </button>

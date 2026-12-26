@@ -25,7 +25,7 @@ const __SYNTHETIC__STEEP = Array.from({ length: 240 }, (_, i) => ({
 function renderSignals(interval?: string, candles = __SYNTHETIC__CANDLES) {
   vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('not mocked'))))
   render(<BtcQuantLab candles={candles} interval={interval} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Analysis' }))
 }
 
 describe('BtcQuantLab — labels follow the candle interval', () => {
@@ -110,7 +110,7 @@ describe('BtcQuantLab — few bars (Q-231: there are about 23 true monthly ones)
     expect(tile('MACD Histogram')).toBe('MACD Histogram—INSUFFICIENT DATA')
     expect(tile('EMA 20 vs 50')).toBe('EMA 20 vs 50—INSUFFICIENT DATA')
     expect(text).toContain('needs at least 200 monthly candles — only 23 are loaded')
-    expect(screen.getByRole('button', { name: 'Liquidations' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Liquidations' })).toBeInTheDocument()
   })
 
   it('twenty are enough', () => {
