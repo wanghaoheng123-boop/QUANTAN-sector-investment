@@ -531,8 +531,8 @@ describe('KLineChart legend (Q-170)', () => {
   it('is in normal flow on phones: absolute positioning only from the sm breakpoint', async () => {
     const { getByTestId } = await mountChart(flags())
     const tokens = getByTestId('kline-legend').className.split(/\s+/)
-    // The names of the lines wrap as well: in one row they were cut off on a phone (Q-258).
-    expect(getByTestId('kline-legend').lastElementChild!.className.split(/\s+/)).toContain('flex-wrap')
+    // The names of the lines wrap on phones only: from `sm` the legend lies on the chart (Q-258).
+    expect(getByTestId('kline-legend').lastElementChild!.className.split(/\s+/)).toEqual(expect.arrayContaining(['flex-wrap', 'sm:flex-nowrap']))
     // A bare `absolute` would overlay the 280-420px canvas on a phone.
     expect(tokens).not.toContain('absolute')
     expect(tokens).toContain('sm:absolute')

@@ -100,6 +100,12 @@ describe('KLineChart legend', () => {
     expect(text()).toContain('+1.00%Dec 28, 00:00 UTC vs Dec 23, 16:30 UTC')
   })
 
+  it('names one minute once when both of the last bars are of it', () => {
+    chart([bar(at('2026-12-23T21:59Z'), 500), bar(at('2026-12-23T21:59:51Z'), 505)], null, '1m')
+    expect(text()).toContain('+1.00%Dec 23, 21:59 UTC')
+    expect(text()).not.toContain(' vs ')
+  })
+
   it('a chart that is given no interval names no time', () => {
     chart([bar(at('2026-12-23T16:25Z'), 500), bar(at('2026-12-23T16:30Z'), 505)], null, null)
     expect(text()).not.toMatch(/Dec \d|UTC/)

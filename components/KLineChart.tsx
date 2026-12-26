@@ -68,8 +68,8 @@ const BAR_MONTH = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'nume
 const BAR_TIME = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' })
 /** "Dec 23, 16:30 UTC", in the zone of the chart's time axis. */
 const barTime = (time: string | number) => `${BAR_TIME.format(chartTimeKey(time) * 1000)} UTC`
-/** What a bar covers, or when it began, for the intervals /api/chart names. */
-const BAR_NAME: Record<string, (time: string | number) => string> = {
+/** A day, week or month, or the time Yahoo stamped: a bar's beginning, or its last trade. For the intervals of /api/chart. */
+export const BAR_NAME: Record<string, (time: string | number) => string> = {
   '1m': barTime,
   '3m (from 1m)': barTime,
   '5m': barTime,
@@ -440,7 +440,7 @@ export default function KLineChart({
             </span>
             {latestName && (
               <span className="text-[10px] font-mono text-slate-400">
-                {latestName}{basisName && ` vs ${basisName.replace(`${latestName.split(',')[0]}, `, '')}`}
+                {latestName}{basisName && basisName !== latestName && ` vs ${basisName.replace(`${latestName.split(',')[0]}, `, '')}`}
               </span>
             )}
             {missingSession && <span className="text-[10px] text-amber-300">{missingSession}</span>}
@@ -456,7 +456,7 @@ export default function KLineChart({
             )}
           </>
         )}
-        <span className="border-l border-slate-700 pl-2 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        <span className="border-l border-slate-700 pl-2 flex flex-wrap sm:flex-nowrap items-center gap-x-1.5 gap-y-1">
           {activeIndicators.map((d) => (
             <span key={d.key} className="flex items-center gap-1 shrink-0">
               <span className={`w-4 h-0.5 ${d.color} inline-block rounded`} />

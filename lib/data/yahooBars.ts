@@ -265,3 +265,27 @@ export function dayTiming(newestDay: string | undefined, meta: ChartMeta | undef
     endsWithNewYork: meta?.instrumentType === 'CRYPTOCURRENCY' || String(meta?.exchangeTimezoneName).startsWith('America/'),
   }
 }
+
+const BAR_SECONDS: Readonly<Record<string, number>> = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600 }
+type Periods = Array<Array<{ start: Date }>>
+
+/**
+ * Yahoo can end a series with the last trade: a row without volume, at one price, stamped inside
+ * the bar that runs. It becomes the close of that bar (Q-258).
+ *
+ * A bar looks the same in the moment it opens. US shares begin new bars when pre-market, regular
+ * hours and after-hours open, so an hour can hold two; `periods` lists these openings by name.
+ * For other securities it is a plain list of the regular hours, and no bar begins inside another.
+ */
+export function foldLastTrade<T extends { time: number | string; high: number; low: number; close: number; volume: number }>(
+  bars: T[], interval: string, periods: Periods | { pre?: Periods; regular?: Periods; post?: Periods } | undefined,
+): T[] {
+  const [bar, trade] = bars.slice(-2)
+  if (!periods || !trade || trade.volume > 0 || trade.high !== trade.low) return bars
+  const from = Number(bar.time)
+  const to = Number(trade.time)
+  if (!(to - from < BAR_SECONDS[interval])) return bars
+  const openings = Array.isArray(periods) ? [] : [periods.pre, periods.regular, periods.post].flatMap((days) => days?.flat() ?? [])
+  if (openings.some(({ start }) => +start / 1000 > from && +start / 1000 <= to)) return bars
+  return [...bars.slice(0, -2), { ...bar, high: Math.max(bar.high, trade.high), low: Math.min(bar.low, trade.low), close: trade.close }]
+}
