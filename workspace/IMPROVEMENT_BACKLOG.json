@@ -6018,5 +6018,33 @@
       "npm run lint"
     ],
     "notes_2026_12_26": "The returning values were found by the second review of Q-258; the pixels on the axes while reproducing them. Branch fix/q259-crosshair. Seen on the built site: RSI axis 73.00 at pixel 73 before, 42.59 after. A review blocked the first version (9e45dee7); rebuilt in 1f53c021. Draft #338 (5b1fad77)."
+  },
+  {
+    "id": "Q-260",
+    "title": "Prices are rounded to whole dollars in four panels, beside prices with cents",
+    "domain": "Frontend/UX",
+    "priority": "P2",
+    "status": "in_progress",
+    "owner_role": "frontend-engineer",
+    "files": [
+      "components/crypto/BtcHeader.tsx",
+      "components/crypto/BtcQuantLab.tsx",
+      "components/options/MaxPainGauge.tsx",
+      "components/options/GexChart.tsx",
+      "components/backtest/LiveSignalsPanel.tsx",
+      "components/backtest/TradeLog.tsx",
+      "eslint.config.mjs"
+    ],
+    "acceptance_criteria": [
+      "Every price in these panels goes through lib/format and keeps its cents",
+      "The gauge and the GEX panel write the same price the same way",
+      "A lint rule refuses the two old ways of writing it"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/components/moneyKeepsCents.test.tsx __tests__/architecture/price-cents.test.ts",
+      "npm run typecheck",
+      "npm run lint"
+    ],
+    "notes_2026_12_26": "Closes Q245-R3 and Q245-R4; the ends of the max-pain scale were found while searching for more. Reviewed: ok after text fixes, all taken over. Draft #339 (77a328e6)."
   }
 ]

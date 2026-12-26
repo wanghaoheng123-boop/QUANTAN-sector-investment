@@ -353,7 +353,7 @@ refresh at 17:26:56, the view stayed. First backtest call after this deployment:
 
 **Next:** Q-256 (a failed refresh must not take the chart away); Q-255 needs the measurement of Monday night.
 
-## 26 December: six fixes, as drafts
+## 26 December: seven fixes, as drafts
 
 **Q-256, draft #334: a failed refresh keeps the chart.** Stock and sector pages share one chart panel now.
 The first version still hid a failure: the refresh came from the copy the browser keeps for 30 seconds and
@@ -387,15 +387,21 @@ handed each other the pointer's height in pixels as a value. The first version w
 moving pointer, wrong for a scroll, a pinch and different zooms. The library sends no pointer event for those. Now
 one chart has the pointer, and the marks are set again whenever the library moves one.
 
+**Q-260, draft #339: prices keep their cents.** The list named two places in whole dollars. A search found four panels;
+the worst was the scale of the max-pain gauge, "$5" at both ends for a $5 share. A lint rule finds all 13 old places and
+names what it does not see. The reviewer found that the GEX panel beside the gauge then wrote the same price
+differently, and that seven swapped values passed my tests: every fixture had used equal values. Both are closed.
+
 **The GitHub check `coverage` failed once on #258.** The cause was my own test from #332: it read the view
 before the bars were in. Proven by delaying React by 4, 12 and 20 ms: the old test fails with the same
-numbers, the new one passes. The fix is on #258, #334, #337 and #338; until one of them is merged, `main` can fail the
+numbers, the new one passes. The fix is on #258, #334, #337, #338 and #339; until one of them is merged, `main` can fail the
 same way now and then. It did on #337. Holding back every render by 12 and 40 ms showed no other test like it (830 pass).
 
 **Q-246 checked on a real Saturday:** it holds. **The service worker** cannot be registered in the browser I
 have here: INCONCLUSIVE, no action.
 
 **Mistakes worth remembering**
+- Two values that are shown side by side need different values in the test, or a swap passes.
 - A page that states when something was loaded must not load it from the browser's stored copy.
 - A fix for one moment (Saturday) has to be tried at the next one too (the first trade on Monday).
 - A test must wait for what the reader sees (the bars), not for the box around it.
