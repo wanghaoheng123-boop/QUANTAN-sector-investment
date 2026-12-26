@@ -119,6 +119,13 @@ describe('single-ticker routes', () => {
     expect(second._cached).toBe(true)
   })
 
+  it('/api/chart/M%26M.NS asks for M&M.NS (Q-221)', async () => {
+    const { GET } = await import('@/app/api/chart/[ticker]/route')
+    const res = await GET(req('/api/chart/M%26M.NS?range=1Y'), { params: Promise.resolve({ ticker: 'M%26M.NS' }) })
+    expect(res.status).toBe(200)
+    expect(symbolsSent('chart')).toEqual(['M&M.NS'])
+  })
+
   it('/api/options/[ticker], through lib/options/chain', async () => {
     const { GET } = await import('@/app/api/options/[ticker]/route')
     expect((await GET(req('/api/options/brk.b'), params)).status).toBe(200)

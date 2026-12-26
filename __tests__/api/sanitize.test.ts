@@ -81,6 +81,19 @@ describe('normalizeTicker', () => {
     }
   })
 
+  // Q-221. Yahoo priced each of these on 2026-12-26, and our search offers them.
+  it.each(['M&M.NS', 'J&KBANK.BO', 'ARE&M.NS', 'NIFTY_FIN_SERVICE.NS', 'NIFTY_MIDCAP_100.NS', 'NIFTYMIDCAP150.NS'])(
+    'accepts %s, as typed and as an address writes it', (symbol) => {
+      expect(normalizeTicker(symbol.toLowerCase())).toBe(symbol)
+      expect(normalizeTicker(encodeURIComponent(symbol))).toBe(symbol)
+    })
+
+  it('accepts & and _ only between the letters of a name on a named exchange', () => {
+    for (const bad of ['AT&T', 'H&M', 'AAPL&X=1', 'AAPL&X=1.NS', 'M&M.NS&X=1', 'M&M.NS&X', '&M.NS', 'M&.NS', 'M&&M.NS', '^M&M.NS', 'M&M.', 'M&M.NSEI', 'A_B', '_A.NS', 'M&M-B.NS', `${'A&'.repeat(12)}A.NS`]) {
+      expect(normalizeTicker(bad), bad).toBeNull()
+    }
+  })
+
   it('rejects oversized strings', () => {
     expect(normalizeTicker('A'.repeat(50))).toBeNull()
   })
