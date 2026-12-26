@@ -1,0 +1,154 @@
+'use client'
+
+/** The price chart of the stock and sector pages, and the loading of its bars. */
+import { useCallback, useEffect, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
+import type { KLineChartProps } from '@/components/KLineChart'
+import { ChartErrorBoundary } from '@/components/ChartErrorBoundary'
+import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
+import { chartBarKindLabel, isStockIntradayPollRange } from '@/lib/chartYahoo'
+import { assertNotSynthetic } from '@/lib/synthetic'
+
+const KLineChart = dynamic(() => import('@/components/KLineChart'), { ssr: false })
+
+/** Bars of 1 to 5 minutes are asked for twice a minute, to stay near the live quote. */
+const pollMs = (range: string) => (['1m', '3m', '5m'].includes(range) ? 30_000 : 60_000)
+/** /api/chart gives Yahoo two tries of 7 s. Whoever takes longer than this counts as failed, before the next poll. */
+const ANSWER_WAIT_MS = 25_000
+
+/** One answer of /api/chart, with the ticker and timeframe it was asked for. */
+interface ChartBars extends Pick<KLineChartProps, 'candles' | 'currency' | 'interval' | 'missingDay' | 'range'> {
+  ticker: string
+  cached: boolean
+  loadedAt: Date
+}
+
+/** Loads the bars of one ticker and timeframe, again and again while `active`. A refresh that fails keeps them. */
+export function useChartBars(ticker: string, range: string, active: boolean) {
+  const [bars, setBars] = useState<ChartBars | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  /** The only request whose answer counts. */
+  const current = useRef<AbortController | null>(null)
+
+  const load = useCallback(async () => {
+    current.current?.abort()
+    const mine = new AbortController()
+    current.current = mine
+    const timer = setTimeout(() => mine.abort(), ANSWER_WAIT_MS)
+    setLoading(true)
+    try {
+      const r = await fetch(`/api/chart/${encodeURIComponent(ticker)}?range=${encodeURIComponent(range)}`, { signal: mine.signal })
+      if (!r.ok) throw new Error(`HTTP ${r.status}`)
+      const data = await r.json()
+      if (current.current !== mine) return
+      // I3: r.json() is `any`, so this is where invented bars could still get in.
+      assertNotSynthetic(data, 'chart API response')
+      assertNotSynthetic(data?.candles, 'chart API candles')
+      if (data.error) throw new Error(typeof data.error === 'string' ? data.error : 'Chart data unavailable')
+      if (!data.candles?.length) throw new Error('No historical data returned for this range')
+      setBars({
+        ticker, range, candles: data.candles, currency: data.currency ?? null, interval: data.interval ?? null,
+        missingDay: data.missingDay ?? null, cached: data._cached === true, loadedAt: new Date(),
+      })
+      setError(null)
+    } catch (e) {
+      if (current.current !== mine) return
+      console.error(`[Chart] ${ticker} ${range}:`, e)
+      setError(mine.signal.aborted ? `no answer in ${ANSWER_WAIT_MS / 1000} s` : e instanceof Error ? e.message : 'Chart fetch failed')
+      // Bars of another timeframe must not stand under this one's name.
+      setBars((kept) => (kept?.range === range ? kept : null))
+    } finally {
+      clearTimeout(timer)
+      if (current.current === mine) setLoading(false)
+    }
+  }, [ticker, range])
+
+  useEffect(() => {
+    if (!active) return
+    load()
+    const poll = isStockIntradayPollRange(range) ? setInterval(load, pollMs(range)) : undefined
+    return () => {
+      clearInterval(poll)
+      current.current?.abort()
+      current.current = null
+    }
+  }, [active, range, load])
+
+  return { ticker, range, bars: bars?.ticker === ticker ? bars : null, error, loading, reload: load }
+}
+
+interface TickerChartProps extends Pick<KLineChartProps, 'color' | 'indicators'> {
+  chart: ReturnType<typeof useChartBars>
+  title: string
+  /** The unit of the prices, where the page knows it. Otherwise the one the bars came with. */
+  currency?: string
+  quoteDegraded: boolean
+}
+
+export function TickerChart({ chart, title, currency, color, indicators, quoteDegraded }: TickerChartProps) {
+  const { ticker, range, bars, error, loading, reload } = chart
+  const retry = (
+    <button
+      type="button"
+      onClick={reload}
+      className="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-xs hover:border-cyan-500/40 hover:text-cyan-400"
+    >
+      Retry chart
+    </button>
+  )
+  // While another timeframe loads, the header still names the bars on show.
+  const next = bars && bars.range !== range
+  return (
+    <div role="tabpanel" id="panel-chart" aria-labelledby="tab-chart" className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4 shadow-xl">
+      <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+        <span className="text-sm font-semibold text-white">{ticker} · {title}</span>
+        <div className="flex items-center gap-3 text-xs text-slate-400 font-mono">
+          {isStockIntradayPollRange(range) && (
+            <span className="text-green-400/60">● REFRESHES EVERY {pollMs(range) / 1000}s</span>
+          )}
+          {/* Announced, unlike the price itself: reading out every tick would be noise. */}
+          {quoteDegraded && <span role="status" className="text-amber-400/70">QUOTE DEGRADED</span>}
+          {next && <span>Loading {range}…</span>}
+          <span>{chartBarKindLabel(bars?.range ?? range)} BARS</span>
+          {bars?.cached && <DataFreshnessIndicator cached label="chart" />}
+        </div>
+      </div>
+      {bars && error && !next && (
+        <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-950/20 px-3 py-2">
+          <p role="status" className="text-xs text-amber-200/90">
+            Refresh failed ({error}). These bars were loaded{' '}
+            {bars.loadedAt.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.
+          </p>
+          {retry}
+        </div>
+      )}
+      {bars ? (
+        <ChartErrorBoundary label={ticker} fallbackHeight={480}>
+          <KLineChart
+            candles={bars.candles}
+            color={color}
+            ticker={ticker}
+            currency={currency ?? bars.currency}
+            interval={bars.interval}
+            missingDay={bars.missingDay}
+            range={bars.range}
+            hideTimeframeSelector
+            showRSI
+            indicators={indicators}
+          />
+        </ChartErrorBoundary>
+      ) : loading ? (
+        <div className="h-[480px] bg-slate-800/20 rounded-xl animate-pulse flex items-center justify-center border border-slate-800/50">
+          <span className="text-slate-400 text-sm">Loading chart data…</span>
+        </div>
+      ) : (
+        <div className="h-[480px] bg-slate-800/10 rounded-xl flex flex-col items-center justify-center gap-3 border border-dashed border-amber-500/30">
+          <span className="text-amber-400/90 text-sm font-medium">Chart unavailable</span>
+          <p className="text-slate-400 text-xs font-mono max-w-md text-center px-4">{error}</p>
+          {retry}
+        </div>
+      )}
+    </div>
+  )
+}
