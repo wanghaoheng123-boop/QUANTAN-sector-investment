@@ -46,11 +46,25 @@ describe('/risk/scenarios — Q-173', () => {
       ['Hypothetical: equity −8%, vol +60 pts', '+$320', '+0.53%'],
     ]
     for (const [label, pnl, pct] of rows) {
-      const cell = (t: string) => `<td class="px-4 py-2">${t}</td>`
-      expect(html).toContain(
-        `${cell(label)}<td class="px-4 py-2" data-source="hypothetical">Hypothetical</td>${cell(pnl)}${cell(pct)}`,
-      )
+      const cell = (t: string, rest = '') => `<td class="[^"]*"${rest}>${t.replace(/[+$.]/g, '\\$&')}</td>`
+      expect(html).toMatch(new RegExp(
+        `${cell(label)}${cell('Hypothetical', ' data-source="hypothetical"')}${cell(pnl)}${cell(pct)}`,
+      ))
     }
+  })
+  // Q-277: on a phone the "−" stood on a line of its own above "$2,500", so a loss read as a gain.
+  it('never parts the sign of a result from its number', () => {
+    const results = [...html.matchAll(/<td class="([^"]*)">([−+][$\d][^<]*)<\/td>/g)]
+    expect(results).toHaveLength(10)
+    for (const [, classes, text] of results) expect(classes.split(' '), text).toContain('whitespace-nowrap')
+  })
+  it('leaves the source out on a phone, heading and cells alike; each name says it there', () => {
+    const source = [...html.matchAll(/<t[hd] class="([^"]*)"[^>]*>(?:Source|Hypothetical)<\/t[hd]>/g)]
+    expect(source).toHaveLength(6)
+    for (const [, classes] of source) expect(classes).toMatch(/^hidden sm:table-cell /)
+    const names = [...html.matchAll(/<td class="([^"]*)">Hypothetical: /g)]
+    expect(names).toHaveLength(5)
+    for (const [, classes] of names) expect(classes).not.toContain('nowrap') // The name gives way, so that the results are in sight.
   })
   it('pins the total-vega line and states the cross-underlying vol assumption', () => {
     expect(html).toContain('total vega +$60 per vol point')
