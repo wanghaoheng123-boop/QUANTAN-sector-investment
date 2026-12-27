@@ -231,3 +231,14 @@ describe('DashboardGuide structure (Q-171)', () => {
     expect(container.querySelector('button')!.getAttribute('aria-describedby')).toBe(summary.id)
   })
 })
+
+it('on a phone the time frames stand below the tabs, not squeezed beside them (Q-278)', async () => {
+  await mountSector()
+  const tabs = document.querySelector('[role="tablist"]')!
+  const frames = [...document.querySelectorAll('button[aria-pressed]')].find((b) => b.textContent === '6M')!.parentElement!
+  // Beside the tabs they were a column of 15 buttons, 434 px high at 320 px.
+  const row = frames.parentElement!
+  expect(row.contains(tabs)).toBe(true)
+  expect([...row.classList]).toEqual(['flex', 'flex-col', 'items-start', 'gap-2', 'md:flex-row', 'md:items-center', 'md:justify-between'])
+  expect([...frames.classList]).toEqual(expect.arrayContaining(['flex-wrap', 'md:justify-end']))
+})

@@ -1,6 +1,7 @@
 /**
  * Runs in the page: the text that a box cuts off at its side, the worst first. The value per share
  * of the Valuation tab stood in such a box: a phone did not show it, and the page still fitted.
+ * Also a sign on another line than its number: "−" above "$2,500" made a loss look like a gain.
  */
 export function cutOff() {
   const cut = []
@@ -9,9 +10,44 @@ export function cutOff() {
   /** Such a row comes past by itself. What moves once, as it appears, does not. */
   const isMoving = (e) => e.getAnimations().some(({ effect }) => effect.getTiming().iterations === Infinity && effect.getKeyframes().some(({ transform }) => transform))
 
+  /** Texts of the same lines, although in several elements: `<b>−</b><b>$2,500</b>`. */
+  let line = { box: null, nodes: [] }
+  const boxOfLines = (e) => (getComputedStyle(e).display === 'inline' ? boxOfLines(e.parentElement) : e)
+  // Not the dash of a name, a date or a range: 10%–20%. A dash with a space behind it can be either, so it is left out.
+  const SIGN = /(?<![\p{L}\d%)])[−+±–-](?=\d|\p{Lu}{0,3}\p{Sc}|\p{Lu}{3}\s\d)/gu
+  const reportTorn = ({ box, nodes }) => {
+    const text = nodes.map((node) => node.data).join('')
+    const placeOf = (i) => {
+      const node = nodes.find(({ data }) => i < data.length || ((i -= data.length), false))
+      const range = document.createRange()
+      range.setStart(node, i)
+      range.setEnd(node, i + 1)
+      return range.getBoundingClientRect()
+    }
+    const isInSight = (y) => {
+      for (let e = box; e !== document.body; e = e.parentElement) {
+        const { width, bottom } = e.getBoundingClientRect()
+        if (/hidden|clip/.test(getComputedStyle(e).overflowY) && (width <= 1 || y > bottom)) return false
+      }
+      return true
+    }
+    for (const { index } of text.matchAll(SIGN)) {
+      const { top, bottom } = placeOf(index + 1)
+      const middle = (top + bottom) / 2 // The letters of tight lines overlap, their middles do not.
+      if (middle > placeOf(index).bottom && isInSight(middle)) cut.push({ px: Infinity, line: `the sign of "${text.trim().slice(0, 40)}" stands on another line than its number` })
+    }
+  }
+
   const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
   for (let node; (node = texts.nextNode());) {
-    if (!node.data.trim() || !isShown(node.parentElement)) continue
+    // The text of a <textarea> is what it starts with; the browser shows it in a place of its own.
+    if (!node.data.trim() || !isShown(node.parentElement) || node.parentElement.tagName === 'TEXTAREA') continue
+    const linesOf = boxOfLines(node.parentElement)
+    if (linesOf !== line.box) {
+      reportTorn(line)
+      line = { box: linesOf, nodes: [] }
+    }
+    line.nodes.push(node)
     const range = document.createRange()
     range.selectNodeContents(node)
     let { left, right } = range.getBoundingClientRect()
@@ -39,6 +75,7 @@ export function cutOff() {
       isInline &&= display.startsWith('inline')
     }
   }
+  reportTorn(line)
 
   const ruler = document.createElement('canvas').getContext('2d')
   for (const field of document.querySelectorAll('input[placeholder]:placeholder-shown')) {
@@ -55,7 +92,7 @@ export function cutOff() {
 /** `cutOff` must find each text here that starts with "cut", and no other. */
 export const SAMPLE = `
   <style>
-    div, input { width: 60px; white-space: nowrap } .hidden { overflow: hidden } .dots { text-overflow: ellipsis } .scrolls { overflow: auto }
+    div, input { width: 60px; white-space: nowrap } .hidden { overflow: hidden } .dots { text-overflow: ellipsis } .scrolls { overflow: auto } .wraps { width: 45px; white-space: normal }
     @keyframes pass { to { transform: translateX(-50%) } } @keyframes pulse { to { opacity: 0.5 } }
   </style>
   <div class="hidden"><i>cut on the right</i></div>
@@ -71,6 +108,22 @@ export const SAMPLE = `
   <div class="hidden dots"><div><i>cut without three dots</i></div></div>
   <div><i class="hidden dots" style="display: flex">cut without dots in a row</i></div>
   <svg width="60" height="20"><foreignObject width="300" height="20"><i>cut by a drawing</i></foreignObject></svg>
+  <div class="wraps"><i>cut −$2,500</i></div>
+  <div class="wraps"><i>cut ±₺2,500</i></div>
+  <div class="wraps"><i>cut -HK$2,500</i></div>
+  <div class="wraps"><i>cut -CHF 2,500</i></div>
+  <div class="wraps"><i>cut –£2,500</i></div>
+  <div class="wraps" style="line-height: 1"><i>cut −¥2,500</i></div>
+  <div class="wraps"><i>cut <b>−</b><b>₩2,500</b></i></div>
+  <div class="wraps"><i>minus −2,500</i></div>
+  <div class="wraps"><i>10%–2,500%</i></div>
+  <div class="wraps"><i>300–2,500</i></div>
+  <div class="wraps"><i>a US-HK$2,500</i></div>
+  <div><i>big <b style="font-size: 36px">−</b><b style="font-size: 9px">$5</b></i></div>
+  <div class="wraps hidden" style="width: 1px"><i>read out −$2,500</i></div>
+  <div class="wraps hidden" style="height: 0"><i>closed −$2,500</i></div>
+  <div class="wraps hidden" style="height: 18px"><i>one line −$2,500</i></div>
+  <textarea class="wraps" cols="4">typed −$2,500</textarea>
   <input placeholder="cut hint of a field">
   <input placeholder="cut by its padding" style="padding: 0 80px">
   <div class="hidden"><i>fits</i></div>
@@ -84,4 +137,5 @@ export const SAMPLE = `
   <div class="hidden"><i style="position: fixed">stands above the page</i><br></div>
   <div class="hidden"><i style="opacity: 0">is not shown at all</i></div>
   <div class="hidden"><i style="visibility: hidden">is hidden as well</i></div>
-  <input placeholder="fits beside its padding" style="width: 260px; padding: 0 40px">`
+  <input placeholder="fits beside its padding" style="width: 260px; padding: 0 40px">
+  <div class="wraps"><i>cut (+€2,500)</i></div>`

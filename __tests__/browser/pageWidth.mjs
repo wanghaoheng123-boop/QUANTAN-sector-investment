@@ -209,7 +209,7 @@ async function tryCutOff(sample, rule) {
   await Promise.all(document.getAnimations().filter((a) => a.effect.getTiming().iterations === 1).map((a) => a.finished))
   for (const row of document.querySelectorAll('.scrolls')) row.scrollLeft = 20
   const lines = rule()
-  const texts = [...document.querySelectorAll('i, input')].map((e) => e.placeholder ?? e.textContent)
+  const texts = [...document.querySelectorAll('i, input, textarea')].map((e) => e.placeholder || e.textContent)
   return texts.filter((text) => text.startsWith('cut') !== lines.some((line) => line.includes(`"${text}"`))).join(', ')
 }
 

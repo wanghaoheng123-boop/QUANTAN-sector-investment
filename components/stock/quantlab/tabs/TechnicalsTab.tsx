@@ -144,30 +144,24 @@ export function TechnicalsTab({
 
             {data.pivotsUnavailable && <p className="text-xs text-slate-400">{data.pivotsUnavailable}</p>}
             {data.pivots && (
-              <div className="rounded-xl border border-slate-800 p-4 overflow-x-auto">
+              <div className="rounded-xl border border-slate-800 p-4">
                 <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2">{`Classic pivots (session of ${data.pivots.session})`}</h3>
-                <table className="w-full text-xs font-mono text-slate-300">
-                  <tbody>
-                    <tr className="border-b border-slate-800/60">
-                      <td className="py-1 text-slate-400">P</td>
-                      <td className="text-right">{money(data.pivots.pivot)}</td>
-                      <td className="pl-4 text-slate-400">R1</td>
-                      <td className="text-right">{money(data.pivots.r1)}</td>
-                      <td className="pl-4 text-slate-400">S1</td>
-                      <td className="text-right">{money(data.pivots.s1)}</td>
-                    </tr>
-                    <tr>
-                      <td className="py-1 text-slate-400">R2</td>
-                      <td className="text-right">{money(data.pivots.r2)}</td>
-                      <td className="pl-4 text-slate-400">S2</td>
-                      <td className="text-right">{money(data.pivots.s2)}</td>
-                      <td className="pl-4 text-slate-400">R3/S3</td>
-                      <td className="text-right">
-                        {money(data.pivots.r3)} / {money(data.pivots.s3)}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                <dl className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-1 text-xs font-mono text-slate-300">
+                  {[
+                    ['P', money(data.pivots.pivot)],
+                    ['R1', money(data.pivots.r1)],
+                    ['S1', money(data.pivots.s1)],
+                    ['R2', money(data.pivots.r2)],
+                    ['S2', money(data.pivots.s2)],
+                    ['R3/S3', `${money(data.pivots.r3)} / ${money(data.pivots.s3)}`],
+                  ].map(([level, price]) => (
+                    // On a phone a level of resistance stands beside its support, and what has no partner takes the row.
+                    <div key={level} className={`flex justify-between gap-2 ${level === 'P' || level === 'R3/S3' ? 'col-span-2 lg:col-span-1' : ''}`}>
+                      <dt className="text-slate-400">{level}</dt>
+                      <dd className="text-right">{price}</dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
             )}
 

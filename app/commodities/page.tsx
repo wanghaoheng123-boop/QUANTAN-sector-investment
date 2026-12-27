@@ -131,14 +131,14 @@ export default function CommoditiesPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-800 bg-slate-900/80 text-left text-xs uppercase tracking-wider text-slate-400">
-                <th className="px-2 sm:px-4 py-3">Symbol</th>
-                <th className="px-2 sm:px-4 py-3">Name</th>
-                <th className="px-2 sm:px-4 py-3 hidden md:table-cell">Category</th>
-                <th className="px-2 sm:px-4 py-3 text-right font-mono">Last</th>
-                <th className="px-2 sm:px-4 py-3 text-right font-mono">Chg %</th>
-                <th className="px-2 sm:px-4 py-3 text-right hidden sm:table-cell font-mono">Volume</th>
-                <th className="px-2 sm:px-4 py-3">Watch</th>
-                <th className="px-2 sm:px-4 py-3">Chart</th>
+                <th className="px-1.5 min-[360px]:px-2 sm:px-4 py-3">Symbol</th>
+                <th className="px-1.5 min-[360px]:px-2 sm:px-4 py-3">Name</th>
+                <th className="px-1.5 min-[360px]:px-2 sm:px-4 py-3 hidden md:table-cell">Category</th>
+                <th className="px-1.5 min-[360px]:px-2 sm:px-4 py-3 text-right font-mono">Last</th>
+                <th className="px-1.5 min-[360px]:px-2 sm:px-4 py-3 text-right font-mono">Chg %</th>
+                <th className="px-1.5 min-[360px]:px-2 sm:px-4 py-3 text-right hidden sm:table-cell font-mono">Volume</th>
+                <th className="px-1.5 min-[360px]:px-2 sm:px-4 py-3">Watch</th>
+                <th className="px-1.5 min-[360px]:px-2 sm:px-4 py-3">Chart</th>
               </tr>
             </thead>
             <tbody>
@@ -148,32 +148,32 @@ export default function CommoditiesPage() {
                 const up = pct != null && pct >= 0
                 return (
                   <tr key={c.ticker} className="border-b border-slate-800/80 hover:bg-slate-900/40">
-                    <td className="px-2 sm:px-4 py-3">
+                    <td className="px-1.5 min-[360px]:px-2 sm:px-4 py-3">
                       <span className="font-mono font-semibold text-white">{c.ticker}</span>
                     </td>
-                    <td className="px-2 sm:px-4 py-3 text-slate-300 max-w-[7rem] sm:max-w-[200px]">
+                    <td className="px-1.5 min-[360px]:px-2 sm:px-4 py-3 text-slate-300 max-w-[6rem] min-[360px]:max-w-[7rem] sm:max-w-[200px]">
                       <div className="sm:truncate" title={c.description}>
                         {c.name}
                       </div>
                       <div className="text-xs text-slate-400 line-clamp-2 sm:block sm:truncate">{c.benchmarkNote}</div>
                     </td>
-                    <td className="px-2 sm:px-4 py-3 hidden md:table-cell capitalize text-slate-400">{c.category}</td>
-                    <td className="px-2 sm:px-4 py-3 text-right font-mono text-white">
+                    <td className="px-1.5 min-[360px]:px-2 sm:px-4 py-3 hidden md:table-cell capitalize text-slate-400">{c.category}</td>
+                    <td className="px-1.5 min-[360px]:px-2 sm:px-4 py-3 text-right font-mono text-white">
                       {q ? q.price.toFixed(2) : '—'}
                       {lastUpdate && <div className="text-[10px] text-slate-400">{tradeNote(q, newest)}</div>}
                     </td>
                     <td
-                      className={`px-2 sm:px-4 py-3 text-right font-mono ${pct != null ? (up ? 'text-emerald-400' : 'text-red-400') : 'text-slate-400'}`}
+                      className={`px-1.5 min-[360px]:px-2 sm:px-4 py-3 text-right font-mono ${pct != null ? (up ? 'text-emerald-400' : 'text-red-400') : 'text-slate-400'}`}
                     >
                       {formatSignedPoints(pct)}
                     </td>
-                    <td className="px-2 sm:px-4 py-3 text-right font-mono text-slate-400 hidden sm:table-cell">
+                    <td className="px-1.5 min-[360px]:px-2 sm:px-4 py-3 text-right font-mono text-slate-400 hidden sm:table-cell">
                       {q && q.volume ? `${(q.volume / 1e6).toFixed(2)}M` : '—'}
                     </td>
-                    <td className="px-2 sm:px-4 py-3">
+                    <td className="px-1.5 min-[360px]:px-2 sm:px-4 py-3">
                       <WatchlistButton ticker={c.ticker} iconOnly className="!px-2 !py-1" />
                     </td>
-                    <td className="px-2 sm:px-4 py-3">
+                    <td className="px-1.5 min-[360px]:px-2 sm:px-4 py-3">
                       <Link
                         href={`/stock/${c.ticker.toLowerCase()}`}
                         className="text-blue-400 hover:text-blue-300 text-xs font-medium"

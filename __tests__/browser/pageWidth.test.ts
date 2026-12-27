@@ -59,7 +59,7 @@ describe('the verdict', () => {
 
   it.each([
     ['is too wide', { over: 1, parts: ['ends at 321 px: <p class="x">'] }, 'FAIL /desk: 1 px too wide\n       ends at 321 px: <p class="x">'],
-    ['cuts off text in a box', { cut: ['62 px of "Implied / sh"', '9 px', '8 px', '7 px'] }, 'FAIL /desk: a box cuts off its text\n       62 px of "Implied / sh"\n       9 px\n       8 px'],
+    ['cuts off text in a box', { cut: ['62 px of "Implied / sh"', '9 px', '8 px', '7 px'] }, 'FAIL /desk: its text is cut off or torn apart\n       62 px of "Implied / sh"\n       9 px\n       8 px'],
     ['shows no figures: it may be short only for that', { text: 'Prices are unavailable' }, 'FAIL /desk: its width says nothing: quote (765432.1 or 76.54%) is not on it'],
     ['has no figures and is empty', { page: 'auth/signin', text: 'Markets Portfolio' }, 'FAIL /desk: its width says nothing: By signing in you agree is not on it'],
     ['was still loading when the time was up', { isDone: false }, 'FAIL /desk: its width says nothing: it was still loading when the time was up'],

@@ -75,6 +75,17 @@ it('the average that a phone leaves out is in the details of the row', () => {
   expect(within(document.getElementById(row.getAttribute('aria-controls')!)!).getByText('200MA').nextElementSibling!.textContent).toBe('$100.00')
 })
 
+it('a row without figures does not say that it can be opened', async () => {
+  cleanup()
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ rows: [__SYNTHETIC__row('AAA', 3), { ...__SYNTHETIC__row('BBB', 0), sma200: null, regime: null }], computedAt: '2026-12-23T08:00:00.000Z' }))))
+  render(<MaDeviationPage />)
+  await screen.findByText('Fund AAA')
+  const [full, empty] = ['AAA', 'BBB'].map((t) => screen.getByText(`Fund ${t}`).closest('button')!)
+  expect([full.disabled, full.getAttribute('aria-expanded')]).toEqual([false, 'false'])
+  expect([empty.disabled, empty.getAttribute('aria-expanded'), empty.getAttribute('aria-controls')]).toEqual([true, null, null])
+  expect([...empty.classList].filter((c) => c.includes('hover'))).toEqual(['enabled:hover:bg-slate-800/30'])
+})
+
 it('the rows shown while loading have the columns of the board', () => {
   const heading = screen.getByRole('button', { name: /RSI 14/ }).parentElement!
   cleanup()

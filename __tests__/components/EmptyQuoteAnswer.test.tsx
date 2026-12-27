@@ -60,7 +60,7 @@ it('commodities: names and notes wrap on a phone instead of pushing the change o
   const names = screen.getAllByRole('row').slice(1).map((row) => row.children[1])
   expect(names).toHaveLength(COMMODITY_TICKERS.length)
   for (const cell of names) {
-    expect([...cell.classList]).toEqual(expect.arrayContaining(['max-w-[7rem]', 'sm:max-w-[200px]']))
+    expect([...cell.classList].filter((c) => /w-/.test(c))).toEqual(['max-w-[6rem]', 'min-[360px]:max-w-[7rem]', 'sm:max-w-[200px]'])
     for (const line of cell.children) expect([...line.classList].filter((c) => c.includes('truncate'))).toEqual(['sm:truncate'])
     expect(cell.lastElementChild!.classList).toContain('line-clamp-2')
   }
@@ -74,5 +74,5 @@ it('commodities: names and notes wrap on a phone instead of pushing the change o
     for (const cell of [...row.children].slice(0, at)) expect(cell.outerHTML).not.toContain('nowrap')
   }
   const edges = new Set(screen.getAllByRole('row').flatMap((row) => [...row.children]).map((c) => [...c.classList].filter((n) => n.includes('px-')).join(' ')))
-  expect([...edges]).toEqual(['px-2 sm:px-4'])
+  expect([...edges]).toEqual(['px-1.5 min-[360px]:px-2 sm:px-4'])
 })

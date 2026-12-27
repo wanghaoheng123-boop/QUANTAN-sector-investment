@@ -83,7 +83,7 @@ export default function RootLayout({
                   and it also discards every bit of client state (SWR caches,
                   the open SSE stream, scroll position) that a soft nav keeps. */}
               <Link href="/" className="flex items-center gap-2.5 group shrink-0">
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center text-xs font-bold text-white shadow-lg shadow-amber-900/50 group-hover:shadow-amber-700/60 transition-shadow">
+                <div className="w-8 h-8 shrink-0 rounded-xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center text-xs font-bold text-white shadow-lg shadow-amber-900/50 group-hover:shadow-amber-700/60 transition-shadow">
                   QU
                 </div>
                 <span className="font-bold text-white text-sm tracking-wide">QUANTAN</span>
@@ -119,7 +119,7 @@ export default function RootLayout({
             <div className="max-w-7xl mx-auto px-4">
               <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
                 <div className="flex items-center gap-2">
-                  <div className="w-5 h-5 rounded bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center text-[9px] font-bold text-white">QU</div>
+                  <div className="w-5 h-5 shrink-0 rounded bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center text-[9px] font-bold text-white">QU</div>
                   <span className="font-medium text-slate-400">QUANTAN</span>
                   <span className="text-slate-700" aria-hidden="true">·</span>
                   <span>Market Intelligence Platform</span>

@@ -384,10 +384,11 @@ export default function MADeviationPage() {
               <div key={row.ticker}>
                 {/* Main row */}
                 <button
-                  className={`${COLUMNS} ${i > 0 ? 'border-t border-slate-800/50' : ''} text-left py-3.5 hover:bg-slate-800/30 transition-colors group`}
+                  className={`${COLUMNS} ${i > 0 ? 'border-t border-slate-800/50' : ''} text-left py-3.5 enabled:hover:bg-slate-800/30 transition-colors group`}
                   onClick={() => setExpandedTicker(isExpanded ? null : row.ticker)}
-                  aria-expanded={isExpanded}
-                  aria-controls={`detail-${row.ticker}`}
+                  disabled={!regime} // Without figures it has no details.
+                  aria-expanded={regime ? isExpanded : undefined}
+                  aria-controls={regime ? `detail-${row.ticker}` : undefined}
                 >
                   {/* Icon */}
                   <span className="text-base">{row.icon}</span>
