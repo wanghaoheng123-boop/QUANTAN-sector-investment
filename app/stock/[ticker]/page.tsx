@@ -51,6 +51,7 @@ import { buildVisFromIndicatorPreset, type ChartEmaKey } from '@/lib/chartEma'
 import { STOCK_CHART_RANGES } from '@/lib/chartYahoo'
 import { ChartErrorBoundary } from '@/components/ChartErrorBoundary'
 import { TickerChart, useChartBars } from '@/components/TickerChart'
+import { TabList, tabPanelProps } from '@/components/ui/Tabs'
 import { PanelSpinner } from '@/components/PanelSpinner'
 import { formatPrice, formatQuoteAge, formatSignedPoints, priceDigits } from '@/lib/format'
 import { displayTicker } from '@/lib/tickerNormalize'
@@ -58,12 +59,14 @@ import { displayTicker } from '@/lib/tickerNormalize'
 type VisKey = ChartEmaKey | 'vwap' | 'bollingerBands' | 'fibonacci' | 'volSma'
 
 const STOCK_MAIN_TABS = [
-  ['chart', 'Chart'],
-  ['quant', 'Quant Lab'],
-  ['options', 'Options'],
-  ['darkpool', 'Short Interest'],
-  ['news', 'News'],
+  { id: 'chart', label: 'Chart' },
+  { id: 'quant', label: 'Quant Lab' },
+  { id: 'options', label: 'Options' },
+  { id: 'darkpool', label: 'Short Interest' },
+  { id: 'news', label: 'News' },
 ] as const
+/** The panel of a tab. */
+const panel = (id: (typeof STOCK_MAIN_TABS)[number]['id']) => tabPanelProps('page', STOCK_MAIN_TABS, id)
 
 const STOCK_INDICATOR_PRESETS = [
   ['ema', 'EMA'],
@@ -248,32 +251,15 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div
-            role="tablist"
-            className="flex flex-wrap gap-1 bg-slate-900 rounded-lg p-1 border border-slate-800"
-            onKeyDown={(e) => {
-              const tabs = STOCK_MAIN_TABS.map(([t]) => t)
-              const idx = tabs.indexOf(activeTab)
-              if (e.key === 'ArrowRight') { e.preventDefault(); setActiveTab(tabs[(idx + 1) % tabs.length]) }
-              if (e.key === 'ArrowLeft')  { e.preventDefault(); setActiveTab(tabs[(idx - 1 + tabs.length) % tabs.length]) }
-            }}
-          >
-            {STOCK_MAIN_TABS.map(([tab, label]) => (
-              <button
-                key={tab}
-                id={`tab-${tab}`}
-                type="button"
-                role="tab"
-                aria-selected={activeTab === tab}
-                aria-controls={`panel-${tab}`}
-                tabIndex={activeTab === tab ? 0 : -1}
-                onClick={() => setActiveTab(tab)}
-                className={`px-3 sm:px-4 py-1.5 text-xs font-medium rounded-md transition-all ${activeTab === tab ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-300'}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <TabList
+            aria-label="Page sections"
+            base="page"
+            items={STOCK_MAIN_TABS}
+            value={activeTab}
+            onValueChange={setActiveTab}
+            listClassName="flex flex-wrap gap-1 bg-slate-900 rounded-lg p-1 border border-slate-800"
+            tabClassName={(isSelected) => `px-3 sm:px-4 py-1.5 text-xs font-medium rounded-md transition-all ${isSelected ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-300'}`}
+          />
 
           {activeTab === 'chart' && (
             <div className="flex flex-wrap items-center gap-2">
@@ -300,18 +286,20 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
         </div>
 
         {activeTab === 'quant' ? (
-          <div role="tabpanel" id="panel-quant" aria-labelledby="tab-quant">
+          <div {...panel('quant')}>
             <QuantLabPanel ticker={ticker} />
           </div>
         ) : (
           <div className="grid grid-cols-1 xl:grid-cols-4 gap-8">
             <div className="xl:col-span-3 space-y-6">
               {activeTab === 'chart' && (
-                <TickerChart chart={chart} title="Advanced Technicals" color={color} indicators={vis} quoteDegraded={quoteError !== null} />
+                <div {...panel('chart')}>
+                  <TickerChart chart={chart} title="Advanced Technicals" color={color} indicators={vis} quoteDegraded={quoteError !== null} />
+                </div>
               )}
 
               {activeTab === 'options' && (
-                <div role="tabpanel" id="panel-options" aria-labelledby="tab-options" className="space-y-6">
+                <div {...panel('options')} className="space-y-6">
                   {/* Phase 14 wave 41 UX-F6: distinguishable loading state with a spinner
                       so users see "still working" vs the gray "no data" empty state. */}
                   {!options && !optionsError && !noOptions && (
@@ -458,14 +446,14 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
               )}
 
               {activeTab === 'darkpool' && (
-                <div role="tabpanel" id="panel-darkpool" aria-labelledby="tab-darkpool">
+                <div {...panel('darkpool')}>
                   <DarkPoolPanel ticker={ticker}
                     apiData={darkPoolApiData} apiLoading={darkPoolApiLoading} apiError={darkPoolApiError} />
                 </div>
               )}
 
               {activeTab === 'news' && (
-                <div role="tabpanel" id="panel-news" aria-labelledby="tab-news">
+                <div {...panel('news')}>
                   <NewsFeed ticker={ticker} color={color} />
                 </div>
               )}
