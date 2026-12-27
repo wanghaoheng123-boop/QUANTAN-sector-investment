@@ -27,6 +27,7 @@ export function safeFixed(
 
 export function formatCurrency(value: number | null | undefined, digits = 2): string {
   if (value == null || !Number.isFinite(value)) return '—'
+  // eslint-disable-next-line no-restricted-syntax -- the one home of "$" before a price
   return `$${value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
 }
 

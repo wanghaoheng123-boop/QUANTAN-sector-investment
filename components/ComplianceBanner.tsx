@@ -40,7 +40,7 @@ export default function ComplianceBanner() {
         <button
           type="button"
           aria-expanded={open}
-          aria-controls="compliance-detail"
+          aria-controls={open ? 'compliance-detail' : undefined}
           onClick={() => setOpen(!open)}
           className="w-full flex items-center justify-between gap-3 text-left"
         >
