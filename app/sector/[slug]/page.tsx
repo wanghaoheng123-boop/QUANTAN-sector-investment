@@ -24,16 +24,19 @@ import { tradingDefaultEmaFlags } from '@/lib/chartEma'
 import { STOCK_CHART_RANGES } from '@/lib/chartYahoo'
 import { formatCompactNumber, formatCurrency, formatQuoteAge } from '@/lib/format'
 import { TickerChart, useChartBars } from '@/components/TickerChart'
+import { TabList, tabPanelProps } from '@/components/ui/Tabs'
 import { DashboardGuide } from '@/components/DashboardGuide'
 import { MetricTooltip } from '@/components/MetricTooltip'
 import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
 import { useLiveQuote } from '@/hooks/useLiveQuote'
 
 const SECTOR_MAIN_TABS = [
-  ['chart', 'Chart'],
-  ['darkpool', 'Short Interest'],
-  ['news', 'News'],
+  { id: 'chart', label: 'Chart' },
+  { id: 'darkpool', label: 'Short Interest' },
+  { id: 'news', label: 'News' },
 ] as const
+/** The panel of a tab. */
+const panel = (id: (typeof SECTOR_MAIN_TABS)[number]['id']) => tabPanelProps('page', SECTOR_MAIN_TABS, id)
 
 export default function SectorPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
@@ -47,7 +50,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
   const [darkPoolApiData, setDarkPoolApiData] = useState<DarkPoolAnalysis | null>(null)
   const [darkPoolApiLoading, setDarkPoolApiLoading] = useState(false)
   const [darkPoolApiError, setDarkPoolApiError] = useState<string | null>(null)
-  const [activeTab, setActiveTab] = useState('chart')
+  const [activeTab, setActiveTab] = useState<(typeof SECTOR_MAIN_TABS)[number]['id']>('chart')
   const [activeRange, setActiveRange] = useState('6M')
   const [quoteError, setQuoteError] = useState<string | null>(null)
   const chart = useChartBars(sector.etf, activeRange, activeTab === 'chart')
@@ -240,36 +243,14 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
           <div className="xl:col-span-2 space-y-6">
             {/* Tab navigation */}
             <div className="flex items-center justify-between">
-              <div
-                role="tablist"
-                className="flex gap-1 bg-slate-900 rounded-lg p-1 border border-slate-800"
-                onKeyDown={(e) => {
-                  const tabs = SECTOR_MAIN_TABS.map(([t]) => t)
-                  const idx = tabs.indexOf(activeTab as typeof tabs[number])
-                  if (e.key === 'ArrowRight') { e.preventDefault(); setActiveTab(tabs[(idx + 1) % tabs.length]) }
-                  if (e.key === 'ArrowLeft')  { e.preventDefault(); setActiveTab(tabs[(idx - 1 + tabs.length) % tabs.length]) }
-                }}
-              >
-                {SECTOR_MAIN_TABS.map(([tab, label]) => (
-                  <button
-                    key={tab}
-                    id={`tab-${tab}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === tab}
-                    aria-controls={`panel-${tab}`}
-                    tabIndex={activeTab === tab ? 0 : -1}
-                    onClick={() => setActiveTab(tab)}
-                    className={`px-4 py-1.5 text-xs font-medium rounded-md transition-all ${
-                      activeTab === tab
-                        ? 'bg-slate-700 text-white'
-                        : 'text-slate-400 hover:text-slate-300'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+              <TabList
+                aria-label="Page sections"
+                base="page"
+                items={SECTOR_MAIN_TABS}
+                value={activeTab}
+                onValueChange={setActiveTab}
+                listClassName="flex gap-1 bg-slate-900 rounded-lg p-1 border border-slate-800"
+              />
               {activeTab === 'chart' && (
                 <div className="flex flex-wrap justify-end gap-1 bg-slate-900 rounded-lg p-1 border border-slate-800 max-w-[min(100%,42rem)]">
                   {STOCK_CHART_RANGES.map((r) => (
@@ -293,12 +274,14 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
 
             {/* Chart tab */}
             {activeTab === 'chart' && (
-              <TickerChart chart={chart} title="Candlestick Chart" currency="USD" color={sector.color} indicators={sectorIndicators} quoteDegraded={quoteError !== null} />
+              <div {...panel('chart')}>
+                <TickerChart chart={chart} title="Candlestick Chart" currency="USD" color={sector.color} indicators={sectorIndicators} quoteDegraded={quoteError !== null} />
+              </div>
             )}
 
             {/* Short Interest tab */}
             {activeTab === 'darkpool' && (
-              <div role="tabpanel" id="panel-darkpool" aria-labelledby="tab-darkpool">
+              <div {...panel('darkpool')}>
                 <DarkPoolPanel
                   ticker={sector.etf}
                   apiData={darkPoolApiData}
@@ -310,7 +293,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
 
             {/* News tab */}
             {activeTab === 'news' && (
-              <div role="tabpanel" id="panel-news" aria-labelledby="tab-news">
+              <div {...panel('news')}>
                 <h3 className="text-sm font-semibold text-slate-300 mb-4">
                   {sector.name} Sector — Latest News
                 </h3>

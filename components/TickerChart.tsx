@@ -107,7 +107,7 @@ export function TickerChart({ chart, title, currency, color, indicators, quoteDe
   )
   const failed = bars && error
   return (
-    <div role="tabpanel" id="panel-chart" aria-labelledby="tab-chart" className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4 shadow-xl">
+    <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4 shadow-xl">
       <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
         <span className="text-sm font-semibold text-white">{ticker} · {title}</span>
         <div className="flex items-center gap-3 text-xs text-slate-400 font-mono">
