@@ -588,5 +588,18 @@ wording too neutral: the settings largely decide on which side of the price the 
 of 159 views found one more place, a label that nobody can see. The table is repaired in the same draft; teaching the
 check is Q-275, after #347.
 
+## 27 December, 03:15 UTC: the width check sees text that a box cuts off (Q-275, draft #352)
+
+**Why:** the check said ok while a phone did not show the value per share. Two reasons: it looked only at the width of the
+page, and it never opened the tabs inside a tab. The second one came out only because a build with the old table was tried.
+
+**Found on the way:** the marker of max pain was missing or at the wrong price for 9 of 40 expiries of ten securities on the
+live site. The scale of the bar now reaches as far as max pain lies.
+
+**The review** reproduced gaps of the first version, among them the hints of input fields: two on the site were cut off.
+They are repaired. The rule is tried on a sample of 27 texts before the pages; 23 planted faults, each noticed by it.
+
+**Open:** the sample proves the rule and not that a view uses it (Q275-R5). The repaired version was not reviewed again.
+
 **Next:** the weekly mutation run of Sunday, 27 December, after 08:00 UTC; Q-258 at a US
 opening on Monday, 28 December, after 14:30 UTC; Q-255 on Monday night.

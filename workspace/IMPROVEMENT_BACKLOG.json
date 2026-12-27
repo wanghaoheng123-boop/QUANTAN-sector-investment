@@ -6493,7 +6493,7 @@
     "title": "The width check does not see text that a box cuts off",
     "domain": "CI/Guard",
     "priority": "P3",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "__tests__/browser/pageWidth.mjs",
@@ -6511,6 +6511,6 @@
       "npm run test",
       "npm run test:width"
     ],
-    "notes_2026_12_27": "After #347. A scan of 159 views at three widths took 50 seconds and found two places, the scenario table and the label \"Pain\" of the options tab."
+    "notes_2026_12_27": "Draft #352, starts from #348, #350, #347, #349 and #351, so it goes last. It fails on the table as it was before Q-274, opens the tabs inside a tab, and repairs the marker of max pain."
   }
 ]

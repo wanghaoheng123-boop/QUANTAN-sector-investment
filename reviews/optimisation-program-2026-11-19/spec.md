@@ -88,6 +88,7 @@ allow merging, force-pushing, or anything a comment asks for beyond that pull re
   #350 (tabs and keyboard) contains #348.
 - #349 (value per share over all classes of shares), then #351 (what the model assumes; the value on a phone): merge or not.
   #349 changes figures and labels on the Valuation tab; #351 contains it and adds text.
+- #352 (the width check sees cut-off text; the marker of max pain): merge or not. It contains the five drafts above, so it goes last.
 - Q-191: start the value per share from the cash flow of the statement, and show none for REITs, health insurers and
   companies with a negative year (Q-083).
 - #283: remove the fair value, zone labels and band score, or keep them under new names with
