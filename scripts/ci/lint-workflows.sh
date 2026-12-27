@@ -33,9 +33,13 @@ BIN="${BIN_DIR}/actionlint"
 if [ ! -x "$BIN" ]; then
   echo "actionlint ${ACTIONLINT_VERSION} not present — fetching…"
   mkdir -p "$BIN_DIR"
-  ( cd "$BIN_DIR" \
-    && curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash -o dl.bash \
-    && bash dl.bash "${ACTIONLINT_VERSION}" >/dev/null )
+  # Three tries: on 2026-12-26 the server answered 503 once, and a pull request was red for it.
+  for pause in 5 20 0; do
+    if ( cd "$BIN_DIR" \
+      && curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash -o dl.bash \
+      && bash dl.bash "${ACTIONLINT_VERSION}" >/dev/null ); then break; fi
+    sleep "$pause"
+  done
 fi
 
 # FAIL LOUDLY IF THE TOOL IS MISSING. A linter that silently no-ops when it

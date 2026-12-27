@@ -1,0 +1,213 @@
+/**
+ * Does every page, and all that its tabs open, fit a screen of 320 px? That is the width at
+ * which a page must not need sideways scrolling (WCAG 2.2, 1.4.10 Reflow).
+ *
+ *   npm run build && npm run test:width
+ *
+ * It starts the built app with invented vendors (`inventedVendors.mjs`) and opens it in Chrome
+ * (or CHROME_PATH), without the network. Each view must show its invented figures.
+ *
+ * It does not see: text that is cut off inside a box, such as the card of a stock's Quant Lab;
+ * what a press opens, except a tab of the page; what comes later without a request; Safari and
+ * Firefox; other timeframes and expiries.
+ */
+import { spawn } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { inventedStreams } from './inventedVendors.mjs'
+import { kindsOf, missingKinds, pagesFrom, verdict } from './pageWidthRules.mjs'
+
+const WIDTH = 320
+/**
+ * The site's font comes from the network, and what Chrome takes without it differs from computer
+ * to computer. So a font that comes with Next stands in, made 8% larger: in samples of
+ * words, capitals and figures nothing was narrower than in Inter, and bold words were 9% wider.
+ */
+const FONT = readFileSync('node_modules/next/dist/next-devtools/server/font/geist-latin.woff2', 'base64')
+const useFont = (font) => document.fonts.add(new FontFace('Inter', Uint8Array.from(atob(font), (c) => c.charCodeAt(0)), { weight: '100 900', sizeAdjust: '108%' }))
+/** Rows grow when figures arrive: a view is watched until it has all of them and has been quiet for a while. */
+const QUIET_MS = 1_000
+const LONGEST_MS = 15_000
+const PAGE_LIMIT_MS = 30_000
+/** A page that is frozen, or asks a question, would hold up the run for ever. */
+const CHROME_LIMIT_MS = 20_000
+const SITE_FONTS = 'https://fonts.googleapis.com/'
+
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
+const within = (ms, what, promise) => {
+  let timer
+  return Promise.race([promise, new Promise((_, fail) => { timer = setTimeout(() => fail(new Error(`${what} within ${ms / 1000} s`)), ms) })]).finally(() => clearTimeout(timer))
+}
+
+/** What has been started, so that it also ends after an error or Ctrl-C. SIGKILL, because something frozen does not listen to less. */
+const started = []
+let stopping
+const stopAll = () => (stopping ??= Promise.allSettled(started.map((stop) => stop())))
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => stopAll().finally(() => process.exit(1)))
+
+/** Runs in the page. `inTab`: read the text of the open tab only, not of the page around it. */
+function look(inTab) {
+  const root = document.documentElement
+  const isCut = (e) => { for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) if (getComputedStyle(a).overflowX !== 'visible') return true; return false }
+  // Text can stick out of a box that itself fits.
+  const textEnd = (e) => Math.max(0, ...[...e.childNodes].filter((n) => n.nodeType === 3).map((n) => { const r = document.createRange(); r.selectNode(n); return r.getBoundingClientRect().right }))
+  const end = (e) => Math.round(Math.max(e.getBoundingClientRect().right, getComputedStyle(e).overflowX === 'visible' ? textEnd(e) : 0))
+  const wide = root.scrollWidth <= root.clientWidth ? [] : [...document.querySelectorAll('body *')].filter((e) => end(e) > root.clientWidth && !isCut(e))
+  const panel = inTab && [...document.querySelectorAll('[role=tabpanel]')].find((e) => e.offsetWidth > 0)
+  return {
+    over: root.scrollWidth - root.clientWidth,
+    text: (panel || document.body).innerText,
+    isLoading: [...document.querySelectorAll('.animate-pulse, .animate-spin')].some((e) => e.getBoundingClientRect().width > 12), // A dot that says "live" is smaller.
+    parts: wide.filter((e) => !wide.some((x) => x !== e && e.contains(x))).slice(0, 3)
+      .map((e) => `ends at ${end(e)} px: "${(e.textContent ?? '').trim().slice(0, 40)}" in <${e.tagName.toLowerCase()} class="${e.getAttribute('class') ?? ''}">`),
+  }
+}
+
+async function startApp() {
+  const port = await new Promise((done, fail) => {
+    const probe = createServer().on('error', fail).listen(0, () => { const { port } = probe.address(); probe.close(() => done(port)) })
+  })
+  const app = spawn(process.execPath, ['--import', new URL('./inventedVendors.mjs', import.meta.url).href, 'node_modules/next/dist/bin/next', 'start', '-p', String(port)], { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, NODE_ENV: 'production', QUANTAN_SHADOW_LOG: '0' } })
+  started.push(async () => app.kill('SIGKILL'))
+  const unanswered = new Set()
+  let said = ''
+  app.stderr.on('data', (d) => {
+    said = (said + d).slice(-20_000)
+    for (const [, address] of said.matchAll(/^NO INVENTED ANSWER for (\S+)\n/gm)) unanswered.add(address)
+  })
+  const base = `http://localhost:${port}`
+  for (let i = 0; !(await fetch(base, { signal: AbortSignal.timeout(5_000) }).then((r) => r.ok, () => false)); i++) {
+    if (i > 60 || app.exitCode !== null) throw new Error(`The app did not start. Was it built?\n${said}`)
+    await sleep(500)
+  }
+  return { base, unanswered }
+}
+
+/** Chrome's own protocol, so that no package is needed. */
+async function openChrome() {
+  const path = process.env.CHROME_PATH || ['/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((p) => existsSync(p))
+  if (!path || !existsSync(path)) throw new Error(`No Chrome found${path ? ` at ${path}` : ''}: set CHROME_PATH`)
+  const folder = mkdtempSync(join(tmpdir(), 'page-width-'))
+  const chrome = spawn(path, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${folder}`, '--no-first-run', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost', ...(process.env.CI ? ['--no-sandbox'] : []), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
+  started.push(async () => {
+    const gone = new Promise((done) => chrome.once('exit', done))
+    if (chrome.exitCode === null && chrome.signalCode === null && chrome.kill('SIGKILL')) await gone
+    chrome.stderr.destroy() // On a Mac a helper of Chrome lives on and holds it open, and this script would never end.
+    rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+  })
+  const address = await within(CHROME_LIMIT_MS, 'Chrome did not start', new Promise((done, fail) => {
+    let said = ''
+    chrome.stderr.on('data', (d) => { said += d; const m = said.match(/DevTools listening on (\S+)/); if (m) done(m[1]) })
+    chrome.on('error', fail)
+    chrome.on('exit', () => fail(new Error(`Chrome did not start: ${said.slice(0, 500)}`)))
+  }))
+  const socket = new WebSocket(address)
+  await within(CHROME_LIMIT_MS, 'No connection to Chrome', new Promise((done, fail) => { socket.onopen = done; socket.onerror = () => fail(new Error('No connection to Chrome')) }))
+  const waiting = new Map()
+  /** Session to what listens to its events. */
+  const listeners = new Map()
+  let last = 0
+  socket.onmessage = ({ data }) => {
+    const { id, result, error, method, params, sessionId } = JSON.parse(data)
+    if (method) listeners.get(sessionId)?.(method, params)
+    if (!waiting.has(id)) return
+    const { done, fail } = waiting.get(id)
+    waiting.delete(id)
+    if (error) fail(new Error(error.message))
+    else done(result)
+  }
+  socket.onclose = () => { for (const { fail } of waiting.values()) fail(new Error('Chrome closed')) }
+  const send = (method, params = {}, sessionId) => within(CHROME_LIMIT_MS, `no answer to ${method}`, new Promise((done, fail) => {
+    if (socket.readyState !== WebSocket.OPEN) return fail(new Error('Chrome closed'))
+    waiting.set(++last, { done, fail })
+    socket.send(JSON.stringify({ id: last, method, params, sessionId }))
+  }))
+  return { send, listeners }
+}
+
+/** The page and each of its tabs. `n` makes every page a visitor of its own for the rate limit. */
+async function viewsOf({ send, listeners }, { base, unanswered }, { page, address }, n) {
+  let browserContextId
+  let sessionId
+  /** Requests that have no answer yet. The live stream never ends. */
+  const open = new Set()
+  const listen = (method, { requestId, request, type, url }) => {
+    if (method === 'Network.webSocketCreated') unanswered.add(`${address}: ${url}`)
+    else if (method === 'Network.requestWillBeSent') {
+      if (type !== 'EventSource') open.add(requestId)
+      if (/^http/.test(request.url) && !request.url.startsWith(base) && !request.url.startsWith(SITE_FONTS)) unanswered.add(`${address}: ${request.url.split('?')[0]}`)
+    } else if (method === 'Network.loadingFinished' || method === 'Network.loadingFailed') open.delete(requestId)
+  }
+  const run = async (code) => {
+    const { result, exceptionDetails } = await send('Runtime.evaluate', { expression: code, returnByValue: true, awaitPromise: true }, sessionId)
+    if (exceptionDetails) throw new Error(`${address}: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`)
+    return result.value
+  }
+  /** The widest state while the figures arrive, with the text of the last. */
+  const watch = async (tab) => {
+    const kinds = kindsOf(page, tab)
+    const start = Date.now()
+    let widest = { over: 0, parts: [] }
+    let now = { text: '' }
+    let changed = start
+    let isDone = false
+    while (!isDone && Date.now() < start + LONGEST_MS) {
+      await sleep(200)
+      const { length } = now.text
+      now = await run(`(${look})(${Boolean(tab)})`)
+      if (open.size || now.isLoading || Math.abs(now.text.length - length) > 40) changed = Date.now() // A new price changes fewer letters.
+      if (now.over > widest.over) widest = now
+      isDone = !missingKinds(kinds, now.text).length && Date.now() > changed + QUIET_MS
+    }
+    return { page, address, tab, status: 200, over: widest.over, parts: widest.parts, text: now.text, isDone }
+  }
+  try {
+    browserContextId = (await send('Target.createBrowserContext')).browserContextId
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId })
+    sessionId = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId
+    listeners.set(sessionId, listen)
+    await send('Network.enable', {}, sessionId)
+    await send('Network.setExtraHTTPHeaders', { headers: { 'x-real-ip': `10.0.0.${n}` } }, sessionId)
+    await send('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: 800, deviceScaleFactor: 2, mobile: true }, sessionId)
+    await send('Page.enable', {}, sessionId)
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `(${inventedStreams})(); (${useFont})('${FONT}')` }, sessionId)
+    const { errorText } = await send('Page.navigate', { url: base + address }, sessionId)
+    if (errorText) return [{ page, address, status: errorText }]
+    const start = Date.now()
+    while (await run('document.readyState') !== 'complete') {
+      if (Date.now() > start + PAGE_LIMIT_MS) return [{ page, address, status: `not ready after ${PAGE_LIMIT_MS / 1000} s` }]
+      await sleep(100)
+    }
+    const status = await run('performance.getEntriesByType("navigation")[0].responseStatus')
+    if (status !== 200) return [{ page, address, status }]
+    const views = [await watch()]
+    const count = await run('document.querySelectorAll("[role=tab]").length')
+    for (let i = 0; i < count; i++) {
+      const tab = await run(`(() => { const t = document.querySelectorAll('[role=tab]')[${i}]; t.click(); return t.innerText.trim() })()`)
+      views.push(await watch(tab))
+    }
+    return views
+  } catch (e) {
+    return [{ page, address, status: e.message }]
+  } finally {
+    send('Target.disposeBrowserContext', { browserContextId }).catch(() => {}) // It never answers for a frozen page.
+  }
+}
+
+try {
+  const app = await startApp()
+  const chrome = await openChrome()
+  const pages = pagesFrom(readdirSync('app', { recursive: true }))
+  const views = []
+  let n = 0
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let page; (page = pages.shift());) views.push(...await viewsOf(chrome, app, page, ++n))
+  }))
+  const { lines, isOk } = verdict(views, [...app.unanswered])
+  console.log(lines.join('\n'))
+  process.exitCode = isOk ? 0 : 1
+} finally {
+  await stopAll()
+}
