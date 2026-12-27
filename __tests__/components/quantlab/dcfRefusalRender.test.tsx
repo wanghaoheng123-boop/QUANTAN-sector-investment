@@ -55,17 +55,17 @@ describe('what the settings alone decide', () => {
 
   it('the page says the growth, the years, the multiple and what one point of the rate changes', () => {
     expect(effect()).toBe('Base case: cash flow growth of 6.0% a year for 5 years and 2.5% a year after that, discounted at 9.0% a year. '
-      + 'With these settings every company is valued at 18.3 times its cash flow. '
+      + 'With these settings every company that gets a value is valued at 18.3 times the free cash flow named below, so any company priced above that comes out below its price. '
       + 'A discount rate one percentage point higher makes the value 14% lower; one point lower makes it 18% higher. '
-      + 'A gap to the price shows how far these settings and this cash flow are from what the price expects; it does not say which is right.')
+      + 'A gap to the price can come from the settings, the cash flow or this simple model; it is no evidence that the price is wrong.')
   })
 
   it('it follows the settings of the calculation, not the sliders', () => {
     expect(effect({ ...Q, terminalGrowth: 0.03, gBase: 0.05 })).toMatch(/of 5\.0% a year for 5 years and 3\.0% .* 18\.7 times .* 14% lower; one point lower makes it 20% higher/)
   })
 
-  it('leaves out a rate too close to the growth after year five', () => {
-    expect(effect({ ...Q, wacc: 0.05 })).toMatch(/one percentage point higher makes the value 29% lower\. A gap/)
+  it('says when a lower rate is too close to the growth after year five', () => {
+    expect(effect({ ...Q, wacc: 0.05 })).toMatch(/discounted at 5\.0% .* higher makes the value 29% lower; one point lower is too close to the growth after year 5 for this model\. A gap/)
   })
 
   it('says nothing where there is no value', () => {
@@ -73,7 +73,7 @@ describe('what the settings alone decide', () => {
   })
 
   it('says that the defaults are not made for this company', () => {
-    expect(valuation(payload('Technology', 'Software'))).toMatch(/The defaults for growth and discount rate are placeholders, the same for every company/)
+    expect(valuation(payload('Technology', 'Software'))).toMatch(/The defaults for growth and discount rate are placeholders, the same for every company, not estimates for this one/)
   })
 })
 
@@ -122,8 +122,9 @@ describe('DCF refusal reaches the screen', () => {
     expect(valuation(data)).toMatch(/data-testid="dcf-scenario-note"[^>]*>Scenario labels are approximate: the growth inputs are not ordered/)
   })
 
-  it('the cash-flow note hedges the vendor definition (B4)', () => {
+  it('the cash-flow note hedges the vendor definition (B4) and says that the figure is often low (Q-274)', () => {
     const v = valuation(payload('Technology', 'Software'))
+    expect(v.replace(/<[^>]+>/g, '')).toMatch(/Yahoo&#x27;s freeCashflow field \(often lower than the figure of the annual statement\), treated here/)
     expect(v).toMatch(/exact definition is not verified/)
     expect(v).not.toMatch(/levered free cash flow|already net of debt service/)
   })

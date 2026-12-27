@@ -113,12 +113,14 @@ export function ValuationTab({
             {effect && rates && gBaseUsed != null && tgUsed != null && (
               <p data-testid="dcf-effect" className="text-xs text-slate-400">
                 Base case: cash flow growth of {pct1(gBaseUsed)} a year for {EXPLICIT_YEARS} years and {pct1(tgUsed)} a year after
-                that, discounted at {pct1(rates.base)} a year. With these settings every company is valued
-                at {effect.multiple.toFixed(1)} times its cash flow. A discount rate one percentage point higher makes the
+                that, discounted at {pct1(rates.base)} a year. With these settings every company
+                that gets a value is valued at {effect.multiple.toFixed(1)} times the free cash flow named below, so any company
+                priced above that comes out below its price. A discount rate one percentage point higher makes the
                 value {wholePct(effect.onePointMore)} lower
-                {effect.onePointLess != null && `; one point lower makes it ${wholePct(effect.onePointLess)} higher`}. A gap
-                to the price shows how far these settings and this cash flow are from what the price expects; it does not
-                say which is right.
+                {effect.onePointLess != null
+                  ? `; one point lower makes it ${wholePct(effect.onePointLess)} higher`
+                  : `; one point lower is too close to the growth after year ${EXPLICIT_YEARS} for this model`}. A gap to the
+                price can come from the settings, the cash flow or this simple model; it is no evidence that the price is wrong.
               </p>
             )}
 
@@ -153,7 +155,7 @@ export function ValuationTab({
                   ? <>the latest annual statement&apos;s operating cash flow less capex (Yahoo&apos;s <code>freeCashflow</code> field was absent)</>
                   : data.dcf.inputs.fcf0Source === 'statement.freeCashflow'
                     ? <>the latest annual statement&apos;s free cash flow (Yahoo&apos;s <code>freeCashflow</code> field was absent)</>
-                    : <>Yahoo&apos;s <code>freeCashflow</code> field</>}
+                    : <>Yahoo&apos;s <code>freeCashflow</code> field (often lower than the figure of the annual statement)</>}
                 , treated here as cash available to equity holders with no net borrowing. The vendor&apos;s exact definition is
                 not verified by this platform. It is grown and discounted at the rate you set, with no net-debt bridge; the
                 bear case also caps terminal growth at {rates ? pct1(rates.bearTerminalGrowth) : '2.0%'}. The defaults
