@@ -57,7 +57,7 @@ describe('what the settings alone decide', () => {
     expect(effect()).toBe('Base case: cash flow growth of 6.0% a year for 5 years and 2.5% a year after that, discounted at 9.0% a year. '
       + 'With these settings every company is valued at 18.3 times its cash flow. '
       + 'A discount rate one percentage point higher makes the value 14% lower; one point lower makes it 18% higher. '
-      + 'The gap to the price shows how far these settings are from what the price expects, not which of the two is right.')
+      + 'A gap to the price shows how far these settings and this cash flow are from what the price expects; it does not say which is right.')
   })
 
   it('it follows the settings of the calculation, not the sliders', () => {
@@ -65,7 +65,7 @@ describe('what the settings alone decide', () => {
   })
 
   it('leaves out a rate too close to the growth after year five', () => {
-    expect(effect({ ...Q, wacc: 0.05 })).toMatch(/one percentage point higher makes the value 29% lower\. The gap/)
+    expect(effect({ ...Q, wacc: 0.05 })).toMatch(/one percentage point higher makes the value 29% lower\. A gap/)
   })
 
   it('says nothing where there is no value', () => {

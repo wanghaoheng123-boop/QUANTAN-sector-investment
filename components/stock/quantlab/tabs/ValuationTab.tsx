@@ -124,8 +124,9 @@ export function ValuationTab({
                 that, discounted at {pct1(rates.base)} a year. With these settings every company is valued
                 at {effect.multiple.toFixed(1)} times its cash flow. A discount rate one percentage point higher makes the
                 value {wholePct(effect.onePointMore)} lower
-                {effect.onePointLess != null && `; one point lower makes it ${wholePct(effect.onePointLess)} higher`}. The gap
-                to the price shows how far these settings are from what the price expects, not which of the two is right.
+                {effect.onePointLess != null && `; one point lower makes it ${wholePct(effect.onePointLess)} higher`}. A gap
+                to the price shows how far these settings and this cash flow are from what the price expects; it does not
+                say which is right.
               </p>
             )}
 
