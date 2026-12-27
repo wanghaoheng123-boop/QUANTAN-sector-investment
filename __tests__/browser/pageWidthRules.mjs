@@ -7,9 +7,16 @@ const EXAMPLES = { '[slug]': 'technology', '[sector]': 'technology', '[ticker]':
 
 /**
  * What must be on a view before its width counts: '' as the page opens, then behind each of its
- * tabs. A kind of invented figure, or words that the page itself writes.
+ * tabs, and behind each tab in a tab. A kind of invented figure, or words that the page itself writes.
  */
-const BITCOIN = { '': ['coin', 'bars'], Chart: ['bars'], 'Quant Lab': ['funding', 'openInterest', 'longShort'] }
+const BITCOIN = {
+  '': ['coin', 'bars'],
+  Chart: ['bars'],
+  'Quant Lab': ['funding', 'openInterest', 'longShort'],
+  'Quant Lab > Funding & OI': ['funding', 'openInterest', 'longShort'],
+  'Quant Lab > Liquidations': ['liquidations'],
+  'Quant Lab > Analysis': ['bars'],
+}
 export const SHOWS = {
   '': { '': ['quote', 'news'] },
   briefs: { '': ['quote'] },
@@ -21,7 +28,20 @@ export const SHOWS = {
   heatmap: { '': ['quote'] },
   'ma-deviation': { '': ['bars'] },
   'sector/[slug]': { '': ['quote', 'bars'], Chart: ['bars'], News: ['news'], 'Short Interest': ['shortInterest'] },
-  'stock/[ticker]': { '': ['quote', 'bars'], Chart: ['bars'], 'Quant Lab': ['company'], Options: ['options'], 'Short Interest': ['shortInterest'], News: ['news'] },
+  'stock/[ticker]': {
+    '': ['quote', 'bars'],
+    Chart: ['bars'],
+    'Quant Lab': ['company'],
+    'Quant Lab > Summary': ['company'],
+    'Quant Lab > Technicals & RS': ['bars'],
+    'Quant Lab > Financials': ['statements'],
+    'Quant Lab > Valuation': ['Bear (higher discount rate'],
+    'Quant Lab > LLM Agents': ['Paste your API key below'],
+    'Quant Lab > Investing frameworks': ['Seven framework themes'],
+    Options: ['options'],
+    'Short Interest': ['shortInterest'],
+    News: ['news'],
+  },
   'auth/signin': { '': ['By signing in you agree'] },
   backtest: { '': ['EXCESS VS B&H'], Overview: ['tickers'], Signals: ['AAPL'], Instruments: ['AAPL'], Trades: ['Winning Trades'], Analysis: ['AAPL'] },
   portfolio: { '': ['No claim of skill is supported'] },
@@ -54,11 +74,12 @@ export function missingKinds(kinds, text) {
   return (kinds ?? []).filter((kind) => !marksOf(kind).some((mark) => plain.includes(mark)))
 }
 
-function problemOf({ page, tab, status, over, parts, text, isDone }) {
+function problemOf({ page, tab, status, over, parts, cut, text, isDone }) {
   if (status !== 200) return `status ${status}`
   const kinds = kindsOf(page, tab)
   if (!kinds) return 'write down in SHOWS (__tests__/browser/pageWidthRules.mjs) what it shows'
   if (over > 0) return `${over} px too wide\n       ${parts.join('\n       ')}`
+  if (cut.length) return `a box cuts off its text\n       ${cut.slice(0, 3).join('\n       ')}`
   // Without its figures a page is short, so it would fit for the wrong reason.
   const [missing] = missingKinds(kinds, text)
   if (missing) return `its width says nothing: ${missing}${FIGURES[missing] ? ` (${FIGURES[missing].join(' or ')})` : ''} is not on it`
@@ -66,7 +87,7 @@ function problemOf({ page, tab, status, over, parts, text, isDone }) {
 }
 
 /**
- * `views`: { page (folder in `app`), address, tab?, status, over (px), parts (what sticks out), text, isDone }
+ * `views`: { page (folder in `app`), address, tab?, status, over (px), parts (what sticks out), cut (text that a box cuts off), text, isDone }
  * `unanswered`: addresses the app or a page asked for and `inventedVendors.mjs` does not know
  */
 export function verdict(views, unanswered) {

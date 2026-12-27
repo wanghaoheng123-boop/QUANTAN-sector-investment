@@ -12,7 +12,7 @@ import { SHOWS, kindsOf, pagesFrom, verdict } from './pageWidthRules.mjs'
 
 const files = (readdirSync('app', { recursive: true }) as string[]).map((f) => f.replaceAll('\\', '/'))
 const pages: { page: string; address: string }[] = pagesFrom(files)
-const view = { page: 'desk', address: '/desk', status: 200, over: 0, parts: [] as string[], text: '$765,432.10', isDone: true }
+const view = { page: 'desk', address: '/desk', status: 200, over: 0, parts: [] as string[], cut: [] as string[], text: '$765,432.10', isDone: true }
 
 describe('which pages the check opens', () => {
   it('every page of the app, with an example for each variable part', () => {
@@ -43,6 +43,7 @@ describe('which figures a view must show', () => {
     expect(kindsOf('stock/[ticker]')).toEqual(['quote', 'bars'])
     expect(kindsOf('stock/[ticker]', 'News')).toEqual(['news'])
     expect(kindsOf('stock/[ticker]', 'Quant Lab')).toEqual(['company'])
+    expect(kindsOf('stock/[ticker]', 'Quant Lab > Financials')).toEqual(['statements'])
     expect(kindsOf('crypto/btc', 'Quant Lab')).toEqual(['funding', 'openInterest', 'longShort'])
     expect(kindsOf('backtest', 'Trades')).toEqual(['Winning Trades'])
     expect(kindsOf('stock/[ticker]', 'Dividends')).toBeUndefined()
@@ -52,12 +53,13 @@ describe('which figures a view must show', () => {
 
 describe('the verdict', () => {
   it('passes a view that fits and shows its invented figures', () => {
-    expect(verdict([view, { page: 'auth/signin', address: '/auth/signin', status: 200, over: 0, parts: [], text: 'By signing in you agree', isDone: true }], []))
+    expect(verdict([view, { page: 'auth/signin', address: '/auth/signin', status: 200, over: 0, parts: [], cut: [], text: 'By signing in you agree', isDone: true }], []))
       .toEqual({ isOk: true, lines: ['ok   /auth/signin', 'ok   /desk', '2 views, 0 failed'] })
   })
 
   it.each([
     ['is too wide', { over: 1, parts: ['ends at 321 px: <p class="x">'] }, 'FAIL /desk: 1 px too wide\n       ends at 321 px: <p class="x">'],
+    ['cuts off text in a box', { cut: ['62 px of "Implied / sh"', '9 px', '8 px', '7 px'] }, 'FAIL /desk: a box cuts off its text\n       62 px of "Implied / sh"\n       9 px\n       8 px'],
     ['shows no figures: it may be short only for that', { text: 'Prices are unavailable' }, 'FAIL /desk: its width says nothing: quote (765432.1 or 76.54%) is not on it'],
     ['has no figures and is empty', { page: 'auth/signin', text: 'Markets Portfolio' }, 'FAIL /desk: its width says nothing: By signing in you agree is not on it'],
     ['was still loading when the time was up', { isDone: false }, 'FAIL /desk: its width says nothing: it was still loading when the time was up'],
@@ -71,13 +73,13 @@ describe('the verdict', () => {
   })
 
   it('fails when a tab that is written down is not on the page', () => {
-    const bitcoin = { ...view, page: 'crypto/btc', address: '/crypto/btc', text: `${FIGURES.coin[0]} ${FIGURES.bars[0]} ${FIGURES.funding[0]} ${FIGURES.openInterest[0]} ${FIGURES.longShort[0]}` }
-    const views = [bitcoin, { ...bitcoin, tab: 'Chart' }, { ...bitcoin, tab: 'Quant Lab' }]
+    const sector = { ...view, page: 'sector/[slug]', address: '/sector/a', text: ['quote', 'bars', 'news', 'shortInterest'].map((kind) => FIGURES[kind as keyof typeof FIGURES][0]).join(' ') }
+    const views = [sector, { ...sector, tab: 'Chart' }, { ...sector, tab: 'News' }, { ...sector, tab: 'Short Interest' }]
     expect(verdict(views, []).isOk).toBe(true)
-    const elsewhere = { ...views[2], page: 'crypto', address: '/crypto' }
-    expect(verdict([...views.slice(0, 2), elsewhere], [])).toEqual({ isOk: false, lines: ['ok   /crypto [Quant Lab]', 'ok   /crypto/btc', 'ok   /crypto/btc [Chart]', 'FAIL /crypto/btc [Quant Lab]: this tab is written down in SHOWS and is not on the page', '4 views, 1 failed'] })
+    const elsewhere = { ...views[3], page: 'stock/[ticker]', address: '/stock/a' }
+    expect(verdict([...views.slice(0, 3), elsewhere], [])).toEqual({ isOk: false, lines: ['ok   /sector/a', 'ok   /sector/a [Chart]', 'ok   /sector/a [News]', 'FAIL /sector/a [Short Interest]: this tab is written down in SHOWS and is not on the page', 'ok   /stock/a [Short Interest]', '5 views, 1 failed'] })
     // A page that did not load has one line, not one for each tab.
-    expect(verdict([{ ...bitcoin, status: 500 }], []).lines).toEqual(['FAIL /crypto/btc: status 500', '1 views, 1 failed'])
+    expect(verdict([{ ...sector, status: 500 }], []).lines).toEqual(['FAIL /sector/a: status 500', '1 views, 1 failed'])
   })
 
   it('needs every kind, not one of them', () => {

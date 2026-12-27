@@ -302,7 +302,7 @@ export default function BacktestPage() {
                   addTicker()
                 }
               }}
-              placeholder="Search ticker (e.g. AAPL, NVDA)"
+              placeholder="e.g. AAPL, NVDA"
               className="w-40 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500/50"
             />
             {/* Quick-add button */}
