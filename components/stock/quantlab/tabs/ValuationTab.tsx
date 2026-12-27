@@ -2,10 +2,12 @@
 
 import { pricePrinter } from '@/components/stock/quantlab/formatters'
 import { formatPercent } from '@/lib/format'
+import { EXPLICIT_YEARS } from '@/lib/quant/dcf'
 import { Slider } from '@/components/stock/quantlab/ui'
 import type { DcfScenario, QuantLabPayload } from '@/components/stock/quantlab/types'
 
 const pct1 = (v: number) => formatPercent(v, 1)
+const wholePct = (change: number) => formatPercent(Math.abs(change), 0)
 
 /** Share of the value that comes from the terminal value (accountant S2: report it every time). */
 function terminalShare(s: DcfScenario | null): string {
@@ -42,7 +44,8 @@ export function ValuationTab({
   buildQuery: () => string
   fetchPayload: (q: string) => Promise<void>
 }) {
-  const rates = data.dcf.inputs.scenarioRates
+  const { scenarioRates: rates, gBase: gBaseUsed, terminalGrowth: tgUsed } = data.dcf.inputs
+  const effect = data.dcf.effect
   const money = pricePrinter(data)
   return (
     <div className="space-y-6">
@@ -115,6 +118,17 @@ export function ValuationTab({
               </table>
             </div>
 
+            {effect && rates && gBaseUsed != null && tgUsed != null && (
+              <p data-testid="dcf-effect" className="text-xs text-slate-400">
+                Base case: cash flow growth of {pct1(gBaseUsed)} a year for {EXPLICIT_YEARS} years and {pct1(tgUsed)} a year after
+                that, discounted at {pct1(rates.base)} a year. With these settings every company is valued
+                at {effect.multiple.toFixed(1)} times its cash flow. A discount rate one percentage point higher makes the
+                value {wholePct(effect.onePointMore)} lower
+                {effect.onePointLess != null && `; one point lower makes it ${wholePct(effect.onePointLess)} higher`}. The gap
+                to the price shows how far these settings are from what the price expects, not which of the two is right.
+              </p>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div className="rounded-lg border border-slate-800 p-3">
                 <div className="text-slate-400">DCF base anchor</div>
@@ -149,8 +163,8 @@ export function ValuationTab({
                     : <>Yahoo&apos;s <code>freeCashflow</code> field</>}
                 , treated here as cash available to equity holders with no net borrowing. The vendor&apos;s exact definition is
                 not verified by this platform. It is grown and discounted at the rate you set, with no net-debt bridge; the
-                bear case also caps terminal growth at {rates ? pct1(rates.bearTerminalGrowth) : '2.0%'}. The 9% default is one
-                placeholder for every company, not a company-specific cost of equity. Shares are those of
+                bear case also caps terminal growth at {rates ? pct1(rates.bearTerminalGrowth) : '2.0%'}. The defaults
+                for growth and discount rate are placeholders, the same for every company, not estimates for this one. Shares are those of
                 all classes, counted in units of the quoted one (Yahoo&apos;s <code>impliedSharesOutstanding</code>), not diluted.
               </p>
             </div>

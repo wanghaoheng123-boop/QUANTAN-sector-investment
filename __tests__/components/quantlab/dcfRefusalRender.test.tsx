@@ -28,13 +28,13 @@ function series(n: number) {
   return { closes, dates, ohlc: closes.map((c) => ({ open: c, high: c + 0.4, low: c - 0.4, close: c })) }
 }
 
-function payload(sector: string, industry: string): QuantLabPayload {
+function payload(sector: string, industry: string, q = Q): QuantLabPayload {
   const { closes, dates, ohlc } = series(320)
   return buildFundamentalsPayload('X', {
     summaryProfile: { longName: 'X Corp', sector, industry },
     financialData: { freeCashflow: 8e9, targetMeanPrice: 180 },
     defaultKeyStatistics: { sharesOutstanding: 1e9, impliedSharesOutstanding: 1e9, forwardEps: 8, forwardPE: 20 },
-  }, closes, dates, ohlc, closes, dates, 150, Q, undefined, undefined, { quoteType: 'EQUITY', marketCap: 1e11, forwardPE: 20 }) as unknown as QuantLabPayload
+  }, closes, dates, ohlc, closes, dates, 150, q, undefined, undefined, { quoteType: 'EQUITY', marketCap: 1e11, forwardPE: 20 }) as unknown as QuantLabPayload
 }
 
 const noop = () => {}
@@ -46,6 +46,35 @@ const summary = (data: QuantLabPayload) => renderToStaticMarkup(<SummaryTab data
 
 it('a falling cash flow has a minus sign, not a hyphen (Q-226)', () => {
   expect(valuation(payload('Technology', 'Software'), -0.05)).toContain('−5.0%')
+})
+
+// Q-274: every company got the same multiple of its cash flow, and the page did not say so.
+describe('what the settings alone decide', () => {
+  const effect = (q = Q, industry = 'Software', sector = 'Technology') =>
+    /data-testid="dcf-effect"[^>]*>(.*?)<\/p>/.exec(valuation(payload(sector, industry, q)))?.[1].replace(/<[^>]+>/g, '') ?? null
+
+  it('the page says the growth, the years, the multiple and what one point of the rate changes', () => {
+    expect(effect()).toBe('Base case: cash flow growth of 6.0% a year for 5 years and 2.5% a year after that, discounted at 9.0% a year. '
+      + 'With these settings every company is valued at 18.3 times its cash flow. '
+      + 'A discount rate one percentage point higher makes the value 14% lower; one point lower makes it 18% higher. '
+      + 'The gap to the price shows how far these settings are from what the price expects, not which of the two is right.')
+  })
+
+  it('it follows the settings of the calculation, not the sliders', () => {
+    expect(effect({ ...Q, terminalGrowth: 0.03, gBase: 0.05 })).toMatch(/of 5\.0% a year for 5 years and 3\.0% .* 18\.7 times .* 14% lower; one point lower makes it 20% higher/)
+  })
+
+  it('leaves out a rate too close to the growth after year five', () => {
+    expect(effect({ ...Q, wacc: 0.05 })).toMatch(/one percentage point higher makes the value 29% lower\. The gap/)
+  })
+
+  it('says nothing where there is no value', () => {
+    expect(effect(Q, 'Banks - Regional', 'Financial Services')).toBeNull()
+  })
+
+  it('says that the defaults are not made for this company', () => {
+    expect(valuation(payload('Technology', 'Software'))).toMatch(/The defaults for growth and discount rate are placeholders, the same for every company/)
+  })
 })
 
 describe('DCF refusal reaches the screen', () => {

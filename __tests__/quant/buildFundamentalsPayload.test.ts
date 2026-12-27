@@ -253,6 +253,10 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
     expect(base.pvTerminal).toBeCloseTo(109722913800, -4)
     expect(base.terminalValueRaw).toBeCloseTo(168822303600, -4)
     expect(base.netDebtUsed).toBe(0) // FCFE: levered FCF is already after debt service
+    // Q-274: what the settings alone decide, against fractions computed outside this code.
+    expect(payload.dcf.effect!.multiple).toBeCloseTo(base.enterpriseValue / 8e9, 9)
+    expect(payload.dcf.effect!.onePointMore).toBeCloseTo(-0.13545, 5)
+    expect(payload.dcf.effect!.onePointLess).toBeCloseTo(0.1848, 5)
     expect(payload.dcf.scenarios.bear!.valuePerShare).toBeCloseTo(96, 4)
     expect(payload.dcf.scenarios.bull!.valuePerShare).toBeCloseTo(205.6943245, 5)
 

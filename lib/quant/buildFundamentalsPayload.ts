@@ -198,6 +198,21 @@ export function scenarioRates(q: { wacc: number; terminalGrowth: number }) {
   return { bear: base + BEAR_RATE_DELTA, base, bull, bearTerminalGrowth }
 }
 
+const isTooCloseToGrowth = (rate: number, growth: number) => rate - growth < MIN_RATE_SPREAD - SPREAD_EPSILON
+
+/**
+ * Q-274: what the settings alone decide. The base value is the cash flow times `multiple`, the same
+ * for every company, and one point of the discount rate moves it by these shares (null: that rate is
+ * too close to terminal growth).
+ */
+function settingsEffect(q: { wacc: number; terminalGrowth: number; gBase: number }) {
+  const multiple = (wacc: number) =>
+    isTooCloseToGrowth(wacc, q.terminalGrowth) ? null : runDcf({ fcf0: 1, shares: 1, wacc, terminalGrowth: q.terminalGrowth, explicitGrowth: q.gBase })?.valuePerShare ?? null
+  const [less, base, more] = [multiple(q.wacc - 0.01), multiple(q.wacc), multiple(q.wacc + 0.01)]
+  if (base === null || more === null) return null
+  return { multiple: base, onePointMore: more / base - 1, onePointLess: less === null ? null : less / base - 1 }
+}
+
 /** When the inputs do not make bear <= base <= bull, say so instead of labelling them as if they did. */
 export function scenarioOrderNote(
   q: { gBear: number; gBase: number; gBull: number },
@@ -297,7 +312,7 @@ export function buildFundamentalsPayload(
   const spreadReason =
     // Compared with a tolerance (re-gate N5): 0.06 - 0.04 is 0.0199999… in
     // floating point, so an exact 2pp spread was refused on half the slider grid.
-    q.wacc - q.terminalGrowth < MIN_RATE_SPREAD - SPREAD_EPSILON
+    isTooCloseToGrowth(q.wacc, q.terminalGrowth)
       ? `The discount rate is within ${(MIN_RATE_SPREAD * 100).toFixed(0)} points of terminal growth, where the terminal value swamps everything and diverges; widen the gap.`
       : null
   /** Why there is no DCF at all, when there is none (accountant S4: every null carries a reason). */
@@ -562,6 +577,7 @@ export function buildFundamentalsPayload(
         scenarioRates: rates,
       },
       scenarios: dcfPack,
+      effect: dcfBase && settingsEffect(q),
     },
     anchors: {
       dcfBase: dcfBase?.valuePerShare ?? null,
