@@ -6342,7 +6342,7 @@
     "title": "A check on every pull request that no page is wider than 320 px",
     "domain": "CI/CD",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "frontend-engineer",
     "files": [
       "__tests__/browser/pageWidth.mjs",
@@ -6364,14 +6364,16 @@
     ],
     "notes_2026_12_26": "The same mistake was made three times (Q-260, Q-266, Q-268). First version reviewed and held back, see Q268-R2. Needs #339, #343 and #346 on main.",
     "notes_2026_12_26_draft": "Draft #347. 33 views, 0 failed; 8 failed on main before #339, #343 and #346. Those three are merged now.",
-    "notes_2026_12_27": "Reviewed twice and repaired (Q269-R1 to R6, R10 to R14). 33 views, 0 failed; 6 fail on main 30e50b7d, which #348 repairs, and 12 on main before #339, #343 and #346. Merge #348 first."
+    "notes_2026_12_27": "Reviewed twice and repaired (Q269-R1 to R6, R10 to R14). 33 views, 0 failed; 6 fail on main 30e50b7d, which #348 repairs, and 12 on main before #339, #343 and #346. Merge #348 first.",
+    "completed_at": "2026-12-27",
+    "notes_2026_12_27_merged": "#347 is merged and live since 27 December 2026 (main 451694d5)."
   },
   {
     "id": "Q-270",
     "title": "The sections of both Quant Labs are plain buttons, not tabs; on a phone the box with the ticker is squeezed",
     "domain": "Frontend/UX",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "frontend-engineer",
     "files": [
       "components/ui/Tabs.tsx",
@@ -6391,7 +6393,9 @@
       "npm run lint"
     ],
     "notes_2026_12_26": "Closes Q268-R3. Draft #348.",
-    "notes_2026_12_27": "Reviewed and repaired (Q270-R1 to R3)."
+    "notes_2026_12_27": "Reviewed and repaired (Q270-R1 to R3).",
+    "completed_at": "2026-12-27",
+    "notes_2026_12_27_merged": "#348 is merged and live since 27 December 2026 (main 451694d5)."
   },
   {
     "id": "Q-271",
@@ -6420,7 +6424,7 @@
     "title": "The tabs of the stock, sector and Bitcoin pages do not work properly with the keyboard",
     "domain": "Frontend/UX",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "components/ui/Tabs.tsx",
@@ -6440,14 +6444,16 @@
       "npm run test",
       "npm run build"
     ],
-    "notes_2026_12_27": "Draft #350 (c18eab15), starts from #348, so #348 goes first. Reviewed in two browsers: no regression; an older bug found and repaired (a crash of one tab of the Bitcoin page stayed over the other)."
+    "notes_2026_12_27": "Draft #350 (c18eab15), starts from #348, so #348 goes first. Reviewed in two browsers: no regression; an older bug found and repaired (a crash of one tab of the Bitcoin page stayed over the other).",
+    "completed_at": "2026-12-27",
+    "notes_2026_12_27_merged": "#350 is merged and live since 27 December 2026 (main 451694d5)."
   },
   {
     "id": "Q-273",
     "title": "The value per share counts the shares of one class only",
     "domain": "Quant/Valuation",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "lib/quant/buildFundamentalsPayload.ts",
@@ -6463,14 +6469,16 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_27": "Draft #349 (4a360d2f). 134 securities: 85 values before, 75 after; 37 lower, none higher, 10 refused. Reviewed twice by the accountant."
+    "notes_2026_12_27": "Draft #349 (4a360d2f). 134 securities: 85 values before, 75 after; 37 lower, none higher, 10 refused. Reviewed twice by the accountant.",
+    "completed_at": "2026-12-27",
+    "notes_2026_12_27_merged": "#349 is merged and live since 27 December 2026 (main 451694d5)."
   },
   {
     "id": "Q-274",
     "title": "The Valuation tab does not say what its defaults are and how much they matter",
     "domain": "Quant/Valuation",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "components/stock/quantlab/tabs/ValuationTab.tsx",
@@ -6486,14 +6494,16 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_27": "Draft #351, starts from #349, so #349 goes first. Reviewed by the accountant. Also repairs the scenario table, whose last column was cut off on a phone."
+    "notes_2026_12_27": "Draft #351, starts from #349, so #349 goes first. Reviewed by the accountant. Also repairs the scenario table, whose last column was cut off on a phone.",
+    "completed_at": "2026-12-27",
+    "notes_2026_12_27_merged": "#351 is merged and live since 27 December 2026 (main 451694d5)."
   },
   {
     "id": "Q-275",
     "title": "The width check does not see text that a box cuts off",
     "domain": "CI/Guard",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "__tests__/browser/pageWidth.mjs",
@@ -6511,14 +6521,16 @@
       "npm run test",
       "npm run test:width"
     ],
-    "notes_2026_12_27": "Draft #352, starts from #348, #350, #347, #349 and #351, so it goes last. It fails on the table as it was before Q-274, opens the tabs inside a tab, and repairs the marker of max pain."
+    "notes_2026_12_27": "Draft #352, starts from #348, #350, #347, #349 and #351, so it goes last. It fails on the table as it was before Q-274, opens the tabs inside a tab, and repairs the marker of max pain.",
+    "completed_at": "2026-12-27",
+    "notes_2026_12_27_merged": "#352 is merged and live since 27 December 2026 (main 451694d5)."
   },
   {
     "id": "Q-276",
     "title": "The bars of the 200-day board do not agree with their scale; on a phone its rows have no common columns",
     "domain": "Frontend/UX",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "app/ma-deviation/page.tsx"
@@ -6533,14 +6545,16 @@
       "npm run test",
       "npm run build"
     ],
-    "notes_2026_12_27": "Draft #354, from main."
+    "notes_2026_12_27": "Draft #354, from main.",
+    "completed_at": "2026-12-27",
+    "notes_2026_12_27_merged": "#354 is merged and live since 27 December 2026 (main 451694d5)."
   },
   {
     "id": "Q-277",
     "title": "Phone tables: the sign of a loss apart from its amount; the change of a commodity out of sight",
     "domain": "Frontend/UX",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "app/risk/scenarios/page.tsx",
@@ -6556,14 +6570,16 @@
       "npm run test",
       "npm run build"
     ],
-    "notes_2026_12_27": "Draft #353, from main."
+    "notes_2026_12_27": "Draft #353, from main.",
+    "completed_at": "2026-12-27",
+    "notes_2026_12_27_merged": "#353 is merged and live since 27 December 2026 (main 451694d5)."
   },
   {
     "id": "Q-278",
     "title": "More faults seen in the pictures of 27 December, and a rule for signs in the width check",
     "domain": "Frontend/UX",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "app/sector/[slug]/page.tsx",
@@ -6585,14 +6601,16 @@
       "npm run test",
       "npm run build"
     ],
-    "notes_2026_12_27": "Draft #355, on top of the eight drafts #347 to #354."
+    "notes_2026_12_27": "Draft #355, on top of the eight drafts #347 to #354.",
+    "completed_at": "2026-12-27",
+    "notes_2026_12_27_merged": "#355 is merged and live since 27 December 2026 (main 451694d5)."
   },
   {
     "id": "Q-279",
     "title": "Prices written by hand: no comma, \"$—\" for a missing one; buttons that name a missing part; a download that is not pinned",
     "domain": "Frontend/UX",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "eslint.config.mjs",
@@ -6615,6 +6633,8 @@
       "npm run test",
       "npm run build"
     ],
-    "notes_2026_12_27": "Draft #356, on top of the nine drafts #347 to #355."
+    "notes_2026_12_27": "Draft #356, on top of the nine drafts #347 to #355.",
+    "completed_at": "2026-12-27",
+    "notes_2026_12_27_merged": "#356 is merged and live since 27 December 2026 (main 451694d5)."
   }
 ]

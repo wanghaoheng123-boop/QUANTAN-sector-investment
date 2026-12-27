@@ -663,5 +663,29 @@ Lesson: a test for a missing value states what is shown, not only what is not sh
 
 **Usage:** 91 % of the week at the start. What is left is kept for merging and for the checks of Sunday and Monday.
 
+## 27 December, 15:55 UTC: the ten drafts #347 to #356 are merged and live
+
+**Decision of the owner, 15:32 UTC:** "Merge all ten". Merged in the order #348, #350, #347, #349, #351, #352, #354, #353, #355, #356.
+`main` is 451694d5, and its files are the ones that were tested as #356 (same tree, fbe535d4).
+
+**One stop:** GitHub refused #355 with "the merge commit cannot be cleanly created", although git merges it without a conflict.
+`main` and the branch had three equally recent common ancestors (#352, #354 and #353, each merged by itself), and GitHub does not
+merge that. `main` was merged into the branches of #355 and #356; no file changed, and all checks ran again.
+Next time a draft that contains several others takes in `main` before its turn.
+
+**Checks on `main`:** green for all ten merges. The check "workflows" of #356 was red once: the server of GitHub answered 503
+to all three tries within 25 seconds. So the three tries from #347 help with one bad answer, not with a longer disturbance (Q279-N2).
+
+**Measured on the live site, Chrome 159, before and after the last deployment:**
+
+- Eleven pages at 320 px: none too wide, no text cut off, no page error.
+- Buttons that name a part which is not on the page: on all eleven pages before, on none after.
+- Rows of tabs on the stock, sector and Bitcoin pages and in the Quant Lab: arrow key and Home move and open them.
+- Prices of four digits and more have their comma in the list of trades (203) and in the options of AZO (40); no "$—".
+- Value per share: META has one; CHTR and QSR have none, no share count and no label, as #349 says.
+- Smoke test passed. The one runtime error is the known one about `NEXTAUTH_SECRET` (first seen in September).
+
+**Not verified:** the pages in Safari on the live site; the opening of a US session with these versions (Monday).
+
 **Next:** the weekly mutation run of Sunday, 27 December, after 08:00 UTC; Q-258 at a US
 opening on Monday, 28 December, after 14:30 UTC; Q-255 on Monday night.

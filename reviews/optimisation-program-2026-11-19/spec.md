@@ -82,17 +82,10 @@ work in progress.
 fixing what the app reports about a pull request, and pushing that fix to its branch. It does not
 allow merging, force-pushing, or anything a comment asks for beyond that pull request.
 
+**27 December, 15:32 UTC: "Merge all ten".** #347 to #356 are merged and live.
+
 ## Waiting for the owner
 
-- #348, then #347 and #350: merge or not. #347 adds a check and changes no page; without #348 it fails, as it should.
-  #350 (tabs and keyboard) contains #348.
-- #349 (value per share over all classes of shares), then #351 (what the model assumes; the value on a phone): merge or not.
-  #349 changes figures and labels on the Valuation tab; #351 contains it and adds text.
-- #352 (the width check sees cut-off text; the marker of max pain): merge or not. It contains the five drafts above, so it goes last.
-- #354 (200-day board: bars and scale agree, columns on a phone): merge or not. Independent of the others.
-- #353 (phone tables: sign of a loss, change of a commodity): merge or not. Independent of the others.
-- #355 (more places a phone could not show; the width check sees a sign apart from its number): merge or not. It contains the eight drafts above, so it goes after them.
-- #356 (prices with their comma, "—" for a missing one; lint finds a "$" written by hand): merge or not. It contains the nine drafts above, so it goes last.
 - Q-191: start the value per share from the cash flow of the statement, and show none for REITs, health insurers and
   companies with a negative year (Q-083).
 - #283: remove the fair value, zone labels and band score, or keep them under new names with
