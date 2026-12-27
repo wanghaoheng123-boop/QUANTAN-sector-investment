@@ -512,7 +512,7 @@ export default function HomePage() {
                   <div className="flex items-start gap-4">
                     <div className="shrink-0 hidden sm:flex">
                       <div
-                        className="w-10 h-10 rounded-lg flex items-center justify-center text-lg"
+                        className="w-10 h-10 shrink-0 rounded-lg flex items-center justify-center text-lg"
                         style={{ backgroundColor: `${brief.sectorColor || '#f59e0b'}20` }}
                       >
                         {brief.tickers[0] ? `💼` : '📰'}

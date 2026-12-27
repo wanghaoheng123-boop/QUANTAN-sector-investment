@@ -41,7 +41,7 @@ function BtcHeader({ btcPrice, feed }: BtcHeaderProps) {
       <div className="max-w-7xl mx-auto px-4">
         <div className="flex items-start justify-between flex-wrap gap-4">
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl flex items-center justify-center text-2xl font-bold text-white bg-[#f7931a20] border border-[#f7931a40]">
+            <div className="w-12 h-12 shrink-0 rounded-xl flex items-center justify-center text-2xl font-bold text-white bg-[#f7931a20] border border-[#f7931a40]">
               ₿
             </div>
             <div>

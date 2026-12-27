@@ -242,7 +242,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
           {/* Left: Chart + Tabs */}
           <div className="xl:col-span-2 space-y-6">
             {/* Tab navigation */}
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col items-start gap-2 md:flex-row md:items-center md:justify-between">
               <TabList
                 aria-label="Page sections"
                 base="page"
@@ -252,7 +252,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
                 listClassName="flex gap-1 bg-slate-900 rounded-lg p-1 border border-slate-800"
               />
               {activeTab === 'chart' && (
-                <div className="flex flex-wrap justify-end gap-1 bg-slate-900 rounded-lg p-1 border border-slate-800 max-w-[min(100%,42rem)]">
+                <div className="flex flex-wrap md:justify-end gap-1 bg-slate-900 rounded-lg p-1 border border-slate-800 max-w-[min(100%,42rem)]">
                   {STOCK_CHART_RANGES.map((r) => (
                     <button
                       key={r}

@@ -41,8 +41,15 @@ it('numbers come without the reason, and the pivots name their session', async (
   expect(screen.getByText(`Classic pivots (session of ${dates.at(-1)})`)).toBeInTheDocument()
   // High and low are one above and one below the close, so every level is a whole number away from it.
   const level = (n: number) => `$${(closes.at(-1)! + n).toFixed(2)}`
-  const cell = (label: string) => screen.getByRole('cell', { name: label }).nextElementSibling?.textContent
-  expect(['P', 'R1', 'S1', 'R2', 'S2', 'R3/S3'].map(cell)).toEqual([level(0), level(1), level(-1), level(2), level(-2), `${level(3)} / ${level(-3)}`])
+  const names = ['P', 'R1', 'S1', 'R2', 'S2', 'R3/S3']
+  const terms = names.map((label) => screen.getByText(label, { selector: 'dt' }))
+  expect(terms.map((term) => term.nextElementSibling?.textContent)).toEqual([level(0), level(1), level(-1), level(2), level(-2), `${level(3)} / ${level(-3)}`])
+  // Q-278: on a phone the last two levels were out of sight. Two pairs in a row there, three from 1024 px.
+  for (const term of terms) expect([...term.nextElementSibling!.classList]).toEqual(['text-right']) // Not cut to fit.
+  const pairs = terms.map((term) => term.parentElement!)
+  expect([...pairs[0].parentElement!.children]).toEqual(pairs)
+  expect([...pairs[0].parentElement!.classList]).toEqual(expect.arrayContaining(['grid', 'grid-cols-2', 'lg:grid-cols-3']))
+  expect(pairs.filter((pair) => pair.classList.contains('col-span-2') && pair.classList.contains('lg:col-span-1')).map((pair) => pair.firstChild!.textContent)).toEqual(['P', 'R3/S3'])
 })
 
 it('a share in another currency than SPY says so under the figures (Q-208)', async () => {

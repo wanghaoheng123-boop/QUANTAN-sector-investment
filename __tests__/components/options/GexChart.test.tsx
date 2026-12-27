@@ -54,6 +54,49 @@ describe('GexChart — the "Flip" readout is the zero-gamma level', () => {
   })
 })
 
+describe('GexChart — the chart is never wider than its box (Q-278)', () => {
+  // On a phone the longest bar and its figure were out of sight, 106 px at 320 px.
+  const { calls, puts } = chain(OI_C)
+  const strikeGex = [[90, -200e6], [100, 100e6], [110, -50e6], [120, 50e6], [130, 10e6]].map(([strike, gex]) => ({ strike, gex }))
+  const html = renderToStaticMarkup(<GexChart gex={{ ...computeGex(calls, puts, SPOT, PRICING), strikeGex, zeroGammaLevel: 105, zeroGammaReason: null } as Parameters<typeof GexChart>[0]['gex']} spot={SPOT} />)
+  const svg = new DOMParser().parseFromString(html, 'text/html').querySelector('svg[role="img"]')!
+  const read = (selector: string, ...names: string[]) => [...svg.querySelectorAll(selector)].map((e) => [e.textContent, ...names.map((name) => e.getAttribute(name))].filter((v) => v !== ''))
+  /** The axis stands at 180 of 440. */
+  const AXIS = '40.909%'
+
+  it('is as wide as its box, up to the 440 px of before, and its rows can be scrolled to', () => {
+    expect([svg.getAttribute('width'), svg.getAttribute('style')]).toEqual(['100%', 'max-width:440px'])
+    expect([...svg.parentElement!.classList]).toEqual(['overflow-y-auto', 'max-h-96'])
+  })
+
+  it('draws a negative bar to the left of the axis and a positive one to the right, in proportion', () => {
+    expect(read('rect', 'x', 'width', 'y')).toEqual([
+      ['0.000%', AXIS, '0'], [AXIS, '20.455%', '20'], ['30.682%', '10.227%', '40'], [AXIS, '10.227%', '60'], [AXIS, '2.045%', '80'],
+    ])
+    expect(read('line', 'x1', 'x2')[0]).toEqual([AXIS, AXIS])
+  })
+
+  it('draws the zero-gamma level across the chart, between the strikes beside it', () => {
+    expect(read('line', 'x1', 'x2', 'y1', 'y2')[1]).toEqual(['0%', '100%', '30', '30'])
+  })
+
+  it('writes each strike before the axis', () => {
+    expect(read('text[font-size="10"]', 'x', 'dx', 'text-anchor')).toEqual([90, 100, 110, 120, 130].map((strike) => [String(strike), AXIS, '-4', 'end']))
+    // Under a red bar the grey strike could hardly be read.
+    for (const strike of svg.querySelectorAll('text[font-size="10"]')) {
+      expect(strike.previousElementSibling!.tagName).toBe('rect')
+      expect([strike.getAttribute('paint-order'), strike.getAttribute('stroke')]).toEqual(['stroke', '#0f172a'])
+    }
+  })
+
+  it('writes a figure into its own bar, and only where it does not stand over the strike', () => {
+    // A bar of −50M has room for its figure, but not for the strike as well; one of 50M has none on a phone.
+    expect(read('text[font-size="9"]', 'x', 'dx', 'text-anchor', 'class')).toEqual([
+      ['−200.0M', '0.000%', '3', 'start', null], ['+100.0M', '61.364%', '-3', 'end', null], ['+50.0M', '51.136%', '-3', 'end', 'hidden sm:block'],
+    ])
+  })
+})
+
 describe('GexChart — scope and assumption are on the panel', () => {
   it('states that it covers one expiry', () => {
     expect(render(OI_C).text).toContain('expiry chosen above only')

@@ -94,6 +94,14 @@ export default function GexChart({ gex, spot }: Props) {
   )
   const BAR_HEIGHT = 18
   const BAR_MAX_WIDTH = 180
+  const WIDTH = BAR_MAX_WIDTH * 2 + 80
+  /** A place across, as a share of the width: a phone has less than `WIDTH`, and the bars still fit. */
+  const across = (px: number) => `${((px / WIDTH) * 100).toFixed(3)}%`
+  /** How long a bar must be, on a screen as wide as the chart, for its figure and what else stands in it. */
+  const roomFor = (figure: string, strike: number, isPositive: boolean) =>
+    6 + figure.length * 5.4 + (isPositive ? 0 : 6 + String(strike).length * 6.3) // The strike stands in the start of a negative bar.
+  /** From 640 px the chart has at least 418 px for its `WIDTH`, on a phone at least 254. */
+  const SHARE = { wide: 418 / WIDTH, phone: 254 / WIDTH }
   const chartHeight = strikeGex.length * (BAR_HEIGHT + 2)
 
   // Find range for strike axis annotation
@@ -138,7 +146,8 @@ export default function GexChart({ gex, spot }: Props) {
       {/* Bar chart — F6.2 (Phase 13 S2): chart text alternative for screen readers (WCAG 1.1.1). */}
       <div className="overflow-y-auto max-h-96">
         <svg
-          width={BAR_MAX_WIDTH * 2 + 80}
+          width="100%"
+          style={{ maxWidth: WIDTH }}
           height={chartHeight}
           className="font-mono"
           role="img"
@@ -155,38 +164,45 @@ export default function GexChart({ gex, spot }: Props) {
             const barWidth = (Math.abs(item.gex) / maxAbs) * BAR_MAX_WIDTH
             const isPositive = item.gex >= 0
             const x = isPositive ? BAR_MAX_WIDTH : BAR_MAX_WIDTH - barWidth
+            const room = roomFor(fmtGex(item.gex), item.strike, isPositive)
 
             // Spot marker line
             const isNearSpot = Math.abs(item.strike - spot) < (maxStrike - minStrike) / strikeGex.length / 2
 
             return (
               <g key={item.strike}>
-                {/* Strike label */}
-                <text
-                  x={BAR_MAX_WIDTH - 4}
-                  y={y + BAR_HEIGHT * 0.75}
-                  textAnchor="end"
-                  fontSize={10}
-                  fill={isNearSpot ? '#a78bfa' : '#6b7280'}
-                >
-                  {item.strike}
-                </text>
-
                 {/* GEX bar */}
                 <rect
-                  x={x}
+                  x={across(x)}
                   y={y}
-                  width={barWidth}
+                  width={across(barWidth)}
                   height={BAR_HEIGHT}
                   fill={isPositive ? '#10b981' : '#ef4444'}
                   opacity={0.8}
                   rx={2}
                 />
 
-                {/* GEX value */}
-                {barWidth > 20 && (
+                {/* Strike label, over a negative bar: its dark edge keeps it readable there */}
+                <text
+                  x={across(BAR_MAX_WIDTH)}
+                  dx={-4}
+                  y={y + BAR_HEIGHT * 0.75}
+                  textAnchor="end"
+                  fontSize={10}
+                  stroke="#0f172a"
+                  strokeWidth={3}
+                  paintOrder="stroke"
+                  fill={isNearSpot ? '#a78bfa' : '#6b7280'}
+                >
+                  {item.strike}
+                </text>
+
+                {/* GEX value, where the bar has room for it: over the strike neither can be read */}
+                {barWidth * SHARE.wide >= room && (
                   <text
-                    x={isPositive ? x + barWidth - 3 : x + 3}
+                    className={barWidth * SHARE.phone >= room ? undefined : 'hidden sm:block'}
+                    x={across(isPositive ? x + barWidth : x)}
+                    dx={isPositive ? -3 : 3}
                     y={y + BAR_HEIGHT * 0.75}
                     textAnchor={isPositive ? 'end' : 'start'}
                     fontSize={9}
@@ -202,9 +218,9 @@ export default function GexChart({ gex, spot }: Props) {
 
           {/* Center divider */}
           <line
-            x1={BAR_MAX_WIDTH}
+            x1={across(BAR_MAX_WIDTH)}
             y1={0}
-            x2={BAR_MAX_WIDTH}
+            x2={across(BAR_MAX_WIDTH)}
             y2={chartHeight}
             stroke="#374151"
             strokeWidth={1}
@@ -247,9 +263,9 @@ export default function GexChart({ gex, spot }: Props) {
             }
             return (
               <line
-                x1={0}
+                x1="0%"
                 y1={y}
-                x2={BAR_MAX_WIDTH * 2 + 80}
+                x2="100%"
                 y2={y}
                 stroke="#fbbf24"
                 strokeWidth={1}
