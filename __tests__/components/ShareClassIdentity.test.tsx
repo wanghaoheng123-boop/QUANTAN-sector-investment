@@ -209,3 +209,11 @@ function rgb(hex: string): string {
   const n = parseInt(hex.slice(1), 16)
   return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}`
 }
+
+it('on a phone the ticker stands in the heading only: with the box beside it a long one made the page too wide', async () => {
+  await openStock('RELIANCE.NS')
+  const [box, ...others] = screen.getAllByText('RELIANCE.NS').filter((e) => e.className.includes('rounded-xl'))
+  expect(box).toHaveClass('hidden', 'sm:flex', 'shrink-0')
+  expect(others).toEqual([])
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('RELIANCE.NS')
+})
