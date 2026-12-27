@@ -3,7 +3,7 @@
 import type { UnusualFlowItem } from '@/lib/options/flow'
 import { UNUSUAL_VOLUME_MULTIPLIER, MIN_UNUSUAL_VOLUME } from '@/lib/options/flow'
 import { MetricTooltip } from '@/components/MetricTooltip'
-import { formatPercent, toIsoDate } from '@/lib/format'
+import { formatCurrency, formatPercent, toIsoDate } from '@/lib/format'
 
 const HEADER_TOOLTIPS: Record<string, string> = {
   Volume: 'volume',
@@ -53,12 +53,6 @@ function fmtVol(v: unknown): string {
   if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`
   if (v >= 1_000) return `${(v / 1_000).toFixed(0)}K`
   return String(Math.round(v))
-}
-
-/** Safe `.toFixed(n)` — same defensive contract as fmtVol. */
-function fmtFixed(v: unknown, digits = 2, fallback = '—'): string {
-  if (typeof v !== 'number' || !Number.isFinite(v)) return fallback
-  return v.toFixed(digits)
 }
 
 /**
@@ -124,7 +118,7 @@ export default function FlowScanner({ items, delayedMinutes }: Props) {
                     {item.side}
                   </span>
                 </td>
-                <td className="py-1 px-2 text-right font-mono text-gray-300">${item.strike}</td>
+                <td className="py-1 px-2 text-right font-mono text-gray-300">{formatCurrency(item.strike)}</td>
                 <td className="py-1 px-2 text-right text-gray-400">
                   {/* Phase 14 wave 41 — fix: `item.expiration` is typed as Date but is
                       a STRING at runtime (JSON.parse cannot reconstruct Date instances).
@@ -144,7 +138,7 @@ export default function FlowScanner({ items, delayedMinutes }: Props) {
                   {formatPercent(item.impliedVolatility, 1)}
                 </td>
                 <td className="py-1 px-2 text-right font-mono text-gray-300">
-                  ${fmtFixed(item.lastPrice, 2)}
+                  {formatCurrency(item.lastPrice)}
                 </td>
               </tr>
             ))}

@@ -1,7 +1,7 @@
 'use client'
 
 import { formatSlopePct, slopeState, slopeText } from '@/lib/quant/technicals'
-import { UI_LOCALE, formatSignedPoints } from '@/lib/format'
+import { UI_LOCALE, formatCurrency, formatSignedPoints } from '@/lib/format'
 import { LocalTime } from '@/components/LocalTime'
 import { useState, useEffect } from 'react'
 import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
@@ -388,7 +388,7 @@ export default function MADeviationPage() {
                   onClick={() => setExpandedTicker(isExpanded ? null : row.ticker)}
                   disabled={!regime} // Without figures it has no details.
                   aria-expanded={regime ? isExpanded : undefined}
-                  aria-controls={regime ? `detail-${row.ticker}` : undefined}
+                  aria-controls={regime && isExpanded ? `detail-${row.ticker}` : undefined}
                 >
                   {/* Icon */}
                   <span className="text-base">{row.icon}</span>
@@ -401,7 +401,7 @@ export default function MADeviationPage() {
 
                   {/* Price */}
                   <div className="text-sm font-mono text-white">
-                    {row.price != null ? `$${row.price.toFixed(2)}` : '—'}
+                    {formatCurrency(row.price)}
                     {row.session && row.session !== newestSession && (
                       <div className="text-[10px] text-amber-300 whitespace-nowrap">of {row.session}</div>
                     )}
@@ -409,7 +409,7 @@ export default function MADeviationPage() {
 
                   {/* SMA200 */}
                   <div className="hidden md:block text-sm font-mono text-slate-400">
-                    {row.sma200 != null ? `$${row.sma200.toFixed(2)}` : '—'}
+                    {formatCurrency(row.sma200)}
                   </div>
 
                   {/* Deviation % */}
@@ -452,9 +452,9 @@ export default function MADeviationPage() {
                     <div className="rounded-xl border border-slate-700 p-4 md:col-span-2 lg:col-span-3">
                       <div className="flex flex-wrap gap-4 text-xs">
                         {[
-                          { label: 'Price', value: row.price != null ? `$${row.price.toFixed(2)}` : '—' },
-                          { label: '200MA', value: row.sma200 != null ? `$${row.sma200.toFixed(2)}` : '—' },
-                          { label: '50MA', value: row.sma50 != null ? `$${row.sma50.toFixed(2)}` : '—' },
+                          { label: 'Price', value: formatCurrency(row.price) },
+                          { label: '200MA', value: formatCurrency(row.sma200) },
+                          { label: '50MA', value: formatCurrency(row.sma50) },
                           { label: 'Deviation', value: formatSignedPoints(devPct) },
                           { label: 'RSI(14)', value: row.rsi14 != null ? row.rsi14.toFixed(1) : '—' },
                           { label: 'Trading Days', value: String(row.tradingDays) },

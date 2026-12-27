@@ -52,7 +52,7 @@ it('the small bar of a row fills its half at the end of the scale', () => {
 })
 
 it('the heading and every row have the same columns', () => {
-  const rows = [screen.getByRole('button', { name: /RSI 14/ }).parentElement!, ...document.querySelectorAll('button[aria-controls^="detail-"]')]
+  const rows = [screen.getByRole('button', { name: /RSI 14/ }).parentElement!, ...document.querySelectorAll('button.grid[aria-expanded]')]
   expect(rows).toHaveLength(1 + Object.keys(DEVIATIONS).length)
   const columns = (e: Element) => [...e.classList].filter((c) => /grid|gap|px-|min-w/.test(c)).sort().join(' ')
   expect(new Set(rows.map(columns)).size).toBe(1)
@@ -81,7 +81,7 @@ it('a row without figures does not say that it can be opened', async () => {
   render(<MaDeviationPage />)
   await screen.findByText('Fund AAA')
   const [full, empty] = ['AAA', 'BBB'].map((t) => screen.getByText(`Fund ${t}`).closest('button')!)
-  expect([full.disabled, full.getAttribute('aria-expanded')]).toEqual([false, 'false'])
+  expect([full.disabled, full.getAttribute('aria-expanded'), full.getAttribute('aria-controls')]).toEqual([false, 'false', null])
   expect([empty.disabled, empty.getAttribute('aria-expanded'), empty.getAttribute('aria-controls')]).toEqual([true, null, null])
   expect([...empty.classList].filter((c) => c.includes('hover'))).toEqual(['enabled:hover:bg-slate-800/30'])
 })

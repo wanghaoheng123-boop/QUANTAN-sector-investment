@@ -201,7 +201,7 @@ export default function LiveBriefClient({ slug, initialBrief }: { slug: string; 
                       >
                         {h.ticker}
                       </Link>
-                      <span className="text-xs text-slate-400 font-mono">${h.price.toFixed(2)}</span>
+                      <span className="text-xs text-slate-400 font-mono">{formatCurrency(h.price)}</span>
                     </div>
                     <span className="text-sm font-mono font-semibold" style={{ color: h.changePct == null ? '#94a3b8' : h.changePct >= 0 ? '#00d084' : '#ff6b7a' }}>
                       {formatSignedPoints(h.changePct)}

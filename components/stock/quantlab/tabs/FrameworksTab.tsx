@@ -23,7 +23,7 @@ export function FrameworksTab() {
                     <button
                       type="button"
                       aria-expanded={open}
-                      aria-controls={`framework-panel-${f.id}`}
+                      aria-controls={open ? `framework-panel-${f.id}` : undefined}
                       onClick={() => setOpenFrameworkId(open ? null : f.id)}
                       className="cursor-pointer w-full flex items-center gap-3 p-4 text-left"
                     >

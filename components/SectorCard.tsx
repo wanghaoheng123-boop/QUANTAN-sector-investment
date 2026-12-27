@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { Sector } from '@/lib/sectors'
 import type { SessionMove } from '@/lib/sessionMoves'
 import Sparkline from '@/components/Sparkline'
-import { formatSignedPoints, safeFixed } from '@/lib/format'
+import { formatCurrency, formatSignedPoints, safeFixed } from '@/lib/format'
 
 interface SectorCardProps {
   sector: Sector
@@ -89,7 +89,7 @@ function SectorCard({ sector, quote, move, note }: SectorCardProps) {
             {quote ? (
               <>
                 <div className="text-xl font-bold text-white font-mono leading-none transition-all duration-300">
-                  ${safeFixed(quote.price, 2)}
+                  {formatCurrency(quote.price)}
                 </div>
                 {/* F6.3 (Phase 13 S2): icon + sign prefix + aria-label so direction is
                     clear without relying on color hue (WCAG 2.2 SC 1.4.1). */}
@@ -124,11 +124,11 @@ function SectorCard({ sector, quote, move, note }: SectorCardProps) {
                         labels stay visually consistent. Values unchanged. */}
                     <div className="flex justify-between gap-3">
                       <span className="text-slate-400">Prev close</span>
-                      <span className="text-slate-300">${safeFixed(priorPrice, 2)}</span>
+                      <span className="text-slate-300">{formatCurrency(priorPrice)}</span>
                     </div>
                     <div className="flex justify-between gap-3">
                       <span className="text-slate-400">Last</span>
-                      <span className="text-white font-medium">${safeFixed(lastPrice, 2)}</span>
+                      <span className="text-white font-medium">{formatCurrency(lastPrice)}</span>
                     </div>
                   </div>
                   <div className="absolute left-1/2 -translate-x-1/2 top-full border-4 border-transparent border-t-slate-700" />

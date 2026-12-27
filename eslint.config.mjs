@@ -53,9 +53,14 @@ const SIGN_HAS_ONE_HOME = {
 const PRICE_KEEPS_CENTS = {
   selector: [
     "Property[key.name='maximumFractionDigits'][value.value=0]",
-    "JSXText[value=/\\$$/] + JSXExpressionContainer > CallExpression[callee.property.name='toFixed'][arguments.0.value=0]",
+    // Q-279: "$" written before a value: "$12345.60" without its comma, "$—" for a missing price. `$${x}B` is an amount.
+    // Not seen: "$" in an element or an expression of its own, with a space or a sign behind it, or in concat and join.
+    'JSXText[value=/\\$$/] + JSXExpressionContainer',
+    ...[0, 1, 2, 3, 4, 5].map((i) => `TemplateLiteral[quasis.${i}.value.raw=/\\$$/][quasis.${i}.tail=false][quasis.${i + 1}.value.raw!=/^[KMBT](?![A-Za-z])/]`),
+    'BinaryExpression[operator="+"][left.value=/\\$$/]',
+    'BinaryExpression[operator="+"][left.right.value=/\\$$/]',
   ].join(', '),
-  message: 'Use formatPrice or formatCurrency from @/lib/format: a price keeps its cents.',
+  message: 'Use formatPrice or formatCurrency from @/lib/format: a price keeps its cents and its comma, and a missing one is "—".',
 }
 
 // Q-272: a row of tabs made by hand lost the keyboard on three pages.

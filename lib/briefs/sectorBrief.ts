@@ -37,7 +37,7 @@ import YahooFinance from 'yahoo-finance2'
 import { yahooOptions } from '@/lib/data/yahooOptions'
 import { SECTORS } from '@/lib/sectors'
 import { normalizeTicker } from '@/lib/api/sanitize'
-import { formatEtDateTime, parseQuoteTime } from '@/lib/format'
+import { formatCurrency, formatEtDateTime, parseQuoteTime } from '@/lib/format'
 import { isSafeHttpUrl } from '@/lib/security/urlValidation'
 import { newsPublishTime } from '@/lib/news/publishTime'
 import { normalizedChangePercent } from '@/lib/yahooQuoteFields'
@@ -160,7 +160,7 @@ function formatLargeNum(n: number): string {
   if (n >= 1e12) return `$${(n / 1e12).toFixed(2)}T`
   if (n >= 1e9) return `$${(n / 1e9).toFixed(1)}B`
   if (n >= 1e6) return `$${(n / 1e6).toFixed(1)}M`
-  return `$${n.toFixed(0)}`
+  return formatCurrency(n, 0)
 }
 
 /**
@@ -354,7 +354,7 @@ export async function buildSectorBrief(
 
   signals.push({
     key: 'Sector ETF',
-    value: price != null ? `${etf} · $${price.toFixed(2)}` : `${etf} · —`,
+    value: `${etf} · ${formatCurrency(price)}`,
     impact: 'neutral',
   })
 
@@ -391,10 +391,10 @@ export async function buildSectorBrief(
   // ── Summary text ──────────────────────────────────────────────────────────
   const sessionDir = changePct == null ? null : changePct > 0.1 ? 'up' : changePct < -0.1 ? 'down' : 'flat'
   const briefSummaryText = (price != null && changePct != null && sessionDir
-    ? `${sectorMeta.name} sector (${etf}) at $${price.toFixed(2)}, ${sessionDir} ${Math.abs(changePct).toFixed(2)}% on the day (${quoteTime ? `last trade ${formatEtDateTime(quoteTime)}` : 'time of the last trade not reported'}). `
+    ? `${sectorMeta.name} sector (${etf}) at ${formatCurrency(price)}, ${sessionDir} ${Math.abs(changePct).toFixed(2)}% on the day (${quoteTime ? `last trade ${formatEtDateTime(quoteTime)}` : 'time of the last trade not reported'}). `
     : price != null
       // Red-team L7: the price is known; only the session change is missing.
-      ? `${sectorMeta.name} sector (${etf}) at $${price.toFixed(2)}; session change not reported. `
+      ? `${sectorMeta.name} sector (${etf}) at ${formatCurrency(price)}; session change not reported. `
       : `${sectorMeta.name} sector (${etf}): price unavailable. `) +
     (versusHigh !== null ? `Trading ${versusHigh}. ` : '') +
     `${holdings.length} of ${holdingsData.length} top holdings loaded. ` +

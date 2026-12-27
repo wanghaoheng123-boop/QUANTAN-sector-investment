@@ -116,7 +116,7 @@ export function DashboardGuide({ pageKey, title, summary, sections, legend }: Pr
           onClick={toggle}
           className="w-full flex items-center gap-3 px-5 py-3 hover:bg-slate-800/30 transition-colors text-left"
           aria-expanded={isOpen}
-          aria-controls={`guide-${pageKey}-content`}
+          aria-controls={isOpen ? `guide-${pageKey}-content` : undefined}
           aria-describedby={`guide-${pageKey}-summary`}
         >
           <BookOpen className="w-4 h-4 text-cyan-400 shrink-0" aria-hidden="true" />

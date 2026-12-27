@@ -3,7 +3,7 @@
 import { memo, useMemo, useState } from 'react'
 import type { EnrichedChain, EnrichedContract } from '@/lib/options/chain'
 import { MetricTooltip } from '@/components/MetricTooltip'
-import { toIsoDate, formatPercent, formatSignedNumber } from '@/lib/format'
+import { toIsoDate, formatCurrency, formatPercent, formatSignedNumber } from '@/lib/format'
 
 const HEADER_TOOLTIPS: Record<string, string> = {
   IV: 'iv',
@@ -65,7 +65,7 @@ const ContractCell = memo(function ContractCell({
       <td className={cellCls}>{fmtNum(contract.delta)}</td>
       <td className={cellCls}>{fmtVol(contract.openInterest)}</td>
       <td className={cellCls}>{fmtVol(contract.volume)}</td>
-      <td className={cellCls}>${fmtNum(contract.lastPrice)}</td>
+      <td className={cellCls}>{formatCurrency(contract.lastPrice)}</td>
     </>
   )
 })
@@ -221,7 +221,7 @@ function OptionsChainTableImpl({ chain, onExpiry, loading, error }: Props) {
       </div>
 
       <p className="text-xs text-gray-400">
-        Spot: ${fmtNum(spot)} · {calls.length} calls · {puts.length} puts · ITM highlighted
+        Spot: {formatCurrency(spot)} · {calls.length} calls · {puts.length} puts · ITM highlighted
       </p>
       {withoutIv > 0 && (
         <p className="text-xs text-gray-400">

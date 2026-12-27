@@ -22,6 +22,7 @@
  * Imports only leaf modules: this is rendered by client components.
  */
 
+import { formatCurrency } from '@/lib/format'
 import { SECTORS } from '@/lib/sectors'
 import { DEFAULT_CONFIG } from './signalTypes'
 import {
@@ -193,7 +194,7 @@ export const ENGINE_RULES: ReadonlyArray<readonly [string, string]> = [
   ['Position Sizing',
     `${pct(POSITION_FRACTION)}% of the instrument's cash at entry, rounded down to whole shares. A BUY whose ` +
     'allocation cannot buy one share is skipped, so an instrument priced above ' +
-    `$${FIRST_ALLOCATION.toLocaleString('en-US')} cannot open its first position. An instrument whose every BUY ` +
+    `${formatCurrency(FIRST_ALLOCATION, 0)} cannot open its first position. An instrument whose every BUY ` +
     'is unaffordable this way is excluded from the portfolio figures and named on the page; one with no BUY ' +
     'signal at all stays in, because holding cash is a strategy result. This is not a Kelly ' +
     'calculation; only the research-only enhanced path computes one.'],
@@ -203,7 +204,7 @@ export const ENGINE_RULES: ReadonlyArray<readonly [string, string]> = [
 /** The one-line strategy summary under the /backtest header. */
 export const ENGINE_SUMMARY: ReadonlyArray<readonly [string, string]> = [
   ['Strategy', 'Regime dip-buy vs 200-day SMA (resolveBacktestSignal; enhanced path is research-only)'],
-  ['Capital', `$${DEFAULT_CONFIG.initialCapital.toLocaleString('en-US')} per instrument`],
+  ['Capital', `${formatCurrency(DEFAULT_CONFIG.initialCapital, 0)} per instrument`],
   ['Exit', `${ENGINE_MAX_HOLD_DAYS}-bar time exit, no stop-loss`],
   ['Position size', `${pct(POSITION_FRACTION)}% of cash, whole shares`],
   ['Drawdown breaker', drawdownBreakerSummary(POSITION_FRACTION, DEFAULT_CONFIG.maxDrawdownCap, perSideCostPct())],

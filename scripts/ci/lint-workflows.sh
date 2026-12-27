@@ -27,6 +27,8 @@
 set -euo pipefail
 
 ACTIONLINT_VERSION="1.7.12"
+# The commit of that version: the script that fetches the binary must not change under us either.
+ACTIONLINT_COMMIT="914e7df21a07ef503a81201c76d2b11c789d3fca"
 BIN_DIR="${ACTIONLINT_BIN_DIR:-${TMPDIR:-/tmp}/actionlint-${ACTIONLINT_VERSION}}"
 BIN="${BIN_DIR}/actionlint"
 
@@ -36,7 +38,7 @@ if [ ! -x "$BIN" ]; then
   # Three tries: on 2026-12-26 the server answered 503 once, and a pull request was red for it.
   for pause in 5 20 0; do
     if ( cd "$BIN_DIR" \
-      && curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash -o dl.bash \
+      && curl -fsSL "https://raw.githubusercontent.com/rhysd/actionlint/${ACTIONLINT_COMMIT}/scripts/download-actionlint.bash" -o dl.bash \
       && bash dl.bash "${ACTIONLINT_VERSION}" >/dev/null ); then break; fi
     sleep "$pause"
   done
