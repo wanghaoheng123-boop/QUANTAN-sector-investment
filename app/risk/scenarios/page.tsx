@@ -57,7 +57,7 @@ export default function ScenariosPage() {
           <thead className="bg-slate-900 text-slate-300">
             <tr>
               <th className="px-4 py-2">Scenario</th>
-              <th className="px-4 py-2">Source</th>
+              <th className="hidden sm:table-cell px-4 py-2">Source</th>
               <th className="px-4 py-2">P&amp;L (USD)</th>
               <th className="px-4 py-2">P&amp;L % of NAV</th>
             </tr>
@@ -66,9 +66,9 @@ export default function ScenariosPage() {
             {results.map((r) => (
               <tr key={r.scenarioId} className="border-t border-slate-800 text-slate-200">
                 <td className="px-4 py-2">{r.label}</td>
-                <td className="px-4 py-2" data-source={r.source.kind}>Hypothetical</td>
-                <td className="px-4 py-2">{formatSignedCurrency(r.portfolioPnl)}</td>
-                <td className="px-4 py-2">
+                <td className="hidden sm:table-cell px-4 py-2" data-source={r.source.kind}>Hypothetical</td>
+                <td className="px-4 py-2 whitespace-nowrap">{formatSignedCurrency(r.portfolioPnl)}</td>
+                <td className={`px-4 py-2 ${r.portfolioPnlPct === null ? '' : 'whitespace-nowrap'}`}>
                   {r.portfolioPnlPct === null
                     ? `— (${r.pnlPctUnavailableReason})`
                     : formatSignedPercent(r.portfolioPnlPct)}
