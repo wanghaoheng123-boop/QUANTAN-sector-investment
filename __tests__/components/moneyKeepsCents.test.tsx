@@ -20,8 +20,8 @@ const amounts = (box: HTMLElement) => box.innerHTML.replace(/<[^>]+>/g, ' ').mat
 
 describe('the scale of the max-pain gauge', () => {
   it.each([
-    [5, 4.5, ['$4.50', '$4.60', '$5.00', '$5.40']],
-    [0.45, 0.5, ['$0.5000', '$0.4140', '$0.4500', '$0.4860']],
+    [5, 4.5, ['$4.50', '$4.45', '$5.00', '$5.55']],
+    [0.45, 0.5, ['$0.5000', '$0.3950', '$0.4500', '$0.5050']],
     [1500, 1450, ['$1,450.00', '$1,380.00', '$1,500.00', '$1,620.00']],
   ])('at a price of %s: max pain, low end, price, high end', (spot, maxPain, expected) => {
     expect(amounts(render(<MaxPainGauge maxPain={maxPain} spot={spot} />).container)).toEqual(expected)

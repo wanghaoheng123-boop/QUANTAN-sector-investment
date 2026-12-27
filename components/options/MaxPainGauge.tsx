@@ -36,12 +36,13 @@ export default function MaxPainGauge({ maxPain, spot }: Props) {
     )
   }
 
-  const range = spot * 0.08  // ±8% around spot
-  const min = spot - range
+  // ±8% around spot, or as far as max pain lies: its marker must stand inside the bar.
+  const range = Math.max(spot * 0.08, Math.abs(maxPain - spot) * 1.1)
+  const min = Math.max(0, spot - range)
   const max = spot + range
 
   function toPercent(price: number): number {
-    return Math.min(100, Math.max(0, ((price - min) / (max - min)) * 100))
+    return ((price - min) / (max - min)) * 100
   }
 
   const spotPct = toPercent(spot)
@@ -66,13 +67,6 @@ export default function MaxPainGauge({ maxPain, spot }: Props) {
           className="absolute top-0 bottom-0 w-0.5 bg-yellow-400"
           style={{ left: `${painPct}%` }}
         />
-        {/* Pain label */}
-        <div
-          className="absolute -top-5 text-xs text-yellow-400 -translate-x-1/2 whitespace-nowrap"
-          style={{ left: `${painPct}%` }}
-        >
-          Pain
-        </div>
 
         {/* Spot marker */}
         <div
