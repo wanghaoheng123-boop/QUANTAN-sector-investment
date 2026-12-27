@@ -15,6 +15,14 @@ function terminalShare(s: DcfScenario | null): string {
   return `${((s.pvTerminal / s.enterpriseValue) * 100).toFixed(0)}%`
 }
 
+/** Narrow on a phone, so that a table of 320 px shows every column. */
+const CELL = 'px-1.5 sm:px-3 py-3'
+const SCENARIOS = [
+  ['bear', 'Bear (higher discount rate, lower growth)', 'text-red-300/90'],
+  ['base', 'Base', 'text-slate-200'],
+  ['bull', 'Bull (lower or equal discount rate, higher growth)', 'text-emerald-300/90'],
+] as const
+
 export function ValuationTab({
   data,
   wacc,
@@ -79,41 +87,25 @@ export function ValuationTab({
                 {data.dcf.scenarioNote}
               </p>
             )}
-            <div className="rounded-xl border border-slate-800 overflow-hidden">
+            <div className="rounded-xl border border-slate-800 overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="bg-slate-900/80 text-left text-xs text-slate-400 uppercase tracking-wider">
-                    <th className="p-3">Scenario</th>
-                    <th className="p-3 text-right font-mono">Rate</th>
-                    <th className="p-3 text-right font-mono">Terminal share</th>
-                    <th className="p-3 text-right font-mono">Implied / sh</th>
+                  <tr className="bg-slate-900/80 text-left text-[10px] sm:text-xs text-slate-400 uppercase sm:tracking-wider">
+                    <th className={CELL}>Scenario</th>
+                    <th className={`${CELL} text-right font-mono`}>Rate</th>
+                    <th className={`${CELL} text-right font-mono`}>Implied / sh</th>
+                    <th className={`${CELL} text-right font-mono`}>Terminal share</th>
                   </tr>
                 </thead>
                 <tbody className="font-mono text-slate-200">
-                  <tr className="border-t border-slate-800">
-                    <td className="p-3 text-red-300/90">Bear (higher discount rate, lower growth)</td>
-                    <td className="p-3 text-right">{rates ? pct1(rates.bear) : '—'}</td>
-                    <td className="p-3 text-right">{terminalShare(data.dcf.scenarios.bear)}</td>
-                    <td className="p-3 text-right">
-                      {money(data.dcf.scenarios.bear?.valuePerShare)}
-                    </td>
-                  </tr>
-                  <tr className="border-t border-slate-800">
-                    <td className="p-3 text-slate-200">Base</td>
-                    <td className="p-3 text-right">{rates ? pct1(rates.base) : '—'}</td>
-                    <td className="p-3 text-right">{terminalShare(data.dcf.scenarios.base)}</td>
-                    <td className="p-3 text-right">
-                      {money(data.dcf.scenarios.base?.valuePerShare)}
-                    </td>
-                  </tr>
-                  <tr className="border-t border-slate-800">
-                    <td className="p-3 text-emerald-300/90">Bull (lower or equal discount rate, higher growth)</td>
-                    <td className="p-3 text-right">{rates ? pct1(rates.bull) : '—'}</td>
-                    <td className="p-3 text-right">{terminalShare(data.dcf.scenarios.bull)}</td>
-                    <td className="p-3 text-right">
-                      {money(data.dcf.scenarios.bull?.valuePerShare)}
-                    </td>
-                  </tr>
+                  {SCENARIOS.map(([id, name, color]) => (
+                    <tr key={id} className="border-t border-slate-800">
+                      <td className={`${CELL} ${color}`}>{name}</td>
+                      <td className={`${CELL} text-right`}>{rates ? pct1(rates[id]) : '—'}</td>
+                      <td className={`${CELL} text-right`}>{money(data.dcf.scenarios[id]?.valuePerShare)}</td>
+                      <td className={`${CELL} text-right`}>{terminalShare(data.dcf.scenarios[id])}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>

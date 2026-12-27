@@ -77,6 +77,18 @@ describe('what the settings alone decide', () => {
   })
 })
 
+it('the value per share stands before the wide last column, which a narrow phone cut off, and can be scrolled to', () => {
+  const html = valuation(payload('Technology', 'Software'))
+  const rows = [...html.matchAll(/<tr[^>]*>(.*?)<\/tr>/g)].map(([, row]) => [...row.matchAll(/<t[hd][^>]*>(.*?)<\/t[hd]>/g)].map(([, cell]) => cell))
+  expect(rows).toEqual([
+    ['Scenario', 'Rate', 'Implied / sh', 'Terminal share'],
+    ['Bear (higher discount rate, lower growth)', '10.5%', '96.00', '67%'],
+    ['Base', '9.0%', '146.54', '75%'],
+    ['Bull (lower or equal discount rate, higher growth)', '8.0%', '205.69', '79%'],
+  ])
+  expect(html).toMatch(/<div class="[^"]*overflow-x-auto[^"]*"><table/)
+})
+
 describe('DCF refusal reaches the screen', () => {
   it('Valuation says why there is no DCF, and shows no scenario value', () => {
     const html = valuation(payload('Financial Services', 'Banks - Regional'))
