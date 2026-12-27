@@ -42,9 +42,11 @@ export function cutOff() {
 
   const ruler = document.createElement('canvas').getContext('2d')
   for (const field of document.querySelectorAll('input[placeholder]:placeholder-shown')) {
-    const { font, paddingLeft, paddingRight } = getComputedStyle(field)
+    const { font, paddingLeft, paddingRight, borderLeftWidth, borderRightWidth } = getComputedStyle(field)
     ruler.font = font
-    const px = Math.round(ruler.measureText(field.placeholder).width - (field.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)))
+    // Not from `clientWidth`: Chrome 153 counts the padding of a field in it, Chrome 159 does not.
+    const room = [paddingLeft, paddingRight, borderLeftWidth, borderRightWidth].reduce((rest, side) => rest - parseFloat(side), field.offsetWidth)
+    const px = Math.round(ruler.measureText(field.placeholder).width - room)
     if (px > 1 && isShown(field)) report(px, field.placeholder, field)
   }
   return cut.sort((a, b) => b.px - a.px).map(({ line }) => line)
@@ -82,4 +84,4 @@ export const SAMPLE = `
   <div class="hidden"><i style="position: fixed">stands above the page</i><br></div>
   <div class="hidden"><i style="opacity: 0">is not shown at all</i></div>
   <div class="hidden"><i style="visibility: hidden">is hidden as well</i></div>
-  <input placeholder="fits">`
+  <input placeholder="fits beside its padding" style="width: 260px; padding: 0 40px">`
