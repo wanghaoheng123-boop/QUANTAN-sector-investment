@@ -577,5 +577,16 @@ build pass; the width check finds none of 33 views too wide.
 
 **State of the backlog:** 52 rows were still marked as in progress although their work is in `main`; they are done now.
 
+## 27 December, 01:00 UTC: the Valuation tab says what it assumes (Q-274, draft #351)
+
+**Why:** every company gets the same multiple of its cash flow, and the page did not say so. A paragraph now gives the growth,
+the years, the multiple and what one point of the rate changes, computed from the settings used. The review found the first
+wording too neutral: the settings largely decide on which side of the price the value lies. The text says that now.
+
+**Found on the way, by looking at a picture of the page:** on a narrow phone the value per share itself was cut off, 62 px at
+320 px and one digit at 375 px. The width check does not see text that a box cuts off, and says so in its first lines. A scan
+of 159 views found one more place, a label that nobody can see. The table is repaired in the same draft; teaching the
+check is Q-275, after #347.
+
 **Next:** the weekly mutation run of Sunday, 27 December, after 08:00 UTC; Q-258 at a US
 opening on Monday, 28 December, after 14:30 UTC; Q-255 on Monday night.

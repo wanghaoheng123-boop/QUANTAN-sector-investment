@@ -6470,7 +6470,7 @@
     "title": "The Valuation tab does not say what its defaults are and how much they matter",
     "domain": "Quant/Valuation",
     "priority": "P2",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "components/stock/quantlab/tabs/ValuationTab.tsx",
@@ -6486,6 +6486,31 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_27": "From the answer to Q-191. After #349, which touches the same paragraph."
+    "notes_2026_12_27": "Draft #351, starts from #349, so #349 goes first. Reviewed by the accountant. Also repairs the scenario table, whose last column was cut off on a phone."
+  },
+  {
+    "id": "Q-275",
+    "title": "The width check does not see text that a box cuts off",
+    "domain": "CI/Guard",
+    "priority": "P3",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "__tests__/browser/pageWidth.mjs",
+      "__tests__/browser/pageWidthRules.mjs",
+      "components/options/MaxPainGauge.tsx"
+    ],
+    "acceptance_criteria": [
+      "The check fails on the scenario table as it was before Q-274",
+      "It says ok for text that is shortened on purpose, and for the moving row of prices on the home page",
+      "The label nobody can see is gone"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test",
+      "npm run test:width"
+    ],
+    "notes_2026_12_27": "After #347. A scan of 159 views at three widths took 50 seconds and found two places, the scenario table and the label \"Pain\" of the options tab."
   }
 ]
