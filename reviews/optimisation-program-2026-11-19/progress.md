@@ -626,7 +626,7 @@ of the width check with 0 failed.
 
 **Open:** Q-278 (smaller faults seen in the same pictures; a rule for signs in the width check, after #352).
 
-## 27 December, 07:30 UTC: the other faults of the pictures, and a rule for signs (Q-278, draft #355)
+## 27 December, 06:50 UTC: the other faults of the pictures, and a rule for signs (Q-278, draft #355)
 
 **Why:** the pictures of 27 December showed more than two faults. The rest is repaired here: the time frames of a sector beside
 its tabs, the longest bars of the GEX chart and the last pivots out of sight, logo boxes that gave way to the text beside them,
