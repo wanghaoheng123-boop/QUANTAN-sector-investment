@@ -2,16 +2,26 @@
 
 import { pricePrinter } from '@/components/stock/quantlab/formatters'
 import { formatPercent } from '@/lib/format'
+import { EXPLICIT_YEARS } from '@/lib/quant/dcf'
 import { Slider } from '@/components/stock/quantlab/ui'
 import type { DcfScenario, QuantLabPayload } from '@/components/stock/quantlab/types'
 
 const pct1 = (v: number) => formatPercent(v, 1)
+const wholePct = (change: number) => formatPercent(Math.abs(change), 0)
 
 /** Share of the value that comes from the terminal value (accountant S2: report it every time). */
 function terminalShare(s: DcfScenario | null): string {
   if (!s || s.pvTerminal == null || !s.enterpriseValue) return '—'
   return `${((s.pvTerminal / s.enterpriseValue) * 100).toFixed(0)}%`
 }
+
+/** Narrow on a phone, so that a table of 320 px shows every column. */
+const CELL = 'px-1.5 sm:px-3 py-3'
+const SCENARIOS = [
+  ['bear', 'Bear (higher discount rate, lower growth)', 'text-red-300/90'],
+  ['base', 'Base', 'text-slate-200'],
+  ['bull', 'Bull (lower or equal discount rate, higher growth)', 'text-emerald-300/90'],
+] as const
 
 export function ValuationTab({
   data,
@@ -42,7 +52,8 @@ export function ValuationTab({
   buildQuery: () => string
   fetchPayload: (q: string) => Promise<void>
 }) {
-  const rates = data.dcf.inputs.scenarioRates
+  const { scenarioRates: rates, gBase: gBaseUsed, terminalGrowth: tgUsed } = data.dcf.inputs
+  const effect = data.dcf.effect
   const money = pricePrinter(data)
   return (
     <div className="space-y-6">
@@ -76,44 +87,42 @@ export function ValuationTab({
                 {data.dcf.scenarioNote}
               </p>
             )}
-            <div className="rounded-xl border border-slate-800 overflow-hidden">
+            <div className="rounded-xl border border-slate-800 overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="bg-slate-900/80 text-left text-xs text-slate-400 uppercase tracking-wider">
-                    <th className="p-3">Scenario</th>
-                    <th className="p-3 text-right font-mono">Rate</th>
-                    <th className="p-3 text-right font-mono">Terminal share</th>
-                    <th className="p-3 text-right font-mono">Implied / sh</th>
+                  <tr className="bg-slate-900/80 text-left text-[10px] sm:text-xs text-slate-400 uppercase sm:tracking-wider">
+                    <th className={CELL}>Scenario</th>
+                    <th className={`${CELL} text-right font-mono`}>Rate</th>
+                    <th className={`${CELL} text-right font-mono`}>Implied / sh</th>
+                    <th className={`${CELL} text-right font-mono`}>Terminal share</th>
                   </tr>
                 </thead>
                 <tbody className="font-mono text-slate-200">
-                  <tr className="border-t border-slate-800">
-                    <td className="p-3 text-red-300/90">Bear (higher discount rate, lower growth)</td>
-                    <td className="p-3 text-right">{rates ? pct1(rates.bear) : '—'}</td>
-                    <td className="p-3 text-right">{terminalShare(data.dcf.scenarios.bear)}</td>
-                    <td className="p-3 text-right">
-                      {money(data.dcf.scenarios.bear?.valuePerShare)}
-                    </td>
-                  </tr>
-                  <tr className="border-t border-slate-800">
-                    <td className="p-3 text-slate-200">Base</td>
-                    <td className="p-3 text-right">{rates ? pct1(rates.base) : '—'}</td>
-                    <td className="p-3 text-right">{terminalShare(data.dcf.scenarios.base)}</td>
-                    <td className="p-3 text-right">
-                      {money(data.dcf.scenarios.base?.valuePerShare)}
-                    </td>
-                  </tr>
-                  <tr className="border-t border-slate-800">
-                    <td className="p-3 text-emerald-300/90">Bull (lower or equal discount rate, higher growth)</td>
-                    <td className="p-3 text-right">{rates ? pct1(rates.bull) : '—'}</td>
-                    <td className="p-3 text-right">{terminalShare(data.dcf.scenarios.bull)}</td>
-                    <td className="p-3 text-right">
-                      {money(data.dcf.scenarios.bull?.valuePerShare)}
-                    </td>
-                  </tr>
+                  {SCENARIOS.map(([id, name, color]) => (
+                    <tr key={id} className="border-t border-slate-800">
+                      <td className={`${CELL} ${color}`}>{name}</td>
+                      <td className={`${CELL} text-right`}>{rates ? pct1(rates[id]) : '—'}</td>
+                      <td className={`${CELL} text-right`}>{money(data.dcf.scenarios[id]?.valuePerShare)}</td>
+                      <td className={`${CELL} text-right`}>{terminalShare(data.dcf.scenarios[id])}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
+
+            {effect && rates && gBaseUsed != null && tgUsed != null && (
+              <p data-testid="dcf-effect" className="text-xs text-slate-400">
+                Base case: cash flow growth of {pct1(gBaseUsed)} a year for {EXPLICIT_YEARS} years and {pct1(tgUsed)} a year after
+                that, discounted at {pct1(rates.base)} a year. With these settings every company
+                that gets a value is valued at {effect.multiple.toFixed(1)} times the free cash flow named below, so any company
+                priced above that comes out below its price. A discount rate one percentage point higher makes the
+                value {wholePct(effect.onePointMore)} lower
+                {effect.onePointLess != null
+                  ? `; one point lower makes it ${wholePct(effect.onePointLess)} higher`
+                  : `; one point lower is too close to the growth after year ${EXPLICIT_YEARS} for this model`}. A gap to the
+                price can come from the settings, the cash flow or this simple model; it is no evidence that the price is wrong.
+              </p>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div className="rounded-lg border border-slate-800 p-3">
@@ -146,11 +155,11 @@ export function ValuationTab({
                   ? <>the latest annual statement&apos;s operating cash flow less capex (Yahoo&apos;s <code>freeCashflow</code> field was absent)</>
                   : data.dcf.inputs.fcf0Source === 'statement.freeCashflow'
                     ? <>the latest annual statement&apos;s free cash flow (Yahoo&apos;s <code>freeCashflow</code> field was absent)</>
-                    : <>Yahoo&apos;s <code>freeCashflow</code> field</>}
+                    : <>Yahoo&apos;s <code>freeCashflow</code> field (often lower than the figure of the annual statement)</>}
                 , treated here as cash available to equity holders with no net borrowing. The vendor&apos;s exact definition is
                 not verified by this platform. It is grown and discounted at the rate you set, with no net-debt bridge; the
-                bear case also caps terminal growth at {rates ? pct1(rates.bearTerminalGrowth) : '2.0%'}. The 9% default is one
-                placeholder for every company, not a company-specific cost of equity. Shares are those of
+                bear case also caps terminal growth at {rates ? pct1(rates.bearTerminalGrowth) : '2.0%'}. The defaults
+                for growth and discount rate are placeholders, the same for every company, not estimates for this one. Shares are those of
                 all classes, counted in units of the quoted one (Yahoo&apos;s <code>impliedSharesOutstanding</code>), not diluted.
               </p>
             </div>

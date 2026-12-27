@@ -40,6 +40,8 @@ export type QuantLabPayload = {
     scenarioNote?: string | null
     inputs: Record<string, unknown> & {
       scenarioRates?: { bear: number; base: number; bull: number; bearTerminalGrowth: number }
+      gBase?: number
+      terminalGrowth?: number
       fcf0Source?: 'financialData.freeCashflow' | 'statement.freeCashflow' | 'statement.ocfLessCapex' | null
     }
     scenarios: {
@@ -47,6 +49,8 @@ export type QuantLabPayload = {
       base: DcfScenario | null
       bull: DcfScenario | null
     }
+    /** What the settings alone decide: the value as a multiple of the cash flow, and the change for one point of the rate. */
+    effect?: { multiple: number; onePointMore: number; onePointLess: number | null } | null
   }
   anchors: Record<string, number | null>
   /** Q-162: `annualized` is null below the minimum sample; then there is no band, and `unavailableReason` says why. */

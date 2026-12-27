@@ -70,10 +70,10 @@ describe('Quant Lab prices', () => {
     expect(t).not.toMatch(/(MACD|MACD sig|ATR\(14\)) \$?-?0\.0+ /)
   })
   it('the three scenarios of the valuation table', () => {
-    const cells = (currency: string | null) => text('Valuation', payload(currency)).match(/\d+% \d+% (\S+(?: EUR)?)|\d\.\d% \d+% (\S+(?: EUR)?)/g) ?? []
+    const cells = (currency: string | null) => text('Valuation', payload(currency)).match(/\d+\.\d% \S+(?: EUR)? \d+%/g) ?? []
     expect(cells('EUR')).toHaveLength(3)
-    for (const cell of cells('EUR')) expect(cell).toMatch(/ [\d,]+\.\d\d EUR$/)
-    for (const cell of cells('USD')) expect(cell).toMatch(/ \$[\d,]+\.\d\d$/)
+    for (const cell of cells('EUR')) expect(cell).toMatch(/ [\d,]+\.\d\d EUR \d+%$/)
+    for (const cell of cells('USD')) expect(cell).toMatch(/ \$[\d,]+\.\d\d \d+%$/)
   })
   it('the Bloomberg line uses the same unit', () => {
     const data = { ...payload('EUR'), priceSources: { display: 170, yahoo: 163.25, bloomberg: 170 } } as QuantLabPayload
