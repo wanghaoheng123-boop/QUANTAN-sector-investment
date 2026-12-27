@@ -605,5 +605,26 @@ They are repaired. The rule is tried on a sample of 28 texts before the pages; 2
 field in `clientWidth`; the older Chrome 153 used here does. The installed Chrome showed the same two lines as GitHub.
 Repaired, and tried in both versions. From now on the check is run in the installed Chrome before a push.
 
+## 27 December, 05:30 UTC: two faults seen in pictures of the live site (Q-276, draft #354; Q-277, draft #353)
+
+**Why:** the last two real faults had been seen in pictures and not found by a check. So twelve pages were looked at in pictures
+of a phone, 390 px wide.
+
+**Q-276, 200-day board:** the marks under the bars stood at equal distances although they say 10, 20 and 35 %, so a bar did not
+end at its own figure. Every bar had at least 6 px. On a phone each row had columns of its own.
+
+**Q-277, phone tables:** the minus sign of all four losses under Stress scenarios stood on a line of its own above the amount.
+The commodity table ended exactly at the price, with the change of the day out of sight. A scan of 12 pages found no other
+sign apart from its number.
+
+**The review** said "merge with changes" for the first and "merge" for the second. It confirmed what the user sees, and planted
+faults that the tests did not notice. Lesson: plant one fault for each sentence of the pull request, not only for the lines
+that changed. Its findings are repaired; the repaired versions were measured again and not reviewed again.
+
+**Proof:** 5,379 and 5,375 tests, 23 and 14 planted faults noticed, a trial merge of all eight drafts without conflict, 45 views
+of the width check with 0 failed.
+
+**Open:** Q-278 (smaller faults seen in the same pictures; a rule for signs in the width check, after #352).
+
 **Next:** the weekly mutation run of Sunday, 27 December, after 08:00 UTC; Q-258 at a US
 opening on Monday, 28 December, after 14:30 UTC; Q-255 on Monday night.

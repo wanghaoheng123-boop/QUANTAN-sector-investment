@@ -6512,5 +6512,75 @@
       "npm run test:width"
     ],
     "notes_2026_12_27": "Draft #352, starts from #348, #350, #347, #349 and #351, so it goes last. It fails on the table as it was before Q-274, opens the tabs inside a tab, and repairs the marker of max pain."
+  },
+  {
+    "id": "Q-276",
+    "title": "The bars of the 200-day board do not agree with their scale; on a phone its rows have no common columns",
+    "domain": "Frontend/UX",
+    "priority": "P3",
+    "status": "in_progress",
+    "owner_role": "Implementer",
+    "files": [
+      "app/ma-deviation/page.tsx"
+    ],
+    "acceptance_criteria": [
+      "A bar ends at the mark of its own figure at every width",
+      "Heading and rows share their columns"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test",
+      "npm run build"
+    ],
+    "notes_2026_12_27": "Draft #354, from main."
+  },
+  {
+    "id": "Q-277",
+    "title": "Phone tables: the sign of a loss apart from its amount; the change of a commodity out of sight",
+    "domain": "Frontend/UX",
+    "priority": "P3",
+    "status": "in_progress",
+    "owner_role": "Implementer",
+    "files": [
+      "app/risk/scenarios/page.tsx",
+      "app/commodities/page.tsx"
+    ],
+    "acceptance_criteria": [
+      "No sign stands on another line than its number",
+      "The change of a commodity is in sight at 390 px"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test",
+      "npm run build"
+    ],
+    "notes_2026_12_27": "Draft #353, from main."
+  },
+  {
+    "id": "Q-278",
+    "title": "More faults seen in the pictures of 27 December, and a rule for signs in the width check",
+    "domain": "Frontend/UX",
+    "priority": "P3",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      "app/sector/[slug]/page.tsx",
+      "app/backtest/page.tsx",
+      "app/crypto/btc/page.tsx",
+      "__tests__/browser/pageWidth.mjs"
+    ],
+    "acceptance_criteria": [
+      "The places of Q278-N1 are repaired or accepted with a reason",
+      "The width check fails on the scenario table as it was before Q-277"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test",
+      "npm run build"
+    ],
+    "notes_2026_12_27": "After #352, because the rule belongs in its check."
   }
 ]
