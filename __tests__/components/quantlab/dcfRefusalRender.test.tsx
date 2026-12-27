@@ -33,7 +33,7 @@ function payload(sector: string, industry: string): QuantLabPayload {
   return buildFundamentalsPayload('X', {
     summaryProfile: { longName: 'X Corp', sector, industry },
     financialData: { freeCashflow: 8e9, targetMeanPrice: 180 },
-    defaultKeyStatistics: { sharesOutstanding: 1e9, forwardEps: 8, forwardPE: 20 },
+    defaultKeyStatistics: { sharesOutstanding: 1e9, impliedSharesOutstanding: 1e9, forwardEps: 8, forwardPE: 20 },
   }, closes, dates, ohlc, closes, dates, 150, Q, undefined, undefined, { quoteType: 'EQUITY', marketCap: 1e11, forwardPE: 20 }) as unknown as QuantLabPayload
 }
 
@@ -67,6 +67,7 @@ describe('DCF refusal reaches the screen', () => {
     expect(v).not.toContain('dcf-not-applicable')
     expect(v).toMatch(/9\.0%/)          // base rate column
     expect(v).toMatch(/\d{2}%<\/td>/)   // terminal-value share column
+    expect(v.replace(/<[^>]+>/g, '')).toMatch(/Shares are those of all classes, counted in units of the quoted one/)
     expect(summary(payload('Technology', 'Software'))).toMatch(/buy-zone ceiling/)
   })
 
@@ -75,7 +76,7 @@ describe('DCF refusal reaches the screen', () => {
     const data = buildFundamentalsPayload('X', {
       summaryProfile: { longName: 'X Corp', sector: 'Technology', industry: 'Software' },
       financialData: { freeCashflow: 8e9, targetMeanPrice: 180 },
-      defaultKeyStatistics: { sharesOutstanding: 1e9, forwardEps: 8, forwardPE: 20 },
+      defaultKeyStatistics: { sharesOutstanding: 1e9, impliedSharesOutstanding: 1e9, forwardEps: 8, forwardPE: 20 },
     }, closes, dates, ohlc, closes, dates, 150, { ...Q, gBear: 0.12, gBase: 0.05, gBull: 0 }) as unknown as QuantLabPayload
     expect(valuation(data)).toMatch(/data-testid="dcf-scenario-note"[^>]*>Scenario labels are approximate: the growth inputs are not ordered/)
   })

@@ -36,7 +36,8 @@ something it cannot support.
 `incomeStatementHistory`, `balanceSheetHistory`, `cashflowStatementHistory`
 (annual rows, typically ~4 years), plus summary fields — `freeCashflow`,
 `netIncome`, `revenue`, `revenueGrowth`, `profitMargins`, `returnOnEquity`,
-`debtToEquity`, `currentRatio`, `bookValue`, `sharesOutstanding`,
+`debtToEquity`, `currentRatio`, `bookValue`, `sharesOutstanding` (the quoted
+class only), `impliedSharesOutstanding` (all classes),
 `enterpriseValue`, `trailingPE`, `forwardPE`, `beta`, and the balance-sheet
 items behind net debt (`longTermDebt`, `shortLongTermDebt`/`shortTermDebt`/
 `currentDebt`, `cash`).
