@@ -597,9 +597,13 @@ page, and it never opened the tabs inside a tab. The second one came out only be
 live site. The scale of the bar now reaches as far as max pain lies.
 
 **The review** reproduced gaps of the first version, among them the hints of input fields: two on the site were cut off.
-They are repaired. The rule is tried on a sample of 27 texts before the pages; 23 planted faults, each noticed by it.
+They are repaired. The rule is tried on a sample of 28 texts before the pages; 24 planted faults, each noticed by it.
 
 **Open:** the sample proves the rule and not that a view uses it (Q275-R5). The repaired version was not reviewed again.
+
+**The first run on GitHub failed, and it was a false alarm of the rule.** CI uses Chrome 159, which does not count the padding of a
+field in `clientWidth`; the older Chrome 153 used here does. The installed Chrome showed the same two lines as GitHub.
+Repaired, and tried in both versions. From now on the check is run in the installed Chrome before a push.
 
 **Next:** the weekly mutation run of Sunday, 27 December, after 08:00 UTC; Q-258 at a US
 opening on Monday, 28 December, after 14:30 UTC; Q-255 on Monday night.
