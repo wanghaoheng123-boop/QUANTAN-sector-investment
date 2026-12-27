@@ -1,21 +1,24 @@
 /**
  * Does every page, and all that its tabs open, fit a screen of 320 px? That is the width at
- * which a page must not need sideways scrolling (WCAG 2.2, 1.4.10 Reflow).
+ * which a page must not need sideways scrolling (WCAG 2.2, 1.4.10 Reflow). And does no box cut
+ * off the text in it, where nobody can scroll to the rest?
  *
  *   npm run build && npm run test:width
  *
  * It starts the built app with invented vendors (`inventedVendors.mjs`) and opens it in Chrome
  * (or CHROME_PATH), without the network. Each view must show its invented figures.
  *
- * It does not see: text that is cut off inside a box, such as the card of a stock's Quant Lab;
- * what a press opens, except a tab of the page; what comes later without a request; Safari and
- * Firefox; other timeframes and expiries.
+ * It does not see: text that is cut off at the top or bottom, by "clip-path", or by the edge of
+ * the screen where that does not make the page wider; what a field holds, and a canvas; what a
+ * press opens, except a tab; what comes later without a request; Safari and Firefox; other
+ * timeframes and expiries.
  */
 import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { SAMPLE, cutOff } from './cutOff.mjs'
 import { inventedStreams } from './inventedVendors.mjs'
 import { kindsOf, missingKinds, pagesFrom, verdict } from './pageWidthRules.mjs'
 
@@ -55,7 +58,7 @@ function look(inTab) {
   const textEnd = (e) => Math.max(0, ...[...e.childNodes].filter((n) => n.nodeType === 3).map((n) => { const r = document.createRange(); r.selectNode(n); return r.getBoundingClientRect().right }))
   const end = (e) => Math.round(Math.max(e.getBoundingClientRect().right, getComputedStyle(e).overflowX === 'visible' ? textEnd(e) : 0))
   const wide = root.scrollWidth <= root.clientWidth ? [] : [...document.querySelectorAll('body *')].filter((e) => end(e) > root.clientWidth && !isCut(e))
-  const panel = inTab && [...document.querySelectorAll('[role=tabpanel]')].find((e) => e.offsetWidth > 0)
+  const panel = inTab && [...document.querySelectorAll('[role=tabpanel]')].filter((e) => e.offsetWidth > 0).at(-1) // The inner one.
   return {
     over: root.scrollWidth - root.clientWidth,
     text: (panel || document.body).innerText,
@@ -127,7 +130,7 @@ async function openChrome() {
   return { send, listeners }
 }
 
-/** The page and each of its tabs. `n` makes every page a visitor of its own for the rate limit. */
+/** The page, each of its tabs, and the tabs in those. `n` makes every page a visitor of its own for the rate limit. */
 async function viewsOf({ send, listeners }, { base, unanswered }, { page, address }, n) {
   let browserContextId
   let sessionId
@@ -161,7 +164,7 @@ async function viewsOf({ send, listeners }, { base, unanswered }, { page, addres
       if (now.over > widest.over) widest = now
       isDone = !missingKinds(kinds, now.text).length && Date.now() > changed + QUIET_MS
     }
-    return { page, address, tab, status: 200, over: widest.over, parts: widest.parts, text: now.text, isDone }
+    return { page, address, tab, status: 200, over: widest.over, parts: widest.parts, cut: await run(`(${cutOff})()`), text: now.text, isDone }
   }
   try {
     browserContextId = (await send('Target.createBrowserContext')).browserContextId
@@ -183,11 +186,15 @@ async function viewsOf({ send, listeners }, { base, unanswered }, { page, addres
     const status = await run('performance.getEntriesByType("navigation")[0].responseStatus')
     if (status !== 200) return [{ page, address, status }]
     const views = [await watch()]
-    const count = await run('document.querySelectorAll("[role=tab]").length')
-    for (let i = 0; i < count; i++) {
-      const tab = await run(`(() => { const t = document.querySelectorAll('[role=tab]')[${i}]; t.click(); return t.innerText.trim() })()`)
-      views.push(await watch(tab))
+    const openTabs = async (tabs, before = '') => {
+      const count = await run(`${tabs}.length`)
+      for (let i = 0; i < count; i++) {
+        const tab = before + await run(`(() => { const t = ${tabs}[${i}]; t.click(); return t.innerText.trim() })()`)
+        views.push(await watch(tab))
+        if (!before) await openTabs('document.querySelectorAll("[role=tabpanel] [role=tab]")', `${tab} > `)
+      }
     }
+    await openTabs('[...document.querySelectorAll("[role=tab]")].filter((t) => !t.closest("[role=tabpanel]"))')
     return views
   } catch (e) {
     return [{ page, address, status: e.message }]
@@ -196,9 +203,27 @@ async function viewsOf({ send, listeners }, { base, unanswered }, { page, addres
   }
 }
 
+/** Runs in an empty page: the texts of the sample that the rule is wrong about. */
+async function tryCutOff(sample, rule) {
+  document.body.innerHTML = sample
+  await Promise.all(document.getAnimations().filter((a) => a.effect.getTiming().iterations === 1).map((a) => a.finished))
+  for (const row of document.querySelectorAll('.scrolls')) row.scrollLeft = 20
+  const lines = rule()
+  const texts = [...document.querySelectorAll('i, input')].map((e) => e.placeholder ?? e.textContent)
+  return texts.filter((text) => text.startsWith('cut') !== lines.some((line) => line.includes(`"${text}"`))).join(', ')
+}
+
+/** On a site without a fault, a rule that sees nothing any more would look the same. */
+async function proveCutOff({ send }) {
+  const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
+  const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
+  const { result } = await send('Runtime.evaluate', { expression: `(${tryCutOff})(${JSON.stringify(SAMPLE)}, ${cutOff})`, awaitPromise: true, returnByValue: true }, sessionId)
+  if (result.value !== '') throw new Error(`The rule for text that is cut off is wrong about: ${result.value ?? result.description}`)
+}
+
 try {
-  const app = await startApp()
-  const chrome = await openChrome()
+  const [app, chrome] = await Promise.all([startApp(), openChrome()])
+  await proveCutOff(chrome)
   const pages = pagesFrom(readdirSync('app', { recursive: true }))
   const views = []
   let n = 0

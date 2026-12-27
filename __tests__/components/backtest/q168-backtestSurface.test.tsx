@@ -144,7 +144,7 @@ describe('/backtest renders its shell while /api/backtest is still running', () 
   it('the ticker filter is labelled and each pill\'s remove button is named', async () => {
     stubFetch({ backtest: never })
     render(<BacktestPage />)
-    const input = screen.getByPlaceholderText('Search ticker (e.g. AAPL, NVDA)')
+    const input = screen.getByPlaceholderText('e.g. AAPL, NVDA')
     expect(input).toHaveAccessibleName()
     fireEvent.change(input, { target: { value: 'msft' } })
     fireEvent.click(screen.getByRole('button', { name: /Add MSFT/ }))
@@ -164,7 +164,7 @@ describe('a typo\'d ticker is named, not silently dropped (unmatchedTickers)', (
       },
     })
     const { container } = render(<BacktestPage />)
-    const input = screen.getByPlaceholderText('Search ticker (e.g. AAPL, NVDA)')
+    const input = screen.getByPlaceholderText('e.g. AAPL, NVDA')
 
     fireEvent.change(input, { target: { value: 'AAPLL' } })
     fireEvent.click(screen.getByRole('button', { name: /Add AAPLL/ }))
@@ -504,7 +504,7 @@ describe('zero instruments is blamed on the selection only when the selection ma
     stubFetch({ backtest: () => Promise.resolve(json(backtestPayload())) })
     render(<BacktestPage />)
     await waitFor(() => expect(screen.getByTestId('no-portfolio').textContent).toMatch(/no instrument had enough price history/))
-    const input = screen.getByPlaceholderText('Search ticker (e.g. AAPL, NVDA)')
+    const input = screen.getByPlaceholderText('e.g. AAPL, NVDA')
     fireEvent.change(input, { target: { value: 'ZZZZ' } })
     fireEvent.keyDown(input, { key: 'Enter' })
     await waitFor(() => expect(screen.getByTestId('no-portfolio').textContent).toMatch(/the selection matched no backtested instrument/))
@@ -519,7 +519,7 @@ describe('a comma-separated entry becomes one pill per ticker (the route splits 
         : backtestPayload())),
     })
     const { container } = render(<BacktestPage />)
-    const input = screen.getByPlaceholderText('Search ticker (e.g. AAPL, NVDA)')
+    const input = screen.getByPlaceholderText('e.g. AAPL, NVDA')
     fireEvent.change(input, { target: { value: 'AAPL,MSFT' } })
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(screen.getByRole('button', { name: 'Remove AAPL from the filter' })).toBeInTheDocument()
@@ -532,7 +532,7 @@ describe('a comma-separated entry becomes one pill per ticker (the route splits 
   it('each token is URL-encoded, so "&" or "#" in one cannot swallow the next (red-team R9)', async () => {
     stubFetch({ backtest: () => Promise.resolve(json(backtestPayload())) })
     render(<BacktestPage />)
-    const input = screen.getByPlaceholderText('Search ticker (e.g. AAPL, NVDA)')
+    const input = screen.getByPlaceholderText('e.g. AAPL, NVDA')
     fireEvent.change(input, { target: { value: 'A&B,AAPL' } })
     fireEvent.keyDown(input, { key: 'Enter' })
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining('tickers=A%26B,AAPL'), expect.anything()))

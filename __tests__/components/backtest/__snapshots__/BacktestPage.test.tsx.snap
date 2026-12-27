@@ -106,7 +106,7 @@ exports[`BacktestPage (Q-058-NEW snapshot precondition) > renders centered loadi
         <input
           class="w-40 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500/50"
           id="_r_0_"
-          placeholder="Search ticker (e.g. AAPL, NVDA)"
+          placeholder="e.g. AAPL, NVDA"
           type="text"
           value=""
         />
@@ -481,7 +481,7 @@ exports[`BacktestPage (Q-058-NEW snapshot precondition) > renders error fallback
         <input
           class="w-40 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500/50"
           id="_r_2_"
-          placeholder="Search ticker (e.g. AAPL, NVDA)"
+          placeholder="e.g. AAPL, NVDA"
           type="text"
           value=""
         />

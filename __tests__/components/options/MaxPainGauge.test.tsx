@@ -8,6 +8,7 @@
  * and drew a red→green gradient under the gauge.
  */
 import { describe, it, expect } from 'vitest'
+import { render } from '@testing-library/react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import MaxPainGauge from '@/components/options/MaxPainGauge'
 
@@ -41,5 +42,18 @@ describe.each(cases)('MaxPainGauge — max pain %s', (_name, mp) => {
     const t = text(html)
     if (mp === 100) expect(t).toContain('At spot')
     else expect(t).toContain(`5.0% ${mp > 100 ? 'above' : 'below'} spot`)
+  })
+})
+
+/** Q-275: a marker further than 8% from the price stood outside the bar, where nobody saw it, or at its end, beside the wrong price. */
+describe('the marker of max pain stands where the ends of the scale say', () => {
+  it.each([105, 95, 107.9, 92.1, 113, 87, 160, 40, 350])('max pain of %d at a price of 100', (maxPain) => {
+    const bar = render(<MaxPainGauge maxPain={maxPain} spot={100} />).container.querySelector('.overflow-hidden')!
+    const [low, , high] = [...bar.nextElementSibling!.children].map((e) => Number(e.textContent!.replace(/[^\d.]/g, '')))
+    const [pain, spot] = [...bar.children].map((e) => parseFloat((e as HTMLElement).style.left))
+    const priceAt = (percent: number) => low + (percent / 100) * (high - low)
+    expect([priceAt(pain), priceAt(spot)].map((n) => Math.round(n * 10) / 10)).toEqual([maxPain, 100])
+    expect(Math.min(pain, spot, 100 - pain, 100 - spot)).toBeGreaterThan(2)
+    expect(bar.textContent).toBe('') // The bar cuts off what stands above it.
   })
 })

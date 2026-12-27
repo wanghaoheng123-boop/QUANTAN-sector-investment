@@ -19,9 +19,11 @@ export const FIGURES = {
   options: ['765000'],
   shortInterest: ['876.54M'],
   company: ['8.76T'],
+  statements: ['987.65B'],
   funding: ['0.7654%'],
   openInterest: ['98.76B'],
   longShort: ['18.76'],
+  liquidations: ['196.31M'],
   coin: ['198765.43'],
 }
 

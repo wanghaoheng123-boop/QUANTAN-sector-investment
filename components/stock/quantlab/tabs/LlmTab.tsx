@@ -184,7 +184,7 @@ export const LlmTab = memo(function LlmTab(props: LlmTabProps) {
                     type={llmShowKey ? 'text' : 'password'}
                     value={llmApiKey}
                     onChange={(e) => handleApiKeyChange(e.target.value)}
-                    placeholder="sk-...  (Paste your API key here)"
+                    placeholder="Paste your API key"
                     className="w-full rounded bg-slate-950 border border-amber-500/30 text-amber-100 px-3 py-2 pr-9 text-xs font-mono placeholder:text-amber-200/30"
                     autoComplete="off"
                     spellCheck={false}
