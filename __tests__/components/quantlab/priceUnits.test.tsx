@@ -20,7 +20,7 @@ function payload(currency: string | null, scale = 1, symbol = 'X'): QuantLabPayl
   return buildFundamentalsPayload(symbol, {
     summaryProfile: { sector: 'Technology', industry: 'Software' },
     financialData: { freeCashflow: 8e9 * scale, targetMeanPrice: 180 * scale, financialCurrency: currency ?? undefined },
-    defaultKeyStatistics: { sharesOutstanding: 1e9, forwardEps: 8 * scale, forwardPE: 20 },
+    defaultKeyStatistics: { sharesOutstanding: 1e9, impliedSharesOutstanding: 1e9, forwardEps: 8 * scale, forwardPE: 20 },
   }, closes, dates, ohlc, [], [], 163.25 * scale, Q, currency, { running: false, endsWithNewYork: true }, { quoteType: 'EQUITY', marketCap: 1e11, forwardPE: 20 }) as unknown as QuantLabPayload
 }
 
@@ -70,10 +70,10 @@ describe('Quant Lab prices', () => {
     expect(t).not.toMatch(/(MACD|MACD sig|ATR\(14\)) \$?-?0\.0+ /)
   })
   it('the three scenarios of the valuation table', () => {
-    const cells = (currency: string | null) => text('Valuation', payload(currency)).match(/\d+% \d+% (\S+(?: EUR)?)|\d\.\d% \d+% (\S+(?: EUR)?)/g) ?? []
+    const cells = (currency: string | null) => text('Valuation', payload(currency)).match(/\d+\.\d% \S+(?: EUR)? \d+%/g) ?? []
     expect(cells('EUR')).toHaveLength(3)
-    for (const cell of cells('EUR')) expect(cell).toMatch(/ [\d,]+\.\d\d EUR$/)
-    for (const cell of cells('USD')) expect(cell).toMatch(/ \$[\d,]+\.\d\d$/)
+    for (const cell of cells('EUR')) expect(cell).toMatch(/ [\d,]+\.\d\d EUR \d+%$/)
+    for (const cell of cells('USD')) expect(cell).toMatch(/ \$[\d,]+\.\d\d \d+%$/)
   })
   it('the Bloomberg line uses the same unit', () => {
     const data = { ...payload('EUR'), priceSources: { display: 170, yahoo: 163.25, bloomberg: 170 } } as QuantLabPayload

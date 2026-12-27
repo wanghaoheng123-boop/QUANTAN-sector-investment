@@ -34,7 +34,7 @@ function series(n: number, rate = 0.0015) {
 const RICH = {
   summaryProfile: { longName: 'X Corp', sector: 'Technology', industry: 'Software' },
   financialData: { freeCashflow: 8e9, targetMeanPrice: 180, returnOnEquity: 0.2, profitMargins: 0.2, debtToEquity: 50 },
-  defaultKeyStatistics: { sharesOutstanding: 1e9, forwardEps: 8, forwardPE: 20 },
+  defaultKeyStatistics: { sharesOutstanding: 1e9, impliedSharesOutstanding: 1e9, forwardEps: 8, forwardPE: 20 },
 }
 
 function build(summary: Record<string, unknown>, closes: number[], withHistory = true): QuantLabPayload {
