@@ -647,5 +647,21 @@ failed; the GEX chart and the pivots measured at eight widths.
 
 **Order:** the branch contains the eight drafts #347 to #354, so it goes last.
 
+## 27 December, 08:45 UTC: prices written by hand (Q-279, draft #356)
+
+**Why:** three open findings of low weight that touch no waiting decision. One of them, a missing comma in the trade log, had a
+common cause: 22 places wrote "$" themselves instead of using the shared formatter. Some printed "$—" for a missing price.
+
+**What:** all 22 use the formatter, and lint refuses the next one. Buttons that open a part of the page name it only while it is
+there. The script that fetches the workflow linter is taken from the commit of its version.
+
+**The review** said "merge with changes" and found no wrong price on screen. Two of the new tests promised more than they
+checked: the one for downloads looked at the name of a variable and not at its value, and "not '$—'" also accepts "$0.00".
+Lesson: a test for a missing value states what is shown, not only what is not shown.
+
+**Proof:** 5,469 tests, 30 planted faults noticed, 45 views of the width check with 0 failed.
+
+**Usage:** 91 % of the week at the start. What is left is kept for merging and for the checks of Sunday and Monday.
+
 **Next:** the weekly mutation run of Sunday, 27 December, after 08:00 UTC; Q-258 at a US
 opening on Monday, 28 December, after 14:30 UTC; Q-255 on Monday night.

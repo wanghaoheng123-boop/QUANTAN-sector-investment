@@ -6586,5 +6586,35 @@
       "npm run build"
     ],
     "notes_2026_12_27": "Draft #355, on top of the eight drafts #347 to #354."
+  },
+  {
+    "id": "Q-279",
+    "title": "Prices written by hand: no comma, \"$—\" for a missing one; buttons that name a missing part; a download that is not pinned",
+    "domain": "Frontend/UX",
+    "priority": "P3",
+    "status": "in_progress",
+    "owner_role": "Implementer",
+    "files": [
+      "eslint.config.mjs",
+      "components/backtest/TradeLog.tsx",
+      "components/SectorCard.tsx",
+      "components/options/FlowScanner.tsx",
+      "components/options/OptionsChainTable.tsx",
+      "app/ma-deviation/page.tsx",
+      "lib/briefs/sectorBrief.ts",
+      "scripts/ci/lint-workflows.sh"
+    ],
+    "acceptance_criteria": [
+      "Every price goes through the shared formatter, and lint refuses one that does not",
+      "aria-controls names only parts that are on the page",
+      "No script is fetched from a branch or a tag"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test",
+      "npm run build"
+    ],
+    "notes_2026_12_27": "Draft #356, on top of the nine drafts #347 to #355."
   }
 ]
