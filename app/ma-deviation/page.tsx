@@ -85,12 +85,25 @@ const ZONE_LEGEND: Array<{ zone: string; label: string }> = [
   { zone: '< -30%',    label: 'More than 30% below' },
 ]
 
+/**
+ * The columns of the board, for its heading and every row: each is a grid of its own, so a width
+ * that depends on the text would differ from row to row. A phone leaves out the 200-day average
+ * (it is in the details of the row), so that the deviation is in sight.
+ */
+const COLUMNS = 'w-full min-w-[27.375rem] md:min-w-0 grid grid-cols-[1.5rem_minmax(7rem,1fr)_4rem_4rem_3rem_5rem] md:grid-cols-[1.5rem_1fr_4.5rem_4.5rem_4rem_4rem_1fr] gap-1.5 md:gap-3 items-center px-2 md:px-5'
+
+/** The scale of the bars, in percent from the average to each side. */
+const SCALE_END = 35
+const SCALE_MARKS = [-35, -20, -10, 0, 10, 20, 35]
+/** The column with the name and the figure of a bar. */
+const BAR_NAMES = 'w-12 sm:w-32 shrink-0 sm:flex sm:justify-end'
+/** How much of its half a bar fills, in percent. */
+const barWidth = (pct: number) => `${(Math.min(Math.abs(pct), SCALE_END) / SCALE_END) * 100}%`
+
 // ─── Sub-components ──────────────────────────────────────────────────────────
 
 function DeviationBar({ pct, color }: { pct: number; color: string }) {
-  const clamped = Math.max(-35, Math.min(35, pct))
-  const isPositive = clamped >= 0
-  const width = Math.abs(clamped) / 35 * 50 // 50% = max half-width
+  const isPositive = pct >= 0
   return (
     <div className="flex items-center gap-1 w-full h-5">
       {/* left half (negative) */}
@@ -98,7 +111,7 @@ function DeviationBar({ pct, color }: { pct: number; color: string }) {
         {!isPositive && (
           <div
             className="h-3 rounded-l-full transition-all duration-700"
-            style={{ width: `${width}%`, backgroundColor: color, opacity: 0.85 }}
+            style={{ width: barWidth(pct), backgroundColor: color, opacity: 0.85 }}
           />
         )}
         {isPositive && <div className="h-3" style={{ width: '0%' }} />}
@@ -110,7 +123,7 @@ function DeviationBar({ pct, color }: { pct: number; color: string }) {
         {isPositive && (
           <div
             className="h-3 rounded-r-full transition-all duration-700"
-            style={{ width: `${width}%`, backgroundColor: color, opacity: 0.85 }}
+            style={{ width: barWidth(pct), backgroundColor: color, opacity: 0.85 }}
           />
         )}
       </div>
@@ -135,9 +148,9 @@ function SlopeChip({ slopePct }: { slopePct?: number | null }) {
 
 function SkeletonRow() {
   return (
-    <div className="grid grid-cols-[2rem_1fr_5rem_7rem_6rem_5rem_5rem_8rem] gap-3 items-center py-3 border-b border-slate-800/50 animate-pulse">
-      {Array.from({ length: 8 }).map((_, i) => (
-        <div key={i} className="h-4 bg-slate-800 rounded" />
+    <div className={`${COLUMNS} py-3 border-b border-slate-800/50 animate-pulse`}>
+      {Array.from({ length: 7 }).map((_, i) => (
+        <div key={i} className={`h-4 bg-slate-800 rounded ${i === 3 ? 'hidden md:block' : ''}`} />
       ))}
     </div>
   )
@@ -350,11 +363,11 @@ export default function MADeviationPage() {
         <section className="rounded-2xl border border-slate-800 bg-slate-900/30 overflow-hidden">
           <div className="overflow-x-auto">
           {/* Table Header */}
-          <div className="px-5 py-4 border-b border-slate-800 grid grid-cols-[1.5rem_1fr_4.5rem_4.5rem_4rem_4rem_1fr] gap-3 items-center">
+          <div className={`${COLUMNS} py-4 border-b border-slate-800`}>
             <span />
             <SortTh label="Sector / ETF" skey="name" sortKey={sortKey} sortDir={sortDir} handleSort={handleSort} />
             <SortTh label="Price" skey="price" sortKey={sortKey} sortDir={sortDir} handleSort={handleSort} />
-            <span className="text-[11px] text-slate-400 font-medium">SMA 200</span>
+            <span className="hidden md:block text-[11px] text-slate-400 font-medium">SMA 200</span>
             <SortTh label="Dev %" skey="deviation" sortKey={sortKey} sortDir={sortDir} handleSort={handleSort} />
             <SortTh label="RSI 14" skey="rsi" sortKey={sortKey} sortDir={sortDir} handleSort={handleSort} />
             <span className="text-[11px] text-slate-400 font-medium">200MA Slope</span>
@@ -362,16 +375,16 @@ export default function MADeviationPage() {
 
           {loading && Array.from({ length: 13 }).map((_, i) => <SkeletonRow key={i} />)}
 
-          {!loading && sorted.map((row) => {
+          {!loading && sorted.map((row, i) => {
             const regime = row.regime
             const isExpanded = expandedTicker === row.ticker
             const devPct = regime?.deviationPct
 
             return (
-              <div key={row.ticker} className="border-b border-slate-800/50 last:border-0">
+              <div key={row.ticker}>
                 {/* Main row */}
                 <button
-                  className="w-full text-left grid grid-cols-[1.5rem_1fr_4.5rem_4.5rem_4rem_4rem_1fr] gap-3 items-center px-5 py-3.5 hover:bg-slate-800/30 transition-colors group"
+                  className={`${COLUMNS} ${i > 0 ? 'border-t border-slate-800/50' : ''} text-left py-3.5 hover:bg-slate-800/30 transition-colors group`}
                   onClick={() => setExpandedTicker(isExpanded ? null : row.ticker)}
                   aria-expanded={isExpanded}
                   aria-controls={`detail-${row.ticker}`}
@@ -389,12 +402,12 @@ export default function MADeviationPage() {
                   <div className="text-sm font-mono text-white">
                     {row.price != null ? `$${row.price.toFixed(2)}` : '—'}
                     {row.session && row.session !== newestSession && (
-                      <div className="text-[10px] text-amber-300">of {row.session}</div>
+                      <div className="text-[10px] text-amber-300 whitespace-nowrap">of {row.session}</div>
                     )}
                   </div>
 
                   {/* SMA200 */}
-                  <div className="text-sm font-mono text-slate-400">
+                  <div className="hidden md:block text-sm font-mono text-slate-400">
                     {row.sma200 != null ? `$${row.sma200.toFixed(2)}` : '—'}
                   </div>
 
@@ -474,7 +487,7 @@ export default function MADeviationPage() {
 
         {/* Visual Deviation Bar Chart */}
         {!loading && sorted.length > 0 && (
-          <section className="rounded-2xl border border-slate-800 bg-slate-900/30 p-6">
+          <section className="rounded-2xl border border-slate-800 bg-slate-900/30 p-4 sm:p-6">
             <h2 className="text-sm font-bold text-white mb-1">Deviation Spectrum — All Sectors vs 200-Day MA</h2>
             <p className="text-xs text-slate-400 mb-5">
               Each bar shows how far the sector ETF is trading above (right) or below (left) its 200-day SMA. Center line = 0%.
@@ -485,58 +498,39 @@ export default function MADeviationPage() {
                 .sort((a, b) => (a.regime?.deviationPct ?? 0) - (b.regime?.deviationPct ?? 0))
                 .map(row => {
                   const dev = row.regime!.deviationPct!
-                  const color = NEUTRAL // Q153-C6: one neutral colour, not the zone traffic light
-                  const isPos = dev >= 0
-                  const width = Math.min(Math.abs(dev) / 35 * 45, 45)
+                  // Q153-C6: one neutral colour, not the zone traffic light. Q-276: the figure stands beside the bar; inside, it gave short bars a length of their own.
+                  const bar = <div className={`h-4 ${dev >= 0 ? 'rounded-r-md' : 'rounded-l-md'}`} style={{ width: barWidth(dev), backgroundColor: `${NEUTRAL}cc` }} />
                   return (
                     <div key={row.ticker} className="flex items-center gap-2 text-xs">
-                      <div className="w-20 text-right font-mono text-slate-400 shrink-0">{row.ticker}</div>
-                      <div className="flex-1 flex items-center h-6">
-                        {/* left zone */}
-                        <div className="flex-1 flex justify-end pr-px">
-                          {!isPos && (
-                            <div
-                              className="h-4 rounded-l-md flex items-center justify-end pr-1.5"
-                              style={{ width: `${width * 2}%`, backgroundColor: `${color}cc` }}
-                            >
-                              <span className="text-[9px] font-mono text-white/90 font-bold">
-                                {formatSignedPoints(dev, 1)}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                        {/* divider */}
-                        <div className="w-0.5 h-5 bg-slate-600 shrink-0" />
-                        {/* right zone */}
-                        <div className="flex-1 pl-px">
-                          {isPos && (
-                            <div
-                              className="h-4 rounded-r-md flex items-center pl-1.5"
-                              style={{ width: `${width * 2}%`, backgroundColor: `${color}cc` }}
-                            >
-                              <span className="text-[9px] font-mono text-white/90 font-bold">
-                                {formatSignedPoints(dev, 1)}
-                              </span>
-                            </div>
-                          )}
-                        </div>
+                      <div className={`${BAR_NAMES} text-right font-mono`}>
+                        <div className="text-slate-400">{row.ticker}</div>
+                        <div className="sm:w-14 text-slate-200">{formatSignedPoints(dev, 1)}</div>
                       </div>
-                      <div className="w-28 text-xs text-slate-400 shrink-0">{row.regime?.label}</div>
+                      <div className="flex-1 flex items-center h-6">
+                        <div className="flex-1 flex justify-end">{dev < 0 && bar}</div>
+                        <div className="w-0.5 h-5 bg-slate-600 shrink-0" />
+                        <div className="flex-1">{dev >= 0 && bar}</div>
+                      </div>
+                      <div className="hidden sm:block w-28 text-xs text-slate-400 shrink-0">{row.regime?.label}</div>
                     </div>
                   )
                 })}
             </div>
             {/* X-axis labels */}
-            <div className="flex items-center mt-3 text-[9px] text-slate-400 font-mono">
-              <div className="w-20 shrink-0" />
-              <div className="flex-1 flex justify-between">
-                <span>−35%</span><span>−20%</span><span>−10%</span>
+            <div className="flex gap-2 mt-3 text-[9px] text-slate-400 font-mono">
+              <div className={BAR_NAMES} />
+              <div className="flex-1 relative h-3">
+                {SCALE_MARKS.map((mark) => (
+                  <span
+                    key={mark}
+                    className={`absolute ${mark === -SCALE_END ? '' : mark === SCALE_END ? '-translate-x-full' : '-translate-x-1/2'}`}
+                    style={{ left: `${50 + (mark / SCALE_END) * 50}%` }}
+                  >
+                    {formatSignedPoints(mark, 0)}
+                  </span>
+                ))}
               </div>
-              <div className="w-0.5 shrink-0 text-center">0</div>
-              <div className="flex-1 flex justify-between">
-                <span>+10%</span><span>+20%</span><span>+35%</span>
-              </div>
-              <div className="w-28 shrink-0" />
+              <div className="hidden sm:block w-28 shrink-0" />
             </div>
           </section>
         )}
