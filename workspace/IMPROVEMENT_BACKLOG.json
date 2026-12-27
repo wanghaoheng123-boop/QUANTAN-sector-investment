@@ -6563,13 +6563,17 @@
     "title": "More faults seen in the pictures of 27 December, and a rule for signs in the width check",
     "domain": "Frontend/UX",
     "priority": "P3",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "app/sector/[slug]/page.tsx",
-      "app/backtest/page.tsx",
-      "app/crypto/btc/page.tsx",
-      "__tests__/browser/pageWidth.mjs"
+      "components/options/GexChart.tsx",
+      "components/stock/quantlab/tabs/TechnicalsTab.tsx",
+      "app/commodities/page.tsx",
+      "app/ma-deviation/page.tsx",
+      "app/layout.tsx",
+      "__tests__/browser/cutOff.mjs",
+      "__tests__/architecture/logo-box-keeps-size.test.ts"
     ],
     "acceptance_criteria": [
       "The places of Q278-N1 are repaired or accepted with a reason",
@@ -6581,6 +6585,6 @@
       "npm run test",
       "npm run build"
     ],
-    "notes_2026_12_27": "After #352, because the rule belongs in its check."
+    "notes_2026_12_27": "Draft #355, on top of the eight drafts #347 to #354."
   }
 ]

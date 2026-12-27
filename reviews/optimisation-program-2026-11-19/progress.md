@@ -626,5 +626,26 @@ of the width check with 0 failed.
 
 **Open:** Q-278 (smaller faults seen in the same pictures; a rule for signs in the width check, after #352).
 
+## 27 December, 07:30 UTC: the other faults of the pictures, and a rule for signs (Q-278, draft #355)
+
+**Why:** the pictures of 27 December showed more than two faults. The rest is repaired here: the time frames of a sector beside
+its tabs, the longest bars of the GEX chart and the last pivots out of sight, logo boxes that gave way to the text beside them,
+the change of a commodity at 320 px, a row of the 200-day board that claimed to be open.
+
+**The rule:** the width check fails when a sign stands on another line than its number. On a build with the scenario page as it
+was before Q-277 it names the losses of that page and nothing else.
+
+**The review** said "merge with changes". The first version of the rule missed most of the torn signs it tried. My sample page had
+only the two forms I had thought of. Lesson: try a new rule on every form of the thing it looks for, before the review does.
+It also found that a test accepted negative bars on the wrong side of the axis. All of that is repaired, not reviewed again.
+
+**Choice:** a figure is written into a bar of the GEX chart only where it fits. Some short bars have no figure any more; before,
+it stood over the strike and neither could be read.
+
+**Proof:** 5,459 tests; 36 faults planted in the pages and 17 in the rule, each noticed; 45 views of the width check with 0
+failed; the GEX chart and the pivots measured at eight widths.
+
+**Order:** the branch contains the eight drafts #347 to #354, so it goes last.
+
 **Next:** the weekly mutation run of Sunday, 27 December, after 08:00 UTC; Q-258 at a US
 opening on Monday, 28 December, after 14:30 UTC; Q-255 on Monday night.
