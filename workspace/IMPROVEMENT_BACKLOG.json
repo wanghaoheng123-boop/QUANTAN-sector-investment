@@ -6636,5 +6636,28 @@
     "notes_2026_12_27": "Draft #356, on top of the nine drafts #347 to #355.",
     "completed_at": "2026-12-27",
     "notes_2026_12_27_merged": "#356 is merged and live since 27 December 2026 (main 451694d5)."
+  },
+  {
+    "id": "Q-280",
+    "title": "The weekly mutation run has become too slow for its time limit",
+    "domain": "CI",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "Implementer",
+    "files": [
+      ".github/workflows/stryker-weekly.yml",
+      "lib/quant/indicators.ts"
+    ],
+    "acceptance_criteria": [
+      "Every part of the run ends well inside its time limit",
+      "No part checks less than before: the same mutants, and the score floors stay",
+      "A test or a rule notices when the time grows towards the limit"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2026_12_27": "Before the weekly run of Sunday, 3 January 2027. First idea to measure: only the tests that can kill a mutant of this file, or two parts instead of one. A longer limit does not do it: about 6 h 40 min would be needed, and GitHub ends a job after 6 hours."
   }
 ]

@@ -687,5 +687,12 @@ to all three tries within 25 seconds. So the three tries from #347 help with one
 
 **Not verified:** the pages in Safari on the live site; the opening of a US session with these versions (Monday).
 
-**Next:** the weekly mutation run of Sunday, 27 December, after 08:00 UTC; Q-258 at a US
+## 27 December, 22:00 UTC: the weekly mutation run ran out of time (Q-280)
+
+Four of five parts passed. `quant-indicators` was stopped at its limit of 330 minutes, with 639 of 769 mutants done; the week
+before it took 147 minutes. It did not hang. For 694 mutants it runs every test that touches the file, and this program raised
+the number of those tests from 917 to 2,020 in a week. So there is no score for this file this week: it did not fall, it is unknown.
+The run tested 30e50b7d, `main` before the ten merges of the same day.
+
+**Next:** Q-280 after the usage reset on 31 December and before the run of Sunday, 3 January; Q-258 at a US
 opening on Monday, 28 December, after 14:30 UTC; Q-255 on Monday night.
