@@ -4160,7 +4160,7 @@
     "title": "CAT has been frozen since 2026-10-09 and the weekly data refresh has failed six weeks running: the vendor restated CAT 2026-10-09 volume +21.8% (prices unchanged) and the vintage guard quarantines it",
     "domain": "Data/Integrity",
     "priority": "P1",
-    "status": "partial",
+    "status": "done",
     "owner_role": "Owner (PM)",
     "files": [
       "scripts/lib/acceptedRevisions.json",
@@ -4175,7 +4175,9 @@
     ],
     "human_blocker": "Merge of PR #252 (owner; merging deploys). The decision itself is made: 2026-12-06, 'Yes, adopt it'. The row expires 2027-01-05; merging after that needs a new decision.",
     "notes_2026_12_05": "Refresh runs 2026-10-25 .. 2026-11-30 all failed with QUARANTINED: CAT; log: REFUSED to save CAT: VENDOR RESTATEMENT: 2026-10-09 volume moved up to 2.2e-1. Surfaced by Q-167 stage 1, which now excludes CAT from the dated portfolio combine as 34 sessions stale and names it.",
-    "notes_2026_12_06": "Owner answered 'Yes, adopt it' (2026-12-06). PR #252 commit adfb746 records it in the CAT row (decidedAt 2026-12-06, expires 2027-01-05, decidedBy names the decision and supersedes the unevidenced 2026-10-24 attribution) and commits the saved exit-path work (calendar-date round trip, 31-day row lifetime, carried adoption records filtered). Effect checked on live vendor data with the pure planSave and main's fixture as prev: without the row REFUSED (vendor restatement); with it ok, +39 new bars, 1 restated bar adopted at +21.84% inside [0.20, 0.24]. Gates: __tests__/data 260/260, typecheck, lint. Decision recorded on the PR (issuecomment-7452105588). Not merged."
+    "notes_2026_12_06": "Owner answered 'Yes, adopt it' (2026-12-06). PR #252 commit adfb746 records it in the CAT row (decidedAt 2026-12-06, expires 2027-01-05, decidedBy names the decision and supersedes the unevidenced 2026-10-24 attribution) and commits the saved exit-path work (calendar-date round trip, 31-day row lifetime, carried adoption records filtered). Effect checked on live vendor data with the pure planSave and main's fixture as prev: without the row REFUSED (vendor restatement); with it ok, +39 new bars, 1 restated bar adopted at +21.84% inside [0.20, 0.24]. Gates: __tests__/data 260/260, typecheck, lint. Decision recorded on the PR (issuecomment-7452105588). Not merged.",
+    "completed_at": "2026-12-28",
+    "notes_2026_12_28": "The weekly refresh of 28 December, 01:55 UTC, succeeded, the first after three failures. CAT now ends on 24 December, the last session before it. The recorded decision expires on 5 January 2027; it has done its work."
   },
   {
     "id": "Q-182",
@@ -6110,7 +6112,8 @@
     ],
     "notes_2026_12_26": "From the review of Q-257 (Q257-R3) and an older note (Q245-R2). Branch fix/q258-bar-date. Replay of 67,176 real bars of 15 symbols: none folded wrongly. NOT VERIFIED: a US market in regular hours; check Monday 28 December after 14:30 UTC. Draft #337 (0c8407d3).",
     "completed_at": "2026-12-26",
-    "notes_2026_12_26_merged": "Merged 26 December 2026, 17:07 UTC (#337, main is 092d9454), on the owner's word (\"merge all six\"). Checked on the live site."
+    "notes_2026_12_26_merged": "Merged 26 December 2026, 17:07 UTC (#337, main is 092d9454), on the owner's word (\"merge all six\"). Checked on the live site.",
+    "notes_2026_12_28": "VERIFIED in US regular hours, 15:41 UTC: on 5m, 15m and 1H the last trade is part of its bar (AAPL, SPY, NVDA); on 1m it stands alone while Yahoo has no row for that minute, as intended."
   },
   {
     "id": "Q-259",

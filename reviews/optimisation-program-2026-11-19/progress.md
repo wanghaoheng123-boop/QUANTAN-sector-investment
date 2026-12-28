@@ -694,5 +694,20 @@ before it took 147 minutes. It did not hang. For 694 mutants it runs every test 
 the number of those tests from 917 to 2,020 in a week. So there is no score for this file this week: it did not fall, it is unknown.
 The run tested 30e50b7d, `main` before the ten merges of the same day.
 
+## 28 December, 15:50 UTC: the data refresh works again, and the checks in US trading hours
+
+**Data refresh (Q-181):** succeeded at 01:55 UTC, the first time after three failures. CAT is up to date again, and the backtest leaves no share out any more.
+
+**Measured on the live site between 15:41 and 15:47 UTC, with the US market open:**
+
+- Q-257, Q-258: the 1- and 5-minute charts of AAPL, SPY and NVDA show 23, 24 and 28 December; the holiday does not count. The last
+  trade is part of its bar on 5m, 15m and 1H. On 1m it stands alone while Yahoo has no row for the minute, as intended.
+- Daily charts go from 24 to 28 December; the running week starts with the 28th.
+- The newest price of six time frames, asked in the same moment, differs by at most 0.01 %.
+- The legend at 375 px reads "Dec 28, 15:40 UTC vs 15:35 UTC"; the price in the header is live.
+- Q-263: the options tab, left open, asked again after five minutes and got new figures with a new time.
+
+**Not verified:** the very first trades after 14:30 UTC. The computer was asleep then.
+
 **Next:** Q-280 after the usage reset on 31 December and before the run of Sunday, 3 January; Q-258 at a US
 opening on Monday, 28 December, after 14:30 UTC; Q-255 on Monday night.
