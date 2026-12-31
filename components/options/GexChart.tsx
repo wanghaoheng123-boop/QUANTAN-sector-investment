@@ -67,7 +67,7 @@ export default function GexChart({ gex, spot }: Props) {
           {totalGex === null ? 'Gamma exposure is not shown' : 'No gamma exposure to show'}: {
             totalGex === null ? `${percent ? 'only ' : ''}${share} of it can be measured, and below ${COVERAGE_PCT}% the total can be far off`
               : gex.zeroGammaReason === 'invalid_spot' ? 'the price of the underlying is missing'
-                : coverage == null ? 'this expiry has no open interest'
+                : coverage == null ? 'the vendor reports no open interest for this expiry'
                   : 'it is zero at every strike of this expiry'
           }.
         </p>
