@@ -2154,7 +2154,8 @@
     ],
     "notes_2026_08_17": "Q-079 audit. main reports protected:false, required_status_checks.contexts:[], enforcement_level:off, rulesets:[]. Repo is PUBLIC so protection is free - unconfigured, not unavailable. Because the required set is empty, EVERY green check in this repo's history has been advisory. Evidenced: PR #120 merged 49s after its coverage job failed (04:35:56Z fail -> 04:36:45Z merge); e49b1d1 reached production with a red test job via merge skew. refresh-data.yml:137 'git push origin HEAD:main' lands bot commits weekly with zero typecheck/test/coverage/smoke, each auto-deploying to prod. The Vercel build is the ONLY gate that catches Next.js route-config errors and is not required either. No rollback script exists; VERCEL_OPERATIONS.md:351 forbids vercel rollback without owner request. Independently re-verified by the lead against the GitHub API. THE FIRST CRITERION IS AN OWNER ACTION - no agent should change repo settings.",
     "blocked_by": [],
-    "notes_2026_12_23": "Draft PRs #279 (CI runs next build; an illegal export in an existing route passed tsc, lint and 2,796 tests and failed only the build) and #280 (weekly bot lands through CI via scripts/ci/land-through-ci.sh; rehearsed on real GitHub scratch branches, including with the workflow token). OPEN: owner enables protection; acceptance of the bot push on a PROTECTED branch is unverified; benchmark performance floors now also gate data commits; no rollback drill."
+    "notes_2026_12_23": "Draft PRs #279 (CI runs next build; an illegal export in an existing route passed tsc, lint and 2,796 tests and failed only the build) and #280 (weekly bot lands through CI via scripts/ci/land-through-ci.sh; rehearsed on real GitHub scratch branches, including with the workflow token). OPEN: owner enables protection; acceptance of the bot push on a PROTECTED branch is unverified; benchmark performance floors now also gate data commits; no rollback drill.",
+    "notes_2026_12_31": "The third criterion is answered by draft #364 (Q-287): the weekly job tests its own data before the push. The others are repository settings."
   },
   {
     "id": "Q-098",
@@ -2590,7 +2591,7 @@
     "title": "The a11y gate cannot audit a mobile viewport at all",
     "domain": "Testing/Quality",
     "priority": "P3",
-    "status": "pending",
+    "status": "partial",
     "files": [
       ".github/workflows/a11y-axe.yml"
     ],
@@ -2603,7 +2604,8 @@
       "npm run lint:workflows"
     ],
     "blocked_by": [],
-    "notes_2026_09_13": "Split out of Q-115. @axe-core/cli@4 PINS Chrome at 756x413 and ignores the window size. Measured three ways against axe-core 4.13.0 — --chrome-options 'headless,window-size=375x812', the same with an escaped comma, and without headless — and all three reported testEnvironment.windowWidth: 756. So every target-size, reflow and orientation result this job produces is a tablet-landscape result whatever the route, and the widths where mobile defects actually appear are invisible to CI. This is NOT a rule-availability problem: --rules target-size works and the rule EXECUTES rather than being silently skipped (verified: 'passes' over 28 nodes on /desk pre-fix, 50 post-fix). The blocker is purely the viewport. OPTIONS: drive axe through Playwright (real viewport control, but a new devDependency and a bigger job), or run @axe-core/puppeteer. Either is a larger change than Q-115's scope and neither should be bundled with a copy fix. DO NOT resolve this by flipping continue-on-error — that is a gating change on a schedule-only workflow, it is Q-097-adjacent, and it is the owner's call."
+    "notes_2026_09_13": "Split out of Q-115. @axe-core/cli@4 PINS Chrome at 756x413 and ignores the window size. Measured three ways against axe-core 4.13.0 — --chrome-options 'headless,window-size=375x812', the same with an escaped comma, and without headless — and all three reported testEnvironment.windowWidth: 756. So every target-size, reflow and orientation result this job produces is a tablet-landscape result whatever the route, and the widths where mobile defects actually appear are invisible to CI. This is NOT a rule-availability problem: --rules target-size works and the rule EXECUTES rather than being silently skipped (verified: 'passes' over 28 nodes on /desk pre-fix, 50 post-fix). The blocker is purely the viewport. OPTIONS: drive axe through Playwright (real viewport control, but a new devDependency and a bigger job), or run @axe-core/puppeteer. Either is a larger change than Q-115's scope and neither should be bundled with a copy fix. DO NOT resolve this by flipping continue-on-error — that is a gating change on a schedule-only workflow, it is Q-097-adjacent, and it is the owner's call.",
+    "notes_2026_12_31": "Draft #361 (Q-283) answers it in another place: npm run test:width runs axe with target-size at 320 px in every view on each pull request."
   },
   {
     "id": "Q-117",
@@ -4459,7 +4461,7 @@
     "title": "A fund's forward P/E is still scored as if the fund were a single company",
     "domain": "Quant/Valuation",
     "priority": "P3",
-    "status": "pending",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "lib/quant/researchScore.ts",
@@ -4473,7 +4475,8 @@
       "npx vitest run __tests__/quant",
       "npm run typecheck"
     ],
-    "notes_2026_12_23": "Found by the review of #283; pre-existing. #283 gates the trailing P/E only."
+    "notes_2026_12_23": "Found by the review of #283; pre-existing. #283 gates the trailing P/E only.",
+    "notes_2026_12_31": "Done since Q-238 (5ce177a3): only a company is scored. TLT and HYG carry a forward P/E in the quote; production shows none and does not score it. Test: penceRatios.test.ts."
   },
   {
     "id": "Q-193",
@@ -5281,7 +5284,7 @@
     "title": "The newest daily bar can close outside its own range",
     "domain": "Data/Freshness",
     "priority": "P3",
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Implementer",
     "files": [
       "lib/data/yahooBars.ts"
@@ -5297,7 +5300,8 @@
       "npm run test"
     ],
     "notes_2026_12_24": "Measured 2026-12-24 15:42 UTC: BRK-A, KC=F and SB=F of 20 symbols that answered. Yahoo's newest row mixes prices of different moments. The weekly and monthly bars handle it since Q-200 (only the close counts); the daily chart draws the row as it comes. The third criterion comes from reading the code, it was not observed.",
-    "notes_2026_12_24_decided": "Second criterion answered, 15:45 UTC with 5-minute bars: the price is right. The open belongs to another moment (for KC=F the whole range). 4 of 30 symbols: KC=F, SB=F, OJ=F, SEB; BRK-A earlier."
+    "notes_2026_12_24_decided": "Second criterion answered, 15:45 UTC with 5-minute bars: the price is right. The open belongs to another moment (for KC=F the whole range). 4 of 30 symbols: KC=F, SB=F, OJ=F, SEB; BRK-A earlier.",
+    "notes_2026_12_31": "Draft #362. One rule for the range of a day, a week and a month. The first version stretched currencies to a close that is replaced afterwards; found by the review, repaired. Open: the third criterion, measurable from Sunday, 3 January, 23:00 UTC."
   },
   {
     "id": "Q-226",
@@ -6018,7 +6022,7 @@
     "title": "The volume of the running week and month counts the last day twice until 18 hours after its last trade",
     "domain": "Data/API",
     "priority": "P2",
-    "status": "pending",
+    "status": "partial",
     "owner_role": "data-integrity",
     "files": [
       "lib/data/yahooBars.ts",
@@ -6032,7 +6036,8 @@
     "verify_commands": [
       "npx vitest run __tests__/api/chartPeriods.test.ts"
     ],
-    "notes_2026_12_25": "Found in the log of the settling measurement. SETTLED_AFTER_MS is 18 hours; the S&P 500 was settled 12.4 hours after its last trade on 24 December and BHP.AX after 15.7. RELIANCE.NS was not at 14.8, TEVA.TA not at 16.6, 2222.SR not at 19.8 and 0700.HK not at 27.0. In every sample left in the log the close was the same exactly when the day was settled, so a shorter wait looks better; the wait only guards against a share that closes where it did the day before."
+    "notes_2026_12_25": "Found in the log of the settling measurement. SETTLED_AFTER_MS is 18 hours; the S&P 500 was settled 12.4 hours after its last trade on 24 December and BHP.AX after 15.7. RELIANCE.NS was not at 14.8, TEVA.TA not at 16.6, 2222.SR not at 19.8 and 0700.HK not at 27.0. In every sample left in the log the close was the same exactly when the day was settled, so a shorter wait looks better; the wait only guards against a share that closes where it did the day before.",
+    "notes_2026_12_31": "Draft #360. Measured in the night of 28 December: five symbols were in the row of their week after 10 to 17 hours, none of 14 in that of its month within 18.8. So no fixed wait is right; it is 12 hours now and the rows decide. The review found a second cause (Q255-R2), repaired in the same draft."
   },
   {
     "id": "Q-256",
@@ -6662,5 +6667,123 @@
       "npm run test"
     ],
     "notes_2026_12_27": "Before the weekly run of Sunday, 3 January 2027. First idea to measure: only the tests that can kill a mutant of this file, or two parts instead of one. A longer limit does not do it: about 6 h 40 min would be needed, and GitHub ends a job after 6 hours."
+  },
+  {
+    "id": "Q-281",
+    "title": "A test of the sector page fails when it runs between 14:30 and 14:35 UTC",
+    "domain": "Testing",
+    "priority": "P3",
+    "status": "partial",
+    "owner_role": "Implementer",
+    "files": [
+      "__tests__/components/TickerPagesLiveTick.test.tsx"
+    ],
+    "acceptance_criteria": [
+      "The test names its own time of day",
+      "The whole suite passes at other moments"
+    ],
+    "verify_commands": [
+      "npx vitest run TickerPagesLiveTick"
+    ],
+    "notes_2026_12_31": "Draft #358. The whole suite passed with the clock set to six other moments, among them a weekend, a new year, a leap day and the change to summer time."
+  },
+  {
+    "id": "Q-282",
+    "title": "The workflow linter is downloaded at every run",
+    "domain": "CI",
+    "priority": "P3",
+    "status": "partial",
+    "owner_role": "Implementer",
+    "files": [
+      ".github/workflows/ci.yml"
+    ],
+    "acceptance_criteria": [
+      "A second run takes the linter from the cache"
+    ],
+    "verify_commands": [
+      "npm run lint:workflows"
+    ],
+    "notes_2026_12_31": "Draft #359. VERIFIED in two runs: the first saved the copy, the second took it and downloaded nothing."
+  },
+  {
+    "id": "Q-283",
+    "title": "Small text, names and sizes keep some people out, and no check of a pull request sees it",
+    "domain": "UI",
+    "priority": "P2",
+    "status": "partial",
+    "owner_role": "frontend-engineer",
+    "files": [
+      "components/IndicatorPanel.tsx",
+      "components/KLineChart.tsx",
+      "__tests__/browser/pageWidth.mjs"
+    ],
+    "acceptance_criteria": [
+      "axe finds no barrier in any view at 320 px",
+      "A pull request with a new barrier is red"
+    ],
+    "verify_commands": [
+      "npm run build && npm run test:width"
+    ],
+    "notes_2026_12_31": "Draft #361. 29 of 45 views had a barrier, now none; eight pages with real data at 375 and 1280 px: none."
+  },
+  {
+    "id": "Q-284",
+    "title": "The monthly bar can lack a finished session for a day or two",
+    "domain": "Data/API",
+    "priority": "P3",
+    "status": "pending",
+    "owner_role": "data-integrity",
+    "files": [
+      "lib/data/yahooBars.ts"
+    ],
+    "acceptance_criteria": [
+      "Measured over one more month end and one more long weekend how often and how long",
+      "The running month holds every finished session, or says that it does not"
+    ],
+    "verify_commands": [
+      "npx vitest run __tests__/api/chartPeriods.test.ts"
+    ],
+    "notes_2026_12_31": "Found by the review of #360 (Q284-N1). The daily rows were complete, so the running month could be added up from them, at the price of one more request."
+  },
+  {
+    "id": "Q-286",
+    "title": "Tests and next dev run another signal than production, and a test can pass without checking anything",
+    "domain": "Testing",
+    "priority": "P2",
+    "status": "partial",
+    "owner_role": "Implementer",
+    "files": [
+      "lib/featureFlags.ts",
+      "vitest.config.ts"
+    ],
+    "acceptance_criteria": [
+      "The research signal is off unless QUANTAN_USE_ENHANCED_SIGNAL asks for it, in every environment",
+      "A test without an assertion fails"
+    ],
+    "verify_commands": [
+      "npm test"
+    ],
+    "notes_2026_12_31": "Draft #363. Reverses the documented choice of \"research parity in dev\"."
+  },
+  {
+    "id": "Q-287",
+    "title": "The weekly data goes live without a test",
+    "domain": "CI",
+    "priority": "P1",
+    "status": "partial",
+    "owner_role": "sre-devops",
+    "files": [
+      ".github/workflows/refresh-data.yml",
+      "scripts/lib/planSave.mjs"
+    ],
+    "acceptance_criteria": [
+      "The test suite, verify:data and the benchmark run on the new data before the push",
+      "A broken bar stops its own instrument only"
+    ],
+    "verify_commands": [
+      "npx vitest run scheduled-alerts dataVintage",
+      "npm run verify:data"
+    ],
+    "notes_2026_12_31": "Draft #364. Rehearsed twice with real data on 31 December: 56 of 56 instruments, everything green."
   }
 ]
