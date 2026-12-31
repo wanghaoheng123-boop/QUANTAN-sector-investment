@@ -12,7 +12,7 @@
  * writes or throws; the hold-back and the `fetchedAt` stamp come from the SAME
  * clock value, so they cannot disagree.
  */
-import { WINDOW_START, assessRefresh, dropUnfinishedBars, keyDate, seriesFingerprint } from './dataVintage.mjs'
+import { WINDOW_START, assessRefresh, dropUnfinishedBars, isSoundBar, keyDate, seriesFingerprint } from './dataVintage.mjs'
 import { isAdoptedRevisionRecord, matchRecordedRevisions, unmatchedRowNote } from './recordedRevisions.mjs'
 
 /**
@@ -69,6 +69,9 @@ export function planSave({ ticker, sector, prev, candles, nowMs, acceptances = [
   if (kept.length < MIN_ABSOLUTE_ROWS) {
     return refuse(ticker, `${kept.length} rows < absolute floor ${MIN_ABSOLUTE_ROWS} (degraded fetch — keeping existing fixture)`)
   }
+
+  const unsound = kept.find((c) => !isSoundBar(c))
+  if (unsound) return refuse(ticker, `the bar of ${keyDate(String(unsound.time))} has a price of zero or less, or a range without its own open or close`)
 
   let vintage = { appended: kept.length, restated: 0, missing: 0, finalized: 0, superseded: 0, accepted: 0 }
   /** @type {AdoptedRevision[]} */

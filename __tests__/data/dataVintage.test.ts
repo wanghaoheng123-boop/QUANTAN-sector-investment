@@ -475,6 +475,23 @@ describe('Q144-R2-5 — planSave: what the refresh writes for one instrument', (
     expect(again.reason).toMatch(/^REFUSED to save BTC: VENDOR RESTATEMENT: 1 existing bar\(s\)/)
   })
 
+  it.each([
+    ['a close of zero', { low: 0, close: 0 }], ['a negative low', { low: -1 }],
+    ['a close above its high', { high: 99, open: 98 }], ['a close below its low', { low: 101, open: 101 }],
+    ['an open above its high', { open: 105 }], ['an open below its low', { open: 95 }],
+  ])('Q-287: refuses a bar with %s, and names its day', (_name, over) => {
+    const good = daily(302)
+    for (const at of [0, 150, 300]) {
+      const plan = planSave({ ...base, prev: undefined, candles: good.map((c, i) => (i === at ? { ...c, ...over } : c)), nowMs: NOW_MS })
+      expect(plan).toMatchObject({ ok: false, reason: expect.stringContaining(`the bar of ${keyDate(String(good[at].time))}`) })
+    }
+  })
+
+  it('Q-287: a bar that is held back is not judged', () => {
+    const plan = planSave({ ...base, prev: undefined, candles: daily(302).map((c, i) => (i === 301 ? { ...c, close: 0 } : c)), nowMs: NOW_MS })
+    expect(plan).toMatchObject({ ok: true, doc: { rows: 301 } })
+  })
+
   it('refuses a short fetch, a shrunken fetch and a fixture with no candles', () => {
     expect(planSave({ ...base, prev: undefined, candles: daily(MIN_ABSOLUTE_ROWS), nowMs: NOW_MS }).ok).toBe(true)
     const short = planSave({ ...base, prev: undefined, candles: daily(MIN_ABSOLUTE_ROWS - 1), nowMs: NOW_MS })

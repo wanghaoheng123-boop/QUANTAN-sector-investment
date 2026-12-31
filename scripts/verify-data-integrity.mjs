@@ -6,16 +6,13 @@
  *   HARD FAIL (exit 1):
  *     - duplicate timestamps
  *     - non-monotonic time
- *     - OHLC invariant broken (low ≤ open,close ≤ high) on any NON-FINAL bar
- *       (the final bar may be a still-forming partial — the fetch script clamps
- *       it going forward; tolerated here for fixtures fetched before the clamp)
+ *     - OHLC invariant broken (0 < low ≤ open,close ≤ high)
  *     - calendar gap > 5 days between consecutive EQUITY bars
  *     - zero-volume equity bars
  *
  *   WARN (reported, exit 0):
  *     - single-day |close/close - 1| > 35% moves not in KNOWN_EVENTS
  *       (split artifacts look like this; real crashes belong in KNOWN_EVENTS)
- *     - final-bar OHLC clamp candidates
  *     - a session missing from ONE equity while its peers all have it
  *       (Q110-D1: the per-ticker gap rule above cannot see a one-day hole —
  *       Thu -> Mon is four days and passes the >5 threshold. Only comparing
@@ -27,6 +24,7 @@ import { readFileSync, readdirSync, existsSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
+import { isSoundBar } from './lib/dataVintage.mjs';
 import { detectTickerHandover, DEFAULT_SIGMAS } from './lib/handoverDetect.mjs';
 import { findSessionHoles, DEFAULT_QUORUM } from './lib/sessionCoverage.mjs';
 
@@ -104,7 +102,6 @@ for (const f of readdirSync(dataDir).filter((x) => x.endsWith('.json'))) {
   for (let i = 0; i < c.length; i++) {
     const r = c[i];
     const day = new Date(r.time * 1000).toISOString().slice(0, 10);
-    const isFinal = i === c.length - 1;
 
     if (seen.has(r.time)) {
       console.error(`FAIL [${ticker}] duplicate timestamp ${day}`);
@@ -129,15 +126,9 @@ for (const f of readdirSync(dataDir).filter((x) => x.endsWith('.json'))) {
       }
     }
 
-    const ohlcOk = r.low <= r.open && r.low <= r.close && r.high >= r.open && r.high >= r.close;
-    if (!ohlcOk) {
-      if (isFinal) {
-        console.warn(`WARN [${ticker}] final-bar OHLC inconsistency on ${day} (partial fetch bar; clamped on next refresh)`);
-        warnings++;
-      } else {
-        console.error(`FAIL [${ticker}] OHLC invariant broken on ${day}`);
-        hardFailures++;
-      }
+    if (!isSoundBar(r)) {
+      console.error(`FAIL [${ticker}] OHLC invariant broken on ${day}`);
+      hardFailures++;
     }
 
     if (!isCrypto && r.volume === 0) {

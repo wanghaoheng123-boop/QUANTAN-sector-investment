@@ -47,6 +47,9 @@ export const keyDate = (key) => {
   return Number.isFinite(n) && String(key).trim() !== '' ? new Date(n * 1000).toISOString().slice(0, 10) : String(key)
 }
 
+/** Prices are above zero, and the range holds the open and the close (Q-287). */
+export const isSoundBar = ({ open, high, low, close }) => low > 0 && low <= Math.min(open, close) && high >= Math.max(open, close)
+
 /** Seconds in a daily bar's period. */
 export const DAY_SECONDS = 86_400
 
