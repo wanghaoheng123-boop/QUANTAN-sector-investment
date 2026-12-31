@@ -10,6 +10,6 @@ it('the Node version stands in package.json only, and every job that uses Node t
   const withNode = jobs.filter((job) => /\b(node|npm|npx)\b/.test(job))
   expect(withNode).toHaveLength(13) // Fewer: does this test still see all of them?
   const takesIt = (job: string) => /^ +(- )?uses: actions\/setup-node@/m.test(job) && /^ +node-version-file: 'package.json'$/m.test(job)
-  const namesItsOwn = (job: string) => /node-version["']? *:|\bcontainer["']? *:|\bnode@/.test(job)
+  const namesItsOwn = (job: string) => /node-version["']? *:|\bcontainer["']? *:|(?<!setup-)\bnode@/.test(job)
   expect(withNode.filter((job) => !takesIt(job) || namesItsOwn(job))).toEqual([])
 })
