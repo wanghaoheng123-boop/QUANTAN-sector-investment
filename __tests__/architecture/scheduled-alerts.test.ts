@@ -303,6 +303,14 @@ describe('Q107-A23 — quarantine is understood by EVERY gate between fetch and 
     expect(script).toMatch(/quarantined=\$\{quarantined\.join\(','\)\}/)
   })
 
+  it('Q-287: the new data is tested before it is pushed, and nothing excuses a failure', () => {
+    const steps = rd().replace(/^ *#.*\n/gm, '').split(/^ {6}- /m)
+    const test = steps.findIndex((s) => /npm run verify:data\n.*npm run benchmark\n.*npm test\n/.test(s))
+    expect(test).toBeGreaterThan(0)
+    expect(test).toBeLessThan(steps.findIndex((s) => s.includes('git push')))
+    expect(steps[test]).not.toMatch(/continue-on-error|\bif:|\|\|/)
+  })
+
   it('the freshness gate RECEIVES it', () => {
     const step = rd().slice(rd().indexOf('- name: Assert fixture freshness'))
     expect(step).toMatch(/QUARANTINED:\s*\$\{\{\s*steps\.refresh\.outputs\.quarantined\s*\}\}/)

@@ -158,6 +158,14 @@ jobs:
           console.log('OK: every fixture is within the freshness ceiling.')
           NODE
 
+      # Q-287: a push with this job's token starts no other workflow, so nothing would test
+      # this commit before Vercel deploys it.
+      - name: Test the new data
+        run: |
+          npm run verify:data
+          npm run benchmark
+          npm test
+
       # `if: success()` is the default, but it is stated explicitly on both
       # steps below: the whole point of the gate above is that nothing commits
       # or pushes when the data is not verifiably fresh.
