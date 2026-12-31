@@ -216,7 +216,7 @@ export function impliedVolatility(
   type: OptionType,
   q = 0,
 ): number | null {
-  if (!(T > 0 && S > 0 && K > 0)) return null
+  if (!(S > 0 && K > 0)) return null
   const priceAt = (sigma: number) => blackScholesPrice(S, K, T, r, sigma, type, q)
   const forward = S * Math.exp(-q * T) - K * Math.exp(-r * T)
   if (!(marketPrice > Math.max(0, type === 'call' ? forward : -forward) && marketPrice <= priceAt(MAX_IV))) return null

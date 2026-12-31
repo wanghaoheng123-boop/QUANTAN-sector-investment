@@ -145,19 +145,21 @@ describe('when the answer for the next expiry is of no use', () => {
 
 describe('the volatility of a strike comes from the quotes (Q-227)', () => {
   const NOW = new Date('2026-12-18T15:00:00Z')
-  const YEARS = 6 / 24 / 365
-  const RATE = getRiskFreeRateSync(YEARS * 365)
+  const TODAY = '2026-12-18'
   const smile = (strike: number) => 0.3 + (200 - strike) / 200
-  /** What a contract costs when the forward is 201 and the volatility follows the smile. */
-  const price = (strike: number, side: 'call' | 'put') => blackScholesPrice(201 * Math.exp(-RATE * YEARS), strike, YEARS, RATE, smile(strike), side)
-  const quote = (strike: number, side: 'call' | 'put', half = 0.0001) =>
-    contract('2026-12-18', { strike, bid: price(strike, side) - half, ask: price(strike, side) + half })
-  const chainOf = (spot: number, calls: unknown[], puts: unknown[]) => {
+  /** Quotes made with a forward of 201 and a volatility that follows the smile. */
+  const quote = (strike: number, side: 'call' | 'put', ymd = TODAY) => {
+    const years = (Date.parse(`${ymd}T21:00:00Z`) - NOW.getTime()) / (365 * 86_400_000)
+    const rate = getRiskFreeRateSync(years * 365)
+    const price = blackScholesPrice(201 * Math.exp(-rate * years), strike, years, rate, smile(strike), side)
+    return contract(ymd, { strike, bid: price - 0.0001, ask: price + 0.0001 })
+  }
+  const chainOf = (spot: number, calls: unknown[], puts: unknown[], ymd = TODAY) => {
     vi.setSystemTime(NOW)
-    optionsMock.mockResolvedValue({ quote: { regularMarketPrice: spot }, expirationDates: [day('2026-12-18')], options: [{ expirationDate: day('2026-12-18'), calls, puts }] })
+    optionsMock.mockResolvedValue({ quote: { regularMarketPrice: spot }, expirationDates: [day(ymd)], options: [{ expirationDate: day(ymd), calls, puts }] })
     return fetchOptionsChain('X')
   }
-  const both = (strikes: number[]) => [strikes.map((k) => quote(k, 'call')), strikes.map((k) => quote(k, 'put'))] as const
+  const both = (strikes: number[], ymd = TODAY) => [strikes.map((k) => quote(k, 'call', ymd)), strikes.map((k) => quote(k, 'put', ymd))] as const
   const near = (strike: number) => expect.closeTo(smile(strike), 4)
   const STRIKES = [196, 198, 200, 202, 204]
 
@@ -168,9 +170,16 @@ describe('the volatility of a strike comes from the quotes (Q-227)', () => {
     calls.forEach((c, i) => expect(puts[i].gamma).toBeCloseTo(c.gamma!, 12))
   })
 
+  it('the same a year out, where interest counts, and when no strike is near the forward', async () => {
+    const strikes = [160, 180, 215, 230] // at 250 the smile would leave a price of almost nothing
+    const { calls } = await chainOf(190, ...both(strikes, '2027-12-17'), '2027-12-17')
+    expect(calls.map((c) => c.impliedVolatility)).toEqual(strikes.map(near))
+  })
+
   it('the contract out of the money decides; without its quote the strike has none', async () => {
     const [calls, puts] = both(STRIKES)
     calls[0] = { ...quote(196, 'call'), bid: 9, ask: 9.2 } // in the money, and far off
+    puts[4] = { ...quote(204, 'put'), bid: 9, ask: 9.2 }
     puts[1] = { ...quote(198, 'put'), bid: 0 }
     const chain = await chainOf(201, [...calls], [...puts])
     expect(chain.calls.map((c) => c.impliedVolatility)).toEqual([near(196), null, near(200), near(202), near(204)])
@@ -182,6 +191,14 @@ describe('the volatility of a strike comes from the quotes (Q-227)', () => {
     const junk = contract('2026-12-18', { strike: 150, bid: 0.01, ask: 60 })
     const chain = await chainOf(201, [junk, ...calls], [junk, ...puts])
     expect(chain.calls.slice(1).map((c) => c.impliedVolatility)).toEqual(STRIKES.map(near))
+  })
+
+  it.each([[0, 'first'], [5, 'last']])('a put deep in the money that costs its value on exercise does not set the forward, tight as it is (row %s, the %s)', async (at) => {
+    const [calls, puts] = both(STRIKES)
+    calls.splice(at, 0, contract(TODAY, { strike: 240, bid: 0.01, ask: 0.01 }))
+    puts.splice(at, 0, contract(TODAY, { strike: 240, bid: 42, ask: 42 }))
+    const chain = await chainOf(201, [...calls], [...puts])
+    expect(chain.calls.filter((c) => c.strike !== 240).map((c) => c.impliedVolatility)).toEqual(STRIKES.map(near))
   })
 
   it('a second contract of the strike without a quote takes nothing away', async () => {

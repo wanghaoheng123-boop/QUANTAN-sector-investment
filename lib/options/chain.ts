@@ -129,7 +129,7 @@ export function volatilityByStrike(calls: Quote[], puts: Quote[], years: number,
   const result = new Map<number, number>()
   for (const [side, quotes] of [['call', callAt], ['put', putAt]] as const) {
     for (const [strike, quote] of quotes) {
-      if (side === 'call' ? !(strike >= forward) : !(strike < forward)) continue
+      if (side === 'call' ? strike < forward : strike >= forward) continue
       const volatility = impliedVolatility(middle(quote), forward * discount, strike, years, rate, side)
       if (volatility !== null) result.set(strike, volatility)
     }
@@ -269,7 +269,7 @@ export async function fetchOptionsChain(
 
   const calls = (block.calls ?? []).map(normaliseContract)
   const puts = (block.puts ?? []).map(normaliseContract)
-  const years = yearsTo((calls[0] ?? puts[0])?.expiration ?? new Date(NaN), today)
+  const years = yearsTo(calls[0]?.expiration ?? new Date(NaN), today)
   const volatility = volatilityByStrike(calls.map(quoteOf), puts.map(quoteOf), years, getRiskFreeRateSync(years * 365))
   const shared = (c: CallOrPut): CallOrPut => ({ ...c, impliedVolatility: volatility.get(c.strike) ?? null })
 

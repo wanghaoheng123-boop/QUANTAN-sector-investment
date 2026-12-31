@@ -229,6 +229,10 @@ describe('impliedVolatility away from the money (F3.2, Q-227)', () => {
     expect(impliedVolatility(blackScholesPrice(100, K, T, 0.04, sigma, side), 100, K, T, 0.04, side)).toBeCloseTo(sigma, 9)
   })
 
+  it('takes the dividend yield into the value without any volatility', () => {
+    expect(impliedVolatility(blackScholesPrice(100, 90, 1, 0.04, 0.1, 'call', 0.06), 100, 90, 1, 0.04, 'call', 0.06)).toBeCloseTo(0.1, 9)
+  })
+
   it('gives none for a price that no volatility explains: the value without any, and one above 500%', () => {
     expect(impliedVolatility(100 - 90 * Math.exp(-0.04), 100, 90, 1, 0.04, 'call')).toBeNull()
     expect(impliedVolatility(blackScholesPrice(100, 100, 1, 0.04, 5.01, 'call'), 100, 100, 1, 0.04, 'call')).toBeNull()
