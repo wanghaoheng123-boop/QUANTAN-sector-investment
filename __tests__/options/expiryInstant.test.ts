@@ -2,8 +2,8 @@
  * Q-166, first slice — an option lives until the close of its expiry day in New York.
  * Yahoo stamps the expiry at 00:00 UTC of that day, and the chain took the stamp for the
  * moment itself: on an expiry day every delta was 0 or ±1 and every gamma 0, all session.
- * Yahoo's answer holds one expiry, and outside trading hours no bid, no ask and a
- * placeholder for the implied volatility. Every price here is invented.
+ * Yahoo's answer holds one expiry, and outside trading hours no bid and no ask.
+ * Q-227 — the volatility comes from the bid and the ask. Every price here is invented.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -11,14 +11,14 @@ const { optionsMock } = vi.hoisted(() => ({ optionsMock: vi.fn() }))
 vi.mock('yahoo-finance2', () => ({ default: class { options = optionsMock } }))
 
 import { fetchOptionsChain } from '@/lib/options/chain'
-import { blackScholesPrice, greeks, impliedVolatility } from '@/lib/options/greeks'
+import { blackScholesPrice, greeks } from '@/lib/options/greeks'
 import { getRiskFreeRateSync } from '@/lib/quant/riskFreeRate'
 import { sessionEndInstant } from '@/lib/api/marketHours'
 
 const day = (ymd: string) => new Date(`${ymd}T00:00:00Z`)
 const contract = (ymd: string, over: Record<string, unknown> = {}) => ({
   contractSymbol: `X${ymd}`, strike: 200, lastPrice: 2, change: 0, bid: 1.9, ask: 2.1, openInterest: 10,
-  expiration: day(ymd), lastTradeDate: day('2026-12-01'), impliedVolatility: 0.3, ...over,
+  expiration: day(ymd), lastTradeDate: day('2026-12-01'), impliedVolatility: 0.3, ...over, // Yahoo's own figure, which nothing uses
 })
 /** Like Yahoo: all the dates, and the contracts of the one asked for (the first if none was). */
 function __SYNTHETIC__yahoo(dates: string[], over: Record<string, unknown> = {}) {
@@ -54,23 +54,24 @@ describe('sessionEndInstant', () => {
 
 describe('fetchOptionsChain on and around the expiry day', () => {
   it.each([
-    ['Thursday evening in winter', '2026-12-17T23:30:00Z', '2026-12-18', 21.5, 2],
-    ['just before midnight in UTC', '2026-12-17T23:45:00Z', '2026-12-18', 21.25, 2],
-    ['later that evening, when it is Friday in UTC', '2026-12-18T00:00:00Z', '2026-12-18', 21, 1],
-    ['a summer evening, when it is Friday in UTC', '2026-07-17T02:00:00Z', '2026-07-17', 18, 1],
-    ['Thursday evening in summer', '2026-07-16T23:30:00Z', '2026-07-17', 20.5, 2],
-    ['the morning of the expiry day', '2026-12-18T15:00:00Z', '2026-12-18', 6, 1],
-    ['the morning of a half day', '2026-12-24T15:00:00Z', '2026-12-24', 3, 1],
-    ['four weeks before', '2026-11-20T21:00:00Z', '2026-12-18', 672, 29],
-    ['over the change of the clocks', '2027-03-12T21:00:00Z', '2027-03-15', 71, 4],
-  ])('%s: the Greeks use the time left until the close, and the volatility that goes with it', async (_name, now, ymd, hours, yahooDays) => {
+    ['Thursday evening in winter', '2026-12-17T23:30:00Z', '2026-12-18', 21.5],
+    ['just before midnight in UTC', '2026-12-17T23:45:00Z', '2026-12-18', 21.25],
+    ['later that evening, when it is Friday in UTC', '2026-12-18T00:00:00Z', '2026-12-18', 21],
+    ['a summer evening, when it is Friday in UTC', '2026-07-17T02:00:00Z', '2026-07-17', 18],
+    ['Thursday evening in summer', '2026-07-16T23:30:00Z', '2026-07-17', 20.5],
+    ['the morning of the expiry day', '2026-12-18T15:00:00Z', '2026-12-18', 6],
+    ['the morning of a half day', '2026-12-24T15:00:00Z', '2026-12-24', 3],
+    ['four weeks before', '2026-11-20T21:00:00Z', '2026-12-18', 672],
+    ['over the change of the clocks', '2027-03-12T21:00:00Z', '2027-03-15', 71],
+  ])('%s: the Greeks use the time left until the close, and the volatility that goes with it', async (_name, now, ymd, hours) => {
     vi.setSystemTime(new Date(now))
     __SYNTHETIC__yahoo([ymd, '2027-01-15'])
     const { calls, puts, currentExpiry } = await fetchOptionsChain('X')
     const years = hours / 24 / 365
     const { impliedVolatility } = calls[0]
-    // The price that Yahoo took its volatility from: 0.3 over whole days, today included.
-    expect(blackScholesPrice(200, 200, years, 0, impliedVolatility!, 'call')).toBeCloseTo(blackScholesPrice(200, 200, yahooDays / 365, 0, 0.3, 'call'), 10)
+    const rate = getRiskFreeRateSync(years * 365)
+    // The call and the put cost the same, so the forward is the strike; 2 is the middle of 1.90 and 2.10.
+    expect(blackScholesPrice(200 * Math.exp(-rate * years), 200, years, rate, impliedVolatility!, 'call')).toBeCloseTo(2, 9)
     expect(puts[0].impliedVolatility).toBe(impliedVolatility)
     expect(currentExpiry).toEqual(day(ymd))
     expect(calls[0]).toMatchObject(greeks(200, 200, years, getRiskFreeRateSync(years * 365), impliedVolatility!, 'call', 0))
@@ -142,66 +143,69 @@ describe('when the answer for the next expiry is of no use', () => {
   })
 })
 
-describe('a call and a put of one strike share one volatility', () => {
-  const NOW = new Date('2026-12-18T15:00:00Z') // six hours to go, a full day for Yahoo
-  const twice = (iv: number) => expect.closeTo(iv * 2, 2)
-  const rows = (...ivs: [strike: number, iv: number, bid?: number][]) => ivs.map(([strike, iv, bid = 1.9]) => contract('2026-12-18', { strike, bid, impliedVolatility: iv }))
+describe('the volatility of a strike comes from the quotes (Q-227)', () => {
+  const NOW = new Date('2026-12-18T15:00:00Z')
+  const YEARS = 6 / 24 / 365
+  const RATE = getRiskFreeRateSync(YEARS * 365)
+  const smile = (strike: number) => 0.3 + (200 - strike) / 200
+  /** What a contract costs when the forward is 201 and the volatility follows the smile. */
+  const price = (strike: number, side: 'call' | 'put') => blackScholesPrice(201 * Math.exp(-RATE * YEARS), strike, YEARS, RATE, smile(strike), side)
+  const quote = (strike: number, side: 'call' | 'put', half = 0.0001) =>
+    contract('2026-12-18', { strike, bid: price(strike, side) - half, ask: price(strike, side) + half })
   const chainOf = (spot: number, calls: unknown[], puts: unknown[]) => {
     vi.setSystemTime(NOW)
     optionsMock.mockResolvedValue({ quote: { regularMarketPrice: spot }, expirationDates: [day('2026-12-18')], options: [{ expirationDate: day('2026-12-18'), calls, puts }] })
     return fetchOptionsChain('X')
   }
+  const both = (strikes: number[]) => [strikes.map((k) => quote(k, 'call')), strikes.map((k) => quote(k, 'put'))] as const
+  const near = (strike: number) => expect.closeTo(smile(strike), 4)
+  const STRIKES = [196, 198, 200, 202, 204]
 
-  it('far from the price it is the one that is out of the money; without that one there is none', async () => {
-    const { calls, puts } = await chainOf(200, rows([180, 0.9], [190, 0.9], [195, 0.9], [210, 0.2]), rows([190, 0.3], [195, 0.4, 0], [210, 0.9], [220, 0.5]))
-    expect(calls.map((c) => c.impliedVolatility)).toEqual([null, twice(0.3), null, twice(0.2)])
-    expect(puts.map((c) => c.impliedVolatility)).toEqual([twice(0.3), null, twice(0.2), null])
-    expect(calls[1].impliedVolatility).toBe(puts[0].impliedVolatility)
-    expect(calls[1].gamma).toBeCloseTo(puts[0].gamma!, 12)
-    expect(calls[2].gamma).toBeNull()
+  it.each([198, 201, 204])('every strike gets the one that its quotes were made with, whatever the newer share price is: %s', async (spot) => {
+    const { calls, puts } = await chainOf(spot, ...both(STRIKES))
+    expect(calls.map((c) => c.impliedVolatility)).toEqual(STRIKES.map(near))
+    expect(puts.map((p) => p.impliedVolatility)).toEqual(calls.map((c) => c.impliedVolatility))
+    calls.forEach((c, i) => expect(puts[i].gamma).toBeCloseTo(c.gamma!, 12))
   })
 
-  it('the out-of-the-money one alone is enough', async () => {
-    const { calls, puts } = await chainOf(200, rows([190, 0.9, 0], [210, 0.2]), rows([190, 0.3]))
-    expect([...calls, ...puts].map((c) => c.impliedVolatility)).toEqual([expect.closeTo(0.6, 12), expect.closeTo(0.4, 12), expect.closeTo(0.6, 12)])
+  it('the contract out of the money decides; without its quote the strike has none', async () => {
+    const [calls, puts] = both(STRIKES)
+    calls[0] = { ...quote(196, 'call'), bid: 9, ask: 9.2 } // in the money, and far off
+    puts[1] = { ...quote(198, 'put'), bid: 0 }
+    const chain = await chainOf(201, [...calls], [...puts])
+    expect(chain.calls.map((c) => c.impliedVolatility)).toEqual([near(196), null, near(200), near(202), near(204)])
+    expect(chain.puts[1]).toMatchObject({ impliedVolatility: null, gamma: null })
+  })
+
+  it('an empty-looking strike, whose call and put cost the same by chance, does not set the forward', async () => {
+    const [calls, puts] = both(STRIKES)
+    const junk = contract('2026-12-18', { strike: 150, bid: 0.01, ask: 60 })
+    const chain = await chainOf(201, [junk, ...calls], [junk, ...puts])
+    expect(chain.calls.slice(1).map((c) => c.impliedVolatility)).toEqual(STRIKES.map(near))
   })
 
   it('a second contract of the strike without a quote takes nothing away', async () => {
-    const { calls } = await chainOf(200, rows([210, 0.2], [210, 0.9, 0]), [])
-    expect(calls.map((c) => c.impliedVolatility)).toEqual([twice(0.2), twice(0.2)])
+    const [calls, puts] = both(STRIKES)
+    const chain = await chainOf(201, [...calls, { ...quote(204, 'call'), bid: 0 }], [...puts])
+    expect(chain.calls.slice(-2).map((c) => c.impliedVolatility)).toEqual([near(204), near(204)])
   })
 
-  /** Quotes made at 200 with a volatility of 0.5; Yahoo solves them with a newer share price. */
-  const late = (spot: number, strike: number) => {
-    const iv = (side: 'call' | 'put') => impliedVolatility(blackScholesPrice(200, strike, 1 / 365, 0, 0.5, side), spot, strike, 1 / 365, 0, side)!
-    return { call: iv('call'), put: iv('put'), chain: chainOf(spot, rows([strike, iv('call')]), rows([strike, iv('put')])) }
-  }
-
-  it.each([[200.4, 200], [199.6, 200], [200.4, 201], [199.6, 198]])('quotes older than the share price: the errors of the two cancel (price %s, strike %s)', async (spot, strike) => {
-    const { call, put, chain } = late(spot, strike)
-    expect(Math.min(Math.abs(call / 0.5 - 1), Math.abs(put / 0.5 - 1))).toBeGreaterThan(0.05)
-    expect((await chain).calls[0].impliedVolatility! / 2 / 0.5).toBeCloseTo(1, 1.7)
-  })
-
-  it('nothing jumps when the price crosses a strike', async () => {
-    const [below, above] = [await late(200.399, 200.4).chain, await late(200.401, 200.4).chain]
-    expect(above.calls[0].gamma! / below.calls[0].gamma!).toBeCloseTo(1, 2)
+  it('without a strike that has all four quotes there is no forward, and no volatility', async () => {
+    const chain = await chainOf(201, [quote(202, 'call'), quote(204, 'call')], [quote(198, 'put'), quote(200, 'put')])
+    expect([...chain.calls, ...chain.puts].map((c) => c.impliedVolatility)).toEqual([null, null, null, null])
   })
 })
 
 describe('a contract without a usable implied volatility', () => {
   const NONE = { impliedVolatility: null, delta: null, gamma: null, theta: null, vega: null, rho: null }
   it.each([
-    ['no bid and no ask, and Yahoo\'s placeholder', { bid: 0, ask: 0, impliedVolatility: 0.250007 }],
+    ['no bid and no ask', { bid: 0, ask: 0 }],
     ['no quote at all', { bid: undefined, ask: undefined }],
     ['an ask and no bid', { bid: 0 }],
     ['a bid and no ask', { ask: 0 }],
-    ['no volatility', { impliedVolatility: undefined }],
-    ['a volatility of zero', { impliedVolatility: 0 }],
-    ['a volatility in percent', { impliedVolatility: 30 }],
-    ['the lower end of Yahoo\'s search, although it has a bid and an ask', { impliedVolatility: 0.00001 }],
+    ['a bid above the ask', { bid: 2.2 }],
+    ['a price that no volatility up to 500% gives', { bid: 180, ask: 190 }],
   ])('%s: no Greeks, instead of zeros', async (_name, over) => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.setSystemTime(new Date('2026-12-17T15:00:00Z'))
     __SYNTHETIC__yahoo(['2026-12-18'], over)
     const { calls, puts } = await fetchOptionsChain('X')
@@ -212,9 +216,9 @@ describe('a contract without a usable implied volatility', () => {
     ['expiry', { expiration: undefined }],
     ['expiry (null)', { expiration: null }],
     ['strike', { strike: 0 }],
-  ])('without an %s it has a volatility and no Greeks', async (_name, over) => {
+  ])('without an %s it has no volatility and no Greeks', async (_name, over) => {
     vi.setSystemTime(new Date('2026-12-17T15:00:00Z'))
     __SYNTHETIC__yahoo(['2026-12-18'], over)
-    expect((await fetchOptionsChain('X')).calls[0]).toMatchObject({ ...NONE, impliedVolatility: expect.any(Number) })
+    expect((await fetchOptionsChain('X')).calls[0]).toMatchObject(NONE)
   })
 })

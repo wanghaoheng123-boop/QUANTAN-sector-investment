@@ -471,8 +471,8 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
   },
   iv: {
     label: 'Implied Volatility (IV)',
-    definition: 'The annualised volatility that, put into an option-pricing model, reproduces the option\'s quoted price in the time left until the close of its expiry day. It is based on the vendor\'s figures, which leave out interest and dividends, rescaled to that time. The call and the put of a strike share one. Where the vendor has a usable figure for both, it is their weighted mean, in which the contract that is out of the money counts more the further the strike is from the price; otherwise it is the figure of the contract that is out of the money.',
-    range: 'Annualised percentage. Varies widely by underlying, strike and expiry. Shown as "—" when the out-of-the-money contract of the strike has no bid and ask to take it from, or when that contract\'s figure is below 0.1% or above 500%.',
+    definition: 'The annualised volatility that, put into an option-pricing model, reproduces the option\'s quoted price in the time left until the close of its expiry day. The price is the middle of bid and ask. The call and the put of a strike share one figure: that of the contract out of the money, measured from the forward price that the calls and puts of the expiry give together.',
+    range: 'Annualised percentage. Varies widely by underlying, strike and expiry. Shown as "—" when the out-of-the-money contract of the strike has no bid and ask, when the expiry has no strike at which the call and the put have both, or when only a volatility above 500% would give the price.',
     howToUse: 'The market\'s price of volatility, not a forecast this platform has validated. The platform computes no IV rank or percentile, so there is no history here to say whether a given IV is high or low for this name. Quotes are delayed by at least 15 minutes at the vendor, the response can come from a cache up to 5 minutes older, and the panel asks again every 5 minutes while it is open. Between two answers, and when a request fails, the figures are older still.',
   },
   delta: {

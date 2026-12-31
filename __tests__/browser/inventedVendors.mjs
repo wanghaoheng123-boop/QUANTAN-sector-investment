@@ -87,9 +87,10 @@ function options(symbol, asked) {
   const ends = Array.from({ length: 12 }, (_, i) => Math.floor(seconds() / DAY + 7 * (i + 1)) * DAY)
   const expiration = Number(asked.get('date')) || ends[0]
   const strikes = Array.from({ length: 41 }, (_, i) => 565_000 + i * 10_000)
+  const inside = (kind, strike) => Math.max(0, kind === 'C' ? 765_432 - strike : strike - 765_432) // So that calls and puts fit together.
   const row = (kind) => (strike) => ({
-    contractSymbol: `${symbol}${kind}${strike}`, strike, currency: 'USD', contractSize: 'REGULAR', expiration, lastTradeDate: seconds() - 600, impliedVolatility: 1.8765,
-    lastPrice: 87_654.32, change: -7_654.32, percentChange: -76.54, volume: 765_432, openInterest: kind === 'C' ? 876_543 : 98_765, bid: 87_654.32, ask: 87_765.43, inTheMoney: strike < 765_432 === (kind === 'C'),
+    contractSymbol: `${symbol}${kind}${strike}`, strike, currency: 'USD', contractSize: 'REGULAR', expiration, lastTradeDate: seconds() - 600,
+    lastPrice: 87_654.32, change: -7_654.32, percentChange: -76.54, volume: 765_432, openInterest: kind === 'C' ? 876_543 : 98_765, bid: inside(kind, strike) + 87_654.32, ask: inside(kind, strike) + 87_765.43, inTheMoney: strike < 765_432 === (kind === 'C'),
   })
   return { optionChain: { error: null, result: [{ underlyingSymbol: symbol, expirationDates: ends, strikes, hasMiniOptions: false, quote: quote(symbol),
     options: [{ expirationDate: expiration, hasMiniOptions: false, calls: strikes.map(row('C')), puts: strikes.map(row('P')) }] }] } }

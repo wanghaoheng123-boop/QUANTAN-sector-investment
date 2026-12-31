@@ -58,7 +58,7 @@ import { readFileSync, readdirSync } from 'fs'
 import { join } from 'path'
 import ts from 'typescript'
 import { METRIC_GLOSSARY, getMetric } from '@/lib/metricGlossary'
-import { MAX_IV, MIN_IV } from '@/lib/options/chain'
+import { MAX_IV } from '@/lib/options/greeks'
 import { MIN_COVERAGE, ZERO_GAMMA_RANGE_FRACTION } from '@/lib/options/gex'
 import { offence } from './wordingRules'
 
@@ -354,10 +354,9 @@ describe('Q-164 — calibration: glossary text matches the code it describes', (
   })
 
   it('iv, delta, gex and gammaFlip say when there is no figure, with the limits the code uses (Q-166)', () => {
-    expect(text('iv')).toContain('rescaled to that time')
-    expect(text('iv')).toContain('Where the vendor has a usable figure for both')
-    expect(text('iv')).toContain('otherwise it is the figure of the contract that is out of the money')
-    expect(text('iv')).toContain(`"—" when the out-of-the-money contract of the strike has no bid and ask to take it from, or when that contract's figure is below ${MIN_IV * 100}% or above ${MAX_IV * 100}%`)
+    expect(text('iv')).toContain('The price is the middle of bid and ask')
+    expect(text('iv')).toContain('that of the contract out of the money, measured from the forward price')
+    expect(text('iv')).toContain(`"—" when the out-of-the-money contract of the strike has no bid and ask, when the expiry has no strike at which the call and the put have both, or when only a volatility above ${MAX_IV * 100}% would give the price`)
     expect(text('delta')).toContain('"—" when the contract has no usable implied volatility')
     expect(text('delta')).not.toMatch(/0\.00|placeholder/)
     expect(text('gex')).toContain(`Below ${MIN_COVERAGE * 100}% the panel shows no figures`)

@@ -32,7 +32,7 @@ vi.mock('yahoo-finance2', () => {
 })
 
 import { fetchOptionsChain } from '@/lib/options/chain'
-import { greeks } from '@/lib/options/greeks'
+import { greeks, impliedVolatility } from '@/lib/options/greeks'
 import { getRiskFreeRateSync } from '@/lib/quant/riskFreeRate'
 
 beforeEach(() => {
@@ -120,10 +120,10 @@ describe('fetchOptionsChain', () => {
             contractSize: 'REGULAR',
             expiration: new Date(expiry),
             lastTradeDate: new Date(),
-            impliedVolatility: 0.25,
             inTheMoney: false,
           },
         ],
+        puts: [{ strike: 100, bid: 4.7, ask: 4.9, expiration: new Date(expiry) }],
       })
     )
     const chain = await fetchOptionsChain('AAPL')
@@ -156,10 +156,10 @@ describe('fetchOptionsChain', () => {
             contractSize: 'REGULAR',
             expiration: new Date(expiry),
             lastTradeDate: new Date(),
-            impliedVolatility: 0.25,
             inTheMoney: false,
           },
         ],
+        calls: [{ strike: 100, bid: 5.1, ask: 5.3, expiration: new Date(expiry) }],
       })
     )
     const chain = await fetchOptionsChain('AAPL')
@@ -359,19 +359,19 @@ describe('fetchOptionsChain', () => {
       ['just above 100%, no jump', { dividendYield: 101 }, 1],
       ['the other field alone, which is 0 or wrong for many funds', { trailingAnnualDividendYield: 0.03 }, 0],
     ])('%s', async (_name, fields, q) => {
-      const row = { strike: 100, bid: 4.9, ask: 5.1, impliedVolatility: 0.25, expiration }
+      const row = { strike: 100, bid: 4.9, ask: 5.1, expiration }
       const raw = makeRawChain({ spot: 100, expirationMs: expiration.getTime(), calls: [row], puts: [row] })
       optionsMock.mockResolvedValue({ ...raw, quote: { ...raw.quote, ...fields } })
       const chain = await fetchOptionsChain('X')
       expect(chain.dividendYield).toBe(q)
       const rate = getRiskFreeRateSync(T * 365)
-      const iv = 0.25 * Math.sqrt(362 / 365 / T) // Yahoo's: 361 days and today
+      const iv = impliedVolatility(5, 100 * Math.exp(-rate * T), 100, T, rate, 'call')! // the call and the put cost the same: the forward is 100
       expect(chain.calls[0]).toMatchObject(greeks(100, 100, T, rate, iv, 'call', q))
       expect(chain.puts[0]).toMatchObject(greeks(100, 100, T, rate, iv, 'put', q))
     })
 
     it('the exposure in the answer of the route is computed with the same yield', async () => {
-      const rows = [90, 100, 110].map((strike) => ({ strike, bid: 4.9, ask: 5.1, openInterest: 100, impliedVolatility: 0.25, expiration }))
+      const rows = [90, 100, 110].map((strike) => ({ strike, bid: 4.9, ask: 5.1, openInterest: 100, expiration }))
       const raw = makeRawChain({ spot: 100, expirationMs: expiration.getTime(), calls: rows, puts: rows.slice(0, 2) })
       optionsMock.mockResolvedValue({ ...raw, quote: { ...raw.quote, dividendYield: 8 } })
       const { GET } = await import('@/app/api/options/[ticker]/route')

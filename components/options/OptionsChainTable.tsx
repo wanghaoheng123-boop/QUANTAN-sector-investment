@@ -226,7 +226,7 @@ function OptionsChainTableImpl({ chain, onExpiry, loading, error }: Props) {
       {withoutIv > 0 && (
         <p className="text-xs text-gray-400">
           IV is blank for {withoutIv} of {calls.length + puts.length} contracts: the option of that strike that is
-          out of the money has no bid and ask to take it from, or Yahoo&apos;s figure cannot be right. Outside US trading hours many contracts have no quote.
+          out of the money has no bid and ask to take it from, or no volatility fits the quotes. Outside US trading hours many contracts have no quote.
         </p>
       )}
     </div>
