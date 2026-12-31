@@ -20,6 +20,7 @@ import {
 import { CLAIM_Z } from '@/lib/quant/excessSharpe'
 import { PeriodSplitPanel } from './PeriodSplitPanel'
 import { isUntradeable, withoutExcludedMembers } from '@/lib/backtest/resultFlags'
+import { sectorBadge } from '@/lib/sectorColors'
 
 /**
  * Q-143: a Sharpe is coloured only against its own comparator, and only when
@@ -179,7 +180,7 @@ export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }
                     <tr key={r.ticker} className="hover:bg-slate-800/30">
                       <td className="px-3 py-2 font-mono font-bold text-white">{r.ticker}</td>
                       <td className="px-3 py-2">
-                        <span className="text-[10px] px-1.5 py-0.5 rounded" style={{ color: sectorColor, backgroundColor: sectorColor + '18' }}>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded" style={sectorBadge(sectorColor)}>
                           {r.sector}
                         </span>
                       </td>

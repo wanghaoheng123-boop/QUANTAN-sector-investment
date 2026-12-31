@@ -6,6 +6,7 @@ import { isUntradeable } from '@/lib/backtest/resultFlags'
 import { MetricTooltip } from '@/components/MetricTooltip'
 import { SortableTh, type SortDirection } from '@/components/ui/SortableTh'
 import { formatPercent, formatSignedPercent, UI_LOCALE } from '@/lib/format'
+import { sectorBadge } from '@/lib/sectorColors'
 import {
   SHARPE_DIFF_LABEL, formatHeadlineSharpe, formatSharpeDiff, headlineSharpeTitle, pairedSharpe, riskFreeNote, sharpeDiffTitle,
 } from '@/lib/backtest/formatMetrics'
@@ -143,7 +144,7 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
                     )}
                   </td>
                   <td className="px-3 py-2.5">
-                    <span className="text-[10px] px-1.5 py-0.5 rounded" style={{ color: sectorColor, backgroundColor: sectorColor + '15' }}>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded" style={sectorBadge(sectorColor)}>
                       {r.sector}
                     </span>
                   </td>

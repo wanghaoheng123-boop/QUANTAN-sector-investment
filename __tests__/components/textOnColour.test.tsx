@@ -7,6 +7,7 @@ import HeatmapPage from '@/app/heatmap/page'
 import HomePage from '@/app/page'
 import IndicatorPanel from '@/components/IndicatorPanel'
 import { CHART_EMA_PERIODS } from '@/lib/chartEma'
+import { DEFAULT_SECTOR_COLOR, SECTOR_COLORS_BY_NAME, sectorBadge } from '@/lib/sectorColors'
 import { SECTORS } from '@/lib/sectors'
 
 // The page asks again when this object changes.
@@ -15,18 +16,22 @@ vi.mock('@/hooks/useErrorToast', () => ({ useErrorToast: () => toast }))
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+const light = (of: number[]) => {
+  const [r, g, b] = of.map((x) => x / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+const ratio = (one: number, other: number) => (Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05)
+
 function luminance(className: string, kind: 'bg' | 'text' | 'from' | 'to') {
   const names = className.split(' ').filter((c) => new RegExp(`^${kind}-(white|[a-z]+-\\d+)$`).test(c))
   expect(names, className).toHaveLength(1)
   const [name, shade] = names[0].slice(kind.length + 1).split('-')
-  const hex = shade ? (colors as unknown as Record<string, Record<string, string>>)[name][shade] : '#ffffff'
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  return light(rgb(shade ? (colors as unknown as Record<string, Record<string, string>>)[name][shade] : '#ffffff'))
 }
 const contrast = (text: string, ground: string, kind: 'bg' | 'from' | 'to' = 'bg') => {
   expect(`${text} ${ground}`).not.toMatch(/(^|\s)opacity-/)
-  const [light, dark] = [luminance(text, 'text'), luminance(ground, kind)].sort((a, b) => b - a)
-  return (light + 0.05) / (dark + 0.05)
+  return ratio(luminance(text, 'text'), luminance(ground, kind))
 }
 
 it.each(CHART_EMA_PERIODS)('the pressed button of EMA %i', (period) => {
@@ -58,6 +63,13 @@ it('every tile of the heatmap, whatever the change', async () => {
     expect(texts.length).toBeGreaterThanOrEqual(3)
     for (const text of texts) expect(contrast(text.className, tile.className), `${text.className} on ${tile.className}`).toBeGreaterThanOrEqual(4.5)
   }
+})
+
+it.each([...Object.values(SECTOR_COLORS_BY_NAME), DEFAULT_SECTOR_COLOR])('the name of a sector in %s, in the row under the pointer', (sector) => {
+  const over = (top: string, ground: number[], share: number) => rgb(top).map((x, i) => x * share + ground[i] * (1 - share))
+  const { color, backgroundColor } = sectorBadge(sector)
+  const row = over(colors.slate[800], over(colors.slate[900], rgb('#08080f'), 0.6), 0.3) // hover:bg-slate-800/30 on bg-slate-900/60 on --bg
+  expect(ratio(light(rgb(color)), light(over(backgroundColor, row, parseInt(backgroundColor.slice(7), 16) / 255)))).toBeGreaterThanOrEqual(4.5)
 })
 
 it('the figures on the bar of the home page, at both ends of each part', async () => {
