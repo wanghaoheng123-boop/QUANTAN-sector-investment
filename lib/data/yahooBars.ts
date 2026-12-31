@@ -102,21 +102,20 @@ function newestBar(row: YahooChartRow, time: string): DailyCandle | null {
   return withClose(sound ? row : { ...row, open: close, high: close, low: close }, close, time)
 }
 
-/**
- * A range holds its own open and close. Yahoo's need not: on 2026-12-31 the low of coffee (KC=F) was 2.8% above
- * that of its 5-minute bars, while the open and the close agreed with them. Such a series mixes two delivery months.
- * A zero in it is no price: Yahoo sends one for the open, high and low of money market funds.
- */
-function inItsRange(bar: DailyCandle): DailyCandle {
-  const open = bar.open || bar.close
-  return { ...bar, open, high: Math.max(open, bar.close, bar.high), low: Math.min(open, bar.close, bar.low || Infinity) }
-}
-
-/** The row of a day, week or month. */
+/** A finished row. A zero in it is no price: Yahoo sends one for the open, high and low of money market funds. */
 function pricedBar(row: YahooChartRow, time: string): DailyCandle | null {
   const bar = withClose(row, row.close, time)
-  return bar && bar.close !== 0 ? inItsRange(bar) : null
+  if (!bar || bar.close === 0) return null
+  const open = bar.open || bar.close
+  return { ...bar, open, high: bar.high || Math.max(open, bar.close), low: bar.low || Math.min(open, bar.close) }
 }
+
+/**
+ * A range holds its own open and close. Yahoo's need not: in thinly traded contracts (coffee, cocoa, cotton,
+ * orange juice) the close is outside the day's few trades on 5 to 13% of the days (two years, 2026-12-31).
+ */
+const inItsRange = (bar: DailyCandle): DailyCandle =>
+  ({ ...bar, high: Math.max(bar.open, bar.close, bar.high), low: Math.min(bar.open, bar.close, bar.low) })
 
 /** Measured on 28 symbols, 2026-12-24: no day was settled 13 hours after its last trade, and all were after 23. */
 const SETTLED_AFTER_MS = 18 * 60 * 60_000
@@ -154,7 +153,8 @@ export function periodCandles(
     const time = PERIOD_START[interval](day)
     // A mutual fund has no row of the newest day: its last row is the period's.
     const isNewestDay = new Date(row.date).toISOString() === lastTrade
-    const bar = isNewestDay ? newestBar(row, time) : pricedBar(row, time)
+    const own = isNewestDay ? newestBar(row, time) : pricedBar(row, time)
+    const bar = own && !isNewestDay ? inItsRange(own) : own
     const sofar = periods.get(time)
     const isIn = bar && sofar && canBeSettled && sofar.close === bar.close && sofar.high >= bar.high && sofar.low <= bar.low && sofar.volume >= bar.volume
     if (bar && sofar) periods.set(time, {
@@ -182,7 +182,7 @@ export function periodCandles(
 function closedByTheNextOpen(candles: DailyCandle[], lastPrice: unknown, lastTradeDay: string | null): DailyCandle[] {
   return candles.map((bar, i) => {
     const close = candles[i + 1]?.open ?? (bar.time === lastTradeDay && isNumber(lastPrice) ? lastPrice : bar.close)
-    return { ...bar, close, high: Math.max(bar.high, close), low: Math.min(bar.low, close) }
+    return { ...bar, close }
   })
 }
 
@@ -203,7 +203,6 @@ export function dailyCandles(
 ): { candles: DailyCandle[]; lastTradeDay: string | null; missingDay: string | null } {
   const dayOf = dayNamer(meta)
   const days = withDays(rows, dayOf)
-  const candles = sortChartCandles(days.flatMap(({ row, day }) => pricedBar(row, day) ?? []))
   const hadSession = (day: string) => meta?.instrumentType === 'CRYPTOCURRENCY' || isMarketOpen(new Date(`${day}T16:00Z`))
   const answer = (shown: DailyCandle[], lastTradeDay: string | null) => {
     const before = shown.at(-2)?.time ?? ''
@@ -213,10 +212,10 @@ export function dailyCandles(
   }
   const tradedAt = parseQuoteTime(meta?.regularMarketTime)
   let lastTradeDay = tradedAt && dayOf(tradedAt)
-  if (ROUND_THE_CLOCK.has(meta?.instrumentType)) {
-    const shown = meta?.instrumentType === 'CURRENCY' ? closedByTheNextOpen(candles, meta.regularMarketPrice, lastTradeDay) : candles
-    return { candles: shown, lastTradeDay: candles.at(-1)?.time ?? null, missingDay: null }
-  }
+  const priced = sortChartCandles(days.flatMap(({ row, day }) => pricedBar(row, day) ?? []))
+  const ended = meta?.instrumentType === 'CURRENCY' ? closedByTheNextOpen(priced, meta.regularMarketPrice, lastTradeDay) : priced
+  const candles = ended.map(inItsRange)
+  if (ROUND_THE_CLOCK.has(meta?.instrumentType)) return { candles, lastTradeDay: candles.at(-1)?.time ?? null, missingDay: null }
 
   const end = parseQuoteTime(meta?.currentTradingPeriod?.regular?.end)
   if (PRICED_ONCE.has(meta?.instrumentType) && tradedAt && end && lastTradeDay === dayOf(end) && Date.parse(tradedAt) < Date.parse(end)) {
