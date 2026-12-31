@@ -477,7 +477,7 @@ describe('Q144-R2-5 — planSave: what the refresh writes for one instrument', (
 
   it.each([
     ['a close of zero', { low: 0, close: 0 }], ['a negative low', { low: -1 }],
-    ['a close above its high', { high: 99, open: 98 }], ['a close below its low', { low: 101, open: 101 }],
+    ['a close above its high', { close: 102 }], ['a close below its low', { close: 98 }],
     ['an open above its high', { open: 105 }], ['an open below its low', { open: 95 }],
   ])('Q-287: refuses a bar with %s, and names its day', (_name, over) => {
     const good = daily(302)
