@@ -5,7 +5,7 @@
  * textbook values and no-constant identities) and sentiment.ts (83 —
  * put/call ratio sentinels + hand-computed max-pain payout curves).
  */
-import { describe, it, expect } from 'vitest'
+import { beforeEach, describe, it, expect } from 'vitest'
 import {
   normalCdf,
   normalPdf,
@@ -81,8 +81,12 @@ describe('blackScholesPrice — textbook ATM pins (S=K=100, T=1, r=5%, σ=20%)',
 
 describe('greeks — ATM reference pins + structural identities', () => {
   const [S, K, T, r, sigma] = [100, 100, 1, 0.05, 0.2]
-  const call = greeks(S, K, T, r, sigma, 'call')
-  const put = greeks(S, K, T, r, sigma, 'put')
+  let call: ReturnType<typeof greeks>
+  let put: ReturnType<typeof greeks>
+  beforeEach(() => {
+    call = greeks(S, K, T, r, sigma, 'call')
+    put = greeks(S, K, T, r, sigma, 'put')
+  })
 
   it('pins the five call Greeks at the reference point', () => {
     expect(call.delta).toBeCloseTo(0.6368, 3)

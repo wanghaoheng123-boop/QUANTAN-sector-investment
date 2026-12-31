@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { beforeEach, describe, it, expect } from 'vitest'
 import {
   blackScholesPrice,
   impliedVolatility,
@@ -77,8 +77,12 @@ describe('blackScholesPrice', () => {
 })
 
 describe('greeks', () => {
-  const g = greeks(REF.S, REF.K, REF.T, REF.r, REF.sigma, 'call')
-  const gPut = greeks(REF.S, REF.K, REF.T, REF.r, REF.sigma, 'put')
+  let g: ReturnType<typeof greeks>
+  let gPut: ReturnType<typeof greeks>
+  beforeEach(() => {
+    g = greeks(REF.S, REF.K, REF.T, REF.r, REF.sigma, 'call')
+    gPut = greeks(REF.S, REF.K, REF.T, REF.r, REF.sigma, 'put')
+  })
 
   it('call delta is between 0 and 1', () => {
     expect(g.delta).toBeGreaterThan(0)
