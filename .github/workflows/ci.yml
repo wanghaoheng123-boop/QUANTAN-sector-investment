@@ -171,8 +171,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      # Q-282: downloaded at every run, the linter made a pull request red whenever GitHub answered 503.
+      - uses: actions/cache@v5
+        with:
+          path: ~/.cache/actionlint
+          key: actionlint-${{ hashFiles('scripts/ci/lint-workflows.sh') }}
       - name: Lint workflows with actionlint
-        run: npm run lint:workflows
+        run: ACTIONLINT_BIN_DIR="$HOME/.cache/actionlint" npm run lint:workflows
 
   # Q110-T7 (2026-09-05) — the Python suite had NEVER run in CI.
   # `tests/` and `quant_framework/` hold 8 files and 132 cases, `requirements.txt`
