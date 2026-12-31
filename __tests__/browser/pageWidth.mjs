@@ -76,7 +76,7 @@ function look(inTab) {
 
 /**
  * Runs in the page, where axe is loaded: one line for each kind of barrier, and how many texts axe could not judge.
- * It judges no text beyond the edge of a box that scrolls, so the colours are judged once more with those boxes open.
+ * It judges no text that has scrolled beyond the box that gives it its ground, so the colours are judged once more with all boxes open.
  */
 async function barriersOf(rules) {
   const run = (runOnly) => window.axe.run(document, { runOnly, resultTypes: ['violations', 'incomplete'] })
@@ -253,10 +253,11 @@ async function proveRules({ send }) {
   }
   const wrong = await run(`(${tryCutOff})(${JSON.stringify(SAMPLE)}, ${cutOff})`)
   if (wrong !== '') throw new Error(`The rule for text that is cut off is wrong about: ${wrong}`)
-  // One barrier for each group of rules. The grey text stands beyond the edge of a box that scrolls: only the second look sees it.
+  // One barrier for each group of rules. The grey text has scrolled beyond the box that gives it its ground: only the second look sees it.
   const small = '<button style="width: 9px; height: 9px; padding: 0">x</button>'
   const page = `${small}${small}<select><option>One</option></select><button aria-label="Show">4</button><p style="line-height: 1 !important; width: 40px">Two lines of text</p><h1>One</h1><p lang="zz-nope">Text</p>
-    <h3 style="overflow: auto; width: 90px; white-space: nowrap; background: #888">Heading three<span style="margin-left: 200px; color: #777">Grey</span></h3>`
+    <h3>Three</h3>
+    <section style="background: #888; width: 90px"><div style="overflow: auto"><table style="width: 400px"><tr><td>One</td><td style="color: #777">Grey</td></tr></table></div></section>`
   await run(`${AXE}; 0`)
   const see = async () => String((await run(`document.body.innerHTML = ${JSON.stringify(page)}; (${barriersOf})(${JSON.stringify(AXE_RULES)})`)).barriers)
   const seen = await see()
