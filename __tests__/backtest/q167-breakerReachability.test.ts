@@ -113,7 +113,8 @@ describe('the engine agrees with the derivation (default 25% cap, 15% position)'
     BUY_BARS.add(W + 1)
     return backtestInstrument('TST', 'Test', rows(L, (i) => (i < W + 10 ? 100 : i < W + 20 ? 100 * (1 + gain) : 0.0001)))
   }
-  const g = breakerReachability(F, CAP, C).minGainToTrip!
+  let g: number
+  beforeEach(() => { g = breakerReachability(F, CAP, C).minGainToTrip! })
 
   it('a single position falling to ~0 from entry does NOT trip it', () => {
     const r = gainThenCrash(0)

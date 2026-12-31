@@ -79,7 +79,15 @@ jobs:
         # (which alerts) rather than a cancelled job (which the alerter cannot
         # distinguish from a human pressing cancel).
         timeout-minutes: 330
-        run: npx stryker run --mutate "${{ matrix.shard.mutate }}"
+        run: |
+          npx stryker run --mutate "${{ matrix.shard.mutate }}"
+          minutes=$((SECONDS / 60))
+          echo "Stryker took $minutes of 330 minutes."
+          # Q-280: one part went from 147 minutes to its limit in a week, and its score was lost.
+          if (( minutes > 165 )); then
+            echo "::error::Over half the limit. Look for 'static mutants' in this log: code called beside a test runs against all tests."
+            exit 1
+          fi
 
   # Q107-O2: a scheduled workflow that fails silently is how this repo lost a
   # fortnight of data. `always()` is load-bearing — without it this job is skipped
@@ -102,4 +110,4 @@ jobs:
     with:
       workflow: stryker-weekly.yml
       conclusion: ${{ needs.stryker.result }}
-      detail: ${{ 'The weekly mutation gate did not complete. A missing run is not a passing run.' }}
+      detail: ${{ 'The weekly mutation gate failed, did not complete, or took over half its time limit. A missing run is not a passing run.' }}
