@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { smaLatest, smaArray, ema, emaFull, rsiArray, rsiLatest, macdArray, macdLatest, bollingerArray, bollingerLatest, atrArray, atrLatest, dailyReturns, maxDrawdown, sharpeRatio, sortinoRatio, adxArray, wilderSmoothing } from '@/lib/quant/indicators'
+import { smaLatest, smaArray, ema, emaFull, rsiArray, rsiLatest, macdArray, macdLatest, bollingerArray, bollingerLatest, atrArray, atrLatest, dailyReturns, maxDrawdown, rollingVwapArray, sharpeRatio, sma200SlopeArray, sortinoRatio, adxArray, wilderSmoothing } from '@/lib/quant/indicators'
 
 // ─── Test data ──────────────────────────────────────────────────────────────
 // 30-bar synthetic close series (slightly trending up with noise)
@@ -530,5 +530,65 @@ describe('ATR and ADX of eight bars, period 2, calculated by hand', () => {
     expect(adxArray(flat, 2)).toEqual({ adx: [none, none, none, 0, 0, 0], plusDI: [none, none, 0, 0, 0, 0], minusDI: [none, none, 0, 0, 0, 0] })
     expect(atrArray(BARS_BY_HAND, 0).every(Number.isNaN)).toBe(true)
     for (const line of Object.values(adxArray(BARS_BY_HAND, 0))) expect(line.every(Number.isNaN)).toBe(true)
+  })
+})
+
+/** Q-280: with the check for too few bars taken out, or one bar too strict, every test still passed. */
+describe('one bar too few gives no value, exactly enough gives the first', () => {
+  const closes = [4, 8, 6, 9]
+  const bars = closes.map((close) => ({ open: close, high: close + 1, low: close - 1, close }))
+  const none = NaN
+
+  const arrays: [string, (n: number) => number[], number[]][] = [
+    ['smaArray', (n) => smaArray(closes.slice(0, n), 3), [none, none, 6]],
+    ['emaFull', (n) => emaFull(closes.slice(0, n), 3), [none, none, 6]],
+    ['wilderSmoothing', (n) => wilderSmoothing(closes.slice(0, n), 3), [none, none, 6]],
+    ['bollingerArray, middle', (n) => bollingerArray(closes.slice(0, n), 3).mid, [none, none, 6]],
+    ['bollingerArray of two bars, top', (n) => bollingerArray(closes.slice(0, n), 2).upper, [none, 6 + 2 * Math.sqrt(8)]],
+    ['rollingVwapArray', (n) => rollingVwapArray(closes, closes, closes.slice(0, n), [5, 5, 5, 5], 3), [none, none, 6]],
+    ['rsiArray', (n) => rsiArray(closes.slice(0, n), 3), [none, none, none, 700 / 9]], // up 4 and 3, down 2
+    ['atrArray', (n) => atrArray(bars.slice(0, n), 3), [none, none, none, 4]], // 5, 3 and 4
+    ['macdArray, line', (n) => macdArray(closes.slice(0, n), 1, 3, 2).line, [none, none, 0, 1.5]],
+    ['macdArray, signal', (n) => macdArray(closes.slice(0, n), 1, 3, 2).signal, [none, none, none, 0.75]],
+    ['macdArray, histogram', (n) => macdArray(closes.slice(0, n), 1, 3, 2).histogram, [none, none, none, 0.75]],
+  ]
+  it.each(arrays)('%s', (_, values, want) => {
+    for (let n = 0; n < want.length; n++) expect(values(n)).toEqual(Array(n).fill(none))
+    expect(values(want.length).map((v) => Number(v.toFixed(9)))).toEqual(want.map((v) => Number(v.toFixed(9))))
+  })
+
+  const wave = Array.from({ length: 35 }, (_, i) => 100 + (i % 3))
+  const losses = Array.from({ length: 30 }, (_, i) => -0.01 - 0.001 * (i % 3))
+  const latest: [string, number, (n: number) => number | null][] = [
+    ['ema', 3, (n) => ema(closes.slice(0, n), 3)[0] ?? null],
+    ['rsiLatest', 4, (n) => rsiLatest(closes.slice(0, n), 3)],
+    ['bollingerLatest', 3, (n) => bollingerLatest(closes.slice(0, n), 3).mid],
+    ['atrLatest', 4, (n) => atrLatest(bars.slice(0, n), 3)],
+    ['macdLatest', 35, (n) => macdLatest(wave.slice(0, n)).signal],
+    ['sharpeRatio', 20, (n) => sharpeRatio(losses.slice(0, n))],
+    ['sortinoRatio', 30, (n) => sortinoRatio(losses.slice(0, n))],
+  ]
+  it.each(latest)('%s: %i', (_, enough, value) => {
+    expect(value(enough - 1)).toBeNull()
+    expect(Number.isFinite(value(enough))).toBe(true)
+  })
+})
+
+describe('no value where there is nothing to divide by', () => {
+  it('the slope of the 200-bar average, when one of its two values is missing or zero', () => {
+    const slope = (now: number | null, before: number | null) => {
+      const sma200 = Array<number | null>(221).fill(50)
+      sma200[220] = now
+      sma200[200] = before
+      return sma200SlopeArray(Array(221).fill(50), sma200)[220]
+    }
+    expect(slope(55, 50)).toBeCloseTo(0.1, 12)
+    expect([slope(null, 50), slope(55, null), slope(null, null), slope(55, 0)]).toEqual([null, null, null, null])
+  })
+
+  it('a MACD with a signal over 0 bars, a daily return after a close of 0, %B of a flat price', () => {
+    for (const line of Object.values(macdArray(CLOSES, 2, 3, 0))) expect(line).toEqual(CLOSES.map(() => NaN))
+    expect(dailyReturns([0, 5, 10])).toEqual([1])
+    expect(bollingerLatest([7, 7, 7], 3)).toEqual({ mid: 7, upper: 7, lower: 7, pctB: null })
   })
 })
