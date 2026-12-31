@@ -76,7 +76,7 @@ export default function HeatmapPage() {
   const getHeatmapColor = (changePct: number) => {
     if (changePct >= 2) return 'bg-green-700'
     if (changePct >= 1) return 'bg-green-800'
-    if (changePct >= 0) return 'bg-green-950'
+    if (changePct >= 0) return 'bg-green-900'
     if (changePct >= -1) return 'bg-red-900'
     if (changePct >= -2) return 'bg-red-700'
     return 'bg-red-600'
@@ -152,7 +152,7 @@ export default function HeatmapPage() {
           <div className="w-6 h-4 bg-red-600 rounded-sm"></div>
           <div className="w-6 h-4 bg-red-700 rounded-sm"></div>
           <div className="w-6 h-4 bg-red-900 rounded-sm"></div>
-          <div className="w-6 h-4 bg-green-950 rounded-sm"></div>
+          <div className="w-6 h-4 bg-green-900 rounded-sm"></div>
           <div className="w-6 h-4 bg-green-800 rounded-sm"></div>
           <div className="w-6 h-4 bg-green-700 rounded-sm"></div>
           <span className="text-xs text-slate-400 ml-2">Up</span>

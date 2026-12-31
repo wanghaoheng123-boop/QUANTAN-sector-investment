@@ -88,7 +88,7 @@ async function barriersOf(rules) {
   const open = [...first.incomplete, ...second.incomplete]
   const line = ({ id, nodes }) => `${id} x${nodes.length}: ${nodes[0].failureSummary.split('\n')[1].trim().slice(0, 160)}\n         ${nodes[0].html.replace(/\s+/g, ' ').slice(0, 160)}`
   return {
-    barriers: [...first.violations, ...second.violations.filter(({ id }) => !first.violations.some((v) => v.id === id)), ...open.filter(({ error }) => error)].map(line),
+    barriers: [...new Set([...first.violations, ...second.violations, ...open.filter(({ error }) => error)].map(line))],
     undecided: second.incomplete.reduce((sum, { nodes }) => sum + nodes.length, 0),
   }
 }
@@ -251,12 +251,14 @@ async function proveRules({ send }) {
   if (wrong !== '') throw new Error(`The rule for text that is cut off is wrong about: ${wrong}`)
   // One barrier for each group of rules. The grey text stands beyond the edge of a box that scrolls.
   const small = '<button style="width: 9px; height: 9px; padding: 0">x</button>'
-  const page = `${small}${small}<select><option>One</option></select><button aria-label="Show">4</button><p style="line-height: 1 !important; width: 40px">Two lines of text</p><h1>One</h1>
+  const page = `${small}${small}<select><option>One</option></select><button aria-label="Show">4</button><p style="line-height: 1 !important; width: 40px">Two lines of text</p><h1>One</h1><p lang="zz-nope">Text</p>
     <h3 style="overflow: auto; width: 90px; white-space: nowrap">Heading three<span style="margin-left: 200px; color: #777; background: #888">Grey</span></h3>`
   await run(`${AXE}; 0`)
   const see = async () => String((await run(`document.body.innerHTML = ${JSON.stringify(page)}; (${barriersOf})(${JSON.stringify(AXE_RULES)})`)).barriers)
   const seen = await see()
-  for (const rule of ['select-name', 'color-contrast', 'label-content-name-mismatch', 'avoid-inline-spacing', 'target-size', 'heading-order']) if (!seen.includes(rule)) throw new Error(`axe no longer sees ${rule}, only: ${seen}`)
+  for (const rule of ['select-name', 'color-contrast', 'label-content-name-mismatch', 'avoid-inline-spacing', 'target-size', 'heading-order', 'valid-lang']) if (!seen.includes(rule)) throw new Error(`axe no longer sees ${rule}, only: ${seen}`)
+  await run(`axe._audit.rules.find((r) => r.id === 'button-name').matches = () => { throw new Error('planted') }; 0`)
+  if (!(await see()).includes('button-name')) throw new Error('A rule of axe that crashes goes unnoticed')
 }
 
 try {

@@ -29,15 +29,18 @@ function luminance(className: string, kind: 'bg' | 'text' | 'from' | 'to') {
   const [name, shade] = names[0].slice(kind.length + 1).split('-')
   return light(rgb(shade ? (colors as unknown as Record<string, Record<string, string>>)[name][shade] : '#ffffff'))
 }
-const contrast = (text: string, ground: string, kind: 'bg' | 'from' | 'to' = 'bg') => {
-  expect(`${text} ${ground}`).not.toMatch(/(^|\s)opacity-/)
-  return ratio(luminance(text, 'text'), luminance(ground, kind))
+const contrast = (text: string, ground: string, kind: 'bg' | 'from' | 'to' = 'bg') => ratio(luminance(text, 'text'), luminance(ground, kind))
+/** What the calculation leaves out: something see-through anywhere above the text, and a third colour in the middle of a gradient. */
+const expectPlain = (text: Element) => {
+  for (let e: Element | null = text; e && e !== document.body; e = e.parentElement) expect(e.className).not.toMatch(/(^|\s)(opacity|via)-/)
 }
 
 it.each(CHART_EMA_PERIODS)('the pressed button of EMA %i', (period) => {
   const vis = Object.fromEntries(CHART_EMA_PERIODS.map((p) => [`ema${p}`, true]))
   render(<IndicatorPanel vis={vis as never} onToggle={() => {}} />)
-  const { className } = screen.getByRole('button', { name: `EMA ${period}`, pressed: true })
+  const button = screen.getByRole('button', { name: `EMA ${period}`, pressed: true })
+  const { className } = button
+  expectPlain(button)
   expect(contrast(className, className)).toBeGreaterThanOrEqual(4.5)
 })
 
@@ -61,7 +64,10 @@ it('every tile of the heatmap, whatever the change', async () => {
   for (const [i, tile] of tiles.entries()) {
     const texts = [...tile.querySelectorAll('*')].filter((e) => !e.children.length && e.textContent && e.textContent !== SECTORS[i].icon)
     expect(texts.length).toBeGreaterThanOrEqual(3)
-    for (const text of texts) expect(contrast(text.className, tile.className), `${text.className} on ${tile.className}`).toBeGreaterThanOrEqual(4.5)
+    for (const text of texts) {
+      expectPlain(text)
+      expect(contrast(text.className, tile.className), `${text.className} on ${tile.className}`).toBeGreaterThanOrEqual(4.5)
+    }
   }
 })
 
@@ -82,7 +88,9 @@ it('the figures on the bar of the home page, at both ends of each part', async (
     expect(found).toHaveLength(3)
     return found
   })
-  for (const { className, parentElement } of figures) {
+  for (const figure of figures) {
+    const { className, parentElement } = figure
+    expectPlain(figure)
     for (const end of ['from', 'to'] as const) expect(contrast(className, parentElement!.className, end), `${className} on ${parentElement!.className}`).toBeGreaterThanOrEqual(4.5)
   }
 })
