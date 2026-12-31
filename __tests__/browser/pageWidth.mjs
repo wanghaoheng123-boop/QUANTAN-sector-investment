@@ -113,8 +113,8 @@ async function startApp() {
   return { base, unanswered }
 }
 
-/** Chrome's own protocol, so that no package is needed. */
-async function openChrome() {
+/** Starts Chrome and answers with the address it listens on. */
+async function startChrome() {
   const path = process.env.CHROME_PATH || ['/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((p) => existsSync(p))
   if (!path || !existsSync(path)) throw new Error(`No Chrome found${path ? ` at ${path}` : ''}: set CHROME_PATH`)
   const folder = mkdtempSync(join(tmpdir(), 'page-width-'))
@@ -129,12 +129,18 @@ async function openChrome() {
     chrome.stderr.destroy() // A helper that lives on holds it open, and this script would never end.
     rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
   })
-  const address = await within(CHROME_LIMIT_MS, 'Chrome did not start', new Promise((done, fail) => {
-    let said = ''
+  let said = ''
+  return within(CHROME_LIMIT_MS, 'Chrome did not start', new Promise((done, fail) => {
     chrome.stderr.on('data', (d) => { said += d; const m = said.match(/DevTools listening on (\S+)/); if (m) done(m[1]) })
     chrome.on('error', fail)
-    chrome.on('exit', () => fail(new Error(`Chrome did not start: ${said.slice(0, 500)}`)))
-  }))
+    chrome.on('exit', () => fail(new Error('Chrome ended at once')))
+  })).catch((error) => { throw new Error(`${error.message}. It said: ${said.slice(0, 500) || 'nothing'}`) })
+}
+
+/** Chrome's own protocol, so that no package is needed. */
+async function openChrome() {
+  // On GitHub it hung at the start once in 36 runs (Q-283). A Chrome that never starts fails twice.
+  const address = await startChrome().catch((error) => { console.log(`${error.message}\nOne more try.`); return startChrome() })
   const socket = new WebSocket(address)
   await within(CHROME_LIMIT_MS, 'No connection to Chrome', new Promise((done, fail) => { socket.onopen = done; socket.onerror = () => fail(new Error('No connection to Chrome')) }))
   const waiting = new Map()
