@@ -2,10 +2,14 @@ import { expect, it } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 
 // Q-288: production ran Node 24 and CI tested on 20. Vercel and GitHub both read `engines` in package.json.
-it('the Node version stands in package.json only', () => {
+it('the Node version stands in package.json only, and every job that uses Node takes it from there', () => {
   expect(JSON.parse(readFileSync('package.json', 'utf8')).engines?.node).toMatch(/^\d+\.x$/)
-  const setups = readdirSync('.github/workflows').flatMap((f) =>
-    readFileSync(`.github/workflows/${f}`, 'utf8').split('uses: actions/setup-node@').slice(1).map((s) => `${f}: ${s.split(/\n *- /)[0]}`))
-  expect(setups.length).toBeGreaterThan(10)
-  expect(setups.filter((s) => !s.includes("node-version-file: 'package.json'") || s.includes('node-version:'))).toEqual([])
+  const jobs = readdirSync('.github/workflows').flatMap((file) =>
+    readFileSync(`.github/workflows/${file}`, 'utf8').replace(/^ *#.*\n/gm, '').split(/^jobs:.*\n/m)[1]
+      .split(/^(?=  [\w-]+:)/m).map((job) => `${file} ${job.trim()}`))
+  const withNode = jobs.filter((job) => /\b(node|npm|npx)\b/.test(job))
+  expect(withNode).toHaveLength(13) // Fewer: does this test still see all of them?
+  const takesIt = (job: string) => /^ +(- )?uses: actions\/setup-node@/m.test(job) && /^ +node-version-file: 'package.json'$/m.test(job)
+  const namesItsOwn = (job: string) => /node-version["']? *:|\bcontainer["']? *:|\bnode@/.test(job)
+  expect(withNode.filter((job) => !takesIt(job) || namesItsOwn(job))).toEqual([])
 })
