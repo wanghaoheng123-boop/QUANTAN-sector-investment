@@ -64,7 +64,7 @@ function stubNetwork(pricesBody: unknown) {
   vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(String(url).startsWith('/api/prices') ? json(pricesBody) : json({}))))
 }
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); ControlledEventSource.all = [] })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); ControlledEventSource.all = [] })
 
 async function mountStock(ticker: string) {
   const { default: StockPage } = await import('@/app/stock/[ticker]/page')
@@ -180,11 +180,13 @@ it('/sector: the freshness dot takes Yahoo\'s word on the session, whatever the 
   }
 })
 
-it('/sector: the session-move card describes the quote as the header does (Q-198)', async () => {
+// Q-281: at fixed moments. In the first five minutes of a US session a quote five minutes old is from before the open.
+it.each(['15:00', '23:00'])('/sector: the session-move card describes the quote as the header does (Q-198), at %s UTC', async (time) => {
+  vi.setSystemTime(`2026-12-31T${time}:00Z`)
   stubNetwork({ quotes: [], unpriced: [] })
   await mountSector('technology')
   await waitFor(() => expect(() => streamFor('XLK')).not.toThrow())
-  // Yahoo's word against New York's clock: one of these two disagrees with it at any moment.
+  // Yahoo's word decides, also against New York's clock: each time one of these two disagrees with it.
   for (const [marketOpen, text] of [[true, /^Quote 5m \d\ds ago$/], [false, /^Quote at close$/]] as const) {
     act(() => { streamFor('XLK').emit('quote', { ...tickNoChange('XLK', marketOpen), change: 1, changePct: 0.4, quoteTime: new Date(Date.now() - 5 * 60_000).toISOString() }) })
     await waitFor(() => expect(screen.getByText(text)).toBeInTheDocument())
