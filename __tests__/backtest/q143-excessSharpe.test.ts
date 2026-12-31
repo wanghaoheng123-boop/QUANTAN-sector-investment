@@ -214,9 +214,13 @@ describe('engine.ts — the comparator is the equal-weight basket of the same me
 
 // ─── per instrument (core.ts) and period split ──────────────────────────────
 
-describe('ACCEPTANCE (core.ts) — per-instrument Sharpe is the excess construction, beside its own B&H', () => {
+describe.each(['0', '1'])('ACCEPTANCE (core.ts) — per-instrument Sharpe is the excess construction, beside its own B&H (enhanced signal: %s)', (enhanced) => {
   let r: ReturnType<typeof backtestInstrument>
-  beforeEach(() => { r = backtestInstrument('AAPL', 'Technology', loadStockHistory('AAPL')) })
+  beforeEach(() => {
+    vi.stubEnv('QUANTAN_USE_ENHANCED_SIGNAL', enhanced)
+    r = backtestInstrument('AAPL', 'Technology', loadStockHistory('AAPL'))
+  })
+  afterAll(() => vi.stubEnv('QUANTAN_USE_ENHANCED_SIGNAL', '0'))
   const q = 252
   const rfD = BACKTEST_RFR_ANNUAL / q
 
