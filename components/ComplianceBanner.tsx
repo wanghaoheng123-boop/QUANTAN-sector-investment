@@ -35,7 +35,7 @@ export default function ComplianceBanner() {
   const [open, setOpen] = useState(false)
 
   return (
-    <div className="border-t border-slate-800 bg-slate-950/95">
+    <section aria-label="Disclaimer" className="border-t border-slate-800 bg-slate-950/95">
       <div className="max-w-7xl mx-auto px-4 py-3">
         <button
           type="button"
@@ -70,6 +70,6 @@ export default function ComplianceBanner() {
           </div>
         )}
       </div>
-    </div>
+    </section>
   )
 }

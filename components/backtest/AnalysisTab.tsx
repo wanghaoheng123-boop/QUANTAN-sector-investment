@@ -179,7 +179,7 @@ export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }
                     <tr key={r.ticker} className="hover:bg-slate-800/30">
                       <td className="px-3 py-2 font-mono font-bold text-white">{r.ticker}</td>
                       <td className="px-3 py-2">
-                        <span className="text-[10px] px-1.5 py-0.5 rounded" style={{ color: sectorColor, backgroundColor: sectorColor + '20' }}>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded" style={{ color: sectorColor, backgroundColor: sectorColor + '18' }}>
                           {r.sector}
                         </span>
                       </td>

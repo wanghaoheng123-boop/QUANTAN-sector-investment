@@ -12,7 +12,8 @@
  * It does not see: text that is cut off at the top or bottom, by "clip-path", or by the edge of
  * the screen where that does not make the page wider; what a field holds, and a canvas; what a
  * press opens, except a tab; what comes later without a request; Safari and Firefox; other
- * timeframes and expiries.
+ * timeframes and expiries; the contrast of text on a gradient, which axe cannot judge: their number
+ * is printed at the end.
  */
 import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
@@ -73,10 +74,23 @@ function look(inTab) {
   }
 }
 
-/** Runs in the page, where axe is loaded: one line for each kind of barrier. */
+/**
+ * Runs in the page, where axe is loaded: one line for each kind of barrier, and how many texts axe could not judge.
+ * It judges no text beyond the edge of a box that scrolls, so the colours are judged once more with those boxes open.
+ */
 async function barriersOf(rules) {
-  const { violations } = await window.axe.run(document, { runOnly: rules, resultTypes: ['violations'] })
-  return violations.map(({ id, nodes }) => `${id} x${nodes.length}: ${nodes[0].failureSummary.split('\n')[1].trim().slice(0, 160)}\n         ${nodes[0].html.replace(/\s+/g, ' ').slice(0, 160)}`)
+  const run = (runOnly) => window.axe.run(document, { runOnly, resultTypes: ['violations', 'incomplete'] })
+  const first = await run(rules)
+  const opened = document.head.appendChild(document.createElement('style'))
+  opened.textContent = '* { overflow: visible !important }'
+  const second = await run(['color-contrast'])
+  opened.remove()
+  const open = [...first.incomplete, ...second.incomplete]
+  const line = ({ id, nodes }) => `${id} x${nodes.length}: ${nodes[0].failureSummary.split('\n')[1].trim().slice(0, 160)}\n         ${nodes[0].html.replace(/\s+/g, ' ').slice(0, 160)}`
+  return {
+    barriers: [...first.violations, ...second.violations.filter(({ id }) => !first.violations.some((v) => v.id === id)), ...open.filter(({ error }) => error)].map(line),
+    undecided: second.incomplete.reduce((sum, { nodes }) => sum + nodes.length, 0),
+  }
 }
 
 async function startApp() {
@@ -175,7 +189,7 @@ async function viewsOf({ send, listeners }, { base, unanswered }, { page, addres
       if (now.over > widest.over) widest = now
       isDone = !missingKinds(kinds, now.text).length && Date.now() > changed + QUIET_MS
     }
-    return { page, address, tab, status: 200, over: widest.over, parts: widest.parts, cut: await run(`(${cutOff})()`), barriers: await run(`(${barriersOf})(${JSON.stringify(AXE_RULES)})`), text: now.text, isDone }
+    return { page, address, tab, status: 200, over: widest.over, parts: widest.parts, cut: await run(`(${cutOff})()`), ...await run(`(${barriersOf})(${JSON.stringify(AXE_RULES)})`), text: now.text, isDone }
   }
   try {
     browserContextId = (await send('Target.createBrowserContext')).browserContextId
@@ -235,9 +249,14 @@ async function proveRules({ send }) {
   }
   const wrong = await run(`(${tryCutOff})(${JSON.stringify(SAMPLE)}, ${cutOff})`)
   if (wrong !== '') throw new Error(`The rule for text that is cut off is wrong about: ${wrong}`)
+  // One barrier for each group of rules. The grey text stands beyond the edge of a box that scrolls.
   const small = '<button style="width: 9px; height: 9px; padding: 0">x</button>'
-  const seen = String(await run(`${AXE}; document.body.innerHTML = '${small}${small}<h1>One</h1><h3 style="color: #777; background: #888">Grey</h3>'; (${barriersOf})(${JSON.stringify(AXE_RULES)})`))
-  for (const rule of ['color-contrast', 'target-size', 'heading-order']) if (!seen.includes(rule)) throw new Error(`axe no longer sees ${rule}, only: ${seen}`)
+  const page = `${small}${small}<select><option>One</option></select><button aria-label="Show">4</button><p style="line-height: 1 !important; width: 40px">Two lines of text</p><h1>One</h1>
+    <h3 style="overflow: auto; width: 90px; white-space: nowrap">Heading three<span style="margin-left: 200px; color: #777; background: #888">Grey</span></h3>`
+  await run(`${AXE}; 0`)
+  const see = async () => String((await run(`document.body.innerHTML = ${JSON.stringify(page)}; (${barriersOf})(${JSON.stringify(AXE_RULES)})`)).barriers)
+  const seen = await see()
+  for (const rule of ['select-name', 'color-contrast', 'label-content-name-mismatch', 'avoid-inline-spacing', 'target-size', 'heading-order']) if (!seen.includes(rule)) throw new Error(`axe no longer sees ${rule}, only: ${seen}`)
 }
 
 try {
@@ -251,6 +270,7 @@ try {
   }))
   const { lines, isOk } = verdict(views, [...app.unanswered])
   console.log(lines.join('\n'))
+  console.log(`axe could not judge the colours of ${views.reduce((sum, v) => sum + (v.undecided ?? 0), 0)} texts, most of them on a gradient`)
   process.exitCode = isOk ? 0 : 1
 } finally {
   await stopAll()

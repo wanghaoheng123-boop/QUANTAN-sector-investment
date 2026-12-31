@@ -374,7 +374,7 @@ export default function HomePage() {
                 style={{ width: `${(upMoves.length / SECTORS.length) * 100}%` }}
               >
                 {upMoves.length >= 3 && (
-                  <span className="text-[10px] font-bold text-white font-mono">{upMoves.length}</span>
+                  <span className="text-[10px] font-bold text-slate-950 font-mono">{upMoves.length}</span>
                 )}
               </div>
             )}
@@ -384,7 +384,7 @@ export default function HomePage() {
                 style={{ width: `${(flatMoves.length / SECTORS.length) * 100}%` }}
               >
                 {flatMoves.length >= 2 && (
-                  <span className="text-[10px] font-bold text-white font-mono">{flatMoves.length}</span>
+                  <span className="text-[10px] font-bold text-slate-950 font-mono">{flatMoves.length}</span>
                 )}
               </div>
             )}
@@ -394,7 +394,7 @@ export default function HomePage() {
                 style={{ width: `${(downMoves.length / SECTORS.length) * 100}%` }}
               >
                 {downMoves.length >= 3 && (
-                  <span className="text-[10px] font-bold text-white font-mono">{downMoves.length}</span>
+                  <span className="text-[10px] font-bold text-slate-950 font-mono">{downMoves.length}</span>
                 )}
               </div>
             )}
