@@ -1,7 +1,8 @@
 /**
  * Does every page, and all that its tabs open, fit a screen of 320 px? That is the width at
  * which a page must not need sideways scrolling (WCAG 2.2, 1.4.10 Reflow). And does no box cut
- * off the text in it, where nobody can scroll to the rest?
+ * off the text in it, where nobody can scroll to the rest? Does axe find a barrier: text without
+ * contrast, a control without a name, too small, or out of reach of the keyboard?
  *
  *   npm run build && npm run test:width
  *
@@ -225,16 +226,23 @@ async function tryCutOff(sample, rule) {
 }
 
 /** On a site without a fault, a rule that sees nothing any more would look the same. */
-async function proveCutOff({ send }) {
+async function proveRules({ send }) {
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
-  const { result } = await send('Runtime.evaluate', { expression: `(${tryCutOff})(${JSON.stringify(SAMPLE)}, ${cutOff})`, awaitPromise: true, returnByValue: true }, sessionId)
-  if (result.value !== '') throw new Error(`The rule for text that is cut off is wrong about: ${result.value ?? result.description}`)
+  const run = async (expression) => {
+    const { result } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId)
+    return result.value ?? result.description
+  }
+  const wrong = await run(`(${tryCutOff})(${JSON.stringify(SAMPLE)}, ${cutOff})`)
+  if (wrong !== '') throw new Error(`The rule for text that is cut off is wrong about: ${wrong}`)
+  const small = '<button style="width: 9px; height: 9px; padding: 0">x</button>'
+  const seen = String(await run(`${AXE}; document.body.innerHTML = '${small}${small}<h1>One</h1><h3 style="color: #777; background: #888">Grey</h3>'; (${barriersOf})(${JSON.stringify(AXE_RULES)})`))
+  for (const rule of ['color-contrast', 'target-size', 'heading-order']) if (!seen.includes(rule)) throw new Error(`axe no longer sees ${rule}, only: ${seen}`)
 }
 
 try {
   const [app, chrome] = await Promise.all([startApp(), openChrome()])
-  await proveCutOff(chrome)
+  await proveRules(chrome)
   const pages = pagesFrom(readdirSync('app', { recursive: true }))
   const views = []
   let n = 0
