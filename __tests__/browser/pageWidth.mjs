@@ -50,7 +50,7 @@ const within = (ms, what, promise) => {
   return Promise.race([promise, new Promise((_, fail) => { timer = setTimeout(() => fail(new Error(`${what} within ${ms / 1000} s`)), ms) })]).finally(() => clearTimeout(timer))
 }
 
-/** What has been started, so that it also ends after an error or Ctrl-C. SIGKILL, because something frozen does not listen to less. */
+/** What has been started, so that it also ends after an error or Ctrl-C. SIGKILL at the latest, because something frozen does not listen to less. */
 const started = []
 let stopping
 const stopAll = () => (stopping ??= Promise.allSettled(started.map((stop) => stop())))
@@ -121,8 +121,12 @@ async function openChrome() {
   const chrome = spawn(path, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${folder}`, '--no-first-run', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost', ...(process.env.CI ? ['--no-sandbox'] : []), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
   started.push(async () => {
     const gone = new Promise((done) => chrome.once('exit', done))
-    if (chrome.exitCode === null && chrome.signalCode === null && chrome.kill('SIGKILL')) await gone
-    chrome.stderr.destroy() // On a Mac a helper of Chrome lives on and holds it open, and this script would never end.
+    if (chrome.exitCode === null && chrome.signalCode === null) {
+      chrome.kill('SIGTERM') // Asked to end, it ends its helpers too. After SIGKILL they live on.
+      await Promise.race([gone, sleep(3_000)])
+      if (chrome.exitCode === null && chrome.signalCode === null && chrome.kill('SIGKILL')) await gone
+    }
+    chrome.stderr.destroy() // A helper that lives on holds it open, and this script would never end.
     rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
   })
   const address = await within(CHROME_LIMIT_MS, 'Chrome did not start', new Promise((done, fail) => {
