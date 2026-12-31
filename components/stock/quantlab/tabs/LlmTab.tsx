@@ -193,7 +193,7 @@ export const LlmTab = memo(function LlmTab(props: LlmTabProps) {
                   <button
                     type="button"
                     onClick={() => setLlmShowKey(s => !s)}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-amber-400/60 hover:text-amber-300 transition-colors"
+                    className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-amber-400/60 hover:text-amber-300 transition-colors"
                     title={llmShowKey ? 'Hide key' : 'Show key'}
                     aria-label={llmShowKey ? 'Hide API key' : 'Show API key'}
                   >

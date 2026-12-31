@@ -213,7 +213,7 @@ export function ma200Regime(
     slopePositive: null,
     slopePct: null,
     label: 'Insufficient Data',
-    color: '#64748b',
+    color: '#94a3b8',
     riskLevel: 'medium',
     interpretation: 'Fewer than 200 daily closes available — cannot compute 200-day SMA.',
     dipSignal: 'INSUFFICIENT_DATA',
@@ -256,7 +256,7 @@ export function ma200Regime(
     DEEP_DIP: { label: '10–20% below the 200-day average', color: '#eab308', riskLevel: 'medium', interpretation: 'Price is 10–20% below its 200-day simple moving average.' },
     BEAR_ALERT: { label: '20–30% below the 200-day average', color: '#f97316', riskLevel: 'high', interpretation: 'Price is 20–30% below its 200-day simple moving average.' },
     CRASH_ZONE: { label: 'More than 30% below the 200-day average', color: '#ef4444', riskLevel: 'extreme', interpretation: 'Price is more than 30% below its 200-day simple moving average.' },
-    INSUFFICIENT_DATA: { label: 'Insufficient Data', color: '#64748b', riskLevel: 'medium', interpretation: 'Not enough history to compute a 200-day simple moving average.' },
+    INSUFFICIENT_DATA: { label: 'Insufficient Data', color: '#94a3b8', riskLevel: 'medium', interpretation: 'Not enough history to compute a 200-day simple moving average.' },
   }
 
   const meta = zoneData[zone]

@@ -74,7 +74,7 @@ function fmtVolumeToOI(item: UnusualFlowItem): string {
 export default function FlowScanner({ items, delayedMinutes }: Props) {
   if (items.length === 0) {
     return (
-      <div className="text-center py-6 text-gray-500 text-sm">
+      <div className="text-center py-6 text-gray-400 text-sm">
         No unusual flow detected for this expiry.
       </div>
     )
@@ -82,7 +82,7 @@ export default function FlowScanner({ items, delayedMinutes }: Props) {
 
   return (
     <div className="space-y-3">
-      <p className="text-[11px] leading-snug text-gray-500">
+      <p className="text-[11px] leading-snug text-gray-400">
         {screenNote(delayedMinutes)} <span className="text-gray-400">({items.length} listed)</span>
       </p>
 
@@ -92,7 +92,7 @@ export default function FlowScanner({ items, delayedMinutes }: Props) {
           {/* F6.4 (Phase 13 S2): caption + scope for screen readers — WCAG 1.3.1. */}
           <caption className="sr-only">Unusual options flow — contract symbol, side (call or put), strike, expiry, volume, open interest, volume-over-OI ratio, implied volatility and last price.</caption>
           <thead>
-            <tr className="border-b border-gray-700 text-gray-500">
+            <tr className="border-b border-gray-700 text-gray-400">
               <th scope="col" className="text-left py-1 px-2">Contract</th>
               <th scope="col" className="text-center py-1 px-2">Type</th>
               <th scope="col" className="text-right py-1 px-2">Strike</th>

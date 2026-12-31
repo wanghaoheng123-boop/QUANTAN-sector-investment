@@ -88,6 +88,7 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
         <select
           value={filterSector}
           onChange={e => setFilterSector(e.target.value)}
+          aria-label="Filter by sector"
           className="bg-slate-800 text-slate-300 text-xs rounded-lg px-3 py-1.5 border border-slate-700"
         >
           {sectors.map(s => <option key={s} value={s}>{s}</option>)}
@@ -125,7 +126,7 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
           </thead>
           <tbody className="divide-y divide-slate-800/50">
             {filtered.map(r => {
-              const sectorColor = sectorColors[r.sector] ?? '#64748b'
+              const sectorColor = sectorColors[r.sector] ?? '#94a3b8'
               // Q-136: a sizing-rule refusal, not a 0% strategy result.
               const untradeable = isUntradeable(r)
               return (

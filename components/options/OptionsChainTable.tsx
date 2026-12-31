@@ -56,7 +56,7 @@ const ContractCell = memo(function ContractCell({
   spot: number
   side: 'call' | 'put'
 }) {
-  if (!contract) return <td className="px-2 py-1 text-gray-500 text-xs" colSpan={5}>—</td>
+  if (!contract) return <td className="px-2 py-1 text-gray-400 text-xs" colSpan={5}>—</td>
   const itm = side === 'call' ? spot > contract.strike : spot < contract.strike
   const cellCls = `px-2 py-1 text-xs tabular-nums text-right ${itm ? 'text-emerald-400' : 'text-gray-300'}`
   return (
@@ -178,7 +178,7 @@ function OptionsChainTableImpl({ chain, onExpiry, loading, error }: Props) {
               {['IV', 'Δ', 'OI', 'Vol', 'Last'].map((h) => {
                 const mk = HEADER_TOOLTIPS[h]
                 return (
-                  <th key={`c-${h}`} scope="col" className="px-2 py-1 text-xs text-gray-500 text-right">
+                  <th key={`c-${h}`} scope="col" className="px-2 py-1 text-xs text-gray-400 text-right">
                     <span className="inline-flex items-center justify-end">
                       {h}
                       {mk && <MetricTooltip metricKey={mk} compact />}
@@ -190,7 +190,7 @@ function OptionsChainTableImpl({ chain, onExpiry, loading, error }: Props) {
               {['IV', 'Δ', 'OI', 'Vol', 'Last'].map((h) => {
                 const mk = HEADER_TOOLTIPS[h]
                 return (
-                  <th key={`p-${h}`} scope="col" className="px-2 py-1 text-xs text-gray-500 text-right">
+                  <th key={`p-${h}`} scope="col" className="px-2 py-1 text-xs text-gray-400 text-right">
                     <span className="inline-flex items-center justify-end">
                       {h}
                       {mk && <MetricTooltip metricKey={mk} compact />}

@@ -82,16 +82,16 @@ export default function TradeLog({ trades }: Props) {
       {/* Summary */}
       <div className="grid grid-cols-3 gap-3">
         <div className="bg-emerald-950/30 rounded-xl p-4 border border-emerald-800/30">
-          <div className="text-xs text-emerald-500 mb-1">Winning Trades</div>
+          <div className="text-xs text-emerald-400 mb-1">Winning Trades</div>
           <div className="text-xl font-bold font-mono text-emerald-400">{netUnknown ? '—' : winningTrades.length}</div>
-          <div className="text-[10px] text-emerald-600 mt-1">
+          <div className="text-[10px] text-emerald-400 mt-1">
             {averageNet(winningTrades)}
           </div>
         </div>
         <div className="bg-red-950/30 rounded-xl p-4 border border-red-800/30">
-          <div className="text-xs text-red-500 mb-1">Losing Trades</div>
+          <div className="text-xs text-red-400 mb-1">Losing Trades</div>
           <div className="text-xl font-bold font-mono text-red-400">{netUnknown ? '—' : losingTrades.length}</div>
-          <div className="text-[10px] text-red-600 mt-1">
+          <div className="text-[10px] text-red-400 mt-1">
             {averageNet(losingTrades)}
           </div>
         </div>
@@ -109,6 +109,7 @@ export default function TradeLog({ trades }: Props) {
         <select
           value={filterSector}
           onChange={e => setFilterSector(e.target.value)}
+          aria-label="Filter by sector"
           className="bg-slate-800 text-slate-300 text-xs rounded-lg px-3 py-1.5 border border-slate-700"
         >
           {sectors.map(s => <option key={s} value={s}>{s}</option>)}

@@ -332,7 +332,7 @@ describe('KLineChart render smoke (KL-10)', () => {
     // fallback and an aria-label that announces the failure (instead of a
     // perpetual "loading" chart and an unhandled promise rejection).
     await waitFor(() => expect(utils.getByRole('alert')).toBeInTheDocument())
-    expect(utils.getByRole('img', { name: /failed to load/i })).toBeInTheDocument()
+    expect(utils.getByRole('figure', { name: /failed to load/i })).toBeInTheDocument()
     expect(errSpy).toHaveBeenCalled() // failure is logged for operators
     errSpy.mockRestore()
   })
@@ -408,7 +408,7 @@ describe('KLineChart resize re-fit (UX-7)', () => {
     const timeScale = chart.timeScale()
 
     // Wheel-zoom over the chart canvas container = user-owned view from here on.
-    fireEvent.wheel(getByRole('img'))
+    fireEvent.wheel(getByRole('figure'))
     timeScale.fitContent.mockClear()
     chart.applyOptions.mockClear()
 
@@ -422,7 +422,7 @@ describe('KLineChart resize re-fit (UX-7)', () => {
     const { chart, getByRole } = await mountChart(flags())
     const timeScale = chart.timeScale()
 
-    fireEvent.mouseDown(getByRole('img'))
+    fireEvent.mouseDown(getByRole('figure'))
     timeScale.fitContent.mockClear()
 
     resizeTo(900)
@@ -744,7 +744,7 @@ describe('KLineChart price unit (Q-195)', () => {
       <KLineChart currency={currency} missingDay={null} interval={null} range="1D" candles={flat(close, spread)} color="#3b82f6" ticker={ticker} showRSI indicators={flags()} />,
     )
     await waitFor(() => expect(utils.container.textContent).toContain('ATR(14)'))
-    return `${utils.container.textContent} ${utils.container.querySelector('[role=img]')?.getAttribute('aria-label')}`
+    return `${utils.container.textContent} ${utils.container.querySelector('[role=figure]')?.getAttribute('aria-label')}`
   }
 
   it.each([

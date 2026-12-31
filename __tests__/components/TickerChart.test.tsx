@@ -72,7 +72,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers() })
 
 const text = () => document.body.textContent ?? ''
-const chart = () => screen.queryByRole('img', { name: /Price chart for/ })
+const chart = () => screen.queryByRole('figure', { name: /Price chart for/ })
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 const choose = (range: string) => act(async () => { fireEvent.click(screen.getByRole('button', { name: range })) })
 const shows = (price: string) => waitFor(() => expect(chart()?.getAttribute('aria-label')).toContain(price))

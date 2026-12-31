@@ -144,7 +144,7 @@ export default function GexChart({ gex, spot }: Props) {
       )}
 
       {/* Bar chart — F6.2 (Phase 13 S2): chart text alternative for screen readers (WCAG 1.1.1). */}
-      <div className="overflow-y-auto max-h-96">
+      <div role="region" aria-label="Gamma exposure by strike" tabIndex={0} className="overflow-y-auto max-h-96">
         <svg
           width="100%"
           style={{ maxWidth: WIDTH }}
@@ -192,7 +192,7 @@ export default function GexChart({ gex, spot }: Props) {
                   stroke="#0f172a"
                   strokeWidth={3}
                   paintOrder="stroke"
-                  fill={isNearSpot ? '#a78bfa' : '#6b7280'}
+                  fill={isNearSpot ? '#a78bfa' : '#9ca3af'}
                 >
                   {item.strike}
                 </text>
@@ -277,7 +277,7 @@ export default function GexChart({ gex, spot }: Props) {
         </svg>
       </div>
 
-      <div className="flex gap-4 text-xs text-gray-500">
+      <div className="flex gap-4 text-xs text-gray-400">
         <span className="flex items-center gap-1"><span className="w-3 h-2 bg-emerald-500 inline-block rounded" /> Positive: modelled dealer long gamma</span>
         <span className="flex items-center gap-1"><span className="w-3 h-2 bg-red-500 inline-block rounded" /> Negative: modelled dealer short gamma</span>
         {flip != null && <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-yellow-400 inline-block" /> Zero-gamma flip</span>}
@@ -285,7 +285,7 @@ export default function GexChart({ gex, spot }: Props) {
 
       {/* Q-165 (DV-3): scope, assumption, units and definition — on the panel,
           not only in a tooltip. */}
-      <p className="text-[11px] leading-snug text-gray-500">
+      <p className="text-[11px] leading-snug text-gray-400">
         GEX for the {SCOPE_NOTE}. It {ASSUMPTION_NOTE}. Values are dollars of
         underlying delta per 1% move. The zero-gamma flip is the spot, within
         ±{RANGE_PCT}% of today&apos;s and where at least {COVERAGE_PCT}% of the exposure

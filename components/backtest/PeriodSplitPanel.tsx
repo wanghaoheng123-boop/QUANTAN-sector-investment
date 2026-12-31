@@ -112,7 +112,7 @@ export function PeriodSplitPanel({ results }: { results: BacktestResult[] }) {
                 <div className="text-[10px] text-slate-400 mt-0.5">
                   Invested {formatPercent(p.avgGrossExposure, 1)} · B&amp;H total {formatSignedPercent(p.comparatorTotalReturn, 1)}
                 </div>
-                <div className={`text-[10px] mt-0.5 ${p.totalReturn >= 0 ? 'text-emerald-500' : 'text-red-500'}`}>
+                <div className={`text-[10px] mt-0.5 ${p.totalReturn >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                   Period total: {formatSignedPercent(p.totalReturn, 1)}
                 </div>
               </div>

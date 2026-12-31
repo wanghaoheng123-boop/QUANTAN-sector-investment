@@ -294,9 +294,9 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
             {/* News tab */}
             {activeTab === 'news' && (
               <div {...panel('news')}>
-                <h3 className="text-sm font-semibold text-slate-300 mb-4">
+                <h2 className="text-sm font-semibold text-slate-300 mb-4">
                   {sector.name} Sector — Latest News
-                </h3>
+                </h2>
                 <NewsFeed sector={sector.slug} color={sector.color} />
               </div>
             )}
@@ -307,16 +307,16 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
             {/* Session move (Q-135: a measurement, not a signal) */}
             {move && (
               <div>
-                <h3 className="text-xs font-medium text-slate-400 uppercase tracking-widest mb-3">
+                <h2 className="text-xs font-medium text-slate-400 uppercase tracking-widest mb-3">
                   Session vs prior close (Yahoo)
-                </h3>
+                </h2>
                 <SessionMoveCard move={move} />
               </div>
             )}
 
             {/* Related Sectors */}
             <div>
-              <h3 className="text-xs font-medium text-slate-400 uppercase tracking-widest mb-3">Other Sectors</h3>
+              <h2 className="text-xs font-medium text-slate-400 uppercase tracking-widest mb-3">Other Sectors</h2>
               <div className="space-y-2">
                 {SECTORS.filter(s => s.slug !== sector.slug).slice(0, 5).map(s => (
                   <Link key={s.slug} href={`/sector/${s.slug}`}>

@@ -84,7 +84,7 @@ export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }
     }, {})
   ).map(([sector, data]) => ({
     sector,
-    color: sectorColors[sector] ?? '#64748b',
+    color: sectorColors[sector] ?? '#94a3b8',
     totalReturn: data.ret / Math.max(data.count, 1),
     annReturn: data.ann / Math.max(data.count, 1),
     avgTrades: Math.round(data.trades / Math.max(data.count, 1)),
@@ -114,7 +114,7 @@ export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }
         <h2 className="text-sm font-semibold text-white mb-4 uppercase tracking-wider text-slate-400">
           Performance Attribution by Sector
         </h2>
-        <div className="overflow-x-auto">
+        <div role="region" aria-label="Performance by sector" tabIndex={0} className="overflow-x-auto">
           <table className="w-full text-xs">
             <caption className="sr-only">Performance attribution by sector — annualised return, total return, and ranking</caption>
             <thead>
@@ -160,7 +160,7 @@ export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }
         </h2>
         {/* Q-143 red-team R1: the rate the Sharpe pairs below were computed with. */}
         <p data-testid="sharpe-rf" className="mb-3 text-[11px] text-slate-400">{riskFreeNote(results.map((r) => r.sharpeBasis))}</p>
-        <div className="overflow-x-auto">
+        <div role="region" aria-label="Risk and return by instrument" tabIndex={0} className="overflow-x-auto">
           <table className="w-full text-xs">
             <caption className="sr-only">Risk/return matrix — per-ticker annualised return, drawdown, Sharpe and Sortino each beside buy-and-hold of the same name, the Sharpe difference with its standard error, average invested share, win rate, and excess vs buy-and-hold</caption>
             <thead>
@@ -174,7 +174,7 @@ export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }
               {[...results]
                 .sort((a, b) => b.annualizedReturn - a.annualizedReturn)
                 .map(r => {
-                  const sectorColor = sectorColors[r.sector] ?? '#64748b'
+                  const sectorColor = sectorColors[r.sector] ?? '#94a3b8'
                   return (
                     <tr key={r.ticker} className="hover:bg-slate-800/30">
                       <td className="px-3 py-2 font-mono font-bold text-white">{r.ticker}</td>
@@ -206,7 +206,7 @@ export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }
                         title={pairedSharpe(r) != null ? headlineSharpeTitle(r.sharpeBasis?.strategyBasis, r.sharpeBasis?.strategyIid) : undefined}>
                         {pairedSharpe(r) != null
                           ? formatHeadlineSharpe(r.sharpeRatio, r.sharpeBasis?.strategyBasis)
-                          : <span className="text-slate-500" title={r.totalTrades === 0 ? NO_RATIO_TITLE : UNPAIRED_TITLE}>{r.totalTrades === 0 ? 'no trades' : '—'}</span>}
+                          : <span className="text-slate-400" title={r.totalTrades === 0 ? NO_RATIO_TITLE : UNPAIRED_TITLE}>{r.totalTrades === 0 ? 'no trades' : '—'}</span>}
                       </td>
                       <td className="px-3 py-2 font-mono text-slate-400"
                         title={pairedSharpe(r) != null ? headlineSharpeTitle(r.sharpeBasis?.comparatorBasis, r.sharpeBasis?.comparatorIid) : undefined}>
@@ -220,7 +220,7 @@ export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }
                       <td className="px-3 py-2 font-mono text-slate-300">
                         {r.sortinoRatio != null && r.comparatorSortino != null
                           ? r.sortinoRatio.toFixed(2)
-                          : <span className="text-slate-500" title={r.totalTrades === 0 ? NO_RATIO_TITLE : UNPAIRED_TITLE}>{r.totalTrades === 0 ? 'no trades' : '—'}</span>}
+                          : <span className="text-slate-400" title={r.totalTrades === 0 ? NO_RATIO_TITLE : UNPAIRED_TITLE}>{r.totalTrades === 0 ? 'no trades' : '—'}</span>}
                       </td>
                       <td className="px-3 py-2 font-mono text-slate-400">
                         {r.sortinoRatio != null && r.comparatorSortino != null ? r.comparatorSortino.toFixed(2) : '—'}
@@ -236,7 +236,7 @@ export function AnalysisTab({ results: all, sectorColors, excludedMembers = [] }
                       <td className={`px-3 py-2 font-mono ${r.winRate != null ? 'text-slate-300' : 'text-slate-400'}`}>
                         {r.winRate != null
                           ? `${(r.winRate * 100).toFixed(0)}%`
-                          : <span className="text-slate-500" title="No position was ever closed, so there is no win rate">no trades</span>}
+                          : <span className="text-slate-400" title="No position was ever closed, so there is no win rate">no trades</span>}
                       </td>
                       <td className="px-3 py-2 font-mono text-slate-400">
                         {formatProfitFactor(r.profitFactor)}

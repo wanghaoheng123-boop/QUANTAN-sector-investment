@@ -76,7 +76,7 @@ async function mount(first: Bars) {
   await waitFor(() => expect(drawn.candles?.data()).toHaveLength(first.length))
   await settled()
   /** As with the wheel or by dragging: the input on the pane, then the library's own range. */
-  const zoom = async (from: number, to: number, input = () => fireEvent.wheel(utils.getByRole('img'))) => {
+  const zoom = async (from: number, to: number, input = () => fireEvent.wheel(utils.getByRole('figure'))) => {
     input()
     // The ATR has no value for its first 14 bars, so its pane starts at bar 14.
     charts.forEach((chart, i) => chart.timeScale().setVisibleLogicalRange(i === 3 ? { from: from - 14, to: to - 14 } : { from, to }))
@@ -150,7 +150,7 @@ describe('the bars in view (Q-254)', () => {
 
   it('a click without a zoom leaves no empty half when the next answer has fewer bars', async () => {
     const { refresh, getByRole } = await mount(bars(0, 779))
-    fireEvent.mouseDown(getByRole('img'))
+    fireEvent.mouseDown(getByRole('figure'))
     await refresh(bars(390, 779))
     for (const pane of [0, 1, 2]) expect(view(pane)).toEqual([390, 779])
     const { from, to } = charts[0].timeScale().getVisibleLogicalRange()!
@@ -159,7 +159,7 @@ describe('the bars in view (Q-254)', () => {
   })
 
   it.each([
-    ['a finger', () => fireEvent.touchStart(document.querySelector('[role=img]')!)],
+    ['a finger', () => fireEvent.touchStart(document.querySelector('[role=figure]')!)],
     ['the wheel on a lower pane', () => fireEvent.wheel(charts[2].chartElement())],
   ])('%s counts as the reader', async (_name, input) => {
     const { zoom, refresh } = await mount(bars(0, 499))
@@ -173,9 +173,9 @@ describe('the bars in view (Q-254)', () => {
     ['a finger', (chart: HTMLElement) => fireEvent.touchMove(chart)],
   ])('a drag with %s that began before the bars of a new timeframe came is kept', async (_name, move) => {
     const { zoom, refresh, getByRole } = await mount(bars(0, 499))
-    fireEvent.mouseDown(getByRole('img'))
+    fireEvent.mouseDown(getByRole('figure'))
     await refresh(bars(0, 499, 4 * HOUR), '4h')
-    await zoom(100, 160, () => move(getByRole('img')))
+    await zoom(100, 160, () => move(getByRole('figure')))
     await refresh(bars(0, 500, 4 * HOUR), '4h')
     expect(view(0, 4 * HOUR)).toEqual([100, 160])
   })
@@ -200,7 +200,7 @@ describe('the bars in view (Q-254)', () => {
     for (const pane of [0, 1, 2]) expect(view(pane)).toEqual([1, 500])
     await refresh(bars(1, 501))
     for (const pane of [0, 1, 2]) expect(view(pane)).toEqual([1, 501])
-    fireEvent.mouseMove(document.querySelector('[role=img]')!) // no button held: only the crosshair
+    fireEvent.mouseMove(document.querySelector('[role=figure]')!) // no button held: only the crosshair
     await refresh(bars(1, 520))
     expect(view()).toEqual([1, 520])
   })

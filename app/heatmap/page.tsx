@@ -74,8 +74,8 @@ export default function HeatmapPage() {
   const newest = newestTrade(Object.values(quotes))
 
   const getHeatmapColor = (changePct: number) => {
-    if (changePct >= 2) return 'bg-green-600'
-    if (changePct >= 1) return 'bg-green-700'
+    if (changePct >= 2) return 'bg-green-700'
+    if (changePct >= 1) return 'bg-green-800'
     if (changePct >= 0) return 'bg-green-900'
     if (changePct >= -1) return 'bg-red-900'
     if (changePct >= -2) return 'bg-red-700'
@@ -130,7 +130,7 @@ export default function HeatmapPage() {
                       </div>
                     ) : (
                       <>
-                        <div className="text-xs text-white/70 font-medium mb-1 truncate px-1">
+                        <div className="text-xs text-white font-medium mb-1 truncate px-1">
                           {sector.name}
                         </div>
                         <div className="text-2xl font-bold text-white tracking-tight drop-shadow-md">
@@ -153,8 +153,8 @@ export default function HeatmapPage() {
           <div className="w-6 h-4 bg-red-700 rounded-sm"></div>
           <div className="w-6 h-4 bg-red-900 rounded-sm"></div>
           <div className="w-6 h-4 bg-green-900 rounded-sm"></div>
+          <div className="w-6 h-4 bg-green-800 rounded-sm"></div>
           <div className="w-6 h-4 bg-green-700 rounded-sm"></div>
-          <div className="w-6 h-4 bg-green-600 rounded-sm"></div>
           <span className="text-xs text-slate-400 ml-2">Up</span>
         </div>
 

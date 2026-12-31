@@ -424,7 +424,7 @@ export default function KLineChart({
       )}
 
       {/* ── Enhanced legend with price / change / volume ── */}
-      <div data-testid="kline-legend" className={`relative mx-3 my-2 sm:absolute sm:m-0 ${showBuiltinTimeframes ? 'sm:top-[52px]' : 'sm:top-2'} sm:left-3 sm:right-3 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs bg-slate-950/80 backdrop-blur-sm px-3 py-2 rounded-lg border border-slate-800/50 max-h-[min(40vh,220px)] overflow-y-auto`}>
+      <div data-testid="kline-legend" role="region" aria-label="Chart legend" tabIndex={0} className={`relative mx-3 my-2 sm:absolute sm:m-0 ${showBuiltinTimeframes ? 'sm:top-[52px]' : 'sm:top-2'} sm:left-3 sm:right-3 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs bg-slate-950/80 backdrop-blur-sm px-3 py-2 rounded-lg border border-slate-800/50 max-h-[min(40vh,220px)] overflow-y-auto`}>
         {/* UX-37: hovering a bar swaps the last-bar summary for that bar's
             OHLCV — the interaction the on-page guide promises ("Hover crosshair
             shows OHLCV at any bar"). The hook has always computed this on every
@@ -485,10 +485,11 @@ export default function KLineChart({
       </div>
 
       {/* F6.2 (Phase 13 S2): chart text alternative for screen readers — WCAG 1.1.1 + 4.1.2.
-          The canvas itself isn't accessible to AT; this role+aria-label gives a summary. */}
+          The canvas itself isn't accessible to AT; this role+aria-label gives a summary.
+          Not role="img": that hides what is inside, and the chart library puts a link there. */}
       <div
         ref={containerRef}
-        role="img"
+        role="figure"
         aria-label={
           // KL-4 (WS-F F1): on async-init failure, tell AT users the chart
           // failed rather than leaving a perpetual "loading" label.

@@ -36,6 +36,10 @@ const LONGEST_MS = 15_000
 const PAGE_LIMIT_MS = 30_000
 /** A page that is frozen, or asks a question, would hold up the run for ever. */
 const CHROME_LIMIT_MS = 20_000
+/** WCAG 2.2, levels A and AA, and what axe calls best practice. It says nothing about most of WCAG: no program can. */
+const AXE = readFileSync('node_modules/axe-core/axe.min.js', 'utf8')
+const AXE_RULES = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']
+
 const SITE_FONTS = 'https://fonts.googleapis.com/'
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
@@ -66,6 +70,12 @@ function look(inTab) {
     parts: wide.filter((e) => !wide.some((x) => x !== e && e.contains(x))).slice(0, 3)
       .map((e) => `ends at ${end(e)} px: "${(e.textContent ?? '').trim().slice(0, 40)}" in <${e.tagName.toLowerCase()} class="${e.getAttribute('class') ?? ''}">`),
   }
+}
+
+/** Runs in the page, where axe is loaded: one line for each kind of barrier. */
+async function barriersOf(rules) {
+  const { violations } = await window.axe.run(document, { runOnly: rules, resultTypes: ['violations'] })
+  return violations.map(({ id, nodes }) => `${id} x${nodes.length}: ${nodes[0].failureSummary.split('\n')[1].trim().slice(0, 160)}\n         ${nodes[0].html.replace(/\s+/g, ' ').slice(0, 160)}`)
 }
 
 async function startApp() {
@@ -164,7 +174,7 @@ async function viewsOf({ send, listeners }, { base, unanswered }, { page, addres
       if (now.over > widest.over) widest = now
       isDone = !missingKinds(kinds, now.text).length && Date.now() > changed + QUIET_MS
     }
-    return { page, address, tab, status: 200, over: widest.over, parts: widest.parts, cut: await run(`(${cutOff})()`), text: now.text, isDone }
+    return { page, address, tab, status: 200, over: widest.over, parts: widest.parts, cut: await run(`(${cutOff})()`), barriers: await run(`(${barriersOf})(${JSON.stringify(AXE_RULES)})`), text: now.text, isDone }
   }
   try {
     browserContextId = (await send('Target.createBrowserContext')).browserContextId
@@ -185,6 +195,7 @@ async function viewsOf({ send, listeners }, { base, unanswered }, { page, addres
     }
     const status = await run('performance.getEntriesByType("navigation")[0].responseStatus')
     if (status !== 200) return [{ page, address, status }]
+    await run(`${AXE}; 0`)
     const views = [await watch()]
     const openTabs = async (tabs, before = '') => {
       const count = await run(`${tabs}.length`)

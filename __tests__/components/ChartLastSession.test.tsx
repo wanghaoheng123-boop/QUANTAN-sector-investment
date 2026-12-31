@@ -34,7 +34,7 @@ const CANDLES = [bar('2026-12-21', 500), bar('2026-12-22', 505)]
 const chart = (candles: ReturnType<typeof bar>[], missingDay: string | null = null, interval: string | null = '1d') =>
   render(<KLineChart candles={candles} missingDay={missingDay} interval={interval} range="1M" currency="USD" color="#3b82f6" ticker="TEST" />)
 const text = () => document.body.textContent ?? ''
-const label = () => screen.getByRole('img', { name: /Price chart for/ }).getAttribute('aria-label')
+const label = () => screen.getByRole('figure', { name: /Price chart for/ }).getAttribute('aria-label')
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
@@ -151,7 +151,7 @@ describe('the pages hand the chart the day of its own answer', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'BB' }))
     await waitFor(() => expect(lines()).toEqual(['BB', 'Vol SMA']))
     expect(button()).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(screen.getByRole('button', { name: 'Show EMA20' }))
+    fireEvent.click(screen.getByRole('button', { name: 'EMA 20' }))
     await waitFor(() => expect(lines()).toEqual(['EMA 20', 'BB', 'Vol SMA']))
     expect(button()).toHaveAttribute('aria-pressed', 'false')
   })
