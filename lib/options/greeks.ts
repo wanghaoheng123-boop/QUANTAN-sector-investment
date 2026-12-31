@@ -201,9 +201,9 @@ const IV_STEPS = 40
  * The volatility at which the Black-Scholes-Merton price is `marketPrice`, or null: when the price is
  * not above the value without any volatility, when it needs more than MAX_IV, or when T ≤ 0.
  *
- * By halving, because the price only rises with the volatility. Newton's method stood here before: on
- * 4,625 real quotes (18 securities, 2026-12-31) it found nothing for 631 that have a volatility, most of
- * them away from the money.
+ * By halving, because the price only rises with the volatility. Newton's method stood here before and was
+ * used by nothing: on 4,625 real quotes (18 securities, one fetch, 2026-12-31) it found nothing for 630
+ * that have a volatility up to MAX_IV, all of them away from the money.
  *
  * @param q Continuous dividend yield (Merton 1973).
  */

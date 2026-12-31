@@ -193,6 +193,13 @@ describe('the volatility of a strike comes from the quotes (Q-227)', () => {
     expect(chain.calls.slice(1).map((c) => c.impliedVolatility)).toEqual(STRIKES.map(near))
   })
 
+  it('the forward decides which contract is out of the money, not the newer share price', async () => {
+    const strikes = [198, 200, 202, 204]
+    const [calls, puts] = both(strikes)
+    puts[2] = { ...quote(202, 'put'), bid: 30, ask: 30.2 } // below the share price, above the forward: in the money, and wrong
+    expect((await chainOf(203, [...calls], [...puts])).calls.map((c) => c.impliedVolatility)).toEqual(strikes.map(near))
+  })
+
   it.each([[0, 'first'], [5, 'last']])('a put deep in the money that costs its value on exercise does not set the forward, tight as it is (row %s, the %s)', async (at) => {
     const [calls, puts] = both(STRIKES)
     calls.splice(at, 0, contract(TODAY, { strike: 240, bid: 0.01, ask: 0.01 }))
@@ -230,12 +237,12 @@ describe('a contract without a usable implied volatility', () => {
     expect(puts[0]).toMatchObject(NONE)
   })
   it.each([
-    ['expiry', { expiration: undefined }],
-    ['expiry (null)', { expiration: null }],
-    ['strike', { strike: 0 }],
-  ])('without an %s it has no volatility and no Greeks', async (_name, over) => {
+    ['expiry', { expiration: undefined }, expect.closeTo(0.3, 0)],
+    ['expiry (null)', { expiration: null }, expect.closeTo(0.3, 0)],
+    ['strike', { strike: 0 }, null],
+  ])('without an %s of its own it has no Greeks', async (_name, over, iv) => {
     vi.setSystemTime(new Date('2026-12-17T15:00:00Z'))
     __SYNTHETIC__yahoo(['2026-12-18'], over)
-    expect((await fetchOptionsChain('X')).calls[0]).toMatchObject(NONE)
+    expect((await fetchOptionsChain('X')).calls[0]).toMatchObject({ ...NONE, impliedVolatility: iv })
   })
 })

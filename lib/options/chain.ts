@@ -102,13 +102,17 @@ const middle = (c: Quote) => (c.bid + c.ask) / 2
  * nearly the same (Cboe, "Volatility Index Methodology", step 1). Half of both spreads is added to
  * that difference, so that the empty quotes of an illiquid strike do not win by chance.
  *
- * No volatility: when that contract lacks a bid or an ask, when no strike has all four quotes, and
- * when no volatility up to MAX_IV gives the price. The vendor's own figure is not used: its count of
- * the time left could only be guessed, and near the money it lay between the volatility of the bid
- * and that of the ask for one strike in five (2026-12-31, 14 securities).
+ * No volatility: when that contract lacks a usable bid and ask, when no strike has all four quotes, when
+ * the expiry is over, and when no volatility up to MAX_IV gives the price. The vendor's own figure is
+ * not used: its count of the time left can only be guessed. Converted to the time left, as this page
+ * did, it lay between the volatility of the bid and that of the ask for 213 of 566 strikes within half
+ * a standard deviation of the forward (14 securities, one fetch, 2026-12-31).
  *
- * Limit: American options are priced like European ones. The right to exercise early makes puts of a
- * year or more a little dearer, and that counts as volatility here.
+ * Limits. One pair of quotes sets the forward of the expiry: where they are wide, so is the doubt about
+ * it. And American options are priced like European ones. The right to exercise early makes the put of
+ * the pair dearer, which lowers the forward: without a dividend a volatility is up to 0.3 points off at
+ * 90 days, 1.0 at a year and 1.7 at two (compared with an 800-step tree), and 10 points at 30 days
+ * where borrowing the share costs 150% a year.
  */
 export function volatilityByStrike(calls: Quote[], puts: Quote[], years: number, rate: number): Map<number, number> {
   const callAt = new Map(calls.filter(bothQuoted).map((c) => [c.strike, c]))
@@ -269,7 +273,7 @@ export async function fetchOptionsChain(
 
   const calls = (block.calls ?? []).map(normaliseContract)
   const puts = (block.puts ?? []).map(normaliseContract)
-  const years = yearsTo(calls[0]?.expiration ?? new Date(NaN), today)
+  const years = yearsTo(sessionEndInstant(toDate(block.expirationDate)), today)
   const volatility = volatilityByStrike(calls.map(quoteOf), puts.map(quoteOf), years, getRiskFreeRateSync(years * 365))
   const shared = (c: CallOrPut): CallOrPut => ({ ...c, impliedVolatility: volatility.get(c.strike) ?? null })
 

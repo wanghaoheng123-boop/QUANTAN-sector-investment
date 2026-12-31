@@ -356,7 +356,8 @@ describe('Q-164 — calibration: glossary text matches the code it describes', (
   it('iv, delta, gex and gammaFlip say when there is no figure, with the limits the code uses (Q-166)', () => {
     expect(text('iv')).toContain('The price is the middle of bid and ask')
     expect(text('iv')).toContain('that of the contract out of the money, measured from the forward price')
-    expect(text('iv')).toContain(`"—" when the out-of-the-money contract of the strike has no bid and ask, when the expiry has no strike at which the call and the put have both, or when only a volatility above ${MAX_IV * 100}% would give the price`)
+    expect(text('iv')).toContain(`"—" when the out-of-the-money contract of the strike has no bid and ask, or an ask below its bid; when the expiry has no strike at which the call and the put both have them; when only a volatility above ${MAX_IV * 100}% would give the price; or when the expiry is over`)
+    expect(read('components/options/OptionsChainTable.tsx')).toContain(`a volatility of up to ${MAX_IV * 100}% gives the price`)
     expect(text('delta')).toContain('"—" when the contract has no usable implied volatility')
     expect(text('delta')).not.toMatch(/0\.00|placeholder/)
     expect(text('gex')).toContain(`Below ${MIN_COVERAGE * 100}% the panel shows no figures`)
