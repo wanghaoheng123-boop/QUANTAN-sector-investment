@@ -116,8 +116,11 @@ function periodBar(row: YahooChartRow, time: string): DailyCandle | null {
   return bar && { ...bar, high: Math.max(bar.open, bar.close, bar.high), low: Math.min(bar.open, bar.close, bar.low) }
 }
 
-/** Measured on 28 symbols, 2026-12-24: no day was settled 13 hours after its last trade, and all were after 23. */
-const SETTLED_AFTER_MS = 18 * 60 * 60_000
+/**
+ * No fixed wait is right. Measured in two nights: before the holiday of 2026-12-25 the S&P 500 was settled 12.4 hours
+ * after its last trade, on 2026-12-28 none of 16 symbols was within 17.8. So this is only the shortest one seen.
+ */
+const SETTLED_AFTER_MS = 12 * 60 * 60_000
 
 export interface PeriodCandle extends DailyCandle {
   /** The one day this bar holds, while Yahoo has no prices for the rest of its week or month. */
@@ -130,8 +133,9 @@ export interface PeriodCandle extends DailyCandle {
  * Measured on 29 symbols, 2026-12-23: the newest day comes as a row of its own, stamped
  * with the last trade, and the row of its week or month stops at the session before. Once
  * Yahoo has settled that day it is in both rows, and its volume must not be added again. Then
- * both have the same close. That alone is not enough: a share can close where it did the day
- * before (Sony, 2026-12-24), so the last trade must also be `SETTLED_AFTER_MS` ago.
+ * both have the same close, and the row holds the day's range and volume. By chance that is so on
+ * 0.1 to 0.2% of days (56 shares, 5 years; Sony, 2026-12-24): then one day's volume is missing until
+ * Yahoo settles it. To keep that out of the session, the last trade must also be `SETTLED_AFTER_MS` ago.
  *
  * Limit: after the US open Yahoo can empty the row of the session before for hours (seen on
  * 2026-12-23, not on the 24th), and the running week and month then lack that session too.
