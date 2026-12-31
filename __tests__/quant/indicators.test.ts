@@ -482,3 +482,53 @@ describe('ADX with Wilder smoothing', () => {
     }
   })
 })
+
+/**
+ * Q-280: with the smallest of the three distances as the true range, or with both directions counted
+ * at once, every test still passed. These eight bars were calculated apart from the code, in fractions.
+ */
+describe('ATR and ADX of eight bars, period 2, calculated by hand', () => {
+  const bar = ([high, low, close]: number[]) => ({ open: close, high, low, close })
+  const BARS_BY_HAND = [
+    [10, 8, 9],
+    [12, 11, 11.5], // a gap up: high to the close before is the true range, 3
+    [11, 7, 8], // a gap down: low to the close before, 4.5
+    [13, 5, 10], // equal moves up and down: neither counts
+    [15, 4, 6], // up 2, down 1: only the up move counts
+    [16, 1, 2], // up 1, down 3: only the down move counts
+    [15, 3, 14], // inside the bar before, up the lesser retreat: neither counts
+    [12, 4, 5], // inside again, down the lesser retreat: neither counts
+  ].map(bar)
+  const none = NaN
+  const near = (got: number[], want: number[]) => {
+    expect(got.map(Number.isNaN)).toEqual(want.map(Number.isNaN))
+    got.forEach((v, i) => { if (!Number.isNaN(want[i])) expect(v, `bar ${i}`).toBeCloseTo(want[i], 9) })
+  }
+
+  it('ATR', () => {
+    const want = [none, none, 3.75, 5.875, 8.4375, 11.71875, 12.359375, 11.1796875]
+    near(atrArray(BARS_BY_HAND, 2), want)
+    expect(atrLatest(BARS_BY_HAND, 2)).toBeCloseTo(want[7], 9)
+  })
+
+  it('ADX, +DI and −DI', () => {
+    const { adx, plusDI, minusDI } = adxArray(BARS_BY_HAND, 2)
+    near(plusDI, [none, none, 26.6666666667, 8.5106382979, 14.8148148148, 5.3333333333, 2.5284450063, 1.3976240391])
+    near(minusDI, [none, none, 53.3333333333, 17.0212765957, 5.9259259259, 14.9333333333, 7.0796460177, 3.9133473096])
+    near(adx, [none, none, none, 33.3333333333, 38.0952380952, 42.7318295739, 45.0501253133, 46.2092731830])
+  })
+
+  it('one bar more than the period gives the first value, and the period itself none', () => {
+    near(atrArray(BARS_BY_HAND.slice(0, 3), 2), [none, none, 3.75])
+    near(adxArray(BARS_BY_HAND.slice(0, 3), 2).plusDI, [none, none, 26.6666666667])
+    near(atrArray(BARS_BY_HAND.slice(0, 2), 2), [none, none])
+    expect(atrLatest(BARS_BY_HAND.slice(0, 2), 2)).toBeNull()
+  })
+
+  it('bars that never move have no direction, not NaN; a period of 0 has no values', () => {
+    const flat = Array.from({ length: 6 }, () => bar([5, 5, 5]))
+    expect(adxArray(flat, 2)).toEqual({ adx: [none, none, none, 0, 0, 0], plusDI: [none, none, 0, 0, 0, 0], minusDI: [none, none, 0, 0, 0, 0] })
+    expect(atrArray(BARS_BY_HAND, 0).every(Number.isNaN)).toBe(true)
+    for (const line of Object.values(adxArray(BARS_BY_HAND, 0))) expect(line.every(Number.isNaN)).toBe(true)
+  })
+})
