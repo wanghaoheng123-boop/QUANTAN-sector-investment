@@ -102,18 +102,20 @@ function newestBar(row: YahooChartRow, time: string): DailyCandle | null {
   return withClose(sound ? row : { ...row, open: close, high: close, low: close }, close, time)
 }
 
-/** A finished row. A zero in it is no price: Yahoo sends one for the open, high and low of money market funds. */
-function pricedBar(row: YahooChartRow, time: string): DailyCandle | null {
-  const bar = withClose(row, row.close, time)
-  if (!bar || bar.close === 0) return null
+/**
+ * A range holds its own open and close. Yahoo's need not: on 2026-12-31 the low of coffee (KC=F) was 2.8% above
+ * that of its 5-minute bars, while the open and the close agreed with them. Such a series mixes two delivery months.
+ * A zero in it is no price: Yahoo sends one for the open, high and low of money market funds.
+ */
+function inItsRange(bar: DailyCandle): DailyCandle {
   const open = bar.open || bar.close
-  return { ...bar, open, high: bar.high || Math.max(open, bar.close), low: bar.low || Math.min(open, bar.close) }
+  return { ...bar, open, high: Math.max(open, bar.close, bar.high || -Infinity), low: Math.min(open, bar.close, bar.low || Infinity) }
 }
 
-/** The row of a week or month. Its range holds its own open and close. */
-function periodBar(row: YahooChartRow, time: string): DailyCandle | null {
-  const bar = pricedBar(row, time)
-  return bar && { ...bar, high: Math.max(bar.open, bar.close, bar.high), low: Math.min(bar.open, bar.close, bar.low) }
+/** The row of a day, week or month. */
+function pricedBar(row: YahooChartRow, time: string): DailyCandle | null {
+  const bar = withClose(row, row.close, time)
+  return bar && bar.close !== 0 ? inItsRange(bar) : null
 }
 
 /** Measured on 28 symbols, 2026-12-24: no day was settled 13 hours after its last trade, and all were after 23. */
@@ -152,7 +154,7 @@ export function periodCandles(
     const time = PERIOD_START[interval](day)
     // A mutual fund has no row of the newest day: its last row is the period's.
     const isNewestDay = new Date(row.date).toISOString() === lastTrade
-    const bar = isNewestDay ? newestBar(row, time) : periodBar(row, time)
+    const bar = isNewestDay ? newestBar(row, time) : pricedBar(row, time)
     const sofar = periods.get(time)
     const isIn = bar && sofar && canBeSettled && sofar.close === bar.close && sofar.high >= bar.high && sofar.low <= bar.low && sofar.volume >= bar.volume
     if (bar && sofar) periods.set(time, {
@@ -225,7 +227,7 @@ export function dailyCandles(
   const bar = unfinished && withClose(unfinished.row, meta?.regularMarketPrice, unfinished.day)
   // Outside the bar's own range it is not this session's close.
   const isItsClose = bar && bar.close >= bar.low * (1 - FLOAT32_TOLERANCE) && bar.close <= bar.high * (1 + FLOAT32_TOLERANCE)
-  return answer(isItsClose ? sortChartCandles([...candles, bar]) : candles, lastTradeDay)
+  return answer(isItsClose ? sortChartCandles([...candles, inItsRange(bar)]) : candles, lastTradeDay)
 }
 
 export interface DayTiming {
