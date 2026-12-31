@@ -1,6 +1,5 @@
 /**
- * Q-280 — a part of the weekly mutation run went from 147 minutes to its 330-minute limit in a week, and its
- * score was lost. A part that takes more than half the limit now fails after its score, while there is time.
+ * Q-280 — a part of the weekly mutation run reached its limit of 330 minutes, and its score was lost. A part that takes more than half the limit now fails after its score, while there is time.
  */
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'

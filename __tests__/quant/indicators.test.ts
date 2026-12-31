@@ -484,15 +484,15 @@ describe('ADX with Wilder smoothing', () => {
 })
 
 /**
- * Q-280: with the smallest of the three distances as the true range, or with both directions counted
- * at once, every test still passed. These eight bars were calculated apart from the code, in fractions.
+ * Q-280: with the smallest of the three distances as the true range of the ADX, or with both directions
+ * counted at once, every test still passed. These eight bars were calculated apart from the code, in fractions.
  */
 describe('ATR and ADX of eight bars, period 2, calculated by hand', () => {
   const bar = ([high, low, close]: number[]) => ({ open: close, high, low, close })
   const BARS_BY_HAND = [
     [10, 8, 9],
     [12, 11, 11.5], // a gap up: high to the close before is the true range, 3
-    [11, 7, 8], // a gap down: low to the close before, 4.5
+    [11, 7, 8], // opens down: low to the close before, 4.5
     [13, 5, 10], // equal moves up and down: neither counts
     [15, 4, 6], // up 2, down 1: only the up move counts
     [16, 1, 2], // up 1, down 3: only the down move counts

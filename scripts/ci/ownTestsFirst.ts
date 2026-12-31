@@ -1,8 +1,8 @@
 /**
  * Q-280 — the order of the test files in the mutation run (vitest.stryker.config.ts).
  *
- * A mutant is tried until the first test fails. Vitest starts with the longest files, so a mutant that its
- * own unit test catches in a moment first sat through whole backtests. Every file still runs for a mutant
+ * A mutant is tried until the first test fails. Vitest starts with the files that failed last, then the longest,
+ * so a mutant that its own unit test catches in a moment can first sit through whole backtests. Every file still runs for a mutant
  * that survives: the order changes the time, never the score.
  */
 import { statSync } from 'node:fs'
