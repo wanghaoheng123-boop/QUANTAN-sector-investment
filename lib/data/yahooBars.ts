@@ -109,7 +109,7 @@ function newestBar(row: YahooChartRow, time: string): DailyCandle | null {
  */
 function inItsRange(bar: DailyCandle): DailyCandle {
   const open = bar.open || bar.close
-  return { ...bar, open, high: Math.max(open, bar.close, bar.high || -Infinity), low: Math.min(open, bar.close, bar.low || Infinity) }
+  return { ...bar, open, high: Math.max(open, bar.close, bar.high), low: Math.min(open, bar.close, bar.low || Infinity) }
 }
 
 /** The row of a day, week or month. */
