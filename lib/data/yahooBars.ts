@@ -117,10 +117,12 @@ function periodBar(row: YahooChartRow, time: string): DailyCandle | null {
 }
 
 /**
- * No fixed wait is right. Measured in two nights: before the holiday of 2026-12-25 the S&P 500 was settled 12.4 hours
- * after its last trade, on 2026-12-28 none of 16 symbols was within 17.8. So this is only the shortest one seen.
+ * No fixed wait is right. Measured in the nights of 2026-12-24 and 28: a day was in the row of its week after 10 to
+ * 17 hours (five symbols), in that of its month after 12.4 (the S&P 500) or not within 18.8 (14 symbols).
  */
 const SETTLED_AFTER_MS = 12 * 60 * 60_000
+/** Yahoo's settled volume can be lower than the one it gave after the close: by up to 5% on 2026-12-28. */
+const SETTLED_VOLUME = 0.8
 
 export interface PeriodCandle extends DailyCandle {
   /** The one day this bar holds, while Yahoo has no prices for the rest of its week or month. */
@@ -134,13 +136,14 @@ export interface PeriodCandle extends DailyCandle {
  * with the last trade, and the row of its week or month stops at the session before. Once
  * Yahoo has settled that day it is in both rows, and its volume must not be added again. Then
  * both have the same close, and the row holds the day's range and volume. By chance that is so on
- * 0.1 to 0.2% of days (56 shares, 5 years; Sony, 2026-12-24): then one day's volume is missing until
- * Yahoo settles it. To keep that out of the session, the last trade must also be `SETTLED_AFTER_MS` ago.
+ * 0.1 to 0.2% of days (56 symbols, 5 years): then one day's volume is missing until Yahoo settles it.
+ * To keep that out of the session, the last trade must also be `SETTLED_AFTER_MS` ago.
  *
  * Limit: after the US open Yahoo can empty the row of the session before for hours (seen on
  * 2026-12-23, not on the 24th), and the running week and month then lack that session too.
  * Do not ask for it on its own: with a `period2` before today Yahoo sends today's figures
- * under that session's date.
+ * under that session's date. The row of a month can lack a finished session longer: on 2026-12-29
+ * that of December still ended with the 24th, for 13 of 14 symbols (Q-284).
  */
 export function periodCandles(
   rows: ReadonlyArray<YahooChartRow>,
@@ -158,7 +161,7 @@ export function periodCandles(
     const isNewestDay = new Date(row.date).toISOString() === lastTrade
     const bar = isNewestDay ? newestBar(row, time) : periodBar(row, time)
     const sofar = periods.get(time)
-    const isIn = bar && sofar && canBeSettled && sofar.close === bar.close && sofar.high >= bar.high && sofar.low <= bar.low && sofar.volume >= bar.volume
+    const isIn = bar && sofar && canBeSettled && sofar.close === bar.close && sofar.high >= bar.high && sofar.low <= bar.low && sofar.volume >= bar.volume * SETTLED_VOLUME
     if (bar && sofar) periods.set(time, {
       ...bar,
       open: sofar.open,

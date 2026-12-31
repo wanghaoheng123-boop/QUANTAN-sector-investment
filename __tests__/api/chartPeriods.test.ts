@@ -141,10 +141,11 @@ describe('a newest day that Yahoo has settled is in the row of its period too', 
   it.each([
     ['its volume counts once', row('2026-12-21T05:00Z', 105, 115, 99, 103, 27), 27],
     ['also when it is the first day of the period', row('2026-12-21T05:00Z', 108, 115, 99, 103, 7), 7],
+    ['also when Yahoo has corrected its volume down a little', row('2026-12-21T05:00Z', 108, 115, 99, 103, 6.6), 6.6],
     ['another close: not in yet', row('2026-12-21T05:00Z', 105, 115, 99, 103.01, 20), 27],
     ['the same close by chance, its high not reached: not in yet', row('2026-12-21T05:00Z', 105, 114, 99, 103, 20), 27],
     ['nor its low', row('2026-12-21T05:00Z', 105, 115, 100, 103, 20), 27],
-    ['nor its volume', row('2026-12-21T05:00Z', 105, 115, 99, 103, 6), 13],
+    ['nor its volume', row('2026-12-21T05:00Z', 105, 115, 99, 103, 5), 12],
   ])('%s', async (_name, period, volume) => {
     const { candles } = await get('2Y', 'America/New_York', [period, newest])
     expect(candles).toHaveLength(1)
@@ -153,8 +154,8 @@ describe('a newest day that Yahoo has settled is in the row of its period too', 
 
   it('not within 12 hours: a share can stand where it closed the day before', async () => {
     vi.setSystemTime(new Date('2026-12-24T06:00Z'))
-    const { candles } = await get('2Y', 'America/New_York', [row('2026-12-21T05:00Z', 105, 115, 99, 103, 27), newest])
-    expect(candles[0]).toMatchObject({ close: 103, volume: 34 })
+    const { candles } = await get('2Y', 'America/New_York', [row('2026-12-21T05:00Z', 105, 115, 99, 103, 20), newest])
+    expect(candles[0]).toMatchObject({ close: 103, volume: 27 })
   })
 })
 
