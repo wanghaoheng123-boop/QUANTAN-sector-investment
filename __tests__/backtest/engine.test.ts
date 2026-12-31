@@ -133,9 +133,10 @@ describe('Backtest Engine', () => {
   })
 
   it('closed trades have valid P&L percentages', () => {
-    const rows = generateRows(500, 100, 0.0003, 0.03)
-    const result = backtestInstrument('TEST', 'Technology', rows)
-    for (const trade of result.closedTrades) {
+    // One walk alone may not trade.
+    const trades = [1, 2, 3, 4, 5, 6].flatMap((seed) => backtestInstrument('TEST', 'Technology', generateRows(600, 100, 0.0004, 0.03, seed)).closedTrades)
+    expect(trades.length).toBeGreaterThan(1)
+    for (const trade of trades) {
       expect(trade.pnlPct).not.toBeNull()
       expect(Number.isFinite(trade.pnlPct)).toBe(true)
       expect(trade.entryPrice).toBeGreaterThan(0)

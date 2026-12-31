@@ -6,12 +6,12 @@ All production paths must call this function (directly or via thin adapters). Do
 
 ## Routing
 
-| `QUANTAN_USE_ENHANCED_SIGNAL` | `NODE_ENV` | Path |
-|-------------------------------|------------|------|
-| `1` / `true` | any | `enhancedCombinedSignal()` + optional `sectorGates` |
-| `0` / `false` | any | `regimeSignal()` only (production default) |
-| unset | `production` | regime-only |
-| unset | `development` / `test` | enhanced (research parity in dev) |
+| `QUANTAN_USE_ENHANCED_SIGNAL` | Path |
+|-------------------------------|------|
+| `1` / `true` | `enhancedCombinedSignal()` + optional `sectorGates` |
+| anything else, or unset | `regimeSignal()` only |
+
+The same in production, in `next dev` and in tests (Q-286).
 
 **CI canonical benchmark** forces `QUANTAN_USE_ENHANCED_SIGNAL=0` in `scripts/benchmark-signals.ts` so the gate matches Vercel production.
 

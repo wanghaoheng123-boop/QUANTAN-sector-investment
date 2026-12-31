@@ -231,8 +231,8 @@ describe('Q107-O2 — a workflow-level permissions block is a CEILING', () => {
       // was never checked is whether the workflow permitted it to take effect —
       // presence without reachability, one more time.
       const ceiling = workflowPermissions(f)
-      if (ceiling === null) return // no block: the job inherits the repo default
-      const missing = alertPermissions(f).filter((p) => !ceiling.has(p))
+      // No block: the job inherits the repo default.
+      const missing = alertPermissions(f).filter((p) => ceiling !== null && !ceiling.has(p))
       expect(missing, `${f}: alert requests scopes outside the workflow ceiling`).toEqual([])
     },
   )

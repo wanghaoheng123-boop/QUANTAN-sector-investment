@@ -130,8 +130,7 @@ describe('normalizeTicker fuzz (Q-015)', () => {
     fc.assert(
       fc.property(fc.oneof(fc.string({ maxLength: 40 }), hostile), (s) => {
         const once = normalizeTicker(s)
-        if (once === null) return true
-        return normalizeTicker(once) === once
+        if (once !== null) expect(normalizeTicker(once)).toBe(once)
       }),
       { numRuns: 5_000 },
     )

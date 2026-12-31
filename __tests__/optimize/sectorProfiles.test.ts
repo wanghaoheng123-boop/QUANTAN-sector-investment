@@ -62,16 +62,8 @@ describe('SECTOR_PROFILES', () => {
   })
 
   it('no ticker is assigned to multiple sectors', () => {
-    const seen = new Map<string, string>()
-    for (const [sectorName, p] of Object.entries(SECTOR_PROFILES)) {
-      for (const t of p.tickers) {
-        const prior = seen.get(t)
-        if (prior) {
-          throw new Error(`Ticker ${t} appears in both ${prior} and ${sectorName}`)
-        }
-        seen.set(t, sectorName)
-      }
-    }
+    const tickers = Object.values(SECTOR_PROFILES).flatMap((p) => p.tickers)
+    expect(tickers.filter((t, i) => tickers.indexOf(t) !== i)).toEqual([])
   })
 
   it('Technology profile has goldenCrossGate enabled (per docstring research)', () => {
