@@ -2825,3 +2825,12 @@ Two independent reviewers looked at the option panel and the charts. Both accept
   entry, not the sentence.
 - The chart's line rounded high and low, so a low could read above the price, for months. The test had
   the rounded values in it and passed. Looking at one page found it.
+
+## 2026-12-31 (UTC): checks that looked better than they were
+
+- A mutation score of 90.63 was false: one test failed for every fault. Compare minutes, tests per fault and the share of the
+  strongest test with the week before. A run that is suddenly twice as fast has a reason.
+- `requireAssertions` in vitest names every test that checks nothing. It found ten in 5,469, most of them loops over an empty list.
+- axe has a second list, `incomplete`. A check that reads only `violations` is silent about what it could not judge.
+- A planted fault proves nothing when the test fails without it, too. Run the unchanged code first.
+- A rule that widens a range belongs after every step that replaces a value, and its check must also ask "no wider than needed".

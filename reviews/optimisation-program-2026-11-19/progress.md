@@ -709,5 +709,31 @@ The run tested 30e50b7d, `main` before the ten merges of the same day.
 
 **Not verified:** the very first trades after 14:30 UTC. The computer was asleep then.
 
-**Next:** Q-280 after the usage reset on 31 December and before the run of Sunday, 3 January; Q-258 at a US
-opening on Monday, 28 December, after 14:30 UTC; Q-255 on Monday night.
+**Next, as planned then:** Q-280, Q-258 and Q-255. See 31 December.
+
+## 31 December 2026
+
+| Change | What was wrong | Draft | State |
+|---|---|---|---|
+| Q-255 | A closed day could show a price that Yahoo still corrects | #360 | checks green |
+| Q-281 | A sector test failed in the first five minutes of every US session | #358 | checks green |
+| Q-282 | Pull requests went red when the server of the workflow linter was down | #359 | checks green |
+| Q-283 | 29 of 45 views at 320 px kept some people out | #361 | reviewed, stronger check, green |
+| Q-225 | High and low of a day did not reach its own close | #362 | reviewed, green; one criterion on Sunday 23:00 UTC |
+| Q-286 | Ten tests passed without checking anything; tests ran another signal than production | #363 | green, review running |
+| Q-287 | The weekly data went live without a test | #364 | green, review running |
+| Q-288 | GitHub tested on Node 20, the site runs on 24 | #365 | green on Node 24 |
+| Q-280 | The weekly mutation run did not finish | not yet a draft | measuring |
+
+**Decisions and why**
+
+- Q-225: a day's range is widened after every value is final. The first version did it before Yahoo's close was replaced, and 209 of
+  311 candles came out too wide. The review found it; the live comparison now also asks "no wider than needed".
+- Q-283: axe reports what it cannot decide in a second list. The first version did not read it: 5,645 of 9,976 texts.
+- Q-280: one test that failed for every fault had made the run fast and its score high (90.63). The honest score was 74.26.
+  A fault nobody notices costs about 35 s, one that is noticed 2 to 3 s. So better tests are also the way to a shorter run.
+- Q-288: the version stands in `package.json`, because Vercel and GitHub both read it there.
+
+**Not verified:** the evening trade of a future (Q-225); the scheduled jobs on Node 24 (they run on Sunday, if merged).
+
+**Next:** the drafts wait for the owner. Then Q-205, the rest of Q-216 (one Yahoo client first), Q-227 with the market open.

@@ -1391,6 +1391,20 @@
         "second": "integration/2026-12-25 at 2f5489e (#317)"
       },
       "next_free_id": "Q-247"
+    },
+    "update_2026_12_31": {
+      "done": [
+        "Drafts opened: #358 Q-281, #359 Q-282, #360 Q-255, #361 Q-283, #362 Q-225, #363 Q-286, #364 Q-287, #365 Q-288",
+        "Independent reviews of #361 and #362: every finding fixed or logged",
+        "The weekly data refresh works again (Q-181) and was rehearsed twice with real data (Q-287)"
+      ],
+      "open": [
+        "Q-280 before the weekly run of Sunday, 3 January 2027, 08:00 UTC",
+        "Review of #363 and #364",
+        "Q-225: the evening trade of a future, Sunday 3 January, 23:00 UTC",
+        "Owner: merge or reject the drafts; #283 and #276 (Q-083); Q-191; Q-271; Q287-N2; branch protection (Q-097)"
+      ],
+      "next_free_id": "Q-289"
     }
   }
 }
