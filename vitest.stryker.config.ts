@@ -1,7 +1,7 @@
 /**
  * Q-180 red-team R1 — the test config Stryker runs (stryker.conf.mjs).
  *
- * Identical to vitest.config.ts except for the tests it leaves out.
+ * Identical to vitest.config.ts except for the tests it leaves out and their order (ownTestsFirst.ts).
  *
  * `__tests__/backtest/q180-engineEquality.test.ts`: that test runs the engine
  * twice on every committed fixture (the per-bar reference mode is quadratic),
@@ -23,6 +23,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { configDefaults, defineConfig, mergeConfig } from 'vitest/config'
 import base from './vitest.config'
+import OwnTestsFirst from './scripts/ci/ownTestsFirst'
 
 const asksGit = readdirSync('__tests__', { recursive: true, encoding: 'utf8' })
   .filter((file) => /\.test\.tsx?$/.test(file) && readFileSync(`__tests__/${file}`, 'utf8').includes('ls-files'))
@@ -32,6 +33,7 @@ export default mergeConfig(
   base,
   defineConfig({
     test: {
+      sequence: { sequencer: OwnTestsFirst },
       exclude: [
         ...configDefaults.exclude,
         '__tests__/backtest/q180-engineEquality.test.ts',
