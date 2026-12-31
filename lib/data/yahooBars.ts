@@ -154,7 +154,7 @@ export function periodCandles(
     // A mutual fund has no row of the newest day: its last row is the period's.
     const isNewestDay = new Date(row.date).toISOString() === lastTrade
     const own = isNewestDay ? newestBar(row, time) : pricedBar(row, time)
-    const bar = own && !isNewestDay ? inItsRange(own) : own
+    const bar = own && inItsRange(own)
     const sofar = periods.get(time)
     const isIn = bar && sofar && canBeSettled && sofar.close === bar.close && sofar.high >= bar.high && sofar.low <= bar.low && sofar.volume >= bar.volume
     if (bar && sofar) periods.set(time, {
@@ -164,7 +164,7 @@ export function periodCandles(
       low: Math.min(sofar.low, bar.low),
       volume: isIn ? sofar.volume : sofar.volume + bar.volume,
     })
-    else if (bar) periods.set(time, isNewestDay ? { ...bar, high: Math.max(bar.open, bar.high), low: Math.min(bar.open, bar.low), day } : bar)
+    else if (bar) periods.set(time, isNewestDay ? { ...bar, day } : bar)
   }
   return sortChartCandles([...periods.values()])
 }

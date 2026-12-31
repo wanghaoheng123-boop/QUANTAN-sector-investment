@@ -153,6 +153,14 @@ describe('a zero is no price', () => {
     expect(dailyCandles(rows, meta).candles).toMatchObject([{ open: 9, high: 9, low: 3, close: 3 }])
   })
 
+  it('a week holds the range of its newest day, as the daily candle shows it', () => {
+    const at = '2026-12-15T15:00Z'
+    const rows = [row('2026-12-14T05:00Z', 6, { open: 5, high: 7, low: 4 }), row(at, 6, { open: 9, high: 7, low: 5 })]
+    const meta = { instrumentType: 'ETF', exchangeTimezoneName: 'America/New_York', regularMarketTime: new Date(at) }
+    expect(dailyCandles(rows, meta).candles.at(-1)).toMatchObject({ high: 9, low: 5 })
+    expect(periodCandles(rows, meta, '1wk')).toMatchObject([{ open: 5, high: 9, low: 4, close: 6 }])
+  })
+
   it('a day whose high is below its low is no day', () => {
     expect(candles('EQUITY', { high: 490, low: 510 })).toHaveLength(candles('EQUITY', {}).length - 1)
   })
