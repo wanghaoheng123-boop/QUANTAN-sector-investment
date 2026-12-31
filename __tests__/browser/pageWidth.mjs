@@ -253,10 +253,10 @@ async function proveRules({ send }) {
   }
   const wrong = await run(`(${tryCutOff})(${JSON.stringify(SAMPLE)}, ${cutOff})`)
   if (wrong !== '') throw new Error(`The rule for text that is cut off is wrong about: ${wrong}`)
-  // One barrier for each group of rules. The grey text stands beyond the edge of a box that scrolls.
+  // One barrier for each group of rules. The grey text stands beyond the edge of a box that scrolls: only the second look sees it.
   const small = '<button style="width: 9px; height: 9px; padding: 0">x</button>'
   const page = `${small}${small}<select><option>One</option></select><button aria-label="Show">4</button><p style="line-height: 1 !important; width: 40px">Two lines of text</p><h1>One</h1><p lang="zz-nope">Text</p>
-    <h3 style="overflow: auto; width: 90px; white-space: nowrap">Heading three<span style="margin-left: 200px; color: #777; background: #888">Grey</span></h3>`
+    <h3 style="overflow: auto; width: 90px; white-space: nowrap; background: #888">Heading three<span style="margin-left: 200px; color: #777">Grey</span></h3>`
   await run(`${AXE}; 0`)
   const see = async () => String((await run(`document.body.innerHTML = ${JSON.stringify(page)}; (${barriersOf})(${JSON.stringify(AXE_RULES)})`)).barriers)
   const seen = await see()
