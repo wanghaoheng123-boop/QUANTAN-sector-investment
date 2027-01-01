@@ -746,9 +746,10 @@ The run tested 30e50b7d, `main` before the ten merges of the same day.
 | Q-227 | The option volatility was Yahoo's figure, not that of the quotes | #366 | reviewed |
 | Q-280 | The weekly mutation run did not finish | #367 | measured on GitHub: the longest part takes a third of the limit |
 | Q-286 | Tests that checked nothing, or less than their name says | #363 | repaired after three reviews |
-| Q-287 | The weekly data went live without a test | #364 | repaired after three reviews |
+| Q-287 | The weekly data went live without a test | #364 | repaired after four reviews |
 | Q-289 | The option Greeks were only tested at one year | #368 | reviewed, repaired |
-| Q-291 | Monthly candles of currency pairs closed at the wrong price | #370 | data review: two gaps, both closed |
+| Q-291 | Monthly candles of currency pairs closed at the wrong price | #370 | two reviews: three gaps, all closed |
+| Q-292 | The long-term chart of a future lacked one month in seven | #371 | data review: two gaps, both closed |
 
 **Decisions and why**
 
@@ -756,15 +757,18 @@ The run tested 30e50b7d, `main` before the ten merges of the same day.
   Measured with invented futures: seven of up to one year showed two such tests, the review two more, one of which only four futures
   of three years can show. All four use a fixed part of the data now.
 - Q-287: whatever goes wrong with one instrument, only that one waits. What shows only beside the others (a missing session, a bar on
-  a holiday, a halt) is looked for after all are planned and before anything is written. If nothing can be saved, the run stops.
+  a holiday, a halt) is looked for after all are planned and before anything is written. If more wait than can be
+  saved, nothing is saved: the few left would have too few others to be compared with.
 - Q-291: a month of a currency closes at the open of the next month, or at the last price if there has been no trade since. Judged by
   the last hourly price of 598 months of 26 pairs: 17 basis points off before, 4 after. A limit of 5% keeps Yahoo's own wrong prices out.
 - Q-286: the look-ahead test states a property: whatever comes after a day, everything up to it stays as it was. The single
   cases before it had missed four faults that the reviewer planted.
-- All drafts from #358 to #369 were merged on a throwaway branch: types, lint, tests, the build and 45 page views pass, and with #370
-  types, lint and 5,622 tests. Two pairs did not fit together although each draft was green alone. Both are repaired; the drafts merge in any order.
+- Q-292: months of a future are built from daily rows in a function of their own, so that no line changes that another draft changes.
+- All fourteen drafts, #358 to #371, were merged on a throwaway branch: types, lint, tests, the build and 45 page views pass. Two pairs did not fit together although each draft was green alone. Both are repaired; the drafts merge in any order.
 - The mutation run on all drafts together found what no test run had: the new look-ahead test of #363 took too long there, and that part
-  of the weekly run would have ended without a score. It takes 0.4 instead of 6 seconds now. The run on the repaired state is still going.
+  of the weekly run would have ended without a score. It takes 0.4 instead of 6 seconds now. The run on the repaired state: options
+  83.55 (78.91 before #368); technicals and multiTimeframe 76.51 (79.12 before #363, and the test added since brings back more than it lost);
+  the three long parts are still going.
 
 **Not verified:** the refresh job itself on GitHub in its new form; the evening trade of a future (Q-225, Sunday 23:00 UTC).
 

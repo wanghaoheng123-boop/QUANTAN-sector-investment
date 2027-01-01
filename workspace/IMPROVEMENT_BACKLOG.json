@@ -6870,5 +6870,25 @@
       "npx vitest run chartPeriods"
     ],
     "notes_2027_01_01": "Draft #370. Found while measuring Q-284."
+  },
+  {
+    "id": "Q-292",
+    "title": "The long-term chart of a future lacks every month that begins on a Sunday",
+    "domain": "Data/API",
+    "priority": "P2",
+    "status": "partial",
+    "owner_role": "data-integrity",
+    "files": [
+      "app/api/chart/[ticker]/route.ts",
+      "lib/data/yahooBars.ts"
+    ],
+    "acceptance_criteria": [
+      "A candle for every month since the first one, also for single contracts",
+      "Every month that Yahoo sends keeps its close"
+    ],
+    "verify_commands": [
+      "npx vitest run chartFutureMonths"
+    ],
+    "notes_2027_01_01": "Draft #371."
   }
 ]

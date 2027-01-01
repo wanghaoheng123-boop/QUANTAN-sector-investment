@@ -1408,16 +1408,16 @@
     },
     "update_2027_01_01": {
       "done": [
-        "Drafts opened: #366 Q-227, #367 Q-280, #368 Q-289, #369 Q-205, #370 Q-291",
-        "Two more independent reviews of #363, #364 and #368, a quant review of #369 and a data review of #370: every finding fixed or logged",
-        "All thirteen drafts #358 to #370 merged on a throwaway branch: every test passes"
+        "Drafts opened: #366 Q-227, #367 Q-280, #368 Q-289, #369 Q-205, #370 Q-291, #371 Q-292",
+        "Two more independent reviews of #363, #364 and #368, a quant review of #369 and data reviews of #370 and #371: every finding fixed or logged",
+        "All fourteen drafts #358 to #371 merged on a throwaway branch: every test passes"
       ],
       "open": [
-        "Owner: merge or reject the thirteen drafts; #367 before Sunday 3 January 08:00 UTC, #364 before 22:00 UTC",
+        "Owner: merge or reject the fourteen drafts; #367 before Sunday 3 January 08:00 UTC, #364 before 22:00 UTC",
         "Q-225: the evening trade of a future, Sunday 3 January, 23:00 UTC",
         "Owner: #283 and #276 (Q-083); Q-191; Q-271; Q287-N2; branch protection (Q-097)"
       ],
-      "next_free_id": "Q-292"
+      "next_free_id": "Q-293"
     }
   }
 }
