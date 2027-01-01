@@ -1,16 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
-import YahooFinance from 'yahoo-finance2'
-import { yahooOptions } from '@/lib/data/yahooOptions'
 import { aggregateMinuteQuotesToN } from '@/lib/chartYahoo'
 import { dailyCandles, foldLastTrade, futureMonths, periodCandles, type YahooChartRow } from '@/lib/data/yahooBars'
-import { priceUnit } from '@/lib/data/yahooQuotes'
+import { fetchYahooChart, priceUnit, type YahooInterval } from '@/lib/data/yahooQuotes'
 import { futuresRoot } from '@/lib/data/securityId'
 import { sortChartCandles } from '@/lib/sortChartCandles'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
 import { withRetry } from '@/lib/api/reliability'
-
-const yahooFinance = new YahooFinance(yahooOptions)
 
 /** A candle as this route serves it. */
 interface ServedCandle {
@@ -57,9 +53,6 @@ function lastDays(candles: ServedCandle[], days = Infinity): ServedCandle[] {
   }
   return candles.slice(first)
 }
-
-/** Yahoo chart `interval` values we use (library accepts string). */
-type YahooInterval = '1m' | '2m' | '5m' | '15m' | '1h' | '2h' | '4h' | '1d' | '1wk' | '1mo'
 
 /**
  * Charts that show the last `days` days up to the newest bar, not up to now: after a weekend
@@ -126,7 +119,7 @@ export async function GET(
     switch (range) {
       case '3m': {
         period1.setDate(period1.getDate() - 7) // Yahoo gives one-minute bars for at most 8 days a request
-        const result3 = await yahooFinance.chart(ticker, { period1, interval: '1m' })
+        const result3 = await fetchYahooChart(ticker, period1, '1m')
         if (!result3?.quotes?.length) {
           return NextResponse.json({ error: 'No historical data found for ticker' }, { status: 404 })
         }
@@ -230,7 +223,7 @@ export async function GET(
 
     const monthsFromDays = interval === '1mo' && futuresRoot(ticker) !== null
     const result = await withRetry(
-      () => yahooFinance.chart(ticker, { period1, interval: monthsFromDays ? '1d' : interval }),
+      () => fetchYahooChart(ticker, period1, monthsFromDays ? '1d' : interval),
       { attempts: 2, timeoutMs: 7000, retryLabel: `chart ${ticker}` },
     )
 

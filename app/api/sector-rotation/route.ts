@@ -1,14 +1,11 @@
 import { NextResponse } from 'next/server'
-import YahooFinance from 'yahoo-finance2'
-import { yahooOptions } from '@/lib/data/yahooOptions'
 import { SECTORS } from '@/lib/sectors'
 import { sectorScores } from '@/lib/quant/sectorRotation'
 import { dailyCandles, dayTiming, type DailyCandle } from '@/lib/data/yahooBars'
+import { fetchYahooChart } from '@/lib/data/yahooQuotes'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 import { sanitizeError } from '@/lib/api/sanitize'
 import { withRetry, DEGRADED_CACHE_CONTROL } from '@/lib/api/reliability'
-
-const yahooFinance = new YahooFinance(yahooOptions)
 
 /**
  * Fetch 2 years of daily candles for an ETF.
@@ -31,7 +28,7 @@ async function fetchCandles(etf: string): Promise<FetchResult> {
     // 1yr (~251 trading days) was too short — sectorScores() skips etfs with <253 bars.
     period1.setFullYear(period1.getFullYear() - 2)
     const chart = await withRetry(
-      () => yahooFinance.chart(etf, { period1, interval: '1d' }),
+      () => fetchYahooChart(etf, period1, '1d'),
       { attempts: 2, timeoutMs: 6000, retryLabel: `sector-rotation chart ${etf}` },
     )
     const { candles: all, missingDay } = dailyCandles(chart?.quotes ?? [], chart?.meta)

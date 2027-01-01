@@ -30,12 +30,14 @@ export interface DailyCandle {
   volume: number
 }
 
-interface ChartMeta {
+export interface ChartMeta {
+  currency?: string | null
   exchangeTimezoneName?: unknown
   instrumentType?: unknown
   regularMarketPrice?: unknown
   regularMarketTime?: unknown
   currentTradingPeriod?: { regular?: { start?: unknown; end?: unknown } }
+  tradingPeriods?: unknown[] | DayParts
 }
 
 /** Yahoo stores bars as 32-bit floats and `meta` prices as 64-bit: a low of 490.1 arrives as 490.1000061. */
@@ -334,6 +336,7 @@ export function dayTiming(newestDay: string | undefined, meta: ChartMeta | undef
 
 const BAR_SECONDS: Readonly<Record<string, number>> = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600 }
 type Periods = Array<Array<{ start: Date; end: Date }>>
+type DayParts = { pre?: Periods; regular?: Periods; post?: Periods }
 
 /**
  * Yahoo can end a series with the last trade: a row without volume, at one price, stamped inside
@@ -346,7 +349,7 @@ type Periods = Array<Array<{ start: Date; end: Date }>>
  * trade until it has volume or a second price.
  */
 export function foldLastTrade<T extends { time: number | string; high: number; low: number; close: number; volume: number }>(
-  bars: T[], interval: string, periods: Periods | { pre?: Periods; regular?: Periods; post?: Periods } | undefined,
+  bars: T[], interval: string, periods: ChartMeta['tradingPeriods'],
 ): T[] {
   const [bar, trade] = bars.slice(-2)
   if (!periods || !trade || trade.volume > 0 || trade.high !== trade.low) return bars

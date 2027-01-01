@@ -1,5 +1,5 @@
 /**
- * Q-185 — the one place a Yahoo quote row is read.
+ * Q-185 — the one place a Yahoo quote row or chart is read.
  *
  * Library validation is off on purpose. Left on, one unexpected value in one row
  * rejects the WHOLE batch: on 2026-12-22 production answered 500 for
@@ -14,6 +14,7 @@ import { yahooOptions } from '@/lib/data/yahooOptions'
 import { z } from 'zod'
 import { isMarketOpen } from '@/lib/api/marketHours'
 import type { QuoteMarket } from '@/lib/data/freshness'
+import type { ChartMeta, YahooChartRow } from '@/lib/data/yahooBars'
 import { futuresRoot } from '@/lib/data/securityId'
 import { parseQuoteTime } from '@/lib/format'
 import { normalizedChangePercent } from '@/lib/yahooQuoteFields'
@@ -218,4 +219,41 @@ export async function fetchYahooQuotes(tickers: readonly string[]): Promise<Read
   const { quotes, unusable } = parseYahooQuotes(raw, tickers, Date.now())
   if (unusable.length > 0) console.warn('[yahoo quotes] unusable rows:', unusable.join(', '))
   return quotes
+}
+
+export type YahooInterval = '1m' | '5m' | '15m' | '1h' | '1d' | '1wk' | '1mo'
+
+const ChartRow = z.object({ date: z.date(), open: optional, high: optional, low: optional, close: optional, volume: optional })
+const Periods = z.array(z.array(z.object({ start: z.date(), end: z.date() }))).optional()
+/** What the bar rules read beside the prices. A field in another shape counts as missing. */
+const Meta = z.object({
+  currency: z.string().nullish().catch(null),
+  exchangeTimezoneName: z.unknown(),
+  instrumentType: z.unknown(),
+  regularMarketPrice: z.unknown(),
+  regularMarketTime: z.unknown(),
+  currentTradingPeriod: z.object({ regular: z.object({ start: z.unknown(), end: z.unknown() }).partial().optional() }).optional().catch(undefined),
+  tradingPeriods: z.union([z.array(z.unknown()), z.object({ pre: Periods, regular: Periods, post: Periods })]).optional().catch(undefined),
+}).partial().optional().catch(undefined)
+
+/**
+ * The bars of one symbol from a moment on, and what Yahoo says beside them. No bars: Yahoo has none, or
+ * does not know the symbol. The caller owns retry and timeout.
+ *
+ * With its check on, the library throws the whole chart away when one of 15 fields beside the prices is
+ * missing. On 2027-01-01 the server in Singapore got the Euro Stoxx 50 that way, so its chart failed
+ * there, and was answered in full elsewhere (Q-299).
+ */
+export async function fetchYahooChart(
+  symbol: string, from: Date, interval: YahooInterval,
+): Promise<{ quotes: YahooChartRow[]; meta: ChartMeta | undefined }> {
+  try {
+    const answer = z.object({ quotes: z.array(z.unknown()).catch([]), meta: Meta })
+      .parse(await yahoo.chart(symbol, { period1: from, interval }, { validateResult: false }))
+    const rows = answer.quotes.map((row) => ChartRow.safeParse(row))
+    return { quotes: rows.flatMap((row) => (row.success ? [row.data] : [])), meta: answer.meta }
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith('No data found')) return { quotes: [], meta: undefined }
+    throw err
+  }
 }

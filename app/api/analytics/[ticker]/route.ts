@@ -7,6 +7,7 @@ import {
   BETA_WITH_DAY_BEFORE, NO_BETA_ABROAD, SPY_DAY_MISMATCH,
 } from '@/lib/quant/relativeStrength'
 import { dailyCandles, dayTiming } from '@/lib/data/yahooBars'
+import { fetchYahooChart } from '@/lib/data/yahooQuotes'
 import { errorResponse, withRetry } from '@/lib/api/reliability'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
 import { applyRateLimit } from '@/lib/api/rateLimit'
@@ -49,8 +50,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
 
   try {
     const [chart, spyChart, quote] = await Promise.all([
-      withRetry(() => yahooFinance.chart(symbol, { period1, interval: '1d' }), { attempts: 2, timeoutMs: 9000, retryLabel: 'analytics chart' }),
-      withRetry(() => yahooFinance.chart('SPY', { period1, interval: '1d' }), { attempts: 2, timeoutMs: 9000, retryLabel: 'spy chart' }),
+      withRetry(() => fetchYahooChart(symbol, period1, '1d'), { attempts: 2, timeoutMs: 9000, retryLabel: 'analytics chart' }),
+      withRetry(() => fetchYahooChart('SPY', period1, '1d'), { attempts: 2, timeoutMs: 9000, retryLabel: 'spy chart' }),
       withRetry(() => yahooFinance.quote(symbol), { attempts: 2, timeoutMs: 6000, retryLabel: 'analytics quote' })
         .catch((err) => {
           // Phase 14 wave 24: log instead of silent null suppression so a
