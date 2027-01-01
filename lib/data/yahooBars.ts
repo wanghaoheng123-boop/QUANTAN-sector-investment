@@ -173,14 +173,47 @@ export function periodCandles(
     })
     else if (bar) periods.set(time, isNewestDay ? { ...bar, day } : bar)
   }
-  return sortChartCandles([...periods.values()])
+  const candles = sortChartCandles([...periods.values()])
+  return meta?.instrumentType === 'CURRENCY' && interval === '1mo' ? monthsAtTheirLastPrice(candles, meta.regularMarketPrice, lastTrade && dayNamer(meta)(lastTrade)) : candles
+}
+
+/** Two prices further apart are not both right, and mostly the odd one is a wrong price of Yahoo: 43 of 7,429 months, 3 of them real moves. */
+const LAST_DAY_MOVE = 0.05
+
+/** Without a row for its month, the newest day stands alone: is it the first one traded? On New Year's Day few pairs are. */
+function opensItsMonth({ time, day = time }: PeriodCandle): boolean {
+  for (let t = Date.parse(time); t < Date.parse(day); t += 86_400_000) {
+    const before = new Date(t)
+    if (before.getUTCDay() % 6 !== 0 && !before.toISOString().includes('-01-01T')) return false
+  }
+  return true
+}
+
+/**
+ * Yahoo closes the month of a currency, like its day (see `closedByTheNextOpen`), at the price its last day
+ * STARTED with; only when the month ends on a weekend is it near the end of Friday. The price it ended with is
+ * the open of the next month or, without a trade since, the last price. Judged by the last hourly price of
+ * 598 months (26 pairs, 2027-01-01), the median error falls from 17 to 4 basis points.
+ *
+ * Limit: in August 2008 Yahoo's prices begin on the 8th or the 26th, so that July closes too late.
+ */
+function monthsAtTheirLastPrice(months: PeriodCandle[], lastPrice: unknown, lastTradeDay: string | null): PeriodCandle[] {
+  const monthOf = PERIOD_START['1mo']
+  return months.map((month, i) => {
+    const following = monthOf(new Date(Date.parse(month.time) + 32 * 86_400_000).toISOString().slice(0, 10))
+    const next = months[i + 1]
+    const ended = next?.time === following && opensItsMonth(next) ? next.open
+      : lastTradeDay && monthOf(lastTradeDay) === month.time && isNumber(lastPrice) ? lastPrice : month.close
+    const close = Math.abs(ended / month.close - 1) <= LAST_DAY_MOVE ? ended : month.close
+    return { ...month, close, high: Math.max(month.high, close), low: Math.min(month.low, close) }
+  })
 }
 
 /**
  * Yahoo closes the daily row of a currency at the price its day STARTED with: over 494 days
  * of five pairs 1 to 3 basis points from its first hour and 13 to 27 from its last. The open
  * of the next row is the price the day ended with (1 to 3). Open, high and low are the day's
- * own, and weekly and monthly rows are right.
+ * own, and weekly rows are right: 2 to 11 in the median against the last hourly price of 103 weeks.
  *
  * Limit: a Friday gets Monday's open, so the move of the weekend lands in its candle. Its median error is
  * 7 to 11 basis points, on other days 1 to 3; with Yahoo's close it is 18 to 26 (five pairs, 99 Fridays,

@@ -86,6 +86,58 @@ it('a last row that is not the last trade is its whole period: a mutual fund has
   expect(candles[1]).toEqual({ time: '2026-12-01', open: 105, high: 112, low: 101, close: 108, volume: 0 })
 })
 
+describe('Q-291: the month of a currency ends at the open of the next month', () => {
+  const NOVEMBER = '2026-11-23T18:30Z'
+  const months = (nextOpen: number) => [row('2026-10-01T00:00Z', 104, 108, 103, 105, 0), row('2026-11-01T00:00Z', nextOpen, 120, 95, 108, 0), row(NOVEMBER, 103, 103, 103, 103, 0)]
+
+  it.each([
+    ['inside the range of the month', 107, { high: 108, low: 103, close: 107 }],
+    ['above it', 110, { high: 110, low: 103, close: 110 }],
+    ['below it', 100, { high: 108, low: 100, close: 100 }],
+    ['more than 5% above Yahoo\'s close: a fault, the close stays', 110.3, { high: 108, low: 103, close: 105 }],
+    ['more than 5% below Yahoo\'s close: a fault, the close stays', 99.7, { high: 108, low: 103, close: 105 }],
+  ])('%s', async (_name, nextOpen, month) => {
+    const { candles } = await get('ALL', 'Europe/London', months(nextOpen), 'CURRENCY', NOVEMBER)
+    expect(candles[0]).toEqual({ time: '2026-10-01', open: 104, volume: 0, ...month })
+    expect(candles[1]).toMatchObject({ time: '2026-11-01', open: nextOpen, close: 103 }) // the running month: the last trade
+  })
+
+  it('a finished month without a trade after it ends at the last price', async () => {
+    const empty = row('2027-01-01T00:00Z', null, null, null, null, null)
+    const { candles } = await get('ALL', 'Europe/London', [row('2026-12-01T00:00Z', 104, 108, 103.5, 105, 0), empty], 'CURRENCY', '2026-12-31T22:00Z')
+    expect(candles).toEqual([{ time: '2026-12-01', open: 104, high: 108, low: 103, close: 103, volume: 0 }])
+  })
+
+  it.each([
+    ['its first day', '2027-01-04', 107],
+    ['a later day: the days before it are not in yet', '2027-01-05', 105],
+  ])('the new month has an empty row, and the newest day is %s', async (_what, newest, close) => {
+    const trade = `${newest}T09:00Z`
+    const { candles } = await get('ALL', 'Europe/London', [row('2026-12-01T00:00Z', 104, 108, 103, 105, 0), row('2027-01-01T00:00Z', null, null, null, null, null), row(trade, 107, 108, 102, 103, 0)], 'CURRENCY', trade)
+    expect(candles[0]).toMatchObject({ time: '2026-12-01', close })
+  })
+
+  it('January ends at the open of February, its shortest neighbour', async () => {
+    const { candles } = await get('ALL', 'Europe/London', [row('2026-01-01T00:00Z', 104, 108, 103, 105, 0), row('2026-02-01T00:00Z', 107, 120, 95, 108, 0)], 'CURRENCY')
+    expect(candles[0]).toMatchObject({ time: '2026-01-01', close: 107 })
+  })
+
+  it('the open of a later month than the next is not its close', async () => {
+    const { candles } = await get('ALL', 'Europe/London', [row('2003-05-01T00:00Z', 104, 108, 103, 105, 0), row('2003-12-01T00:00Z', 107, 120, 95, 108, 0)], 'CURRENCY')
+    expect(candles[0]).toMatchObject({ time: '2003-05-01', close: 105 })
+  })
+
+  it.each(['EQUITY', 'FUTURE', 'CRYPTOCURRENCY'])('not so for %s: there the row has the right close', async (type) => {
+    const { candles } = await get('ALL', 'Europe/London', months(107), type, NOVEMBER)
+    expect(candles[0]).toMatchObject({ open: 104, high: 108, low: 103, close: 105 })
+  })
+
+  it('nor for the week of a currency, also when the next one begins with a month', async () => {
+    const { candles } = await get('2Y', 'Europe/London', [row('2026-05-25T00:00Z', 104, 108, 103, 105, 0), row('2026-06-01T00:00Z', 107, 120, 95, 108, 0)], 'CURRENCY', '2026-05-31T22:00Z')
+    expect(candles[0]).toMatchObject({ time: '2026-05-25', high: 108, low: 103, close: 105 })
+  })
+})
+
 describe('the newest row can carry a wrong open, high or low', () => {
   const period = row('2026-12-21T05:00Z', 105, 112, 101, 108, 20)
 
