@@ -206,10 +206,6 @@ export default function BacktestPage() {
     ? (stockCandles[Math.floor(stockCandles.length / 2)] - BACKTEST_WARMUP_BARS) / 252
     : null
   const INITIAL_CAPITAL = 100_000
-  // Q-302: with a filter, the universe note names what was computed.
-  const filterClause = results.length > 0
-    ? `results are computed over ${results.map(r => r.ticker).join(', ')} only, picked by your filter from`
-    : data ? 'nothing is computed for this filter, which picks from' : 'your filter picks from'
 
   // Phase 14 (R5-M-2): sector colors now sourced from the lib/sectorColors
   // SSOT (which itself derives from lib/sectors.ts) — the previous inline
@@ -442,7 +438,7 @@ export default function BacktestPage() {
             </>
           ) : (
             <>
-              {filterClause} currently-listed S&amp;P large-caps and BTC — a list with no delisted names, which flatters absolute
+              your filter picks from currently-listed S&amp;P large-caps and BTC — a list with no delisted names, which flatters absolute
               win-rate and return levels versus a point-in-time universe.
             </>
           )}{' '}

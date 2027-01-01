@@ -38,7 +38,7 @@ describe('LiveSignalsPanel: the "Data through" date', () => {
   })
 })
 
-describe('/backtest: the universe note names what was computed', () => {
+describe('/backtest: with a filter, the universe note speaks of the list it picks from', () => {
   async function note(tickers: string, returned: string[]) {
     vi.stubGlobal('fetch', vi.fn((url: string) => {
       const filtered = String(url).includes('tickers=')
@@ -65,9 +65,8 @@ describe('/backtest: the universe note names what was computed', () => {
     ['AAPL, MSFT', ['AAPL', 'MSFT']],
   ])('filter %s', async (typed, returned) => {
     const text = await note(typed, returned)
-    expect(text).toContain(`results are computed over ${returned.join(', ')} only`)
-    expect(text).not.toMatch(/computed over \d+ currently-listed|ZZZZ/)
-    expect(text).toMatch(/no delisted names, which flatters/)
+    expect(text).toContain('your filter picks from currently-listed S&P large-caps and BTC — a list with no delisted names, which flatters')
+    expect(text).not.toMatch(/results are computed over/)
   })
 
   it.each([
@@ -86,7 +85,7 @@ describe('/backtest: the universe note names what was computed', () => {
 
   it('a filter that matched nothing claims no computed results', async () => {
     const text = await note('ZZZZ', [])
-    expect(text).toContain('nothing is computed for this filter')
+    expect(text).toContain('your filter picks from')
     expect(text).not.toMatch(/results are computed over/)
   })
 })
@@ -165,9 +164,29 @@ describe('BtcQuantLab: a failed derivatives request', () => {
   it('is said in plain words, pointing below, without the server code', async () => {
     await run([fail])
     const box = screen.getByText(/could not be loaded/)
-    expect(document.body.textContent).toContain('The price indicators below do not use them.')
+    expect(document.body.textContent).toContain('The page asks again every 30 seconds.')
     expect(document.body.textContent).not.toMatch(/rate_limit_exceeded|metrics:|still work/)
     expect(before(box, screen.getByRole('heading', { name: 'BTC indicators' }))).toBe(true)
+  })
+
+  it('does not speak of shown figures when the last answer had none', async () => {
+    await run([() => json({ fundingRate: null, openInterest: null, longShortRatio: null, source: 'OKX' }), fail])
+    await poll()
+    expect(screen.getByText(/could not be loaded/)).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('from the last answer')
+  })
+
+  it.each([['fundingRate', 0], ['openInterest', 5_000_000_000], ['longShortRatio', 1.4]])('one figure, %s, is enough to be from the last answer', async (figure, value) => {
+    await run([() => json({ [figure]: value, source: 'OKX' }), fail])
+    await poll()
+    expect(document.body.textContent).toContain('from the last answer')
+  })
+
+  it('stays while the page asks again', async () => {
+    await run([ok, fail, () => new Promise<Response>(() => {}) as never])
+    await poll()
+    await poll()
+    expect(screen.getByText(/could not be refreshed/)).toBeInTheDocument()
   })
 
   it('says the shown figures are earlier ones when a refresh fails, and clears on success', async () => {

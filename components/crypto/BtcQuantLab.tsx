@@ -106,11 +106,11 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
 
   const fetchMetrics = useCallback(async () => {
     setMetricsLoading(true)
-    setDerivativesFailed(false)
     try {
       const mr = await fetchJsonSafe('/api/crypto/btc/metrics')
       if (!mountedRef.current) return
       if (mr.ok) {
+        setDerivativesFailed(false)
         setMetrics(mr.data as MetricsData)
         setMetricsCached((mr.data as { _cached?: boolean })?._cached === true)
       } else {
@@ -291,11 +291,11 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
         <div className="rounded-lg border border-amber-500/30 bg-amber-950/20 px-3 py-2 text-[11px] text-amber-200/90">
           <span className="font-medium text-amber-100">Derivatives data</span>
           <p className="text-amber-200/80 mt-0.5">
-            {metrics
+            {(metrics?.fundingRate ?? metrics?.openInterest ?? metrics?.longShortRatio) != null
               ? 'The funding, open-interest and long/short figures could not be refreshed. The ones shown are from the last answer.'
               : 'The funding, open-interest and long/short figures could not be loaded.'}
           </p>
-          <p className="text-slate-400 mt-1">The price indicators below do not use them. The page asks again every 30 seconds.</p>
+          <p className="text-slate-400 mt-1">The page asks again every 30 seconds.</p>
         </div>
       )}
       {/* Top signals grid */}
