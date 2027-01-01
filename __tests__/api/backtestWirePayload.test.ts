@@ -101,6 +101,17 @@ describe('Q-121 — the wire payload drops what the browser never reads', () => 
     for (const r of body.results) for (const k of CONSUMED) expect(r).toHaveProperty(k)
   })
 
+  it('carries the day each curve begins, in place of all its days (Q-294)', async () => {
+    const body = await getPayload()
+    const [sent, computed] = [body.results, seen.aggregatorInput].map((list) => new Map((list as { ticker: string }[]).map((r) => [r.ticker, r])))
+    expect(sent.size).toBeGreaterThan(0)
+    for (const [ticker, r] of sent) {
+      const { equityDates } = computed.get(ticker) as unknown as { equityDates: string[] }
+      expect(equityDates[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(r).toMatchObject({ equityFrom: equityDates[0] })
+    }
+  })
+
   it('hands the aggregator results that STILL carry bnhCurve', async () => {
     // The ordering IS the property: aggregatePortfolio walks bnhCurve to produce
     // the aligned portfolio.bnhAvg and therefore alpha. Strip it first and the
