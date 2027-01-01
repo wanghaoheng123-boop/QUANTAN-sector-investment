@@ -303,12 +303,35 @@ describe('Q107-A23 — quarantine is understood by EVERY gate between fetch and 
     expect(script).toMatch(/quarantined=\$\{quarantined\.join\(','\)\}/)
   })
 
-  it('Q-287: the new data is tested before it is pushed, and nothing excuses a failure', () => {
+  it('Q-287: the new data is tested after the fetch and before the push, and nothing excuses a failure', () => {
     const steps = rd().replace(/^ *#.*\n/gm, '').split(/^ {6}- /m)
-    const test = steps.findIndex((s) => /npm run verify:data\n.*npm run benchmark\n.*npm test\n/.test(s))
-    expect(test).toBeGreaterThan(0)
-    expect(test).toBeLessThan(steps.findIndex((s) => s.includes('git push')))
-    expect(steps[test]).not.toMatch(/continue-on-error|\bif:|\|\|/)
+    const only = (text: string) => {
+      const found = steps.flatMap((s, i) => (s.includes(text) ? [i] : []))
+      expect(found, text).toHaveLength(1)
+      return found[0]
+    }
+    const [fetched, tested, pushed] = [only('node scripts/fetchBacktestData.mjs'), only('npm test'), only('git push')]
+    expect(fetched).toBeLessThan(tested)
+    expect(tested).toBeLessThan(pushed)
+    // The whole step, so that no `set +e`, `if:`, `shell:` or `continue-on-error` slips in.
+    expect(steps[tested].trim().split(/\n\s*/)).toEqual(['name: Test the new data', 'run: |', 'npm run verify:integrity', 'npm test'])
+    expect(steps[pushed]).toMatch(/^ {8}if: success\(\)$/m)
+    expect(rd()).not.toMatch(/^\s*(defaults|shell):/m)
+  })
+
+  it.each([
+    ['2', 'success', /every OTHER ticker refreshed/],
+    ['2', 'skipped', /nothing was saved/],
+    ['2', 'failure', /nothing was saved/],
+    ['0', 'skipped', /nothing was saved/],
+    ['1', 'skipped', /nothing was saved/],
+  ])('Q-287: after a fetch that ended with %s and a push that was "%s", the alert says what happened', (quarantine, pushed, says) => {
+    expect(rd()).toMatch(/^ {6}pushed: \$\{\{ steps\.push\.outcome \}\}$/m)
+    expect(rd()).toMatch(/- name: Commit & push if changed\n {8}id: push\n/)
+    // GitHub's `==`, `&&` and `||` on strings read the same in JavaScript.
+    const text = /^ {6}detail: \$\{\{ (.*) \}\}$/m.exec(rd())?.[1] ?? ''
+    const detail = new Function('needs', `return ${text}`)({ refresh: { outputs: { quarantine, pushed } } })
+    expect(detail).toMatch(says)
   })
 
   it('the freshness gate RECEIVES it', () => {

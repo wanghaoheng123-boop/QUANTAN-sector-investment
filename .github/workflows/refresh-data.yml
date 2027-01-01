@@ -20,8 +20,10 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       # Exposed so the alert job can say WHICH kind of red this was: a quarantine
-      # (data committed, deliberate) or a real break (nothing committed).
+      # with the other instruments pushed (deliberate), or a run that saved nothing.
+      # A quarantine alone does not tell: the tests can still stop the push (Q-287).
       quarantine: ${{ steps.refresh.outputs.code }}
+      pushed: ${{ steps.push.outcome }}
     steps:
       - uses: actions/checkout@v4
 
@@ -159,11 +161,12 @@ jobs:
           NODE
 
       # Q-287: a push with this job's token starts no other workflow, so nothing would test
-      # this commit before Vercel deploys it.
+      # this commit before Vercel deploys it. Not here, on purpose: `benchmark`, which also
+      # fails when the strategy does worse (the nightly run reports that; new data must not
+      # wait for it), and `verify:data`, which also asks a crypto exchange.
       - name: Test the new data
         run: |
-          npm run verify:data
-          npm run benchmark
+          npm run verify:integrity
           npm test
 
       # `if: success()` is the default, but it is stated explicitly on both
@@ -176,6 +179,7 @@ jobs:
           git config user.email 'github-actions[bot]@users.noreply.github.com'
 
       - name: Commit & push if changed
+        id: push
         if: success()
         run: |
           # A no-diff run stays a SKIP rather than a failure — a same-day
@@ -222,4 +226,4 @@ jobs:
     with:
       workflow: refresh-data.yml
       conclusion: ${{ needs.refresh.result }}
-      detail: ${{ needs.refresh.outputs.quarantine == '2' && 'Instruments were QUARANTINED by the vintage guard and their previous fixtures kept; every OTHER ticker refreshed. This red is deliberate. Investigate the named bars.' || 'The data refresh did not complete. scripts/backtestData/ is now staler than it should be, and the benchmark reads it.' }}
+      detail: ${{ needs.refresh.outputs.quarantine == '2' && needs.refresh.outputs.pushed == 'success' && 'Instruments were QUARANTINED by the vintage guard and their previous fixtures kept; every OTHER ticker refreshed. This red is deliberate. Investigate the named bars.' || 'The data refresh did not complete, and nothing was saved. scripts/backtestData/ is now staler than it should be, and the benchmark reads it.' }}

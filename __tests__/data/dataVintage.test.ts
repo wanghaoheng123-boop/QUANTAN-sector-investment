@@ -487,6 +487,27 @@ describe('Q144-R2-5 — planSave: what the refresh writes for one instrument', (
     }
   })
 
+  it.each([
+    ['a second bar for one day', (s: ReturnType<typeof daily>) => [...s.slice(0, 151), { ...s[150], time: s[150].time + 3600 }, ...s.slice(151)], 'Technology', 150, 'not later than'],
+    ['a wrong order', (s: ReturnType<typeof daily>) => [...s.slice(0, 149), s[150], s[149], ...s.slice(151)], 'Technology', 149, 'not later than'],
+    ['a gap of six days', (s: ReturnType<typeof daily>) => [...s.slice(0, 150), ...s.slice(155)], 'Technology', 155, 'comes 6 days after'],
+    ['a day without volume', (s: ReturnType<typeof daily>) => s.map((c, i) => (i === 150 ? { ...c, volume: 0 } : c)), 'Technology', 150, 'has no volume'],
+    ['a second bar for one day in crypto', (s: ReturnType<typeof daily>) => [...s.slice(0, 151), s[150], ...s.slice(151)], 'Crypto', 150, 'not later than'],
+  ])('Q-287: refuses a series with %s for that instrument alone', (_name, spoil, sector, at, says) => {
+    const good = daily(302)
+    const plan = planSave({ ticker: 'AAA', sector, prev: undefined, candles: spoil(good), nowMs: NOW_MS })
+    expect(plan).toMatchObject({ ok: false, reason: expect.stringContaining(says) })
+    expect(plan).toMatchObject({ reason: expect.stringContaining(`the bar of ${keyDate(String(good[at].time))}`) })
+  })
+
+  it('Q-287: a gap of five days is a long weekend, and crypto may have a gap or a day without volume', () => {
+    const good = daily(302)
+    const save = (sector: string, candles: ReturnType<typeof daily>) => planSave({ ticker: 'AAA', sector, prev: undefined, candles, nowMs: NOW_MS }).ok
+    expect(save('Technology', [...good.slice(0, 150), ...good.slice(154)])).toBe(true)
+    expect(save('Crypto', [...good.slice(0, 150), ...good.slice(170)])).toBe(true)
+    expect(save('Crypto', good.map((c, i) => (i === 150 ? { ...c, volume: 0 } : c)))).toBe(true)
+  })
+
   it('Q-287: a bar that is held back is not judged', () => {
     const plan = planSave({ ...base, prev: undefined, candles: daily(302).map((c, i) => (i === 301 ? { ...c, close: 0 } : c)), nowMs: NOW_MS })
     expect(plan).toMatchObject({ ok: true, doc: { rows: 301 } })
