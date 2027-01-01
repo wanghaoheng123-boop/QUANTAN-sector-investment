@@ -21,6 +21,8 @@ import BriefCard from './BriefCard'
  */
 export const dynamic = 'force-dynamic'
 
+export const metadata = { title: 'Briefs' }
+
 /**
  * Presentation for the header pill — one row per state of `briefsHealth()`.
  *

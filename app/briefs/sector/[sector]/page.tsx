@@ -41,6 +41,12 @@ interface Props {
   params: Promise<{ sector: string }>
 }
 
+export async function generateMetadata({ params }: Props) {
+  const { sector: slug } = await params
+  const sector = SECTORS.find(s => s.slug === slug)
+  return { title: sector ? `${sector.name} brief` : 'Sector not found' }
+}
+
 export default async function LiveBriefPage({ params }: Props) {
   const { sector: slug } = await params
   const slugNorm = slug || ''
