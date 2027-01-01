@@ -80,7 +80,10 @@ export type QuantLabPayload = {
     trendLabel: string
     maxDrawdownPct: number | null
     sharpe: number | null
+    sharpeStandardError: number | null
     sortino: number | null
+    ratiosUnavailable: string | null
+    returnDays: number
     vol20dAnnualized?: number | null
     vol60dAnnualized?: number | null
     volRegime20over60?: number | null

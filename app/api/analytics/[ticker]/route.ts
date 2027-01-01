@@ -6,7 +6,8 @@ import {
   alignCloses, logReturns, correlation, betaWithDayBefore, whyNoSpyFigures, flatPrice, currencyGap,
   BETA_WITH_DAY_BEFORE, NO_BETA_ABROAD, SPY_DAY_MISMATCH,
 } from '@/lib/quant/relativeStrength'
-import { dailyCandles, dayTiming } from '@/lib/data/yahooBars'
+import { dailyCandles, dayTiming, payoutsByDay } from '@/lib/data/yahooBars'
+import { withPayouts } from '@/lib/quant/totalReturn'
 import { fetchYahooChart } from '@/lib/data/yahooQuotes'
 import { errorResponse, withRetry } from '@/lib/api/reliability'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
@@ -62,12 +63,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
     ])
 
     const candles = dailyCandles(chart?.quotes ?? [], chart?.meta).candles.filter((c) => c.close > 0)
-    const closes = candles.map((c) => c.close)
     const dates = candles.map((c) => c.time)
+    /** With every payout put back: each figure below is about returns. */
+    const closes = withPayouts(candles.map((c) => c.close), dates, payoutsByDay(chart.dividends, chart.meta))
 
     const spy = dailyCandles(spyChart?.quotes ?? [], spyChart?.meta).candles.filter((c) => c.close > 0)
-    const spyCloses = spy.map((c) => c.close)
     const spyDates = spy.map((c) => c.time)
+    const spyCloses = withPayouts(spy.map((c) => c.close), spyDates, payoutsByDay(spyChart.dividends, spyChart.meta))
 
     const rets = dailyReturns(closes)
     const slice252 = rets.length >= 5 ? rets.slice(-Math.min(252, rets.length)) : []

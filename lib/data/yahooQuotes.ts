@@ -236,6 +236,10 @@ const Meta = z.object({
   tradingPeriods: z.union([z.array(z.unknown()), z.object({ pre: Periods, regular: Periods, post: Periods })]).optional().catch(undefined),
 }).partial().optional().catch(undefined)
 
+/** A dividend or fund payout per share, in the unit of the closes, also for pence and cents (38 symbols, 2027-01-01). */
+const Payout = z.object({ date: z.date(), amount: z.number().finite().positive() })
+const Events = z.object({ dividends: z.array(z.unknown()).catch([]) }).partial().optional().catch(undefined)
+
 const NO_DATA = 'No data found'
 
 /** Yahoo has no bars, or does not know the symbol. Once in a while it says so of a good symbol too. */
@@ -252,10 +256,13 @@ export const isNoChartData = (err: unknown): boolean => err instanceof Error && 
  */
 export async function fetchYahooChart(
   symbol: string, from: Date, interval: YahooInterval,
-): Promise<{ quotes: YahooChartRow[]; meta: ChartMeta | undefined }> {
-  const answer = z.object({ quotes: z.array(z.unknown()).catch([]), meta: Meta })
+): Promise<{ quotes: YahooChartRow[]; meta: ChartMeta | undefined; dividends: z.infer<typeof Payout>[] }> {
+  const answer = z.object({ quotes: z.array(z.unknown()).catch([]), meta: Meta, events: Events })
     .parse(await yahoo.chart(symbol, { period1: from, interval }, { validateResult: false }))
   const quotes = answer.quotes.map((row) => ChartRow.safeParse(row)).flatMap((row) => (row.success ? [row.data] : []))
   if (quotes.length === 0 && typeof answer.meta?.regularMarketPrice !== 'number') throw new Error(`${NO_DATA}: neither bars nor a price`)
-  return { quotes, meta: answer.meta }
+  const paid = answer.events?.dividends ?? []
+  const dividends = paid.map((row) => Payout.safeParse(row)).flatMap((row) => (row.success ? [row.data] : []))
+  if (dividends.length < paid.length) console.warn('[yahoo chart] unreadable payouts of', symbol, paid.length - dividends.length)
+  return { quotes, meta: answer.meta, dividends }
 }

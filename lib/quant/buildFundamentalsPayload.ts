@@ -1,6 +1,7 @@
 import { runDcf, type DcfResult } from './dcf'
 import { computeAdaptiveBands } from './priceBands'
-import { annualizedVolFromCloses, measureAnnualizedVol } from './volatility'
+import { measureAnnualizedVol, TRADING_DAYS } from './volatility'
+import { MIN_LOSSES } from './indicators'
 import {
   sma,
   rsi,
@@ -10,6 +11,7 @@ import {
   maxDrawdown,
   dailyReturns,
   sharpeRatio,
+  sharpeStandardError,
   sortinoRatio,
   trendLabel,
   ma200Regime,
@@ -234,6 +236,16 @@ export function scenarioOrderNote(
   return notes.length ? `Scenario labels are approximate: ${notes.join('; ')}.` : null
 }
 
+/** Daily returns before a Sharpe or Sortino ratio is shown, as many as a beta needs. */
+const MIN_RATIO_RETURNS = 120
+
+/** What the figures about returns rest on: closes with every payout put back (`withPayouts`), and the trading days of a year. */
+export interface ReturnSeries {
+  own: number[]
+  spy: number[]
+  perYear: number
+}
+
 export interface FundamentalsQuery {
   wacc: number
   terminalGrowth: number
@@ -262,6 +274,8 @@ export function buildFundamentalsPayload(
   timing?: DayTiming,
   /** The route's `quote()` row; null when that call failed. */
   quoteRow?: { quoteType?: unknown; marketCap?: unknown; forwardPE?: unknown; trailingPE?: unknown; priceToBook?: unknown } | null,
+  /** Without it there were no payouts and the year has 252 days. */
+  returns: ReturnSeries = { own: closes, spy: spyCloses, perYear: TRADING_DAYS },
 ) {
   // Narrative text only. Classification (sector, industry) is read field by
   // field below, because the DCF refusal depends on it.
@@ -380,7 +394,7 @@ export function buildFundamentalsPayload(
   // series are each refused, with the reason). The route maps a failed chart
   // fetch to closes = [] while quote() can still supply the price, so this is
   // the live failure path, not an edge.
-  const volMeasure = measureAnnualizedVol(closes)
+  const volMeasure = measureAnnualizedVol(returns.own, returns.perYear)
   const vol = volMeasure.annualized
   /** Why there is no volatility (and so no band), when there is none (accountant S4: every null carries a reason). */
   const volUnavailable = volMeasure.unavailableReason
@@ -467,10 +481,11 @@ export function buildFundamentalsPayload(
   const macdVal = macd(closes)
   const bb = bollinger(closes, 20, 2)
   const atr14 = ohlc.length >= 15 ? atr(ohlc, 14) : null
-  const dd = maxDrawdown(closes)
-  const dr = dailyReturns(closes)
-  const sharpe = sharpeRatio(dr)
-  const sortino = sortinoRatio(dr)
+  const dd = maxDrawdown(returns.own)
+  const dr = dailyReturns(returns.own)
+  const enough = dr.length >= MIN_RATIO_RETURNS
+  const sharpe = enough ? sharpeRatio(dr, undefined, returns.perYear) : null
+  const sortino = enough ? sortinoRatio(dr, undefined, returns.perYear) : null
   const lastClose = closes.length ? closes[closes.length - 1] : null
   const atrStopLong =
     atr14 != null && lastClose != null ? lastClose - 2 * atr14 : null
@@ -484,7 +499,7 @@ export function buildFundamentalsPayload(
     else trendScore = 0
   }
 
-  const aligned = alignCloses(dates, closes, spyDates, spyCloses)
+  const aligned = alignCloses(dates, returns.own, spyDates, returns.spy)
   const lrA = logReturns(aligned.a)
   const lrB = logReturns(aligned.b)
   const nRet = Math.min(lrA.length, lrB.length)
@@ -547,8 +562,10 @@ export function buildFundamentalsPayload(
       ? (pricePoint - low52w) / (high52w - low52w)
       : null
 
-  const vol20d = closes.length >= 22 ? annualizedVolFromCloses(closes.slice(-22)) : null
-  const vol60d = closes.length >= 62 ? annualizedVolFromCloses(closes.slice(-62)) : null
+  const volOfLast = (days: number) =>
+    dr.length >= days ? measureAnnualizedVol(returns.own.slice(-days - 1), returns.perYear).annualized : null
+  const vol20d = volOfLast(20)
+  const vol60d = volOfLast(60)
   const volRegime20over60 =
     vol20d != null && vol60d != null && vol60d > 0 ? vol20d / vol60d : null
 
@@ -622,7 +639,16 @@ export function buildFundamentalsPayload(
       trendLabel: trendLabel(sma50, sma200, (price ?? lastClose) || 0),
       maxDrawdownPct: dd?.maxDdPct ?? null,
       sharpe,
+      sharpeStandardError: sharpe === null ? null : sharpeStandardError(sharpe, dr.length, returns.perYear),
       sortino,
+      ratiosUnavailable: !enough
+        ? `No Sharpe or Sortino ratio: they need at least ${MIN_RATIO_RETURNS} daily returns, and there are ${dr.length}.`
+        : sharpe === null
+          ? 'No Sharpe or Sortino ratio: every daily return is the same.'
+          : sortino === null
+            ? `No Sortino ratio: it needs at least ${MIN_LOSSES} days with a loss, and there are ${dr.filter((r) => r < 0).length}.`
+            : null,
+      returnDays: dr.length,
       vol20dAnnualized: vol20d,
       vol60dAnnualized: vol60d,
       volRegime20over60,
@@ -659,7 +685,7 @@ export function buildFundamentalsPayload(
       sources: [
         'Yahoo Finance quoteSummary: profile, financialData, defaultKeyStatistics, calendarEvents, earningsHistory, recommendations.',
         'Yahoo Finance fundamentals-timeseries: annual balance sheets and income statements.',
-        'Yahoo Finance daily chart (~800 sessions) for volatility, technicals, 52-week range, and SPY alignment for relative strength.',
+        `Yahoo Finance daily chart (${closes.length} sessions) for volatility, technicals, 52-week range, and SPY alignment for relative strength.`,
       ],
       refresh:
         'Each GET to /api/fundamentals recomputes from Yahoo at request time (edge cache may reuse up to ~2 minutes). Quant Lab “Refresh” triggers a new request with your valuation sliders.',

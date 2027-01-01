@@ -232,9 +232,9 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
     expect(t.sharpe).toBeCloseTo(7.700214771, 6)
       // MIGRATION NOTE — Q110-Q4b (2026-09-06): LPM2 denominator is N, not n_d.
     expect(t.sortino).toBeCloseTo(22.25661304, 6)  // was 13.70744206 (n_d)
-    expect(t.vol20dAnnualized).toBeCloseTo(0.04493978862, 9)
-    expect(t.vol60dAnnualized).toBeCloseTo(0.04473398153, 9)
-    expect(t.volRegime20over60).toBeCloseTo(1.004600688, 8)
+    expect(t.vol20dAnnualized).toBeCloseTo(0.04424044097, 9)
+    expect(t.vol60dAnnualized).toBeCloseTo(0.04459447364, 9)
+    expect(t.volRegime20over60).toBeCloseTo(0.992061064, 8)
   })
 
   it('DENSE GOLDENS: DCF scenarios, bands, anchors, volatility', () => {
