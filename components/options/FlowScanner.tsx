@@ -3,7 +3,8 @@
 import type { UnusualFlowItem } from '@/lib/options/flow'
 import { UNUSUAL_VOLUME_MULTIPLIER, MIN_UNUSUAL_VOLUME } from '@/lib/options/flow'
 import { MetricTooltip } from '@/components/MetricTooltip'
-import { formatCurrency, formatPercent, toIsoDate } from '@/lib/format'
+import { formatVolatility, RoughVolatilityNote } from './ImpliedVolatility'
+import { formatCurrency, toIsoDate } from '@/lib/format'
 
 const HEADER_TOOLTIPS: Record<string, string> = {
   Volume: 'volume',
@@ -80,6 +81,7 @@ export default function FlowScanner({ items, delayedMinutes }: Props) {
     )
   }
 
+  const shown = items.slice(0, 20)
   return (
     <div className="space-y-3">
       <p className="text-[11px] leading-snug text-gray-400">
@@ -108,7 +110,7 @@ export default function FlowScanner({ items, delayedMinutes }: Props) {
             </tr>
           </thead>
           <tbody>
-            {items.slice(0, 20).map((item) => (
+            {shown.map((item) => (
               <tr key={item.contractSymbol} className="border-b border-gray-800/50 hover:bg-gray-800/30">
                 <td className="py-1 px-2 font-mono text-gray-400 text-xs">{item.contractSymbol}</td>
                 <td className="py-1 px-2 text-center">
@@ -135,7 +137,7 @@ export default function FlowScanner({ items, delayedMinutes }: Props) {
                   {fmtVolumeToOI(item)}
                 </td>
                 <td className="py-1 px-2 text-right font-mono text-gray-400">
-                  {formatPercent(item.impliedVolatility, 1)}
+                  {formatVolatility(item)}
                 </td>
                 <td className="py-1 px-2 text-right font-mono text-gray-300">
                   {formatCurrency(item.lastPrice)}
@@ -145,6 +147,7 @@ export default function FlowScanner({ items, delayedMinutes }: Props) {
           </tbody>
         </table>
       </div>
+      <RoughVolatilityNote contracts={shown} />
       {items.length > 20 && (
         <p className="text-xs text-gray-400">Showing top 20 of {items.length} unusual contracts.</p>
       )}
