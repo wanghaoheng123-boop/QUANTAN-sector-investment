@@ -7156,7 +7156,7 @@
     "title": "Every page has the same title in the browser tab",
     "domain": "UI/Accessibility",
     "priority": "P3",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "UI",
     "files": [
       "app/layout.tsx"
@@ -7170,6 +7170,6 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_01": "Found by the second bug hunt (HUNT-21)."
+    "notes_2027_01_01": "Found by the second bug hunt (HUNT-21). Draft #381."
   }
 ]

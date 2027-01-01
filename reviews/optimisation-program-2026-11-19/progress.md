@@ -832,3 +832,8 @@ An independent review of #373 to #376 found one serious fault, two medium ones a
   their own. Which cash flow to use stays the owner's question (Q-191); the measurements stand there.
 - Q-301: the range by date, not by 252 sessions, because coins trade every day.
 - "Fair mid" is the price itself for most companies (HUNT-13). Not repaired again: #283 does it and waits for the owner.
+- Draft #381 (Q-303): every page but the home page and the desk has its own title.
+- A second review of #377 showed that a quick double Enter still opened the other security. The mark alone was no protection: now half a
+  second must pass, and the box says what the next Enter opens.
+- The tool that plants faults had used an old copy of the code for 9 of 12 faults, without a word. It stops now when it cannot make a
+  new copy.

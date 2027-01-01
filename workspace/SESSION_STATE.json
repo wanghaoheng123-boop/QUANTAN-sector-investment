@@ -1439,11 +1439,11 @@
     "update_2027_01_01_evening": {
       "done": [
         "Drafts #378 Q-300, #379 Q-301, #380 Q-302; #377 repaired after its review",
-        "24 old findings closed, 10 partial items and Q-262 done"
+        "24 old findings closed, 10 partial items and Q-262 done",
+        "Draft #381 Q-303; second review of #377, review of #379 and #380, all repaired or in the ledger"
       ],
       "open": [
-        "Owner: merge the drafts #372 to #377 and the three new ones; #283 (the fair value is the price for most companies, HUNT-13); Q-191",
-        "Q-303: page titles"
+        "Owner: merge the drafts #372 to #381; #283 (the fair value is the price for most companies, HUNT-13); Q-191; #280"
       ],
       "next_free_id": "Q-304"
     }
