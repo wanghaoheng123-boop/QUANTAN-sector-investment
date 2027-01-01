@@ -506,7 +506,7 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     // direction, because the vendor data carries no trade side.
     definition: 'The volume of a contract in the latest session divided by its open interest. Open interest is normally published once a day for the previous session; the vendor does not say when its figure was last updated.',
     range: '0 upward. The unusual-flow screen lists a contract when its volume is at least 3× its open interest and at least 500 contracts; when open interest is 0 the ratio is undefined and the contract is shown as "new (OI 0)".',
-    howToUse: 'A screen, not a reading of intent. Quotes are delayed by at least 15 minutes at the vendor, the response can come from a cache up to 5 minutes older, and the panel asks again every 5 minutes while it is open. Between two answers, and when a request fails, the figures are older still. The data carries no trade side, so it cannot say whether contracts were bought or sold, or opened or closed. A high ratio says today\'s volume was large relative to prior open interest, and nothing about direction.',
+    howToUse: 'A screen, not a reading of intent. Quotes are delayed by at least 15 minutes at the vendor, the response can come from a cache up to 5 minutes older, and the panel asks again every 5 minutes while it is open. Between two answers, and when a request fails, the figures are older still. The data carries no trade side, so it cannot say whether contracts were bought or sold, or opened or closed. A high ratio says the volume of that session was large relative to prior open interest, and nothing about direction.',
   },
 
   // -------- Volume / Flow --------

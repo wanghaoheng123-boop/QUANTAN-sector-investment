@@ -4,6 +4,7 @@ import type { PutCallOiNullReason, PutCallVolumeNullReason } from '@/lib/options
 const WHY: Record<PutCallVolumeNullReason | PutCallOiNullReason, string> = {
   no_call_volume: 'no call traded in the latest session',
   no_volume: 'nothing traded in the latest session',
+  volume_unknown: 'volume not known',
   no_call_oi: 'no open calls',
   no_open_interest: 'no open interest',
 }
