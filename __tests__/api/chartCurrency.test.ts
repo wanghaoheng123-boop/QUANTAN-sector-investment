@@ -34,6 +34,8 @@ describe('GET /api/chart/[ticker] — the unit of the candles', () => {
     ['pence', 'VOD.L', { currency: 'GBp', instrumentType: 'EQUITY' }, 'GBp'],
     ['dollars', 'AAPL', { currency: 'USD', instrumentType: 'EQUITY' }, 'USD'],
     ['an index is points, whatever Yahoo says', '^VIX', { currency: 'USD', instrumentType: 'INDEX' }, null],
+    ['an index future is points too', 'ES=F', { currency: 'USD', instrumentType: 'FUTURE' }, null],
+    ['gold is dollars', 'GC=F', { currency: 'USD', instrumentType: 'FUTURE' }, 'USD'],
     ['no currency named', 'AAPL', { instrumentType: 'EQUITY' }, null],
     ['no meta at all', 'AAPL', undefined, null],
   ])('%s', async (_name, ticker, meta, currency) => {
@@ -44,6 +46,8 @@ describe('GET /api/chart/[ticker] — the unit of the candles', () => {
   it('the 3-minute path applies the index rule as well', async () => {
     chartMock.mockResolvedValue(__SYNTHETIC__answer({ currency: 'USD', instrumentType: 'INDEX' }))
     expect(await get('^VIX', '3m')).toHaveProperty('currency', null)
+    chartMock.mockResolvedValue(__SYNTHETIC__answer({ currency: 'USD', instrumentType: 'FUTURE' }))
+    expect(await get('ES=F', '3m')).toHaveProperty('currency', null)
   })
 
   it.each(['1Y', '3m'])('the stored copy states it too (%s)', async (range) => {

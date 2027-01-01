@@ -150,7 +150,7 @@ export async function GET(
             volume: c.volume,
           })),
         )
-        const currency = priceUnit(result3.meta?.currency, result3.meta?.instrumentType)
+        const currency = priceUnit(ticker, result3.meta?.currency, result3.meta?.instrumentType)
         evictCacheIfNeeded()
         _chartCache.set(cacheKey, {
           candles,
@@ -274,7 +274,7 @@ export async function GET(
       monthsFromDays ? { candles: futureMonths(result.quotes, result.meta), missingDay: null }
         : interval === '1d' ? dailyCandles(result.quotes, result.meta)
         : { candles: interval === '1wk' || interval === '1mo' ? periodCandles(result.quotes, result.meta, interval) : lastDays(intraday(), recent?.days), missingDay: null }
-    const currency = priceUnit(result.meta?.currency, result.meta?.instrumentType)
+    const currency = priceUnit(ticker, result.meta?.currency, result.meta?.instrumentType)
     evictCacheIfNeeded()
     _chartCache.set(cacheKey, {
       candles,

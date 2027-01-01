@@ -15,7 +15,7 @@ import { z } from 'zod'
 import { isMarketOpen } from '@/lib/api/marketHours'
 import type { QuoteMarket } from '@/lib/data/freshness'
 import { futuresRoot } from '@/lib/data/securityId'
-import { parseQuoteTime } from '@/lib/format'
+import { parseQuoteTime, quotedInPoints } from '@/lib/format'
 import { normalizedChangePercent } from '@/lib/yahooQuoteFields'
 
 const yahoo = new YahooFinance(yahooOptions)
@@ -47,12 +47,11 @@ const optionalSize = z.number().finite().nonnegative().nullable().catch(null)
  * answer (a quote row, or a chart's `meta`). Measured on 49 live symbols,
  * 2026-12-23: GBp, ZAc and ILA are hundredths, KWF thousandths and USX US cents,
  * while marketCap on GBp, ZAc, ILA and KWF rows was in the full unit. An INDEX
- * (^VIX, ^TNX, ^GSPC) says USD but is points or a percent, so it has no unit here.
- * Index and bond futures (ES=F, ZN=F) say USD and FUTURE exactly as gold does, so
- * their points still read as dollars.
+ * (^VIX, ^TNX, ^GSPC) says USD but is points or a percent, so it has no unit here;
+ * nor has an index or bond future (ES=F, ZN=F).
  */
-export function priceUnit(currency: unknown, instrumentType: unknown): string | null {
-  return instrumentType !== 'INDEX' && typeof currency === 'string' && currency !== '' ? currency : null
+export function priceUnit(symbol: string, currency: unknown, instrumentType: unknown): string | null {
+  return instrumentType !== 'INDEX' && !quotedInPoints(symbol) && typeof currency === 'string' && currency !== '' ? currency : null
 }
 
 /** Every state yahoo-finance2 documents. Another value is not known to be either. */
@@ -196,7 +195,7 @@ export function parseYahooQuotes(raw: unknown, tickers: readonly string[], now: 
     quotes.set(row.symbol, {
       ticker: row.symbol,
       price,
-      currency: priceUnit(row.currency, row.quoteType),
+      currency: priceUnit(row.symbol, row.currency, row.quoteType),
       change: row.regularMarketChange,
       changePct: normalizedChangePercent(row.regularMarketChangePercent, row.regularMarketChange, price),
       volume: row.regularMarketVolume,

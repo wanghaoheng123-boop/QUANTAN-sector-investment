@@ -132,7 +132,7 @@ export async function GET(
       rawPrice != null && Number.isFinite(rawPrice) && rawPrice > 0
         ? {
             price: rawPrice,
-            currency: priceUnit(q.currency, q.quoteType),
+            currency: priceUnit(ticker, q.currency, q.quoteType),
             change: finiteOrNull(rawChange),
             // Red-team Q145-R5: the percent was taken raw, so a decimal-form
             // row (0.016 meaning 1.6%) rendered +0.02%. It goes through the
