@@ -41,6 +41,7 @@ import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useDialogA11y } from '@/hooks/useDialogA11y'
+import GlobalSearch from '@/components/GlobalSearch'
 
 interface NavItem {
   href: string
@@ -282,6 +283,10 @@ function MobileDrawer({
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
+        </div>
+        {/* The header has no room for it there. Outside <nav>, which would clip its list. */}
+        <div className="px-3 pt-4 sm:hidden">
+          <GlobalSearch onNavigate={onClose} />
         </div>
         <nav className="flex-1 overflow-y-auto px-3 py-4">
           {section('Markets', NAV_PRIMARY)}

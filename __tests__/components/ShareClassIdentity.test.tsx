@@ -186,8 +186,9 @@ describe('the search box names the security as its page does', () => {
   })
 
   // AT&T is a name, not a symbol: Enter opens the first result, not /stock/AT&T.
-  it.each([['AT&T', 'T'], ['M&M.NS', 'M%26M.NS'], ['nvda', 'NVDA']])('%s and Enter opens /stock/%s', async (typed, opened) => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ quotes: [row('T')] }))))
+  // For a symbol the route answers with its own quote as well; Enter takes that one.
+  it.each([['AT&T', ['T'], 'T'], ['M&M.NS', ['T', 'M&M.NS'], 'M%26M.NS'], ['nvda', ['T', 'NVDA'], 'NVDA']])('%s and Enter', async (typed, listed, opened) => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ quotes: listed.map(row) }))))
     render(<GlobalSearch />)
     const box = screen.getByLabelText('Search stocks and ETFs')
     fireEvent.change(box, { target: { value: typed } })

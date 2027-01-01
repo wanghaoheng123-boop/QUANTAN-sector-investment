@@ -17,12 +17,16 @@
  *   seamless. Without `aria-hidden` on the second copy, assistive tech reads
  *   every price twice.
  */
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { NAV_ALL, isActivePath } from '@/components/SiteNav'
+import { NAV_ALL, SiteNavMobile, isActivePath } from '@/components/SiteNav'
 import PriceTicker from '@/components/PriceTicker'
+
+const push = vi.hoisted(() => vi.fn())
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }), usePathname: () => '/' }))
 
 /** Routes intentionally absent from the nav, with the reason. */
 const NAV_EXEMPT = new Set([
@@ -130,5 +134,45 @@ describe('F-A11Y-2 — the price marquee is not announced twice', () => {
 
   it('labels the marquee as a region', () => {
     expect(html).toContain('aria-label="Sector ETF price ticker"')
+  })
+})
+
+describe('Q-296 — on a phone the search box is in the menu', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+  const openMenu = () => {
+    render(<SiteNavMobile />)
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }))
+    return screen.getByRole('dialog', { name: 'Site navigation' })
+  }
+
+  it('has it above the links, hidden where the header shows one', () => {
+    const menu = openMenu()
+    const box = within(menu).getByRole('combobox', { name: 'Search stocks and ETFs' })
+    const links = within(menu).getByRole('navigation')
+    expect(box.compareDocumentPosition(links) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(links).not.toContainElement(box)
+    expect(box.closest('.sm\\:hidden')).not.toBeNull()
+  })
+
+  it('choosing a result opens it and closes the menu', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      quotes: [{ symbol: 'AAPL', shortname: 'Apple Inc.', exchange: 'NASDAQ', typeDisp: 'Equity' }],
+    }))))
+    const box = within(openMenu()).getByRole('combobox')
+    act(() => { box.focus() })
+    fireEvent.change(box, { target: { value: 'apple' } })
+    fireEvent.click(await screen.findByText('Apple Inc.', {}, { timeout: 3000 }))
+    expect(push).toHaveBeenCalledWith('/stock/AAPL')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('Escape closes the list first and then the menu', () => {
+    const box = within(openMenu()).getByRole('combobox')
+    act(() => { box.focus() })
+    fireEvent.keyDown(box, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeNull()
+    fireEvent.keyDown(box, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
