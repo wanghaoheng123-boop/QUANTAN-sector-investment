@@ -7242,10 +7242,10 @@
   },
   {
     "id": "Q-307",
-    "title": "Labels of the Quant Lab and the charts that do not say what the figure is",
+    "title": "Labels of the Quant Lab that do not say what the figure is",
     "domain": "UI/Copy",
     "priority": "P2",
-    "status": "open",
+    "status": "in_progress",
     "owner_role": "UI",
     "files": [
       "components/stock/quantlab/tabs/SummaryTab.tsx",
@@ -7256,7 +7256,7 @@
     "acceptance_criteria": [
       "EPS has the currency of its own row",
       "Growth is named as one quarter against a year before",
-      "The 4H button names its bars",
+      "A volume has its own unit",
       "Rows without figures come last in both directions"
     ],
     "verify_commands": [
@@ -7264,7 +7264,7 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_02": "HUNT3-4, -5, -7, -9, -16, -18, -20."
+    "notes_2027_01_02": "HUNT3-4, -5, -7, -9, -20. Draft #385. Contains #384."
   },
   {
     "id": "Q-308",
@@ -7279,13 +7279,15 @@
     ],
     "acceptance_criteria": [
       "RSI(14) of a day is the same on 1M and 1Y",
-      "The December candle of a coin ends on 31 December"
+      "The December candle of a coin ends on 31 December",
+      "The 4H button draws four-hour bars, or names its bars",
+      "A bar before or after the session has no volume of 0"
     ],
     "verify_commands": [
       "npm run typecheck",
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_02": "HUNT3-14, -17."
+    "notes_2027_01_02": "HUNT3-14, -16, -17, -18: everything that changes the chart route or its hook."
   }
 ]

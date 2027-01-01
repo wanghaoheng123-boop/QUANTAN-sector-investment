@@ -847,3 +847,5 @@ An independent review of #373 to #376 found one serious fault, two medium ones a
   always has a bar. `adjclose` takes off only a hundredth there, so it cannot be used.
 - Draft #384 (Q-306): the risk figures count dividends and payouts, and a coin's year has 365 days. All drafts from #372 on merge in this
   order without conflict: 377 374 375 376 373 372 378 379 380 381 382 383 384.
+- The thirteen drafts #372 to #384 merged together pass every check (5,918 tests, 45 page views).
+- Draft #385 (Q-307): labels that say what their figure is. The chart findings HUNT3-16 and -18 moved to Q-308.
