@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import {
   backtestInstrument,
   aggregatePortfolio,
@@ -7,6 +7,7 @@ import {
   BACKTEST_WARMUP_BARS,
 } from '@/lib/backtest/engine'
 import type { OhlcvRow } from '@/lib/backtest/engine'
+import { loadStockHistory } from '@/lib/backtest/dataLoader'
 
 // Deterministic LCG (same constants as engine.equity.invariant.test.ts). Fixtures
 // MUST NOT use Math.random(): a non-seeded fixture makes stryker-weekly mutation
@@ -68,6 +69,8 @@ describe('Transaction Cost Model', () => {
 })
 
 describe('Backtest Engine', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
   it('returns minimal result for insufficient data (<252 bars)', () => {
     const rows = generateRows(100, 100)
     const result = backtestInstrument('TEST', 'Technology', rows)
@@ -145,13 +148,19 @@ describe('Backtest Engine', () => {
     }
   })
 
-  it('no look-ahead: what comes after a day changes nothing up to that day', () => {
+  // Random walks whose open lies beside the close of the day before, so that the two cannot be confused.
+  const walks = () => [1, 2, 3, 4, 5, 6].map((seed) => generateRows(600, 100, 0.0004, 0.03, seed)
+    .map((r, i) => ({ ...r, open: r.open * (1 + 0.004 * Math.cos(i)), high: r.high * 1.01, low: r.low * 0.99 })))
+  it.each([
+    ['production', '0', walks],
+    ['research', '1', () => [loadStockHistory('XOM').slice(0, 900)]], // it does not trade on the walks
+  ])('no look-ahead: what comes after a day changes nothing up to that day (%s signal)', (_name, research, histories) => {
+    vi.stubEnv('QUANTAN_USE_ENHANCED_SIGNAL', research)
     const run = (rows: OhlcvRow[]) => backtestInstrument('TEST', 'Technology', rows)
     const atEntry = ({ date, entryPrice, shares, value, regime, dipSignal, confidence, reason, atrAtrPctAtEntry }: ReturnType<typeof run>['closedTrades'][number]) =>
       ({ date, entryPrice, shares, value, regime, dipSignal, confidence, reason, atrAtrPctAtEntry })
     let trades = 0
-    for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const rows = generateRows(600, 100, 0.0004, 0.03, seed)
+    for (const rows of histories()) {
       const days = rows.map((r) => new Date(r.time * 1000).toISOString().slice(0, 10))
       const real = run(rows)
       // A trade still open at the end is closed at the last close, which has no next open.
@@ -176,7 +185,7 @@ describe('Backtest Engine', () => {
         }
       })
     }
-    expect(trades).toBeGreaterThan(1);
+    expect(trades).toBeGreaterThan(1)
   })
 
   it('respects custom config', () => {
