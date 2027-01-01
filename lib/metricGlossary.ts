@@ -361,10 +361,10 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     howToUse: 'Counts what traded, not who started it: every trade has a buyer and a seller. Whether the figure is consolidated across venues follows the data vendor.',
   },
   topHoldings: {
-    label: 'Top Holdings',
+    label: 'Selected Holdings',
     // Q-164 R2: its only surface (lib/sectors.ts) is a hand-typed ticker list —
     // no weights, no vendor, no as-of date.
-    definition: 'Large constituents of the fund, listed for orientation; not weights and not a vendor holdings file.',
+    definition: 'Constituents of the fund, listed for orientation; not always its largest, not weights and not a vendor holdings file.',
     range: 'A short list of tickers, in no stated order.',
     howToUse: 'Typed by hand and undated, so it can differ from what the fund holds today.',
   },
