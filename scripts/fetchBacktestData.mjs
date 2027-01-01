@@ -152,37 +152,17 @@ async function fetchBTC(sector = 'Crypto') {
 async function main() {
   console.log(`Fetching ${PERIOD_DAYS}-day daily OHLCV for ${TICKERS.length} stocks + BTC...\n`);
 
-  let failed = 0;
   /**
-   * QUARANTINED, not failed.
-   *
-   * A ticker the vintage guard REFUSED is in a different state from one whose
-   * fetch broke: its existing fixture is intact and untouched, and every other
-   * ticker's write is verified append-only. Folding both into `failed` meant one
-   * disputed bar discarded FIFTY-FIVE clean refreshes, every week, because the
-   * workflow gates its commit on `success()`. Measured on the real tree: 55 clean,
-   * 1 quarantined (BTC, a 1.9e-5 relative move in a daily open), and the whole
-   * batch was thrown away.
+   * Whatever goes wrong with one instrument, a refused series or an answer that is an error,
+   * only that one waits: it keeps its file, and the others are written. One disputed bar used
+   * to discard fifty-five clean refreshes, every week (Q-144, Q-287).
    */
   const quarantined = [];
   const quarantine = (label, msg) => {
     console.error(`::warning title=Quarantined ${label}::${msg}`);
     quarantined.push(label);
   };
-
-  const run = async (label, fn) => {
-    try {
-      await fn();
-    } catch (err) {
-      const msg = err?.message ?? String(err);
-      if (msg.startsWith('REFUSED')) {
-        quarantine(label, msg);
-      } else {
-        console.error(`[${label}] ERROR: ${msg}`);
-        failed++;
-      }
-    }
-  };
+  const run = (label, fn) => fn().catch((err) => quarantine(label, err?.message ?? String(err)));
 
   for (const { ticker, sector } of TICKERS) await run(ticker, () => fetchYahoo(ticker, sector));
   await run('BTC', fetchBTC);
@@ -193,23 +173,12 @@ async function main() {
   }
   for (const { filePath, doc } of planned.values()) writeFileSync(filePath, JSON.stringify(doc, null, 2), 'utf8');
 
-  console.log(`\nDone. Success: ${planned.size}  |  Quarantined: ${quarantined.length}  |  Failed: ${failed}`);
+  console.log(`\nDone. Success: ${planned.size}  |  Quarantined: ${quarantined.length}`);
 
-  // THREE outcomes, because two were not enough.
-  //
-  //   1  a real failure — a fetch broke or returned degraded data. Nothing should
-  //      be committed; the tree may be inconsistent.
-  //   2  every instrument either refreshed cleanly or was QUARANTINED by the
-  //      vintage guard. Each written fixture is verified append-only, so the run
-  //      SHOULD commit — and must still end RED, because a quarantine is a data
-  //      event a human has to look at.
-  //   0  all clean.
-  //
-  // Collapsing 2 into 1 is what deadlocked the pipeline: the refused ticker keeps
-  // the stale value that next week's fetch will disagree with again, so the batch
-  // never recovers on its own.
-  if (failed > 0) {
-    console.error(`\nFAIL: ${failed} instrument(s) did not refresh cleanly — see [TICKER] ERROR lines above. Refusing to exit 0.`);
+  // Exit codes: 1, nothing could be saved; 2, some instruments wait and the others are
+  // written: the run commits them and still ends RED, because a human has to look; 0, all clean.
+  if (planned.size === 0) {
+    console.error(`\nFAIL: not one of ${quarantined.length} instruments could be saved — see the warnings above.`);
     process.exit(1);
   }
   // Export the quarantined set so LATER GATES can tell "deliberately held back"

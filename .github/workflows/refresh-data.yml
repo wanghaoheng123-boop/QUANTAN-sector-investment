@@ -36,14 +36,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # scripts/fetchBacktestData.mjs already exits non-zero when a ticker
-      # throws or trips an integrity floor (its `failed > 0` guard), so a hard
-      # fetch failure fails this step and every step below it is skipped.
-      # Exit 2 means "some instruments were QUARANTINED by the vintage guard, and
-      # every fixture that WAS written is verified append-only". Those writes are
-      # safe to commit; the run still ends red at the end of the job so a human
-      # looks. Treating 2 as failure here is what discarded 55 clean refreshes and
-      # deadlocked the pipeline for a fortnight.
+      # Exit 1 means nothing could be saved: this step fails and every step below it
+      # is skipped. Exit 2 means "some instruments wait, and every file that WAS
+      # written is verified append-only". Those writes are safe to commit; the run
+      # still ends red at the end of the job so a human looks. Treating 2 as failure
+      # here is what discarded 55 clean refreshes and deadlocked the pipeline for a
+      # fortnight.
       - name: Refresh backtest data from Yahoo Finance
         id: refresh
         run: |
@@ -202,7 +200,7 @@ jobs:
       - name: Fail the run if anything was quarantined
         if: steps.refresh.outputs.code == '2'
         run: |
-          echo "::error title=Vintage quarantine::One or more instruments were refused by the vintage guard. Clean fixtures were committed; investigate the named bars."
+          echo "::error title=Quarantine::One or more instruments keep their data of the week before. The warnings of the refresh step say which and why."
           exit 1
 
   # Q107-O2: a scheduled workflow that fails silently is how this repo lost a
@@ -227,4 +225,4 @@ jobs:
     with:
       workflow: refresh-data.yml
       conclusion: ${{ needs.refresh.result }}
-      detail: ${{ needs.refresh.outputs.quarantine == '2' && needs.refresh.outputs.pushed == 'true' && 'Instruments were QUARANTINED by the vintage guard and their previous fixtures kept; every OTHER ticker refreshed. This red is deliberate. Investigate the named bars.' || 'The data refresh did not complete, and nothing was saved. scripts/backtestData/ is now staler than it should be, and the benchmark reads it.' }}
+      detail: ${{ needs.refresh.outputs.quarantine == '2' && needs.refresh.outputs.pushed == 'true' && 'Some instruments were QUARANTINED: they keep their data of the week before; every OTHER ticker refreshed. This red is deliberate. The warnings of the refresh step say which and why.' || 'The data refresh did not complete, and nothing was saved. scripts/backtestData/ is now staler than it should be, and the benchmark reads it.' }}

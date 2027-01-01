@@ -29,7 +29,8 @@ import { REGIME_PATH_POSITION_FRACTION } from '@/lib/backtest/strategyConstants'
 const TICKER = 'SO'
 const SECTOR = 'Utilities'
 
-const rows: OhlcvRow[] = loadStockHistory(TICKER)
+/** Not the newest bars: whether the strategy bought lately depends on the market (Q-287). */
+const rows: OhlcvRow[] = loadStockHistory(TICKER).filter((bar) => bar.time < Date.UTC(2026, 6, 1) / 1000)
 
 function signalAt(i: number, confidenceThreshold: number, path: 'enhanced' | 'resolve' = 'enhanced') {
   const window = rows.slice(0, i + 1)
