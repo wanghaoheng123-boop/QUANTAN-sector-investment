@@ -171,6 +171,15 @@ export function periodCandles(
 /** Two prices further apart are not both right, and mostly the odd one is a wrong price of Yahoo: 43 of 7,429 months, 3 of them real moves. */
 const LAST_DAY_MOVE = 0.05
 
+/** Without a row for its month, the newest day stands alone: is it the first one traded? On New Year's Day few pairs are. */
+function opensItsMonth({ time, day = time }: PeriodCandle): boolean {
+  for (let t = Date.parse(time); t < Date.parse(day); t += 86_400_000) {
+    const before = new Date(t)
+    if (before.getUTCDay() % 6 !== 0 && !before.toISOString().includes('-01-01T')) return false
+  }
+  return true
+}
+
 /**
  * Yahoo closes the month of a currency, like its day (see `closedByTheNextOpen`), at the price its last day
  * STARTED with; only when the month ends on a weekend is it near the end of Friday. The price it ended with is
@@ -183,7 +192,8 @@ function monthsAtTheirLastPrice(months: PeriodCandle[], lastPrice: unknown, last
   const monthOf = PERIOD_START['1mo']
   return months.map((month, i) => {
     const following = monthOf(new Date(Date.parse(month.time) + 32 * 86_400_000).toISOString().slice(0, 10))
-    const ended = months[i + 1]?.time === following ? months[i + 1].open
+    const next = months[i + 1]
+    const ended = next?.time === following && opensItsMonth(next) ? next.open
       : lastTradeDay && monthOf(lastTradeDay) === month.time && isNumber(lastPrice) ? lastPrice : month.close
     const close = Math.abs(ended / month.close - 1) <= LAST_DAY_MOVE ? ended : month.close
     return { ...month, close, high: Math.max(month.high, close), low: Math.min(month.low, close) }
