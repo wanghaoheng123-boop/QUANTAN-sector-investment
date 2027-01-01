@@ -149,7 +149,7 @@ export function ValuationTab({
                   FCFE model, which needs no debt bridge, and now says so. */}
               {/* Accountant B4: the vendor's definition of the field is not verified, so
                   the text says what the model ASSUMES rather than what the field is. */}
-              <p>
+              {data.dcf.inputs.fcf0Source && <p>
                 FCFE model: the cash flow is{' '}
                 {data.dcf.inputs.fcf0Source === 'statement.ocfLessCapex'
                   ? <>the latest annual statement&apos;s operating cash flow less capex (Yahoo&apos;s <code>freeCashflow</code> field was absent or not usable)</>
@@ -161,7 +161,7 @@ export function ValuationTab({
                 bear case also caps terminal growth at {rates ? pct1(rates.bearTerminalGrowth) : '2.0%'}. The defaults
                 for growth and discount rate are placeholders, the same for every company, not estimates for this one. Shares are those of
                 all classes, counted in units of the quoted one (Yahoo&apos;s <code>impliedSharesOutstanding</code>), not diluted.
-              </p>
+              </p>}
             </div>
     </div>
   )

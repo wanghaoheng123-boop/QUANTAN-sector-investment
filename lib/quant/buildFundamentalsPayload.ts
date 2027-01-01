@@ -65,8 +65,9 @@ function pickShares(keyStats: AnyRec | null, financialData: AnyRec | null): { sh
 export type Fcf0Source = 'financialData.freeCashflow' | 'statement.freeCashflow' | 'statement.ocfLessCapex'
 
 /**
- * Q-300: free cash flow is what investments leave of the cash from operations. Yahoo's was the larger of
- * the two at 16 of 119 companies on 2027-01-01 (Honeywell 3.6 times, Equinor 1.3 times), and is not used then.
+ * Q-300: cash from operations less capital expenditure cannot be above the cash from operations. Yahoo's free
+ * cash flow was at 16 of 119 companies on 2027-01-01 (Honeywell 3.6 times, Equinor 1.3 times). Its definition
+ * is not published; it fits a levered estimate with a notional tax, and is not used then.
  */
 const isAboveOperating = (financialData: AnyRec | null) => {
   const [free, operating] = [num(financialData?.freeCashflow), num(financialData?.operatingCashflow)]
@@ -318,7 +319,7 @@ export function buildFundamentalsPayload(
   const sharesReason = shares === null ? 'Yahoo supplied no count of all shares, so a per-share value cannot be computed.' : null
   const fcfReason =
     fcf0 !== null ? null
-      : isAboveOperating(financialData) ? "Yahoo's free cash flow is above the cash from operations it is a part of, so it is not used."
+      : isAboveOperating(financialData) ? "Yahoo's free cash flow is higher than its cash from operations. Cash from operations less capital expenditure cannot be, so the figure is not used."
         : 'Yahoo supplied no positive free cash flow for this company, and a DCF needs one to grow.'
   const spreadReason =
     // Compared with a tolerance (re-gate N5): 0.06 - 0.04 is 0.0199999… in

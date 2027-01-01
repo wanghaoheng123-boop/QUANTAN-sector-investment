@@ -643,7 +643,7 @@ describe('Q-086 accountant S1/S2/S4/S7: scenarios say what they computed', () =>
       expect(p.dcf.inputs.fcf0).toBeNull()
       expect(p.dcf.scenarios).toEqual({ bear: null, base: null, bull: null })
       expect(p.anchors.dcfBase).toBeNull()
-      expect(p.dcf.unavailable).toBe("Yahoo's free cash flow is above the cash from operations it is a part of, so it is not used.")
+      expect(p.dcf.unavailable).toBe("Yahoo's free cash flow is higher than its cash from operations. Cash from operations less capital expenditure cannot be, so the figure is not used.")
     })
 
     it.each([[2.4e9, 2.4e9], [0.6e9, 1e9], [1e9, undefined], [1e9, null]])('%d of %s is used', (free, operating) => {
