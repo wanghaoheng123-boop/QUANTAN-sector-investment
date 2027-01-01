@@ -132,10 +132,12 @@ describe('Enter', () => {
 
   it('a space typed after Enter is not a change of text', async () => {
     render(<GlobalSearch />)
-    await search('apple', APPLE)
+    type('apple')
+    press('Enter')
     type('apple ')
-    expect(screen.getByText('Apple Inc.')).toBeInTheDocument()
-    expect(spinner()).toBeNull()
+    await wait()
+    await calls.at(-1)!.answer(APPLE)
+    expect(opened()).toEqual(['/stock/AAPL'])
   })
 
   it.each([
