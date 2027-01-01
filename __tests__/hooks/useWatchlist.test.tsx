@@ -82,6 +82,7 @@ it('a browser that refuses to read starts with an empty list and can add to it',
   Object.assign(refuse, { reading: true, saving: true })
   const here = button()
   expect(here.current).toMatchObject({ items: [], hydrated: true })
+  expect(console.warn).toHaveBeenCalledTimes(1)
   act(() => here.current.toggle('AAPL'))
   expect(here.current.items).toEqual(['AAPL'])
   Object.assign(refuse, { reading: false, saving: false })

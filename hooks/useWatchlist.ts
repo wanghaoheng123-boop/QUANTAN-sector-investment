@@ -7,7 +7,7 @@ import { canonicalizeTickerCase } from '@/lib/tickerNormalize'
 const GUEST_KEY = 'ag-watchlist-guest'
 const MAX_ITEMS = 64
 
-/** Lists the browser refused to save, by key. They last until the page is left. */
+/** Lists the browser refused to read or save, by key. They last until the page is left. */
 const unsaved = new Map<string, string>()
 const listeners = new Set<() => void>()
 
@@ -31,12 +31,13 @@ function readRaw(key: string): string {
     // Phase 14 wave 24: localStorage.getItem can throw in some sandbox /
     // disabled-storage environments. Falls back to empty list and logs.
     console.warn('[useWatchlist] read failed', err)
+    unsaved.set(key, '') // asked once, not at every drawing
     return ''
   }
 }
 
 function save(key: string, list: string[]): void {
-  const raw = JSON.stringify(Array.from(new Set(list)).slice(0, MAX_ITEMS))
+  const raw = JSON.stringify(list.slice(0, MAX_ITEMS))
   try {
     localStorage.setItem(key, raw)
     unsaved.delete(key)
