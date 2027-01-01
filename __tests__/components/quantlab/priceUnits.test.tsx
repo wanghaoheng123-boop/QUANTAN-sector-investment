@@ -14,7 +14,7 @@ const Q = { wacc: 0.09, terminalGrowth: 0.025, gBear: 0.02, gBase: 0.06, gBull: 
 const noop = () => {}
 
 function payload(currency: string | null, scale = 1, symbol = 'X'): QuantLabPayload {
-  const closes = Array.from({ length: 320 }, (_, i) => scale * (100 + i * 0.2 + Math.sin(i * 0.7)))
+  const closes = Array.from({ length: 320 }, (_, i) => scale * (102 + i * 0.2 + Math.sin(i * 0.7)))
   const dates = closes.map((_, i) => new Date(Date.UTC(2024, 0, 1) + i * 86400_000).toISOString().slice(0, 10))
   const ohlc = closes.map((c) => ({ open: c, high: c * 1.01, low: c * 0.99, close: c }))
   return buildFundamentalsPayload(symbol, {
