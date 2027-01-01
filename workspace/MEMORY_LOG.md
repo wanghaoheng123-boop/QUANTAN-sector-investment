@@ -2834,3 +2834,19 @@ Two independent reviewers looked at the option panel and the charts. Both accept
 - axe has a second list, `incomplete`. A check that reads only `violations` is silent about what it could not judge.
 - A planted fault proves nothing when the test fails without it, too. Run the unchanged code first.
 - A rule that widens a range belongs after every step that replaces a value, and its check must also ask "no wider than needed".
+
+## 2027-01-01 (UTC): what a new gate itself can break
+
+- A gate on new data turns every test that reads the newest data into a part of the gate. I asked "does it catch bad data?" and not
+  "what good data does it refuse?". Invented futures answer that in minutes, if they are long enough:
+  one fault showed only after three years of prices.
+- Twelve drafts, each green alone: two pairs did not fit together. Merge all open drafts on a throwaway branch before calling them
+  ready, and start the mutation run there too: one new test was too slow for it, which no other check showed.
+- In test data the next open was exactly the close of the day before, so "buys at the close" and "buys at the open" looked the same.
+- A test that names cases misses the next case. A test that states what must not change notices a whole kind of fault,
+  but only for what it changes: mine never changed a date.
+- "Weekly and monthly rows are right" stood in a comment since 25 December. Only the weekly ones had been measured. A sentence about two
+  things needs a measurement of both.
+- I called the wording of a page done before the full suite had run; the wording check refused it. The full suite comes before the push.
+- A colon in an alert sentence made a workflow file invalid. Every local check was green; only the workflow linter in CI saw it. That
+  linter now runs in my local gates too: `bash scripts/ci/lint-workflows.sh`.

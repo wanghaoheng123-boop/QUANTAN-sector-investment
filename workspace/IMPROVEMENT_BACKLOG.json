@@ -4781,7 +4781,7 @@
     "title": "Give stocks outside the Americas a beta to SPY that allows for the different closing hours, or decide not to",
     "domain": "Quant/Data",
     "priority": "P3",
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Implementer",
     "files": [
       "app/api/analytics/[ticker]/route.ts",
@@ -4797,7 +4797,8 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Q-203 shows a dash. Candidates: Scholes and Williams 1977, Dimson 1979, or weekly returns. Measured on two years: the methods agree for Europe (SAP.DE 0.81 and 0.91) and disagree for Tokyo (7203.T 0.61 and 0.18), so picking one by its result would be a choice of answer. Currencies: Yahoo's daily close is the price at the start of its row; moved back one day, AUDUSD=X agrees with the New York fund on the same currency."
+    "notes_2026_12_23": "Q-203 shows a dash. Candidates: Scholes and Williams 1977, Dimson 1979, or weekly returns. Measured on two years: the methods agree for Europe (SAP.DE 0.81 and 0.91) and disagree for Tokyo (7203.T 0.61 and 0.18), so picking one by its result would be a choice of answer. Currencies: Yahoo's daily close is the price at the start of its row; moved back one day, AUDUSD=X agrees with the New York fund on the same currency.",
+    "notes_2027_01_01": "Draft #369: shares outside the Americas get a beta to SPY from two days (Dimson 1979) with its standard error. Pass marks were committed before the test; quant-validator: approve with changes, all applied. Funds, currencies, indices and the correlation keep the dash."
   },
   {
     "id": "Q-206",
@@ -5336,7 +5337,7 @@
     "title": "Compute the option volatility from bid and ask instead of correcting Yahoo's",
     "domain": "Options/Quant",
     "priority": "P3",
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Quant",
     "files": [
       "lib/options/chain.ts"
@@ -5351,7 +5352,8 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_24": "Yahoo's figure rests on whole days, a rate of 0 and the share price instead of the forward (Q-224). The rescaling removes the first. With our own figure none of the three would matter. The scripts of 2026-12-24 already do it in ten lines; what is missing is the rule for wide or one-sided quotes."
+    "notes_2026_12_24": "Yahoo's figure rests on whole days, a rate of 0 and the share price instead of the forward (Q-224). The rescaling removes the first. With our own figure none of the three would matter. The scripts of 2026-12-24 already do it in ten lines; what is missing is the rule for wide or one-sided quotes.",
+    "notes_2027_01_01": "Draft #366, reviewed by quant-validator. Compared live on 10,420 contracts. What is left stands in Q-290."
   },
   {
     "id": "Q-228",
@@ -6651,7 +6653,7 @@
     "title": "The weekly mutation run has become too slow for its time limit",
     "domain": "CI",
     "priority": "P2",
-    "status": "pending",
+    "status": "partial",
     "owner_role": "Implementer",
     "files": [
       ".github/workflows/stryker-weekly.yml",
@@ -6667,7 +6669,8 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_27": "Before the weekly run of Sunday, 3 January 2027. First idea to measure: only the tests that can kill a mutant of this file, or two parts instead of one. A longer limit does not do it: about 6 h 40 min would be needed, and GitHub ends a job after 6 hours."
+    "notes_2026_12_27": "Before the weekly run of Sunday, 3 January 2027. First idea to measure: only the tests that can kill a mutant of this file, or two parts instead of one. A longer limit does not do it: about 6 h 40 min would be needed, and GitHub ends a job after 6 hours.",
+    "notes_2027_01_01": "Draft #367. Measured on GitHub: 52, 35, 86, 109 and 17 minutes for the five parts."
   },
   {
     "id": "Q-281",
@@ -6744,7 +6747,8 @@
     "verify_commands": [
       "npx vitest run __tests__/api/chartPeriods.test.ts"
     ],
-    "notes_2026_12_31": "Found by the review of #360 (Q284-N1). The daily rows were complete, so the running month could be added up from them, at the price of one more request."
+    "notes_2026_12_31": "Found by the review of #360 (Q284-N1). The daily rows were complete, so the running month could be added up from them, at the price of one more request.",
+    "notes_2027_01_01": "Measured at this month end (1 January, 09:30 UTC, 18 securities): the December row held every finished session for 15. Bitcoin and Ether lacked 31 December (close 1.2% and 0.2% off), HSBC and BHP part of its volume. To be measured again on 2 and 4 January."
   },
   {
     "id": "Q-286",
@@ -6778,7 +6782,7 @@
       "scripts/lib/planSave.mjs"
     ],
     "acceptance_criteria": [
-      "The test suite, verify:data and the benchmark run on the new data before the push",
+      "The test suite and the data check run on the new data before the push; the benchmark does not, because it also fails when the strategy does worse",
       "A broken bar stops its own instrument only"
     ],
     "verify_commands": [
@@ -6806,5 +6810,65 @@
       "npx vitest run node-version"
     ],
     "notes_2026_12_31": "Draft #365. All 11 checks pass on Node 24.24."
+  },
+  {
+    "id": "Q-289",
+    "title": "The option Greeks are only tested at one year and without a dividend",
+    "domain": "Testing",
+    "priority": "P3",
+    "status": "partial",
+    "owner_role": "test-engineer",
+    "files": [
+      "__tests__/options/greeksDerivatives.test.ts"
+    ],
+    "acceptance_criteria": [
+      "The price equals the average payout, each Greek the slope of the price, without using their formulas"
+    ],
+    "verify_commands": [
+      "npx vitest run greeksDerivatives"
+    ],
+    "notes_2027_01_01": "Draft #368."
+  },
+  {
+    "id": "Q-290",
+    "title": "Option volatility: mark what rests on wide quotes, and use one forward price for volatility and Greeks",
+    "domain": "Options/Quant",
+    "priority": "P3",
+    "status": "pending",
+    "owner_role": "Quant",
+    "files": [
+      "lib/options/chain.ts",
+      "lib/options/greeks.ts",
+      "components/options/OptionsChainTable.tsx"
+    ],
+    "acceptance_criteria": [
+      "A rule for a forward pair that is too wide, measured before its limit is set",
+      "The page marks a volatility from very wide quotes",
+      "Greeks and volatility rest on the same forward, or the reason why not is written down",
+      "quant-validator review"
+    ],
+    "verify_commands": [
+      "npm run test"
+    ],
+    "notes_2027_01_01": "After #366. Q227-R1 to R3."
+  },
+  {
+    "id": "Q-291",
+    "title": "Monthly candles of currency pairs close at the price at the start of their last day",
+    "domain": "Data/API",
+    "priority": "P2",
+    "status": "partial",
+    "owner_role": "data-integrity",
+    "files": [
+      "lib/data/yahooBars.ts"
+    ],
+    "acceptance_criteria": [
+      "The close of a finished month is its last price, judged by hourly prices",
+      "Weekly candles, stocks, futures and crypto stay as they are"
+    ],
+    "verify_commands": [
+      "npx vitest run chartPeriods"
+    ],
+    "notes_2027_01_01": "Draft #370. Found while measuring Q-284."
   }
 ]
