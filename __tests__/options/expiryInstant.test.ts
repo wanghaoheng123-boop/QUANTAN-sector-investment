@@ -243,15 +243,19 @@ describe('the volatility of a strike comes from the quotes (Q-227)', () => {
       const [call, put] = [tight(200, 'call'), tight(200, 'put')]
       const around = (q: ReturnType<typeof contract>, by: number) => ({ ...q, bid: Number(q.bid) - by, ask: Number(q.ask) + by })
       // 196 and 204 lack the quotes of the other side. 100 has them, exact ones, but lies too far away to set the forward.
-      const withPair = async (by: number, shift: number) => {
-        const { calls, puts } = await chainOf(201, [around(call, by), wide(204, 'call', 1 - shift, 1 + shift), tight(100, 'call')], [wide(196, 'put', 1 - shift, 1 + shift), around(put, by), tight(100, 'put')], IN_A_YEAR)
+      const withPair = async (callBy: number, putBy = callBy) => {
+        const { calls, puts } = await chainOf(201, [around(call, callBy), wide(204, 'call', 0.92, 1.08), tight(100, 'call')], [wide(196, 'put', 0.92, 1.08), around(put, putBy), tight(100, 'put')], IN_A_YEAR)
         return [puts[0], calls[0], calls[1]].map((c) => c.roughVolatility)
       }
       // The same quotes at 196 and 204 each time.
-      expect(await withPair(0.4, 0.08)).toEqual([false, false, false])
+      expect(await withPair(0.4)).toEqual([false, false, false])
       // At 200 a call at its bid and a put at its bid belong together: no volatility a tenth lower fits both.
-      expect(await withPair(1.5, 0.08)).toEqual([true, false, true])
-      expect(await withPair(3, 0.08)).toEqual([true, true, true])
+      expect(await withPair(1.5)).toEqual([true, false, true])
+      expect(await withPair(3)).toEqual([true, true, true])
+      // One of the two is enough.
+      expect(await withPair(3, 0)).toEqual([true, false, true])
+      expect(await withPair(0, 3)).toEqual([true, false, true])
+      expect(await withPair(7, 0)).toEqual([true, true, true])
     })
 
     it('a strike without a volatility is not a rough one', async () => {
