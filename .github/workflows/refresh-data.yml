@@ -225,4 +225,4 @@ jobs:
     with:
       workflow: refresh-data.yml
       conclusion: ${{ needs.refresh.result }}
-      detail: ${{ needs.refresh.outputs.quarantine == '2' && needs.refresh.outputs.pushed == 'true' && 'Some instruments were QUARANTINED: they keep their data of the week before; every OTHER ticker refreshed. This red is deliberate. The warnings of the refresh step say which and why.' || 'The data refresh did not complete, and nothing was saved. scripts/backtestData/ is now staler than it should be, and the benchmark reads it.' }}
+      detail: ${{ needs.refresh.outputs.quarantine == '2' && needs.refresh.outputs.pushed == 'true' && 'Some instruments were QUARANTINED and keep their data of the week before; every OTHER ticker refreshed. This red is deliberate. The warnings of the refresh step say which and why.' || 'The data refresh did not complete, and nothing was saved. scripts/backtestData/ is now staler than it should be, and the benchmark reads it.' }}
