@@ -774,12 +774,15 @@ The run tested 30e50b7d, `main` before the ten merges of the same day.
 | rest of lib/quant | 82.05 | 83.05 | |
 | technicals, multiTimeframe | 79.12 | 76.51 | backtests on the research signal noticed faults by accident; a direct test, added after this run, brings back more than was lost |
 | indicators | 96.09 | 90.64 | the old score was false: one slow Sharpe test ran into its time limit for 42 faults it cannot see |
-| lib/backtest | 71.26 | still running | |
+| lib/backtest | 71.26 | 72.54 | |
 
 - **Merged on 1 January 2027, 10:47 to 10:49 UTC, on the owner's word: #358 to #371.** `main` is then file for file the state that was tested. The live
   site was checked after the deployment: gold shows 317 months, EUR/USD's November closes like its daily chart, SAP has a beta with its
   standard error, 14 pages open without an error. A last independent review found nothing that should stop the merge.
 
 **Not verified:** the refresh job itself on GitHub in its new form; the evening trade of a future (Q-225, Sunday 23:00 UTC).
+
+- #280 (the weekly data lands only after CI passes) was merged with `main` the same day. It asks the owner for one decision: with it, new
+  data also waits for `benchmark`, which #364 avoids on purpose.
 
 **Next:** watch the mutation run (Sunday 3 January, 08:00 UTC) and the data refresh (22:00 UTC), both in their new form.
