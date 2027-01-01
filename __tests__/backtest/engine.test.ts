@@ -170,12 +170,13 @@ describe('Backtest Engine', () => {
         expect([trade.entryPrice, trade.exitPrice]).toEqual([rows[entry + 1].open, rows[exit + 1].open])
         for (const today of [entry, entry + 1, exit - 1, exit]) {
           for (const factor of [0.5, 0.95, 1.05, 2]) {
-            // Every later bar moves by an amount of its own. Only the next open stays: today's order is filled there.
+            // Every later bar moves by an amount of its own, and by ten days. Only the next open stays: today's order is filled there.
             const other = run(rows.map((r, i) => {
               if (i <= today) return r
               const f = factor * (1 + 0.04 * Math.sin(i))
               const [open, close] = [i === today + 1 ? r.open : r.open * f, r.close * f]
-              return { ...r, open, close, high: Math.max(open, close) * 1.01, low: Math.min(open, close) * 0.99, volume: r.volume * f }
+              const time = i === today + 1 ? r.time : r.time + 10 * 86_400
+              return { ...r, time, open, close, high: Math.max(open, close) * 1.01, low: Math.min(open, close) * 0.99, volume: r.volume * f }
             }))
             const marks = real.equityDates.filter((d) => d <= days[today]).length
             expect(other.equityCurve.slice(0, marks)).toEqual(real.equityCurve.slice(0, marks))
