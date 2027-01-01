@@ -209,11 +209,11 @@ it('a close of zero in the middle of the history does not move the date of the p
 
 describe('beta and correlation to SPY (Q-203)', () => {
   /** Tokyo's days carry New York's dates and end 14.5 hours earlier. */
-  async function bodyFor(route: 'analytics' | 'fundamentals', exchangeTimezoneName: string, currency = 'USD') {
+  async function bodyFor(route: 'analytics' | 'fundamentals', exchangeTimezoneName: string, currency = 'USD', instrumentType = 'ETF') {
     vi.resetModules()
     chartMock.mockImplementation(async (symbol: string) => {
       const answer = __SYNTHETIC__answer('row')
-      return symbol === 'SPY' ? answer : { ...answer, meta: { ...answer.meta, exchangeTimezoneName, currency } }
+      return symbol === 'SPY' ? answer : { ...answer, meta: { ...answer.meta, exchangeTimezoneName, currency, instrumentType } }
     })
     return (await ROUTES[route]()).json()
   }
@@ -228,6 +228,7 @@ describe('beta and correlation to SPY (Q-203)', () => {
     expect((await bodyFor('analytics', 'America/Toronto', 'CAD')).note).toMatch(/OLS slope.* Quoted in CAD, SPY in US dollars; the change of the exchange rate is left out\.$/)
     expect((await bodyFor('analytics', 'America/Toronto')).note).not.toMatch(/Quoted in/)
     expect((await bodyFor('analytics', 'Asia/Tokyo', 'JPY')).note).not.toMatch(/Quoted in/) // no figure, nothing to explain
+    expect((await bodyFor('analytics', 'Asia/Tokyo', 'JPY', 'EQUITY')).note).toMatch(/ Quoted in JPY, /)
     expect((await bodyFor('fundamentals', 'America/Toronto', 'CAD')).relative.currencyNote).toBe(CAD)
     expect((await bodyFor('fundamentals', 'Asia/Tokyo', 'JPY')).relative.currencyNote).toMatch(/^Quoted in JPY/)
   })

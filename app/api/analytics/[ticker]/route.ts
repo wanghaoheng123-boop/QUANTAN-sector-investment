@@ -2,7 +2,10 @@ import { NextResponse } from 'next/server'
 import YahooFinance from 'yahoo-finance2'
 import { yahooOptions } from '@/lib/data/yahooOptions'
 import { dailyReturns } from '@/lib/quant/technicals'
-import { alignCloses, logReturns, correlation, whyNoSpyFigures, flatPrice, currencyGap } from '@/lib/quant/relativeStrength'
+import {
+  alignCloses, logReturns, correlation, betaWithDayBefore, whyNoSpyFigures, flatPrice, currencyGap,
+  BETA_WITH_DAY_BEFORE, NO_BETA_ABROAD, SPY_DAY_MISMATCH,
+} from '@/lib/quant/relativeStrength'
 import { dailyCandles, dayTiming } from '@/lib/data/yahooBars'
 import { errorResponse, withRetry } from '@/lib/api/reliability'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
@@ -76,9 +79,15 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
     const lrB = logReturns(aligned.b)
     const n = Math.min(lrA.length, lrB.length)
     const { endsWithNewYork } = dayTiming(dates.at(-1), chart?.meta)
-    const refusal = whyNoSpyFigures({ own: closes.length, spy: spyCloses.length }, n, endsWithNewYork)
+    const abroad = !endsWithNewYork && !!chart?.meta?.exchangeTimezoneName && chart.meta.instrumentType === 'EQUITY'
+    const refusal = whyNoSpyFigures({ own: closes.length, spy: spyCloses.length }, n, endsWithNewYork || abroad)
     let betaProxy: number | null = null
-    if (!refusal && n >= MIN_BETA_RETURNS) {
+    let betaStandardError: number | null = null
+    if (!refusal && abroad && n >= MIN_BETA_RETURNS) {
+      const fit = betaWithDayBefore(lrA.slice(-253), lrB.slice(-253))
+      betaProxy = fit?.beta ?? null
+      betaStandardError = fit?.standardError ?? null
+    } else if (!refusal && n >= MIN_BETA_RETURNS) {
       const xa = lrA.slice(-252)
       const xb = lrB.slice(-252)
       const m = Math.min(xa.length, xb.length)
@@ -97,7 +106,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
       betaProxy = varB > 0 ? cov / varB : null
     }
 
-    const corr1y = refusal ? null : correlation(lrA.slice(-252), lrB.slice(-252))
+    const corr1y = refusal || abroad ? null : correlation(lrA.slice(-252), lrB.slice(-252))
 
     const q = quote as { dividendYield?: number; averageDailyVolume3Month?: number } | null
 
@@ -113,14 +122,17 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
         winRate252d: finiteOrNull(winRate252),
         avgDailyReturn: finiteOrNull(avgDailyRet),
         betaVsSpyLogReturns: finiteOrNull(betaProxy),
+        /** Only for shares outside the Americas. */
+        betaStandardError: finiteOrNull(betaStandardError),
         correlationVsSpy1y: finiteOrNull(corr1y),
         // Yahoo's quote has it in percent (2.5); every rate we send is a fraction (0.025).
         dividendYield: finiteOrNull((q?.dividendYield ?? NaN) / 100),
         // Yahoo sends 0 for currencies and mutual funds, which have no volume.
         avgVolume3m: finiteOrNull(q?.averageDailyVolume3Month) || null,
-        note: refusal ?? [[
+        note: (refusal === SPY_DAY_MISMATCH ? `${NO_BETA_ABROAD} ${refusal}` : refusal) ?? [[
           n < MIN_BETA_RETURNS && `No beta to SPY: it needs at least ${MIN_BETA_RETURNS} shared daily returns, and there are ${n}.`,
-          corr1y === null && flatPrice(Math.min(252, n)),
+          abroad && n >= MIN_BETA_RETURNS && (betaProxy === null ? flatPrice(Math.min(252, n - 1), 'beta') : BETA_WITH_DAY_BEFORE),
+          corr1y === null && (abroad ? SPY_DAY_MISMATCH : flatPrice(Math.min(252, n))),
         ].filter(Boolean).join(' ')
           || 'Beta is a quick OLS slope on overlapping log returns vs SPY (~1y window when available), not Bloomberg-adjusted beta.',
           (betaProxy !== null || corr1y !== null) && currencyGap(chart?.meta?.currency),
