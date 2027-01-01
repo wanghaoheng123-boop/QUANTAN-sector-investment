@@ -7,7 +7,7 @@ export const SPY_DAY_MISMATCH =
 
 /** How the beta of a share outside the Americas is made (Q-205). */
 export const BETA_WITH_DAY_BEFORE =
-  'Most exchanges outside the Americas close before New York, so beta adds up what the price does with SPY on the same day and with SPY the day before (Dimson 1979), over up to one year. After ± stands one standard error: the true value lies within two of them about 95% of the time.'
+  'Most exchanges outside the Americas close before New York, so beta is the sum of two slopes: on the return of SPY on the same day and on the day before (Dimson 1979), over up to one year. After ± stands one standard error: how far chance alone can easily move the figure.'
 
 /** Outside the Americas the method is tested on shares only. */
 export const NO_BETA_ABROAD = 'No beta to SPY: outside the Americas we show one only for what Yahoo lists as a share.'
