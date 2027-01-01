@@ -74,15 +74,15 @@ let computing: ReturnType<typeof runBacktest> | null = null
 // as date strings they would add ~700 kB to the response and undo Q-121.
 type OmittedFromWire = 'bnhCurve' | 'dailyReturns' | 'equityDates' | 'positionValueCurve'
 
-type WireResult = Omit<ReturnType<typeof backtestInstrument>, OmittedFromWire>
+type WireResult = Omit<ReturnType<typeof backtestInstrument>, OmittedFromWire> & { equityFrom: string | null }
 
 function toWireResult(r: ReturnType<typeof backtestInstrument>): WireResult {
   const {
     bnhCurve: _bnhCurve, dailyReturns: _dailyReturns,
-    equityDates: _equityDates, positionValueCurve: _positionValueCurve,
+    equityDates, positionValueCurve: _positionValueCurve,
     ...wire
   } = r
-  return wire
+  return { ...wire, equityFrom: equityDates[0] ?? null }
 }
 
 // ─── Run backtest ────────────────────────────────────────────────────────────

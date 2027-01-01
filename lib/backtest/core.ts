@@ -227,6 +227,8 @@ export interface BacktestResult {
    * instead of array position. Empty on < 252-bar stubs.
    */
   equityDates: string[]
+  /** The first of `equityDates`, which the API answer leaves out (Q-294). Only there. */
+  equityFrom?: string | null
   /**
    * Q-167 (EX-2): market value of the open position at each mark (0 when
    * flat), index-aligned with equityCurve; equity = cash + this. Feeds the
