@@ -52,7 +52,7 @@ it('a rough volatility carries a ~, and a note that says how many do (Q-290)', (
   expect(rows[0][0]).toBe('~25.0%')
   expect(rows[0].filter((text) => text!.includes('~'))).toHaveLength(2) // the two volatilities, not the deltas
   expect(rows[1][0]).toBe('26.0%')
-  expect(screen.getByText(ROUGH).textContent).toMatch(/\(2 of 3 here\): .* also fit a figure a tenth lower\.$/)
+  expect(screen.getByText(ROUGH).textContent).toMatch(/\(2 of 3 here\): .* leave room for a figure a tenth lower, .* The delta beside it rests on it too\.$/)
   cleanup()
   table(0.25, 0.25)
   expect(screen.queryByText(ROUGH)).toBeNull()
@@ -156,5 +156,5 @@ it('the flow panel marks a rough volatility too, and counts the rows it shows', 
   const { container } = render(<FlowScanner items={rows} delayedMinutes={null} />)
   const cells = [...container.querySelectorAll('tbody tr')].map((row) => row.querySelectorAll('td')[7].textContent)
   expect(cells).toEqual(['~25.0%', ...Array(19).fill('25.0%')])
-  expect(screen.getByText(ROUGH).textContent).toMatch(/\(1 of 20 here\)/)
+  expect(screen.getByText(ROUGH).textContent).toMatch(/\(1 of 20 here\): .* for example\.$/)
 })

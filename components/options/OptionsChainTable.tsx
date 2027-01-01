@@ -220,7 +220,7 @@ function OptionsChainTableImpl({ chain, onExpiry, loading, error }: Props) {
       <p className="text-xs text-gray-400">
         Spot: {formatCurrency(spot)} · {calls.length} calls · {puts.length} puts · ITM highlighted
       </p>
-      <RoughVolatilityNote contracts={contracts} />
+      <RoughVolatilityNote contracts={contracts}> The delta beside it rests on it too.</RoughVolatilityNote>
       {withoutIv > 0 && (
         <p className="text-xs text-gray-400">
           IV is blank for {withoutIv} of {contracts.length} contracts. A strike has one only when its
