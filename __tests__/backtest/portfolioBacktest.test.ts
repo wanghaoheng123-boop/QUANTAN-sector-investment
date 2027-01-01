@@ -89,14 +89,14 @@ describe('runPortfolioBacktest — edge cases', () => {
 
 describe('runPortfolioBacktest — F1.2 (curve-based portfolio max DD)', () => {
   it('the maximum drawdown is the deepest fall of the portfolio value from its peak', () => {
-    const data = { A: dipSeries(300, { slide: 0.002, wobble: 0.01 }), B: dipSeries(305, { slide: 0.001 }) }
+    const data = { A: dipSeries(300, { wobble: 0.03 }), B: dipSeries(305, { wobble: 0.02 }) }
     const res = runPortfolioBacktest(data, { A: 'T1', B: 'T2' })
     expect(res.totalTrades).toBe(2)
     let peak = 0
     const falls = res.equityCurve.map((value) => 1 - value / (peak = Math.max(peak, value)))
     expect(res.maxDrawdown).toBeCloseTo(Math.max(...falls), 10)
-    expect(res.maxDrawdown).toBeGreaterThan(0.01)
-    expect(falls.at(-1)).toBeLessThan(res.maxDrawdown) // the deepest is not simply the last
+    expect(falls.at(-1)).toBeLessThan(0.8 * res.maxDrawdown) // the deepest is not simply the last
+    expect(falls.at(-1)).toBeGreaterThan(0)
   })
 })
 
