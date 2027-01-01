@@ -7,6 +7,7 @@ import { QUANT_LAB_DEFAULT_QUERY } from '@/components/stock/quantlab/constants'
 export type QuantLabAdvMetrics = {
   winRate252d: number | null
   betaVsSpyLogReturns: number | null
+  betaStandardError: number | null
   correlationVsSpy1y: number | null
   dividendYield: number | null
   avgVolume3m: number | null
@@ -92,6 +93,7 @@ export function useQuantLabFundamentals(ticker: string, sub: QuantLabSubTab) {
           setAdv({
             winRate252d: j.winRate252d ?? null,
             betaVsSpyLogReturns: j.betaVsSpyLogReturns ?? null,
+            betaStandardError: j.betaStandardError ?? null,
             correlationVsSpy1y: j.correlationVsSpy1y ?? null,
             dividendYield: j.dividendYield ?? null,
             avgVolume3m: j.avgVolume3m ?? null,

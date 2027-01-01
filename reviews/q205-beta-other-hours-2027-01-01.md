@@ -41,3 +41,29 @@ Two periods: the last year, and the year before it.
 3. For 20 stocks of New York, the method differs from the same-day beta by less than two standard errors in at least 90 %.
 
 A group that fails 1 or 2 keeps its dash. If 3 fails, nothing ships. No other method is tried on the same data.
+
+## Results (measured after the commit that holds everything above)
+
+| Group, period | Companies | Median of (method − expected) | Within 2 standard errors | Median of (same-day beta − expected) |
+|---|---|---|---|---|
+| Europe, last year | 15 | −0.03 | 14 | −0.15 |
+| Europe, the year before | 15 | −0.10 | 15 | −0.47 |
+| Asia and Australia, last year | 13 | −0.08 | 12 | −0.67 |
+| Asia and Australia, the year before | 13 | −0.09 | 13 | −0.67 |
+
+New York, 20 stocks in both periods: in 37 of 40 cases (92.5 %) the method is within two standard errors of the difference from
+the same-day beta; in 40 of 40 within two of its own standard errors.
+
+All three pass marks are met, so it ships for shares. The first is met narrowly: all four medians are below zero, one of them
+at −0.098. The companies of a group share the same year and the same market, so they are not 15 or 13 independent proofs.
+
+The median standard error is 0.17 to 0.26. That is large, so the page shows it beside the beta.
+
+A holiday in only one of the two markets makes a return span two days of SPY. In a simulation with a true beta of 1 (15 holidays
+in Tokyo, 8 in New York; 4,000 runs) the mean estimate was 1.000.
+
+## What it does not cover
+
+- Funds, currencies and indices outside the Americas: not tested, they keep the dash.
+- Correlation: adding a second day has no counterpart there, so it keeps the dash as well.
+- The currency: the price is in the home currency, SPY in dollars. The page says so.

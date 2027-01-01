@@ -32,6 +32,11 @@ it('three dashes, and the reason in both boxes', async () => {
   expect(screen.getAllByText(SPY_DAY_MISMATCH)).toHaveLength(2)
 })
 
+it('a beta that adds the day before shows its standard error (Q-205)', async () => {
+  await technicals(false, { winRate252d: 0.5, betaVsSpyLogReturns: 1.204, betaStandardError: 0.147, correlationVsSpy1y: null, note: 'how beta is made' })
+  expect(screen.getByText('Beta* (vs SPY logs): 1.20 ± 0.15')).toBeInTheDocument()
+})
+
 it('numbers come without the reason, and the pivots name their session', async () => {
   await technicals(true, { winRate252d: 0.5, betaVsSpyLogReturns: 1.25, correlationVsSpy1y: 0.75, note: 'how beta is made' })
   expect(screen.getByText('Beta* (vs SPY logs): 1.25')).toBeInTheDocument()
