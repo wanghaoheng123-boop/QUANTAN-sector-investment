@@ -237,7 +237,17 @@ it.each([
 ])('GET /api/darkpool/[ticker] names the market of its quote too: %s', async (ticker, answer, quote) => {
   vi.useRealTimers()
   quoteMock.mockResolvedValue(answer)
+  expect(await darkpoolQuote(ticker)).toMatchObject(quote)
+})
+
+it('Q-304: GET /api/darkpool/[ticker] gives the points of an index future no currency', async () => {
+  vi.useRealTimers()
+  quoteMock.mockResolvedValue({ regularMarketPrice: 100, currency: 'USD', quoteType: 'FUTURE' })
+  expect([await darkpoolQuote('ES=F'), await darkpoolQuote('GC=F')]).toMatchObject([{ currency: null }, { currency: 'USD' }])
+})
+
+async function darkpoolQuote(ticker: string) {
   const { GET } = await import('@/app/api/darkpool/[ticker]/route')
   const res = await GET(new NextRequest(`http://localhost/api/darkpool/${ticker}`, { headers: { 'x-real-ip': '10.9.8.99' } }), { params: Promise.resolve({ ticker }) })
-  expect((await res.json()).quote).toMatchObject(quote)
-})
+  return (await res.json()).quote
+}

@@ -85,6 +85,13 @@ describe('fundamentals route — DCF refusal reaches the response', () => {
     expect(body.bands).toBeNull()
   })
 
+  it('Q-304: the figures of an index future are points, and those of gold are dollars', async () => {
+    quoteSummaryMock.mockResolvedValue({})
+    const [index, gold] = [await get('ES=F'), await get('GC=F')]
+    expect([index.currency, gold.currency]).toEqual([null, 'USD'])
+    expect(index.relative).toMatchObject({ currencyNote: null })
+  })
+
   it('re-gate N2: when quote() fails, the chart meta currency is the second source', async () => {
     quoteMock.mockRejectedValue(new Error('quote down'))
     chartMock.mockResolvedValue({ ...chart(), meta: { currency: 'USD' } })

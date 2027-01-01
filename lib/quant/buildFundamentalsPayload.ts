@@ -17,7 +17,7 @@ import {
   type MA200Regime,
 } from './technicals'
 import type { DayTiming } from '@/lib/data/yahooBars'
-import { currencyOf } from '@/lib/format'
+import { currencyOf, quotedInPoints } from '@/lib/format'
 import { readPriceToBook } from './priceToBook'
 import { alignCloses, logReturns, correlation, excessReturn, whyNoSpyFigures, flatPrice, currencyGap } from './relativeStrength'
 import { bandPosition, computeResearchScore } from './researchScore'
@@ -606,7 +606,7 @@ export function buildFundamentalsPayload(
     },
     bands,
     price,
-    currency: quoteCurrency,
+    currency: quotedInPoints(symbol) ? null : quoteCurrency,
     reportingCurrency,
     signal,
     technicals: {

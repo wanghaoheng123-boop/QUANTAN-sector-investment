@@ -172,6 +172,18 @@ describe('parseYahooQuotes — the unit of the price', () => {
     expect(read({ quoteType: 'INDEX', currency: 'USD' })).toMatchObject({ currency: null, price: 100 })
   })
 
+  // Q-304: Yahoo names a currency for these as it does for gold. A point is no dollar: one point of ES=F is worth 50.
+  it.each([
+    ['ES=F', 'USD', null], ['ESH27.CME', 'USD', null], ['NIY=F', 'JPY', null], ['XAF=F', 'USD', null], ['ZN=F', 'USD', null],
+    ['SR3=F', 'USD', null], ['10Y=F', 'USD', null], ['GC=F', 'USD', 'USD'], ['ZC=F', 'USX', 'USX'], ['6E=F', 'USD', 'USD'], ['BTC=F', 'USD', 'USD'],
+  ])('%s in %s has the unit %j', (symbol, currency, unit) => {
+    expect(parseYahooQuotes([__SYNTHETIC__row(symbol, { quoteType: 'FUTURE', currency })], [symbol], NOW).quotes.get(symbol)?.currency).toBe(unit)
+  })
+
+  it('a share with the letters of a future keeps its currency', () => {
+    expect(parseYahooQuotes([__SYNTHETIC__row('ES')], ['ES'], NOW).quotes.get('ES')?.currency).toBe('USD')
+  })
+
   it.each([undefined, null, '', 5, {}, ['USD']])('currency %j is null and the row is still read', (currency) => {
     expect(read({ currency })).toEqual({ ...EXPECTED, currency: null })
   })

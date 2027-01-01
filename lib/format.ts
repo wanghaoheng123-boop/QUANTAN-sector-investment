@@ -116,6 +116,25 @@ export function priceDigits(price: number | null | undefined, symbol = ''): numb
   return size >= 1 && size < 10 && (symbol.endsWith('=X') || futuresRoot(symbol) !== null) ? 4 : 2
 }
 
+/**
+ * US futures whose price is points, a percent of par, 100 less an interest rate, or a yield. Yahoo says
+ * FUTURE and USD for them exactly as it does for gold (2027-01-01).
+ */
+const IN_POINTS = new Set<string | null>([
+  // Indices: shares, sectors, commodities, houses, the dollar, and the dividends of the S&P 500
+  'ES', 'NQ', 'YM', 'RTY', 'MES', 'MNQ', 'MYM', 'M2K', 'QSPX', 'QNDX', 'QDOW', 'QRTY', 'NKD', 'NIY', 'EMD', 'SMC', 'MSC', 'ESX',
+  'RS1', 'RSV', 'RSG', 'BIO', 'RX', 'GD', 'SDA', 'SDI', 'MNK', 'MNI', 'TPY', 'ESG', 'AW', 'CUS', 'DX', 'XAB', 'XAE', 'XAF', 'XAI', 'XAK', 'XAP', 'XAR', 'XAU', 'XAV', 'XAY', 'XAZ',
+  // US government bonds
+  'ZT', 'Z3N', 'ZF', 'ZN', 'TN', 'MTN', 'ZB', 'UB', 'MWN',
+  // Interest rates and yields
+  'ZQ', 'SR1', 'SR3', 'ESR', 'TBF3', '2YY', '5YY', '10Y', '30Y',
+])
+
+/** True for a future whose price is no amount of money, such as `ES=F` and `ZNH27.CBT`. */
+export function quotedInPoints(symbol: string): boolean {
+  return IN_POINTS.has(futuresRoot(symbol))
+}
+
 /** A price with the unit it is in. `currency` null: points, or unit unknown. */
 export function formatPrice(value: number | null | undefined, currency: string | null, digits = priceDigits(value)): string {
   if (value == null || !Number.isFinite(value)) return '—'
