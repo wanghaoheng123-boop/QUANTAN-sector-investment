@@ -232,9 +232,9 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
     expect(t.sharpe).toBeCloseTo(7.700214771, 6)
       // MIGRATION NOTE — Q110-Q4b (2026-09-06): LPM2 denominator is N, not n_d.
     expect(t.sortino).toBeCloseTo(22.25661304, 6)  // was 13.70744206 (n_d)
-    expect(t.vol20dAnnualized).toBeCloseTo(0.04493978862, 9)
-    expect(t.vol60dAnnualized).toBeCloseTo(0.04473398153, 9)
-    expect(t.volRegime20over60).toBeCloseTo(1.004600688, 8)
+    expect(t.vol20dAnnualized).toBeCloseTo(0.04424044097, 9)
+    expect(t.vol60dAnnualized).toBeCloseTo(0.04459447364, 9)
+    expect(t.volRegime20over60).toBeCloseTo(0.992061064, 8)
   })
 
   it('DENSE GOLDENS: DCF scenarios, bands, anchors, volatility', () => {
@@ -279,12 +279,12 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
     expect(payload.researchScore.pillars[3].score).toBeCloseTo(55.44471564, 6)
     expect(payload.researchScore.pillars[4].score).toBeCloseTo(66.78082192, 6)
 
-    expect(payload.range52w.high).toBeCloseTo(162.7683461, 6)
-    expect(payload.range52w.low).toBeCloseTo(111.1727783, 6)
-    expect(payload.range52w.position).toBeCloseTo(0.7525301755, 8)
-    expect(payload.fibRetracement!.fib382).toBeCloseTo(143.0588392, 6)
-    expect(payload.fibRetracement!.fib500).toBeCloseTo(136.9705622, 6)
-    expect(payload.fibRetracement!.fib618).toBeCloseTo(130.8822852, 6)
+    // 320 bars of one a day: all of them are in the past year, and the first has the low.
+    const [high, low] = [Math.max(...ohlc.map((b) => b.high)), ohlc[0].low]
+    expect(payload.range52w).toEqual({ high, low, position: (150 - low) / (high - low) })
+    expect(payload.fibRetracement!.fib382).toBeCloseTo(high - 0.382 * (high - low), 6)
+    expect(payload.fibRetracement!.fib500).toBeCloseTo((high + low) / 2, 6)
+    expect(payload.fibRetracement!.fib618).toBeCloseTo(high - 0.618 * (high - low), 6)
 
     expect(payload.relative.correlationVsSpy).toBeCloseTo(1, 8) // same sin phase
     expect(payload.relative.excessReturn20dVsSpy).toBeCloseTo(0.01432068639, 9)
@@ -631,6 +631,35 @@ describe('Q-086 accountant S1/S2/S4/S7: scenarios say what they computed', () =>
     expect(p.dcf.unavailable).toMatch(/no positive free cash flow/)
   })
 
+  // Q-300: Equinor had 32 of free cash flow and 24 from operations, and a value of six times its price.
+  describe('a free cash flow above the cash from operations it is a part of', () => {
+    const { financialData, ...rest } = richQuoteSummary as Record<string, unknown>
+    const from = (freeCashflow: unknown, operatingCashflow: unknown, more = {}) => buildFundamentalsPayload('X', {
+      ...rest, cashflowStatementHistory: undefined, financialData: { ...(financialData as object), freeCashflow, operatingCashflow }, ...more,
+    }, closes, dates, ohlc, spy.closes, spy.dates, 150, Q, undefined, undefined, QUOTE_ROW)
+
+    it.each([[3.2e9, 2.4e9], [1.01e9, 1e9], [1e9, -2e9]])('%d of %d gives no value, and the reason', (free, operating) => {
+      const p = from(free, operating)
+      expect(p.dcf.inputs.fcf0).toBeNull()
+      expect(p.dcf.scenarios).toEqual({ bear: null, base: null, bull: null })
+      expect(p.anchors.dcfBase).toBeNull()
+      expect(p.dcf.unavailable).toBe("Yahoo's free cash flow is higher than its cash from operations. Cash from operations less capital expenditure cannot be, so the figure is not used.")
+    })
+
+    it.each([[2.4e9, 2.4e9], [0.6e9, 1e9], [1e9, undefined], [1e9, null]])('%d of %s is used', (free, operating) => {
+      expect(from(free, operating).dcf).toMatchObject({ unavailable: null, inputs: { fcf0: free, fcf0Source: 'financialData.freeCashflow' } })
+    })
+
+    it('the annual statement takes its place where there is one', () => {
+      const p = from(3.2e9, 2.4e9, { cashflowStatementHistory: { cashflowStatements: [{ totalCashFromOperatingActivities: 2e9, capitalExpenditures: -1.4e9 }] } })
+      expect(p.dcf).toMatchObject({ unavailable: null, inputs: { fcf0: 0.6e9, fcf0Source: 'statement.ocfLessCapex' } })
+    })
+
+    it('a negative one still has its own reason', () => {
+      expect(from(-1e9, -2e9).dcf.unavailable).toMatch(/no positive free cash flow/)
+    })
+  })
+
   it('records which cash-flow field fired, and the discount rate under its own name', () => {
     const p = build({})
     expect(p.dcf.inputs.fcf0Source).toBe('financialData.freeCashflow')
@@ -814,5 +843,32 @@ describe('Q-162 accountant gate: a volatility that is not a finite positive meas
     expect(p.bands?.buyZoneHigh).toBeCloseTo(160 * (1 - m), 9)
     expect(p.bands?.sellZoneLow).toBeCloseTo(160 * (1 + 0.5 * m + 0.35 * vol), 9)
     expect(p.bands?.methodology).toContain('annualized vol (~14.6%)')
+  })
+})
+
+// Q-301: it was the highest and lowest close of 252 sessions. Those of a new listing were up to 20% off,
+// and 252 sessions are eight months of Bitcoin.
+describe('the 52-week range', () => {
+  /** One bar a day up to 2026-03-10, all alike but for the days named. */
+  const range = (days: number, odd: Record<string, Partial<OhlcBar>> = {}) => {
+    const dates = Array.from({ length: days }, (_, i) => new Date(Date.UTC(2026, 2, 10) - (days - 1 - i) * 86_400_000).toISOString().slice(0, 10))
+    const ohlc = dates.map((d) => ({ open: 100, high: 103, low: 98, close: 101, ...odd[d] }))
+    return buildFundamentalsPayload('X', {}, ohlc.map((b) => b.close), dates, ohlc, [], [], 101, Q).range52w
+  }
+
+  it('is made of the highs and lows of the days, not of their closes', () => {
+    expect(range(500, { '2025-09-01': { high: 131 }, '2025-10-01': { low: 71 } })).toEqual({ high: 131, low: 71, position: 0.5 })
+  })
+
+  it('begins a year before the last bar, by date', () => {
+    expect(range(500, { '2025-03-10': { high: 131 }, '2025-03-11': { low: 71 } })).toMatchObject({ high: 103, low: 71 })
+  })
+
+  it('a listing of a few weeks has the range since then', () => {
+    expect(range(25, { '2026-02-20': { high: 131 } })).toMatchObject({ high: 131, low: 98 })
+  })
+
+  it('is missing without bars', () => {
+    expect(range(0)).toEqual({ high: null, low: null, position: null })
   })
 })

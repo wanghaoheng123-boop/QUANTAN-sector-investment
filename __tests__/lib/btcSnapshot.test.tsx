@@ -87,14 +87,14 @@ describe('BtcHeader', () => {
     const html = renderToStaticMarkup(<BtcHeader btcPrice={base} feed={null} />)
     expect(html).toContain('— (no change data)')
     expect(html).not.toMatch(/0\.00%/)
-    expect(html).toContain('H — · L —')
+    expect(html).toContain('24h H — · L —')
     expect(html).not.toContain('H $110')
   })
 
   it('renders a measured change and range', () => {
     const html = renderToStaticMarkup(<BtcHeader btcPrice={{ ...base, change24h: -2, changePct24h: -1.5, high24h: 112, low24h: 99 }} feed={{ source: 'coinbase', receivedAt: Date.now(), quoteTime: Date.now() }} />)
-    expect(html).toContain('▼ 1.50%')
-    expect(html).toContain('H $112.00 · L $99.00')
+    expect(html).toContain('▼ 1.50% in 24h') // not since midnight, as the daily chart beside it
+    expect(html).toContain('24h H $112.00 · L $99.00')
   })
 })
 

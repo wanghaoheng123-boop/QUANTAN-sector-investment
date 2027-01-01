@@ -76,11 +76,11 @@ function BtcHeader({ btcPrice, feed }: BtcHeaderProps) {
                   <div className="text-sm font-mono text-slate-400">— (no change data)</div>
                 ) : (
                   <div className={`text-sm font-mono ${pct >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                    {pct >= 0 ? '▲' : '▼'} {Math.abs(pct).toFixed(2)}%
+                    {pct >= 0 ? '▲' : '▼'} {Math.abs(pct).toFixed(2)}% in 24h
                   </div>
                 )}
                 <div className="text-[10px] text-slate-400 mt-1 font-mono">
-                  H {formatCurrency(btcPrice.high24h)} · L {formatCurrency(btcPrice.low24h)}
+                  24h H {formatCurrency(btcPrice.high24h)} · L {formatCurrency(btcPrice.low24h)}
                 </div>
               </div>
             ) : (

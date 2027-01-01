@@ -122,8 +122,8 @@ export const LIVE_MAX_AGE_MS = 30_000
 /**
  * How long since receipt of a REST snapshot before it is STALE. This measures
  * fallback activity only: its vendor price timestamp is unknown and disclosed
- * in the badge title. The existing fallback cadence is 60 s after 120 s
- * without a fresh socket price.
+ * in the badge title. The fallback runs once a minute: from 5 s on without any
+ * socket price, or 120 s after the last fresh one.
  */
 export const DELAYED_MAX_AGE_MS = 5 * 60_000
 

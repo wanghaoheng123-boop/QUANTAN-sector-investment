@@ -6,6 +6,8 @@ import {
 } from '@/lib/scenarios/engine'
 import { formatCurrency, formatSignedCurrency, formatSignedPercent } from '@/lib/format'
 
+export const metadata = { title: 'Risk Scenarios' }
+
 /**
  * Demo book. Share lines carry no vega or gamma (shares have none). The one
  * option line is a long SPY put: 1 contract x 100 multiplier, per-share delta

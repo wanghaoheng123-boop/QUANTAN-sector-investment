@@ -55,10 +55,17 @@ beforeEach(() => {
 })
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers() })
 
+/** Three ways Yahoo fails a chart. The last two also stand for a symbol it does not have. */
+const FAILED_CHARTS: [string, () => Promise<unknown>][] = [
+  ['an error', async () => { throw new Error('yahoo down') }],
+  ['"No data found"', async () => { throw new Error('No data found, symbol may be delisted') }],
+  ['no bars', async () => ({ quotes: [], meta: { symbol: 'X' } })],
+]
+
 describe('/api/ma-deviation — a degraded board is not cached', () => {
-  it('a failed board is followed by a fresh one, not served again from the module cache', async () => {
+  it.each(FAILED_CHARTS)('a board failed by %s is followed by a fresh one, not served again from the module cache', async (_, fail) => {
     const { GET } = await import('@/app/api/ma-deviation/route')
-    chartMock.mockRejectedValue(new Error('yahoo down'))
+    chartMock.mockImplementation(fail)
     const first = await (await GET(req('/api/ma-deviation'))).json()
     expect(first.degraded).toBe(true)
     expect(first.error.message).toMatch(/Price data failed for \d+ of \d+ instruments/)
@@ -402,10 +409,10 @@ describe('/api/darkpool — a fetch failure is not explained as a coverage gap',
 })
 
 describe('/api/sector-rotation — a partial ranking says it is partial', () => {
-  it('one sector fetch failing marks the ranking degraded and uncacheable', async () => {
+  it.each(FAILED_CHARTS)('one sector failed by %s marks the ranking degraded and uncacheable', async (_, fail) => {
     const { GET } = await import('@/app/api/sector-rotation/route')
     let n = 0
-    chartMock.mockImplementation(async () => { n += 1; if (n === 1) throw new Error('yahoo down'); return __SYNTHETIC__chart() })
+    chartMock.mockImplementation(async () => { n += 1; return n === 1 ? fail() : __SYNTHETIC__chart() })
     const res = await GET(req('/api/sector-rotation'))
     const body = await res.json()
     expect(body.degraded).toBe(true)

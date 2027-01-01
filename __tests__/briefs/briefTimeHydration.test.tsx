@@ -119,6 +119,16 @@ describe('Q-219: complete data is not live data', () => {
     expect(page).not.toMatch(/\blive\b/i)
   })
 
+  it('the companies of a brief are our selection, and say so', async () => {
+    const one = text(renderToStaticMarkup(<LiveBriefClient slug="technology" initialBrief={brief({ holdings: [{ ticker: 'KO', weight: '—', price: 50, change: 1, changePct: 2 }] })} />))
+    expect(one).toContain('Selected holdings')
+    expect(one).toContain('picked by hand')
+    getAllSectorBriefs.mockResolvedValue({ briefs: [brief()], failedSlugs: [] })
+    const all = text(renderToStaticMarkup(await BriefsPage()))
+    expect(all).toContain('picked by hand')
+    expect(one + all).not.toMatch(/top holdings/i)
+  })
+
   it('the overview claims neither live data, nor a refresh or ratings it does not have', async () => {
     getAllSectorBriefs.mockResolvedValue({ briefs: [brief()], failedSlugs: [] })
     const page = text(renderToStaticMarkup(await BriefsPage()))

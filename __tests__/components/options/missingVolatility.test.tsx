@@ -9,12 +9,12 @@ import type { EnrichedContract } from '@/lib/options/chain'
 import { computeGex } from '@/lib/options/gex'
 
 const expiry = new Date('2026-12-24T18:00:00Z')
-const __SYNTHETIC__contract = (iv: number | null): EnrichedContract => {
+const __SYNTHETIC__contract = (iv: number | null, roughVolatility = false): EnrichedContract => {
   const greek = iv === null ? null : 0.41
   return {
     contractSymbol: 'X', strike: 200, lastPrice: 2, change: 0, openInterest: 10, volume: 5, contractSize: 'REGULAR',
-    expiration: expiry, lastTradeDate: expiry, inTheMoney: false,
-    impliedVolatility: iv, delta: greek, gamma: greek, theta: greek, vega: greek, rho: greek,
+    expiration: expiry, idle: false, lastTradeDate: expiry, inTheMoney: false,
+    impliedVolatility: iv, roughVolatility, delta: greek, gamma: greek, theta: greek, vega: greek, rho: greek,
   }
 }
 const table = (call: number | null, put: number | null) => render(
@@ -38,6 +38,24 @@ it('the table shows dashes, and how many contracts have no volatility', () => {
   cleanup()
   table(0.25, 0.25)
   expect(blank()).toBeUndefined()
+})
+
+const ROUGH = /^~ before an IV /
+it('a rough volatility carries a ~, and a note that says how many do (Q-290)', () => {
+  const { container } = render(
+    <OptionsChainTable onExpiry={() => {}} loading={null} error={null} chain={{
+      ticker: 'X', underlyingPrice: 200, expirationDates: [expiry], currentExpiry: new Date('2026-12-24T00:00:00Z'),
+      calls: [__SYNTHETIC__contract(0.25, true), { ...__SYNTHETIC__contract(0.26), strike: 205 }, { ...__SYNTHETIC__contract(null), strike: 210 }], puts: [__SYNTHETIC__contract(0.25, true)],
+    }} />,
+  )
+  const rows = [...container.querySelectorAll('tbody tr')].map((row) => [...row.querySelectorAll('td')].map((c) => c.textContent))
+  expect(rows[0][0]).toBe('~25.0%')
+  expect(rows[0].filter((text) => text!.includes('~'))).toHaveLength(2) // the two volatilities, not the deltas
+  expect(rows[1][0]).toBe('26.0%')
+  expect(screen.getByText(ROUGH).textContent).toMatch(/\(2 of 3 here\): .* leave room for a figure a tenth lower, .* The delta beside it rests on it too\.$/)
+  cleanup()
+  table(0.25, 0.25)
+  expect(screen.queryByText(ROUGH)).toBeNull()
 })
 
 it.each([[-0.001, '0.00'], [-0.412, '−0.41'], [0.412, '0.41']])('a delta of %s reads %s: a real minus sign, and none before zero', (delta, printed) => {
@@ -120,14 +138,23 @@ describe('the gamma panel', () => {
   })
 })
 
+const FLOW: Parameters<typeof FlowScanner>[0]['items'][0] = {
+  contractSymbol: 'X', side: 'CALL', strike: 200, expiration: expiry, volume: 900, openInterest: 100, volumeToOI: 9,
+  impliedVolatility: null, roughVolatility: false, lastPrice: 2, bid: null, ask: null, oiZero: false, oiMissing: false,
+}
 it('the flow panel shows a dash for a contract without a volatility', () => {
-  const item: Parameters<typeof FlowScanner>[0]['items'][0] = {
-    contractSymbol: 'X', side: 'CALL', strike: 200, expiration: expiry, volume: 900, openInterest: 100, volumeToOI: 9,
-    impliedVolatility: null, lastPrice: 2, bid: null, ask: null, oiZero: false, oiMissing: false,
-  }
-  const { container } = render(<FlowScanner items={[item, { ...item, contractSymbol: 'Y', impliedVolatility: 0.25 }]} delayedMinutes={null} />)
+  const { container } = render(<FlowScanner items={[FLOW, { ...FLOW, contractSymbol: 'Y', impliedVolatility: 0.25 }]} delayedMinutes={null} />)
   const [without, given] = [...container.querySelectorAll('tbody tr')].map((row) => row.textContent)
   expect(without).toContain('—')
   expect(without).not.toMatch(/%/)
   expect(given).toContain('25.0%')
+  expect(container.textContent).not.toContain('~')
+})
+
+it('the flow panel marks a rough volatility too, and counts the rows it shows', () => {
+  const rows = Array.from({ length: 21 }, (_, i) => ({ ...FLOW, contractSymbol: `C${i}`, impliedVolatility: 0.25, roughVolatility: i === 0 || i === 20 }))
+  const { container } = render(<FlowScanner items={rows} delayedMinutes={null} />)
+  const cells = [...container.querySelectorAll('tbody tr')].map((row) => row.querySelectorAll('td')[7].textContent)
+  expect(cells).toEqual(['~25.0%', ...Array(19).fill('25.0%')])
+  expect(screen.getByText(ROUGH).textContent).toMatch(/\(1 of 20 here\): .* for example\.$/)
 })

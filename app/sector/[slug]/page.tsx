@@ -219,7 +219,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
               </span>
               <span className="flex flex-wrap items-center gap-2">
                 <span className="flex items-center">
-                  Top Holdings:
+                  Selected holdings:
                   <MetricTooltip metricKey="topHoldings" compact />
                 </span>
                 {sector.topHoldings.map(h => (
@@ -345,7 +345,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
         <DashboardGuide
           pageKey={`sector-${sector.slug}`}
           title={`${sector.name} (${sector.etf})`}
-          summary={`${sector.description}. Use the chart for trend and the right column for today\u2019s session move.`}
+          summary={`${sector.description}. Use the chart for trend and the right column for the session move.`}
           sections={[
             {
               title: 'Chart tab — what to look at',
@@ -371,7 +371,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
               title: 'Right column — session move',
               body: (
                 <p>
-                  How far the sector ETF has moved today versus the prior close, from the latest Yahoo quote, with the quote&apos;s age.
+                  How far the sector ETF moved in its latest session versus the prior close, from the latest Yahoo quote, with the quote&apos;s age.
                   It measures the move; it does not forecast a return and is not a trading signal.
                 </p>
               ),
@@ -383,7 +383,7 @@ export default function SectorPage({ params }: { params: Promise<{ slug: string 
               title: 'What this page is not',
               body: (
                 <p>
-                  Nothing here is a recommendation to buy or sell. The chart and indicators describe past prices and the session move describes today; none of it forecasts a return.
+                  Nothing here is a recommendation to buy or sell. The chart and indicators describe past prices and the session move describes the latest session; none of it forecasts a return.
                   Research tooling, not investment advice.
                 </p>
               ),

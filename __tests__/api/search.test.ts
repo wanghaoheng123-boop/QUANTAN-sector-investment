@@ -131,7 +131,7 @@ describe('GET /api/search — Yahoo schema-drift tolerance (DQ-8)', () => {
 
   it('when search throws but the direct-quote fallback matches, the list is marked PARTIAL', async () => {
     searchMock.mockRejectedValue(new Error('timeout'))
-    quoteMock.mockResolvedValue({ symbol: 'AAPL', shortName: 'Apple Inc.', quoteType: 'EQUITY', fullExchangeName: 'NasdaqGS' })
+    quoteMock.mockResolvedValue({ symbol: 'AAPL', shortName: 'Apple Inc.', quoteType: 'EQUITY', fullExchangeName: 'NasdaqGS', regularMarketPrice: 123.45 })
     const err = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       const body = await (await GET(request('http://localhost:3000/api/search?q=AAPL'))).json()
@@ -141,6 +141,16 @@ describe('GET /api/search — Yahoo schema-drift tolerance (DQ-8)', () => {
     } finally {
       err.mockRestore()
     }
+  })
+
+  // Yahoo answers FORD and SOL with a quote that has neither a name nor a price. Listed first, it opened a dead page.
+  it('a symbol without a price is not listed as a match', async () => {
+    searchMock.mockResolvedValue({ quotes: [{ symbol: 'F', shortname: 'Ford Motor Company', quoteType: 'EQUITY' }] })
+    quoteMock.mockResolvedValue({ symbol: 'FORD', quoteType: 'EQUITY' })
+    const symbols = async () => (await (await GET(request('http://localhost:3000/api/search?q=ford'))).json()).quotes.map((q: { symbol: string }) => q.symbol)
+    expect(await symbols()).toEqual(['F'])
+    quoteMock.mockResolvedValue({ symbol: 'FORD', quoteType: 'EQUITY', regularMarketPrice: 0 })
+    expect(await symbols()).toEqual(['FORD', 'F'])
   })
 
   it('a genuine no-match is NOT degraded', async () => {

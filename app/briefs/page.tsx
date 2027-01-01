@@ -21,6 +21,8 @@ import BriefCard from './BriefCard'
  */
 export const dynamic = 'force-dynamic'
 
+export const metadata = { title: 'Briefs' }
+
 /**
  * Presentation for the header pill — one row per state of `briefsHealth()`.
  *
@@ -63,8 +65,8 @@ export default async function BriefsPage() {
         </Link>
         <h1 className="text-3xl font-bold text-white mt-4 mb-2">Intelligence Briefs</h1>
         <p className="text-slate-400">
-          One brief per sector from Yahoo Finance: price, top holdings, key statistics and the
-          latest headlines. Each card shows when its price was last traded.
+          One brief per sector from Yahoo Finance: price, key statistics, the latest headlines and
+          companies of the fund, picked by hand. Each card shows when its price was last traded.
         </p>
         {/* The pill reports what actually loaded. It used to be a literal. */}
         <div className={`mt-3 flex items-center gap-2 text-xs ${pill.className}`}>

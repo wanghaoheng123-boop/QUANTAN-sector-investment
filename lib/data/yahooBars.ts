@@ -30,12 +30,16 @@ export interface DailyCandle {
   volume: number
 }
 
-interface ChartMeta {
+export interface ChartMeta {
+  currency?: string | null
   exchangeTimezoneName?: unknown
+  /** Seconds from UTC, now. */
+  gmtoffset?: number
   instrumentType?: unknown
   regularMarketPrice?: unknown
   regularMarketTime?: unknown
   currentTradingPeriod?: { regular?: { start?: unknown; end?: unknown } }
+  tradingPeriods?: unknown[] | DayParts
 }
 
 /** Yahoo stores bars as 32-bit floats and `meta` prices as 64-bit: a low of 490.1 arrives as 490.1000061. */
@@ -59,21 +63,31 @@ const PRICED_ONCE: ReadonlySet<unknown> = new Set(['MUTUALFUND', 'MONEYMARKET'])
 
 /**
  * Names the day at the exchange: in summer Sydney opens on the UTC day before. A future
- * keeps the UTC day, because at its exchange two of Yahoo's bars share one date. So does
- * an exchange whose time zone is missing or unknown here.
+ * keeps the UTC day, because at its exchange two of Yahoo's bars share one date. Where the
+ * time zone is missing or unknown here, its distance from UTC names the day (an hour off in
+ * the other half of the year, which moves no session to another day), and without that UTC.
  */
 function dayNamer(meta: ChartMeta | undefined): (date: YahooChartRow['date']) => string {
   const zone = meta?.exchangeTimezoneName
-  let timeZone = 'UTC'
-  if (typeof zone === 'string' && zone !== '' && meta?.instrumentType !== 'FUTURE') {
+  const local = meta?.instrumentType !== 'FUTURE'
+  if (local && typeof zone === 'string' && zone !== '') {
     try {
-      timeZone = new Intl.DateTimeFormat('en-CA', { timeZone: zone }).resolvedOptions().timeZone
+      const format = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' })
+      return (date) => format.format(new Date(date))
     } catch {
-      // A name this runtime does not know: keep UTC.
+      // A name this runtime does not know.
     }
   }
-  const format = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
-  return (date) => format.format(new Date(date))
+  const offset = local ? meta?.gmtoffset ?? 0 : 0
+  return (date) => new Date(new Date(date).getTime() + offset * 1000).toISOString().slice(0, 10)
+}
+
+/** What was paid per share on each day, named like the days of `dailyCandles`. */
+export function payoutsByDay(dividends: ReadonlyArray<{ date: Date; amount: number }>, meta: ChartMeta | undefined): Map<string, number> {
+  const dayOf = dayNamer(meta)
+  const paid = new Map<string, number>()
+  for (const { date, amount } of dividends) paid.set(dayOf(date), (paid.get(dayOf(date)) ?? 0) + amount)
+  return paid
 }
 
 /** Without a date a row has no place on the chart. */
@@ -334,6 +348,7 @@ export function dayTiming(newestDay: string | undefined, meta: ChartMeta | undef
 
 const BAR_SECONDS: Readonly<Record<string, number>> = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600 }
 type Periods = Array<Array<{ start: Date; end: Date }>>
+type DayParts = { pre?: Periods; regular?: Periods; post?: Periods }
 
 /**
  * Yahoo can end a series with the last trade: a row without volume, at one price, stamped inside
@@ -346,7 +361,7 @@ type Periods = Array<Array<{ start: Date; end: Date }>>
  * trade until it has volume or a second price.
  */
 export function foldLastTrade<T extends { time: number | string; high: number; low: number; close: number; volume: number }>(
-  bars: T[], interval: string, periods: Periods | { pre?: Periods; regular?: Periods; post?: Periods } | undefined,
+  bars: T[], interval: string, periods: ChartMeta['tradingPeriods'],
 ): T[] {
   const [bar, trade] = bars.slice(-2)
   if (!periods || !trade || trade.volume > 0 || trade.high !== trade.low) return bars

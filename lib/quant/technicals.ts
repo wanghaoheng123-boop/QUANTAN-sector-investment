@@ -61,12 +61,17 @@ export function dailyReturns(closes: number[]): number[] {
   return dailyReturnsCanonical(closes)
 }
 
-export function sharpeRatio(dailyReturns: number[], rfAnnual = 0.04): number | null {
-  return sharpeRatioCanonical(dailyReturns, rfAnnual)
+export function sharpeRatio(dailyReturns: number[], rfAnnual = 0.04, perYear = 252): number | null {
+  return sharpeRatioCanonical(dailyReturns, rfAnnual, perYear)
 }
 
-export function sortinoRatio(dailyReturns: number[], marDaily = 0): number | null {
-  return sortinoRatioCanonical(dailyReturns, marDaily)
+/** The standard error of an annual Sharpe ratio from `n` daily returns that do not depend on each other (Lo 2002, eq. 9). */
+export function sharpeStandardError(sharpe: number, n: number, perYear: number): number {
+  return Math.sqrt((1 + sharpe ** 2 / perYear / 2) / n) * Math.sqrt(perYear)
+}
+
+export function sortinoRatio(dailyReturns: number[], marDaily = 0, perYear = 252): number | null {
+  return sortinoRatioCanonical(dailyReturns, marDaily, perYear)
 }
 
 // ─── Functions that remain unique to technicals.ts ──────────────────────────

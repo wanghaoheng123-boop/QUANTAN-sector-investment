@@ -63,8 +63,9 @@ export function contract(
     ask: 1.1,
     contractSize: 'REGULAR',
     expiration: new Date(EXPIRY_MS),
-    lastTradeDate: new Date(AS_OF_MS),
+    idle: false, lastTradeDate: new Date(AS_OF_MS),
     impliedVolatility: iv,
+    roughVolatility: false,
     inTheMoney: false,
     ...g,
   }

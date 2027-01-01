@@ -5,10 +5,10 @@
 
 import YahooFinance from 'yahoo-finance2'
 import { yahooOptions } from '@/lib/data/yahooOptions'
-import { greeks, impliedVolatility } from './greeks'
+import { blackScholesPrice, greeks, impliedVolatility } from './greeks'
 import type { Greeks } from './greeks'
 import { withRetry } from '@/lib/api/reliability'
-import { sessionEndInstant } from '@/lib/api/marketHours'
+import { lastSessionDateYmd, lastSessionMoment, nyDateYmd, sessionEndInstant } from '@/lib/api/marketHours'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -21,6 +21,7 @@ export interface CallOrPut {
   /** Q-156: null when the vendor gives none — never a measured-looking 0. */
   change: number | null
   percentChange?: number
+  /** Contracts traded in the latest session; missing when the vendor gives none, or no day of the last trade. */
   volume?: number
   openInterest?: number
   bid?: number
@@ -28,9 +29,14 @@ export interface CallOrPut {
   contractSize: string
   /** The close of the expiry day in New York. */
   expiration: Date
-  lastTradeDate: Date
+  /** When `lastPrice` was paid. */
+  lastTradeDate: Date | null
+  /** Not known to have traded in the latest session: `lastPrice` is older. */
+  idle: boolean
   /** One for the call and the put of a strike, for the time left: see volatilityByStrike. */
   impliedVolatility: number | null
+  /** Its quotes also fit a volatility a tenth lower: see volatilityByStrike. */
+  roughVolatility: boolean
   inTheMoney: boolean
 }
 
@@ -92,6 +98,9 @@ function dividendYieldOf(quote: Record<string, unknown> | undefined): number {
 const bothQuoted = (c?: Quote): c is Quote => c !== undefined && c.bid > 0 && c.ask >= c.bid
 const middle = (c: Quote) => (c.bid + c.ask) / 2
 
+/** A volatility is rough when the quotes it comes from also fit one this much lower. */
+const ROUGH_BELOW = 0.1
+
 /**
  * The volatility of each strike of one expiry, from the quotes alone.
  *
@@ -108,42 +117,85 @@ const middle = (c: Quote) => (c.bid + c.ask) / 2
  * did, it lay between the volatility of the bid and that of the ask for 213 of 566 strikes within half
  * a standard deviation of the forward (14 securities, one fetch, 2026-12-31).
  *
- * Limits. One pair of quotes sets the forward of the expiry: where they are wide, so is the doubt about
- * it. And American options are priced like European ones. The right to exercise early makes the put of
+ * It is rough when the quotes also fit a volatility a tenth lower: at that volatility the contract would
+ * still cost more than its bid, with the forward as far off as the bids and asks of the pair allow. One
+ * pair sets the forward of the whole expiry, so a wide pair makes the strikes near the forward rough
+ * first. Measured before the limit was set (18 securities, 87 expiries, one fetch, 2026-12-31): 388 of
+ * 4,624 strikes. Within a standard deviation of the forward 63 of 1,470: none of SPY, QQQ, IWM, TSLA,
+ * AAPL, NVDA, JPM, TLT and GLD, all 18 of SPYI, 21 of 60 of XLE. No strike fitted a volatility a tenth
+ * higher and not one a tenth lower, so the ask is not asked.
+ *
+ * Limit: American options are priced like European ones. The right to exercise early makes the put of
  * the pair dearer, which lowers the forward: without a dividend a volatility is up to 0.3 points off at
  * 90 days, 1.0 at a year and 1.7 at two (compared with an 800-step tree), and 10 points at 30 days
  * where borrowing the share costs 150% a year.
  */
-export function volatilityByStrike(calls: Quote[], puts: Quote[], years: number, rate: number): Map<number, number> {
+export function volatilityByStrike(
+  calls: Quote[], puts: Quote[], years: number, rate: number,
+): Map<number, Pick<CallOrPut, 'impliedVolatility' | 'roughVolatility'>> {
   const callAt = new Map(calls.filter(bothQuoted).map((c) => [c.strike, c]))
   const putAt = new Map(puts.filter(bothQuoted).map((p) => [p.strike, p]))
   const discount = Math.exp(-rate * years)
+  const result = new Map<number, { impliedVolatility: number; roughVolatility: boolean }>()
   let least = Infinity
-  let forward = NaN
+  let pair: { call: Quote; put: Quote } | undefined
   for (const [strike, call] of callAt) {
     const put = putAt.get(strike)
     if (!put) continue
-    const difference = middle(call) - middle(put)
-    const doubt = Math.abs(difference) + (call.ask - call.bid + put.ask - put.bid) / 2
+    const doubt = Math.abs(middle(call) - middle(put)) + (call.ask - call.bid + put.ask - put.bid) / 2
     if (doubt < least) {
       least = doubt
-      forward = strike + difference / discount
+      pair = { call, put }
     }
   }
-  const result = new Map<number, number>()
+  if (!pair) return result
+  const { call, put } = pair
+  const forwardAt = (callPrice: number, putPrice: number) => call.strike + (callPrice - putPrice) / discount
+  const forward = forwardAt(middle(call), middle(put))
+  const highest = forwardAt(call.ask, put.bid)
+  const lowest = forwardAt(call.bid, put.ask)
   for (const [side, quotes] of [['call', callAt], ['put', putAt]] as const) {
     for (const [strike, quote] of quotes) {
       if (side === 'call' ? strike < forward : strike >= forward) continue
       const volatility = impliedVolatility(middle(quote), forward * discount, strike, years, rate, side)
-      if (volatility !== null) result.set(strike, volatility)
+      if (volatility === null) continue
+      // The pair's own contract cannot be at its bid here and at its ask in the forward.
+      const dearestAt = strike === call.strike ? forwardAt(call.bid, put.bid) : side === 'call' ? highest : lowest
+      const atLower = blackScholesPrice(dearestAt * discount, strike, years, rate, volatility * (1 - ROUGH_BELOW), side)
+      result.set(strike, { impliedVolatility: volatility, roughVolatility: atLower > quote.bid })
     }
   }
   return result
 }
 
+/** How late Yahoo's option quotes are, as the answer of /api/options says too. */
+const QUOTE_DELAY_MS = 15 * 60_000
+
+/**
+ * The time of the quotes of a chain, which carry none themselves: 15 minutes ago while options trade,
+ * else the last close. Counted from our clock instead, the time left shrank while the quotes stood still:
+ * on the holiday of 2027-01-01 every volatility for Monday was 12% too high, and on a Monday before the
+ * open it would be twice as high (Q-305). A trade in the chain that is newer shows that the quotes are.
+ */
+function timeOfQuotes(contracts: CallOrPut[], now: number): number {
+  const trades = contracts.map((c) => c.lastTradeDate?.getTime() ?? 0).filter((t) => t <= now)
+  return Math.max(lastSessionMoment(new Date(now - QUOTE_DELAY_MS)).getTime(), ...trades)
+}
+
+/**
+ * Yahoo leaves the volume of a contract standing until it trades again, for weeks. Measured on 27 chains
+ * on 2027-01-01: 1,202 of 3,037 contracts had not traded in the last session, and the put/call ratio of
+ * HYG was 1.14 instead of 0.13 (Q-305).
+ */
+function inSession(contract: CallOrPut, session: number): CallOrPut {
+  if (contract.lastTradeDate === null) return { ...contract, volume: undefined, idle: true }
+  return nyDateYmd(contract.lastTradeDate) >= session ? contract : { ...contract, volume: 0, idle: true }
+}
+
 const quoteOf = (c: CallOrPut): Quote => ({ strike: c.strike, bid: c.bid ?? 0, ask: c.ask ?? 0 })
 
 function normaliseContract(raw: Record<string, unknown>): CallOrPut {
+  const lastTrade = toDate(raw.lastTradeDate)
   return {
     contractSymbol: String(raw.contractSymbol ?? ''),
     strike: Number(raw.strike ?? 0),
@@ -157,13 +209,15 @@ function normaliseContract(raw: Record<string, unknown>): CallOrPut {
     ask: raw.ask != null ? Number(raw.ask) : undefined,
     contractSize: String(raw.contractSize ?? 'REGULAR'),
     expiration: sessionEndInstant(toDate(raw.expiration)),
-    lastTradeDate: toDate(raw.lastTradeDate ?? raw.expiration),
+    lastTradeDate: Number.isNaN(lastTrade.getTime()) ? null : lastTrade,
+    idle: false,
     impliedVolatility: null, // set for the whole expiry at once
+    roughVolatility: false,
     inTheMoney: Boolean(raw.inTheMoney),
   }
 }
 
-const yearsTo = (expiry: Date, now: number) => Math.max(0, (expiry.getTime() - now) / (365 * DAY_MS))
+const yearsTo = (expiry: Date, from: number) => Math.max(0, (expiry.getTime() - from) / (365 * DAY_MS))
 
 /**
  * Day-count convention (F3.7 — Phase 13 S2 documentation):
@@ -183,15 +237,22 @@ const yearsTo = (expiry: Date, now: number) => Math.max(0, (expiry.getTime() - n
  * ──────────────────────────────────────────────────────
  *   Without the yield `q`, BS-1973 prices puts too low and calls too high
  *   for any dividend-paying underlying.
+ *
+ * Why not the forward that the volatility rests on (Q-290): it belongs to the time of the quotes, the
+ * share price is up to 15 minutes newer, and the Greeks are for the price shown. Measured on the 87
+ * expiries named at volatilityByStrike, for deltas between 0.1 and 0.9: with that forward the delta
+ * differs by 0.01 or less in the middle from one day on, and for nine in ten by at most 0.022; on the
+ * expiry day by 0.03 in the middle and 0.10 at most. One fund differs by up to 0.2 at 78 days and 0.25 at
+ * 386, SPYI, mostly because Yahoo's yield for it is far too low (see dividendYieldOf).
  */
 function enrichContract(
   contract: CallOrPut,
   spot: number,
-  today: number,
+  asOf: number,
   type: 'call' | 'put',
   q: number,
 ): EnrichedContract {
-  const T = yearsTo(contract.expiration, today)
+  const T = yearsTo(contract.expiration, asOf)
   const sigma = contract.impliedVolatility
 
   // Q-052-NEW: tenor-matched risk-free rate. T is in years; convert to days
@@ -228,7 +289,12 @@ const LAST_HOUR_MS = 60 * 60_000
 export async function fetchOptionsChain(
   symbol: string,
   date?: Date,
-): Promise<EnrichedChain & { /** The one its Greeks were computed with, as a fraction. */ dividendYield: number }> {
+): Promise<EnrichedChain & {
+  /** The one its Greeks were computed with, as a fraction. */
+  dividendYield: number
+  /** The moment from which the time left is counted, in ms: see timeOfQuotes. */
+  asOf: number
+}> {
   // Use validateResult: false to tolerate Yahoo schema drift.
   // Wrapped in withRetry to apply a per-call timeout and one retry,
   // matching the pattern used by /api/prices and /api/fundamentals.
@@ -269,21 +335,26 @@ export async function fetchOptionsChain(
     .find((q) => Number(q?.regularMarketPrice) > 0)
   const spot = Number(quote?.regularMarketPrice ?? 0)
   const q = dividendYieldOf(quote)
-  const today = Date.now()
 
-  const calls = (block.calls ?? []).map(normaliseContract)
-  const puts = (block.puts ?? []).map(normaliseContract)
-  const years = yearsTo(sessionEndInstant(toDate(block.expirationDate)), today)
+  const contracts = [block.calls, block.puts].map((side) => (side ?? []).map(normaliseContract))
+  const close = sessionEndInstant(toDate(block.expirationDate))
+  const now = Date.now()
+  // An expiry that is over has no time left, whatever the time of its quotes.
+  const asOf = close.getTime() <= now ? now : timeOfQuotes(contracts.flat(), now)
+  const session = lastSessionDateYmd(new Date(asOf))
+  const [calls, puts] = contracts.map((side) => side.map((c) => inSession(c, session)))
+  const years = yearsTo(close, asOf)
   const volatility = volatilityByStrike(calls.map(quoteOf), puts.map(quoteOf), years, getRiskFreeRateSync(years * 365))
-  const shared = (c: CallOrPut): CallOrPut => ({ ...c, impliedVolatility: volatility.get(c.strike) ?? null })
+  const shared = (c: CallOrPut): CallOrPut => ({ ...c, ...volatility.get(c.strike) })
 
   return {
     ticker: String(raw.underlyingSymbol ?? symbol),
     underlyingPrice: spot,
     dividendYield: q,
+    asOf,
     expirationDates,
     currentExpiry: block.expirationDate != null ? toDate(block.expirationDate) : date ?? null,
-    calls: calls.map((c) => enrichContract(shared(c), spot, today, 'call', q)),
-    puts: puts.map((p) => enrichContract(shared(p), spot, today, 'put', q)),
+    calls: calls.map((c) => enrichContract(shared(c), spot, asOf, 'call', q)),
+    puts: puts.map((p) => enrichContract(shared(p), spot, asOf, 'put', q)),
   }
 }

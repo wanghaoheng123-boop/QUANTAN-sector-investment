@@ -3,7 +3,8 @@
 import { memo, useMemo, useState } from 'react'
 import type { EnrichedChain, EnrichedContract } from '@/lib/options/chain'
 import { MetricTooltip } from '@/components/MetricTooltip'
-import { toIsoDate, formatCurrency, formatPercent, formatSignedNumber } from '@/lib/format'
+import { formatVolatility, RoughVolatilityNote } from './ImpliedVolatility'
+import { toIsoDate, formatCurrency, formatSignedNumber } from '@/lib/format'
 
 const HEADER_TOOLTIPS: Record<string, string> = {
   IV: 'iv',
@@ -25,11 +26,6 @@ interface Props {
 // nominally `number` but in practice can be null / NaN for missing or
 // halted-symbol upstream rows. `v != null && isNaN(v)` (the prior gate)
 // missed `null` because typeof null === 'object' and `NaN(null)` is false.
-function fmtPct(v: unknown): string {
-  // SSOT: lib/format.formatPercent (1 decimal, unsigned). Non-numbers → '—'.
-  return formatPercent(typeof v === 'number' ? v : null, 1)
-}
-
 function fmtNum(v: unknown): string {
   return typeof v === 'number' ? formatSignedNumber(v).replace('+', '') : '—'
 }
@@ -61,11 +57,19 @@ const ContractCell = memo(function ContractCell({
   const cellCls = `px-2 py-1 text-xs tabular-nums text-right ${itm ? 'text-emerald-400' : 'text-gray-300'}`
   return (
     <>
-      <td className={cellCls}>{fmtPct(contract.impliedVolatility)}</td>
+      <td className={cellCls}>{formatVolatility(contract)}</td>
       <td className={cellCls}>{fmtNum(contract.delta)}</td>
       <td className={cellCls}>{fmtVol(contract.openInterest)}</td>
       <td className={cellCls}>{fmtVol(contract.volume)}</td>
-      <td className={cellCls}>{formatCurrency(contract.lastPrice)}</td>
+      <td className={cellCls}>
+        {formatCurrency(contract.lastPrice)}
+        {contract.idle && (
+          <span className="relative block whitespace-nowrap text-[10px] text-gray-400">
+            <span className="sr-only">last traded{contract.lastTradeDate ? ' ' : ': '}</span>
+            {toIsoDate(contract.lastTradeDate, 'no date')}
+          </span>
+        )}
+      </td>
     </>
   )
 })
@@ -126,7 +130,8 @@ function OptionsChainTableImpl({ chain, onExpiry, loading, error }: Props) {
     ? chain.underlyingPrice
     : 0
 
-  const withoutIv = [...calls, ...puts].filter((c) => c.impliedVolatility === null).length
+  const contracts = [...calls, ...puts]
+  const withoutIv = contracts.filter((c) => c.impliedVolatility === null).length
 
   return (
     <div className="space-y-3">
@@ -223,9 +228,15 @@ function OptionsChainTableImpl({ chain, onExpiry, loading, error }: Props) {
       <p className="text-xs text-gray-400">
         Spot: {formatCurrency(spot)} · {calls.length} calls · {puts.length} puts · ITM highlighted
       </p>
+      {contracts.some((c) => c.idle) && (
+        <p className="text-xs text-gray-400">
+          A date under a last price is the day of that trade, when it was before the latest session. Vol counts the latest session only.
+        </p>
+      )}
+      <RoughVolatilityNote contracts={contracts}> The delta beside it rests on it too.</RoughVolatilityNote>
       {withoutIv > 0 && (
         <p className="text-xs text-gray-400">
-          IV is blank for {withoutIv} of {calls.length + puts.length} contracts. A strike has one only when its
+          IV is blank for {withoutIv} of {contracts.length} contracts. A strike has one only when its
           out-of-the-money option has a usable bid and ask, at least one strike of this expiry has them for both the call and the put,
           the expiry is not over, and a volatility of up to 500% gives the price. Outside US trading hours many contracts have no quote.
         </p>

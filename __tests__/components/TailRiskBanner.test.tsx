@@ -26,8 +26,9 @@ describe('TailRiskBanner — visible ILLUSTRATIVE disclosure (UX-27)', () => {
     expect(html()).toContain('ILLUSTRATIVE')
   })
 
-  it('ports the /risk/scenarios wording verbatim', () => {
-    expect(html()).toContain('Demo portfolio — wire live positions in Phase 16.')
+  it('tells the visitor it is an example, with no note to developers (Q-302)', () => {
+    expect(html()).toContain('Example portfolio, not a real one.')
+    expect(html()).not.toMatch(/wire|Phase \d/)
   })
 
   it('states on screen that the numbers are not the reader’s positions', () => {

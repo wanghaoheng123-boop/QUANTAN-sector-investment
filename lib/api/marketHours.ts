@@ -179,10 +179,25 @@ export function sessionEndInstant(day: Date): Date {
  * instant, so it is immune to DST — the bug this file's header was written about.
  */
 export function lastSessionDateYmd(now: Date = new Date()): number {
+  const day = lastSessionDay(now)
+  return day.getUTCFullYear() * 10000 + (day.getUTCMonth() + 1) * 100 + day.getUTCDate()
+}
+
+function lastSessionDay(now: Date): Date {
   const { date, minutes } = nyDateTime(now)
   let day = minutes >= SESSION_OPEN_MINUTES ? date : new Date(date.getTime() - DAY_MS)
   while (sessionEndMinutes(day) === null) day = new Date(day.getTime() - DAY_MS)
-  return day.getUTCFullYear() * 10000 + (day.getUTCMonth() + 1) * 100 + day.getUTCDate()
+  return day
+}
+
+/** The latest moment of a regular session: `now` while one runs, else the last close. */
+export function lastSessionMoment(now: Date): Date {
+  return new Date(Math.min(now.getTime(), sessionEndInstant(lastSessionDay(now)).getTime()))
+}
+
+/** The calendar day of an instant in New York, as YYYYMMDD. */
+export function nyDateYmd(instant: Date): number {
+  return nyDateTime(instant).ymd
 }
 
 /**

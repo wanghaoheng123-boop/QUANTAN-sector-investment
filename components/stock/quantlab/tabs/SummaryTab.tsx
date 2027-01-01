@@ -93,7 +93,7 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
                   <div className="font-mono text-slate-200 mt-1">{data.earnings.lastQuarterEnd ?? '—'}</div>
                 </div>
                 <div>
-                  <div className="text-slate-400 uppercase tracking-wider text-[10px]">EPS act / est</div>
+                  <div className="text-slate-400 uppercase tracking-wider text-[10px]">EPS act / est{data.earnings.epsCurrency && ` (${data.earnings.epsCurrency})`}</div>
                   <div className="font-mono text-slate-200 mt-1">
                     {data.earnings.lastEPSActual != null ? data.earnings.lastEPSActual.toFixed(2) : '—'} /{' '}
                     {data.earnings.lastEPSEstimate != null ? data.earnings.lastEPSEstimate.toFixed(2) : '—'}
@@ -168,9 +168,12 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
                   <Metric label="Current ratio" value={data.health.currentRatio != null ? data.health.currentRatio.toFixed(2) : '—'} />
                   <Metric label="Quick ratio" value={data.health.quickRatio != null ? data.health.quickRatio.toFixed(2) : '—'} />
                   <Metric label="EBITDA margin" value={fmtPct(data.health.ebitdaMargin)} />
-                  <Metric label="Rev. growth" value={fmtPct(data.health.revenueGrowth)} />
-                  <Metric label="EPS growth" value={fmtPct(data.health.earningsGrowth)} />
+                  <Metric label="Rev. growth (qtr, YoY)" value={fmtPct(data.health.revenueGrowth)} />
+                  <Metric label="EPS growth (qtr, YoY)" value={fmtPct(data.health.earningsGrowth)} />
                 </div>
+                <p className="text-[10px] text-slate-400">
+                  Margins and ROE cover the last 12 months. Growth compares the last quarter with the same quarter a year before.
+                </p>
               </div>
               <div className="rounded-xl border border-slate-800 p-4 space-y-3">
                 <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Mechanical band vs price</h3>

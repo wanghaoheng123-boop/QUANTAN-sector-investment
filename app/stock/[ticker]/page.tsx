@@ -7,6 +7,7 @@
 
 import { bootQuoteFrom, FAILED_REASON, mergeStockBoot, mergeStockTick, type StockQuoteState } from '@/lib/liveQuoteState'
 import { QuoteChangeLine, QuoteUnavailable, StreamStatusPill } from '@/components/QuoteHeadline'
+import PutCallRatio from '@/components/options/PutCallRatio'
 import { useState, useEffect, useCallback, use } from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
@@ -406,27 +407,8 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                                   : 0}
                               />
                               <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
-                                <div>
-                                  <span className="text-gray-400">P/C Vol Ratio: </span>
-                                  <span className="text-gray-300 font-mono">
-                                    {/* Phase 14 wave 41 (UX-F2): explicit Number.isFinite guard
-                                        for NaN / Infinity. Q-165 correction: this guard never
-                                        caught the old PCR_MAX = 99 sentinel (99 is finite, so the
-                                        page printed "99.00"); putCallRatio now returns null on a
-                                        zero call denominator, which this guard renders as "—". */}
-                                    {Number.isFinite(options.sentiment.putCallVolumeRatio)
-                                      ? (options.sentiment.putCallVolumeRatio as number).toFixed(2)
-                                      : '—'}
-                                  </span>
-                                </div>
-                                <div>
-                                  <span className="text-gray-400">P/C OI Ratio: </span>
-                                  <span className="text-gray-300 font-mono">
-                                    {Number.isFinite(options.sentiment.putCallOiRatio)
-                                      ? (options.sentiment.putCallOiRatio as number).toFixed(2)
-                                      : '—'}
-                                  </span>
-                                </div>
+                                <PutCallRatio label="P/C Vol Ratio" value={options.sentiment.putCallVolumeRatio} reason={options.sentiment.putCallVolumeRatioReason} />
+                                <PutCallRatio label="P/C OI Ratio" value={options.sentiment.putCallOiRatio} reason={options.sentiment.putCallOiRatioReason} />
                               </div>
                             </div>
                           </ChartErrorBoundary>

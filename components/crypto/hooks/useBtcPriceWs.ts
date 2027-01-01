@@ -22,7 +22,8 @@ export function useBtcPriceWs() {
   const priceWsRef = useRef<WebSocket | null>(null)
   const priceReconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const parseWarnedRef = useRef(false)
-  const lastFreshWsPriceRef = useRef(Date.now())
+  /** The last fresh price of the socket; its first price counts too, since a visitor's clock can be wrong. 0: none yet. */
+  const lastFreshWsPriceRef = useRef(0)
 
   const connectPriceWs = useCallback(() => {
     if (priceReconnectTimerRef.current) {
@@ -53,7 +54,7 @@ export function useBtcPriceWs() {
           const nextFeed: BtcPriceFeed = { source: 'coinbase', receivedAt, quoteTime: snapshot.quoteTime }
           // Transport activity is not a fresh quote: replayed or undated ticks
           // must not suppress the fallback forever while the badge says STALE.
-          if (hasFreshVendorPrice(nextFeed, receivedAt)) lastFreshWsPriceRef.current = receivedAt
+          if (lastFreshWsPriceRef.current === 0 || hasFreshVendorPrice(nextFeed, receivedAt)) lastFreshWsPriceRef.current = receivedAt
           setBtcPrice(snapshot)
           setFeed(nextFeed)
         }
@@ -80,17 +81,17 @@ export function useBtcPriceWs() {
     // Red-team F1: the fallback runs whenever the socket has been silent for
     // 120 s without a fresh vendor-dated price — it used to be switched off
     // for good by the first socket tick, so a feed that died froze the price.
+    const notNeeded = () => cancelled || Date.now() - lastFreshWsPriceRef.current <= 120_000
     const loadRestQuote = async () => {
-      if (cancelled) return
+      if (notNeeded()) return
       try {
         const r = await fetch(apiUrl('/api/crypto/btc/quote'), {
           cache: 'no-store',
           headers: { Accept: 'application/json' },
         })
-        if (cancelled) return
         if (r.ok) {
           const snapshot = snapshotFromQuoteRoute(await r.json())
-          if (cancelled) return
+          if (notNeeded()) return
           if (snapshot) {
             setBtcPrice(snapshot)
             setFeed({ source: 'quote-route', receivedAt: Date.now(), quoteTime: snapshot.quoteTime })
@@ -101,10 +102,9 @@ export function useBtcPriceWs() {
           'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true&include_24hr_vol=true',
           { cache: 'no-store' }
         )
-        if (cancelled) return
         if (!cg.ok) return
         const snapshot = snapshotFromCoinGecko(await cg.json())
-        if (cancelled) return
+        if (notNeeded()) return
         if (snapshot) {
           setBtcPrice(snapshot)
           setFeed({ source: 'coingecko', receivedAt: Date.now(), quoteTime: snapshot.quoteTime })
@@ -114,12 +114,9 @@ export function useBtcPriceWs() {
         console.warn('[btc] REST quote fallback failed', err)
       }
     }
-    const t = setTimeout(() => {
-      if (Date.now() - lastFreshWsPriceRef.current > 120_000) loadRestQuote()
-    }, 120_000)
-    const iv = setInterval(() => {
-      if (Date.now() - lastFreshWsPriceRef.current > 120_000) loadRestQuote()
-    }, 60_000)
+    // A network that blocks the socket should not leave the page without a price for two minutes.
+    const t = setTimeout(loadRestQuote, 5_000)
+    const iv = setInterval(loadRestQuote, 60_000)
     return () => {
       cancelled = true
       clearTimeout(t)

@@ -1,6 +1,7 @@
 import { runDcf, type DcfResult } from './dcf'
 import { computeAdaptiveBands } from './priceBands'
-import { annualizedVolFromCloses, measureAnnualizedVol } from './volatility'
+import { measureAnnualizedVol, TRADING_DAYS } from './volatility'
+import { MIN_LOSSES } from './indicators'
 import {
   sma,
   rsi,
@@ -10,6 +11,7 @@ import {
   maxDrawdown,
   dailyReturns,
   sharpeRatio,
+  sharpeStandardError,
   sortinoRatio,
   trendLabel,
   ma200Regime,
@@ -17,7 +19,7 @@ import {
   type MA200Regime,
 } from './technicals'
 import type { DayTiming } from '@/lib/data/yahooBars'
-import { currencyOf } from '@/lib/format'
+import { currencyOf, quotedInPoints } from '@/lib/format'
 import { readPriceToBook } from './priceToBook'
 import { alignCloses, logReturns, correlation, excessReturn, whyNoSpyFigures, flatPrice, currencyGap } from './relativeStrength'
 import { bandPosition, computeResearchScore } from './researchScore'
@@ -65,6 +67,16 @@ function pickShares(keyStats: AnyRec | null, financialData: AnyRec | null): { sh
 export type Fcf0Source = 'financialData.freeCashflow' | 'statement.freeCashflow' | 'statement.ocfLessCapex'
 
 /**
+ * Q-300: cash from operations less capital expenditure cannot be above the cash from operations. Yahoo's free
+ * cash flow was at 16 of 119 companies on 2027-01-01 (Honeywell 3.6 times, Equinor 1.3 times). Its definition
+ * is not published; it fits a levered estimate with a notional tax, and is not used then.
+ */
+const isAboveOperating = (financialData: AnyRec | null) => {
+  const [free, operating] = [num(financialData?.freeCashflow), num(financialData?.operatingCashflow)]
+  return free !== null && free > 0 && operating !== null && free > operating
+}
+
+/**
  * The DCF's starting cash flow, and where it came from. Positive only: a DCF
  * grows a cash flow forward, and growing a negative one is not a valuation
  * (accountant S4 — the OCF − capex fallback used to return a negative value,
@@ -72,7 +84,7 @@ export type Fcf0Source = 'financialData.freeCashflow' | 'statement.freeCashflow'
  */
 function pickFcf0(cashflowModule: unknown, financialData: AnyRec | null): { value: number; source: Fcf0Source } | null {
   const fc = num(financialData?.freeCashflow)
-  if (fc && fc > 0) return { value: fc, source: 'financialData.freeCashflow' }
+  if (fc && fc > 0 && !isAboveOperating(financialData)) return { value: fc, source: 'financialData.freeCashflow' }
   const cashflowHistory = extractStatementRows(cashflowModule, [
     'cashflowStatements',
     'cashflowStatementHistory',
@@ -224,6 +236,16 @@ export function scenarioOrderNote(
   return notes.length ? `Scenario labels are approximate: ${notes.join('; ')}.` : null
 }
 
+/** Daily returns before a Sharpe or Sortino ratio is shown, as many as a beta needs. */
+const MIN_RATIO_RETURNS = 120
+
+/** What the figures about returns rest on: closes with every payout put back (`withPayouts`), and the trading days of a year. */
+export interface ReturnSeries {
+  own: number[]
+  spy: number[]
+  perYear: number
+}
+
 export interface FundamentalsQuery {
   wacc: number
   terminalGrowth: number
@@ -252,6 +274,8 @@ export function buildFundamentalsPayload(
   timing?: DayTiming,
   /** The route's `quote()` row; null when that call failed. */
   quoteRow?: { quoteType?: unknown; marketCap?: unknown; forwardPE?: unknown; trailingPE?: unknown; priceToBook?: unknown } | null,
+  /** Without it there were no payouts and the year has 252 days. */
+  returns: ReturnSeries = { own: closes, spy: spyCloses, perYear: TRADING_DAYS },
 ) {
   // Narrative text only. Classification (sector, industry) is read field by
   // field below, because the DCF refusal depends on it.
@@ -308,7 +332,9 @@ export function buildFundamentalsPayload(
 
   const sharesReason = shares === null ? 'Yahoo supplied no count of all shares, so a per-share value cannot be computed.' : null
   const fcfReason =
-    fcf0 == null ? 'Yahoo supplied no positive free cash flow for this company, and a DCF needs one to grow.' : null
+    fcf0 !== null ? null
+      : isAboveOperating(financialData) ? "Yahoo's free cash flow is higher than its cash from operations. Cash from operations less capital expenditure cannot be, so the figure is not used."
+        : 'Yahoo supplied no positive free cash flow for this company, and a DCF needs one to grow.'
   const spreadReason =
     // Compared with a tolerance (re-gate N5): 0.06 - 0.04 is 0.0199999… in
     // floating point, so an exact 2pp spread was refused on half the slider grid.
@@ -368,7 +394,7 @@ export function buildFundamentalsPayload(
   // series are each refused, with the reason). The route maps a failed chart
   // fetch to closes = [] while quote() can still supply the price, so this is
   // the live failure path, not an edge.
-  const volMeasure = measureAnnualizedVol(closes)
+  const volMeasure = measureAnnualizedVol(returns.own, returns.perYear)
   const vol = volMeasure.annualized
   /** Why there is no volatility (and so no band), when there is none (accountant S4: every null carries a reason). */
   const volUnavailable = volMeasure.unavailableReason
@@ -455,10 +481,11 @@ export function buildFundamentalsPayload(
   const macdVal = macd(closes)
   const bb = bollinger(closes, 20, 2)
   const atr14 = ohlc.length >= 15 ? atr(ohlc, 14) : null
-  const dd = maxDrawdown(closes)
-  const dr = dailyReturns(closes)
-  const sharpe = sharpeRatio(dr)
-  const sortino = sortinoRatio(dr)
+  const dd = maxDrawdown(returns.own)
+  const dr = dailyReturns(returns.own)
+  const enough = dr.length >= MIN_RATIO_RETURNS
+  const sharpe = enough ? sharpeRatio(dr, undefined, returns.perYear) : null
+  const sortino = enough ? sortinoRatio(dr, undefined, returns.perYear) : null
   const lastClose = closes.length ? closes[closes.length - 1] : null
   const atrStopLong =
     atr14 != null && lastClose != null ? lastClose - 2 * atr14 : null
@@ -472,7 +499,7 @@ export function buildFundamentalsPayload(
     else trendScore = 0
   }
 
-  const aligned = alignCloses(dates, closes, spyDates, spyCloses)
+  const aligned = alignCloses(dates, returns.own, spyDates, returns.spy)
   const lrA = logReturns(aligned.a)
   const lrB = logReturns(aligned.b)
   const nRet = Math.min(lrA.length, lrB.length)
@@ -519,9 +546,11 @@ export function buildFundamentalsPayload(
 
   const earnings = parseEarningsSnapshot(quoteSummary as Record<string, unknown>, new Date())
 
-  const slice52 = closes.length >= 60 ? closes.slice(-Math.min(252, closes.length)) : closes
-  const high52w = slice52.length ? Math.max(...slice52) : null
-  const low52w = slice52.length ? Math.min(...slice52) : null
+  const last = dates.at(-1) ?? ''
+  const yearBefore = `${Number(last.slice(0, 4)) - 1}${last.slice(4)}`
+  const pastYear = ohlc.filter((_, i) => dates[i] > yearBefore)
+  const high52w = pastYear.length ? Math.max(...pastYear.map((b) => b.high)) : null
+  const low52w = pastYear.length ? Math.min(...pastYear.map((b) => b.low)) : null
   // Phase 13 S2 audit (cross-cutting Pattern 1 — comment-vs-code drift):
   // posIn52w previously used `lastClose` (yesterday's daily-bar close) but
   // should use `price` (the LIVE intraday value) so the 52w-range position
@@ -533,8 +562,10 @@ export function buildFundamentalsPayload(
       ? (pricePoint - low52w) / (high52w - low52w)
       : null
 
-  const vol20d = closes.length >= 22 ? annualizedVolFromCloses(closes.slice(-22)) : null
-  const vol60d = closes.length >= 62 ? annualizedVolFromCloses(closes.slice(-62)) : null
+  const volOfLast = (days: number) =>
+    dr.length >= days ? measureAnnualizedVol(returns.own.slice(-days - 1), returns.perYear).annualized : null
+  const vol20d = volOfLast(20)
+  const vol60d = volOfLast(60)
   const volRegime20over60 =
     vol20d != null && vol60d != null && vol60d > 0 ? vol20d / vol60d : null
 
@@ -592,7 +623,7 @@ export function buildFundamentalsPayload(
     },
     bands,
     price,
-    currency: quoteCurrency,
+    currency: quotedInPoints(symbol) ? null : quoteCurrency,
     reportingCurrency,
     signal,
     technicals: {
@@ -608,7 +639,16 @@ export function buildFundamentalsPayload(
       trendLabel: trendLabel(sma50, sma200, (price ?? lastClose) || 0),
       maxDrawdownPct: dd?.maxDdPct ?? null,
       sharpe,
+      sharpeStandardError: sharpe === null ? null : sharpeStandardError(sharpe, dr.length, returns.perYear),
       sortino,
+      ratiosUnavailable: !enough
+        ? `No Sharpe or Sortino ratio: they need at least ${MIN_RATIO_RETURNS} daily returns, and there are ${dr.length}.`
+        : sharpe === null
+          ? 'No Sharpe or Sortino ratio: every daily return is the same.'
+          : sortino === null
+            ? `No Sortino ratio: it needs at least ${MIN_LOSSES} days with a loss, and there are ${dr.filter((r) => r < 0).length}.`
+            : null,
+      returnDays: dr.length,
       vol20dAnnualized: vol20d,
       vol60dAnnualized: vol60d,
       volRegime20over60,
@@ -645,7 +685,7 @@ export function buildFundamentalsPayload(
       sources: [
         'Yahoo Finance quoteSummary: profile, financialData, defaultKeyStatistics, calendarEvents, earningsHistory, recommendations.',
         'Yahoo Finance fundamentals-timeseries: annual balance sheets and income statements.',
-        'Yahoo Finance daily chart (~800 sessions) for volatility, technicals, 52-week range, and SPY alignment for relative strength.',
+        `Yahoo Finance daily chart (${closes.length} sessions) for volatility, technicals, 52-week range, and SPY alignment for relative strength.`,
       ],
       refresh:
         'Each GET to /api/fundamentals recomputes from Yahoo at request time (edge cache may reuse up to ~2 minutes). Quant Lab “Refresh” triggers a new request with your valuation sliders.',

@@ -1,16 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
-import YahooFinance from 'yahoo-finance2'
-import { yahooOptions } from '@/lib/data/yahooOptions'
 import { aggregateMinuteQuotesToN } from '@/lib/chartYahoo'
 import { dailyCandles, foldLastTrade, futureMonths, periodCandles, type YahooChartRow } from '@/lib/data/yahooBars'
-import { priceUnit } from '@/lib/data/yahooQuotes'
+import { fetchYahooChart, isNoChartData, priceUnit, type YahooInterval } from '@/lib/data/yahooQuotes'
 import { futuresRoot } from '@/lib/data/securityId'
 import { sortChartCandles } from '@/lib/sortChartCandles'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
 import { withRetry } from '@/lib/api/reliability'
-
-const yahooFinance = new YahooFinance(yahooOptions)
 
 /** A candle as this route serves it. */
 interface ServedCandle {
@@ -57,9 +53,6 @@ function lastDays(candles: ServedCandle[], days = Infinity): ServedCandle[] {
   }
   return candles.slice(first)
 }
-
-/** Yahoo chart `interval` values we use (library accepts string). */
-type YahooInterval = '1m' | '2m' | '5m' | '15m' | '1h' | '2h' | '4h' | '1d' | '1wk' | '1mo'
 
 /**
  * Charts that show the last `days` days up to the newest bar, not up to now: after a weekend
@@ -126,8 +119,8 @@ export async function GET(
     switch (range) {
       case '3m': {
         period1.setDate(period1.getDate() - 7) // Yahoo gives one-minute bars for at most 8 days a request
-        const result3 = await yahooFinance.chart(ticker, { period1, interval: '1m' })
-        if (!result3?.quotes?.length) {
+        const result3 = await fetchYahooChart(ticker, period1, '1m')
+        if (result3.quotes.length === 0) {
           return NextResponse.json({ error: 'No historical data found for ticker' }, { status: 404 })
         }
         // Phase 14 wave 29: replace blanket `as any` with a narrowed cast to the
@@ -150,7 +143,7 @@ export async function GET(
             volume: c.volume,
           })),
         )
-        const currency = priceUnit(result3.meta?.currency, result3.meta?.instrumentType)
+        const currency = priceUnit(ticker, result3.meta?.currency, result3.meta?.instrumentType)
         evictCacheIfNeeded()
         _chartCache.set(cacheKey, {
           candles,
@@ -230,11 +223,10 @@ export async function GET(
 
     const monthsFromDays = interval === '1mo' && futuresRoot(ticker) !== null
     const result = await withRetry(
-      () => yahooFinance.chart(ticker, { period1, interval: monthsFromDays ? '1d' : interval }),
+      () => fetchYahooChart(ticker, period1, monthsFromDays ? '1d' : interval),
       { attempts: 2, timeoutMs: 7000, retryLabel: `chart ${ticker}` },
     )
-
-    if (!result || !result.quotes || result.quotes.length === 0) {
+    if (result.quotes.length === 0) {
       return NextResponse.json({ error: 'No historical data found for ticker' }, { status: 404 })
     }
 
@@ -274,7 +266,7 @@ export async function GET(
       monthsFromDays ? { candles: futureMonths(result.quotes, result.meta), missingDay: null }
         : interval === '1d' ? dailyCandles(result.quotes, result.meta)
         : { candles: interval === '1wk' || interval === '1mo' ? periodCandles(result.quotes, result.meta, interval) : lastDays(intraday(), recent?.days), missingDay: null }
-    const currency = priceUnit(result.meta?.currency, result.meta?.instrumentType)
+    const currency = priceUnit(ticker, result.meta?.currency, result.meta?.instrumentType)
     evictCacheIfNeeded()
     _chartCache.set(cacheKey, {
       candles,
@@ -295,6 +287,7 @@ export async function GET(
       }
     )
   } catch (error) {
+    if (isNoChartData(error)) return NextResponse.json({ error: 'No historical data found for ticker' }, { status: 404 })
     console.error(`[Chart API] Error fetching historical data for ${ticker}:`, error)
     // Phase 13 S2 fix (F4.8): sanitize error for production response.
     return NextResponse.json(

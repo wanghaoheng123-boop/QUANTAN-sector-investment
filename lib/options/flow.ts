@@ -49,6 +49,7 @@ export interface UnusualFlowItem {
    */
   oiMissing: boolean
   impliedVolatility: number | null
+  roughVolatility: boolean
   lastPrice: number
   bid: number | null
   ask: number | null
@@ -107,6 +108,7 @@ export function unusualFlow(calls: CallOrPut[], puts: CallOrPut[]): UnusualFlowI
         oiZero,
         oiMissing,
         impliedVolatility: c.impliedVolatility,
+        roughVolatility: c.roughVolatility,
         lastPrice: c.lastPrice,
         bid: c.bid ?? null,
         ask: c.ask ?? null,

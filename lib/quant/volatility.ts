@@ -57,13 +57,17 @@ export function annualizedVolFromCloses(closes: number[]): number | null {
   return measureAnnualizedVol(closes).annualized
 }
 
+/** Trading days a year of shares and funds. A coin trades on every day of the year. */
+export const TRADING_DAYS = 252
+export const COIN_DAYS = 365
+
 /** A volatility, or why there is none (accountant S4: every null carries a reason). */
 export type VolMeasurement =
   | { annualized: number; unavailableReason: null }
   | { annualized: null; unavailableReason: string }
 
 /** `annualizedVolFromCloses` with the reason for a null. Same computation, same gate. */
-export function measureAnnualizedVol(closes: number[]): VolMeasurement {
+export function measureAnnualizedVol(closes: number[], perYear = TRADING_DAYS): VolMeasurement {
   const c = closes.filter(isUsableClose)
   if (c.length < MIN_CLOSES_FOR_VOL) {
     return {
@@ -77,7 +81,7 @@ export function measureAnnualizedVol(closes: number[]): VolMeasurement {
   const varSample =
     lr.reduce((s, x) => s + (x - mean) * (x - mean), 0) / Math.max(1, lr.length - 1)
   const dailySigma = Math.sqrt(Math.max(varSample, 0))
-  const v = dailySigma * Math.sqrt(252)
+  const v = dailySigma * Math.sqrt(perYear)
   if (!Number.isFinite(v)) {
     return {
       annualized: null,

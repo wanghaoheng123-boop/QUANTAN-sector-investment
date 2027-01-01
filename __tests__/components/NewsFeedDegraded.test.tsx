@@ -24,7 +24,17 @@ describe('NewsFeed — degraded and malformed answers', () => {
     expect(screen.queryByText(/No recent news found/)).not.toBeInTheDocument()
   })
 
-  it('a partial feed shows its items under a "Partial", not "Live", label', async () => {
+  it('a feed that is read once per visit does not call itself live', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({
+      news: [{ title: 'Chipmakers rally', publisher: 'Reuters', link: 'https://example.test/a' }], sector: 'technology', fetchedAt: '2026-12-24T18:00:00Z',
+    }))))
+    const { container } = render(<NewsFeed sector="technology" color="#3b82f6" />)
+    await waitFor(() => expect(screen.getByText(/Yahoo Finance · Fetched/)).toBeInTheDocument())
+    expect(container.textContent).not.toMatch(/live|partial/i)
+    expect(container.querySelector('.animate-pulse')).toBeNull()
+  })
+
+  it('a partial feed shows its items under a "Partial" label', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({
       news: [{ title: 'Chipmakers rally', publisher: 'Reuters', link: 'https://example.test/a' }, { title: '' }],
@@ -34,7 +44,6 @@ describe('NewsFeed — degraded and malformed answers', () => {
     render(<NewsFeed sector="technology" color="#3b82f6" />)
     await waitFor(() => expect(screen.getByText('Chipmakers rally')).toBeInTheDocument())
     expect(screen.getByText(/Partial · Yahoo Finance/)).toBeInTheDocument()
-    expect(screen.queryByText(/Live · Yahoo Finance/)).not.toBeInTheDocument()
     // The malformed item (empty title) is dropped, not rendered as an empty card.
     expect(screen.getAllByRole('link')).toHaveLength(1)
   })

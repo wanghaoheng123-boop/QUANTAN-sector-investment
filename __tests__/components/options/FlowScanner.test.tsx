@@ -17,8 +17,8 @@ import type { CallOrPut } from '@/lib/options/chain'
 
 const mk = (sym: string, strike: number, last: number, bid: number, ask: number, vol: number, oi: number | undefined): CallOrPut => ({
   contractSymbol: sym, strike, lastPrice: last, change: 0, volume: vol, openInterest: oi, bid, ask,
-  contractSize: 'REGULAR', expiration: new Date(Date.UTC(2026, 10, 20)), lastTradeDate: new Date(Date.UTC(2026, 10, 13)),
-  impliedVolatility: 0.3, inTheMoney: false,
+  contractSize: 'REGULAR', expiration: new Date(Date.UTC(2026, 10, 20)), idle: false, lastTradeDate: new Date(Date.UTC(2026, 10, 13)),
+  impliedVolatility: 0.3, roughVolatility: false, inTheMoney: false,
 })
 
 const midFilledCallHeavy = () => unusualFlow(

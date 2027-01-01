@@ -1,15 +1,12 @@
 import { NextResponse } from 'next/server'
-import YahooFinance from 'yahoo-finance2'
-import { yahooOptions } from '@/lib/data/yahooOptions'
 import { SECTORS } from '@/lib/sectors'
 import { dailyCandles } from '@/lib/data/yahooBars'
+import { fetchYahooChart } from '@/lib/data/yahooQuotes'
 import { sma, rsi, ma200Regime } from '@/lib/quant/technicals'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 import { MA_DEVIATION_TTL_SEC } from '@/lib/api/maDeviationTtl'
 import { sanitizeError } from '@/lib/api/sanitize'
 import { withRetry, DEGRADED_CACHE_CONTROL } from '@/lib/api/reliability'
-
-const yahooFinance = new YahooFinance(yahooOptions)
 
 const _cache = new Map<string, { data: unknown; expiresAt: number; storedAt: number }>()
 const CACHE_TTL_MS = MA_DEVIATION_TTL_SEC * 1000
@@ -70,7 +67,7 @@ export async function GET(request: Request) {
     const chartResults = await Promise.allSettled(
       allTickers.map((ticker) =>
         withRetry(
-          () => yahooFinance.chart(ticker, { period1, interval: '1d' }),
+          () => fetchYahooChart(ticker, period1, '1d'),
           { attempts: 2, timeoutMs: 7000, retryLabel: `ma-deviation chart ${ticker}` },
         )
       )

@@ -87,13 +87,6 @@ export default function KeyboardShortcuts() {
         return
       }
 
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-        e.preventDefault()
-        const searchInput = document.querySelector<HTMLInputElement>('input[aria-label="Search stocks and ETFs"]')
-        searchInput?.focus()
-        return
-      }
-
       if ((e.metaKey || e.ctrlKey) && e.key === '\\') {
         e.preventDefault()
         router.push('/')

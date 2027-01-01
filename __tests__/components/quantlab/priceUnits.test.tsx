@@ -14,7 +14,7 @@ const Q = { wacc: 0.09, terminalGrowth: 0.025, gBear: 0.02, gBase: 0.06, gBull: 
 const noop = () => {}
 
 function payload(currency: string | null, scale = 1, symbol = 'X'): QuantLabPayload {
-  const closes = Array.from({ length: 320 }, (_, i) => scale * (100 + i * 0.2 + Math.sin(i * 0.7)))
+  const closes = Array.from({ length: 320 }, (_, i) => scale * (102 + i * 0.2 + Math.sin(i * 0.7)))
   const dates = closes.map((_, i) => new Date(Date.UTC(2024, 0, 1) + i * 86400_000).toISOString().slice(0, 10))
   const ohlc = closes.map((c) => ({ open: c, high: c * 1.01, low: c * 0.99, close: c }))
   return buildFundamentalsPayload(symbol, {
@@ -60,6 +60,26 @@ describe('Quant Lab prices', () => {
   })
   it.each(PRICES)('%s, %s: a currency pair near 1.63 shows four decimals', (tab, words) => {
     expect(after(words, text(tab, payload('USD', 0.01, 'AAABBB=X')))).toMatch(/^\$\d\.\d{4}$/)
+  })
+  // Q-301: it showed the histogram, which is the line less the signal, so a line above its signal could read as below it.
+  it('MACD is the line that its signal belongs to', () => {
+    const data = payload('USD')
+    const { line, signal, histogram } = data.technicals!.macd
+    expect(new Set([line, signal, histogram].map((v) => v!.toFixed(3))).size).toBe(3)
+    expect(text('Technicals', data)).toContain(` MACD ${line!.toFixed(3)} MACD sig ${signal!.toFixed(3)} `)
+  })
+  // Q-306: 4.04 stood there from 28 returns, as sure as any other figure.
+  it('a Sharpe ratio has its standard error and its number of returns; without a sample there is the reason', () => {
+    const data = payload('USD')
+    const t = (technicals: Partial<QuantLabPayload['technicals']>) => text('Technicals', { ...data, technicals: { ...data.technicals, ...technicals } as QuantLabPayload['technicals'] })
+    const shown = t({ sharpe: 0.62, sharpeStandardError: 0.68, sortino: 1.13, returnDays: 548 })
+    expect(shown).toContain(' Sharpe (ann.): 0.62 ± 0.68 Sortino (ann.): 1.13 ')
+    expect(shown).toContain(' From 548 daily returns. Dividends and fund payouts are counted as far as Yahoo lists them. ± is one standard error.')
+    const none = t({ sharpe: null, sharpeStandardError: null, sortino: null, ratiosUnavailable: 'No Sharpe or Sortino ratio: too few.', returnDays: 28 })
+    expect(none).toContain(' Sharpe (ann.): — Sortino (ann.): — ')
+    expect(none).toContain(' No Sharpe or Sortino ratio: too few. From 28 daily returns.')
+    expect(none).not.toContain('standard error')
+    expect(shown).not.toContain('No Sharpe')
   })
   it('MACD and ATR of a currency pair show five', () => {
     const t = text('Technicals', payload('USD', 0.01, 'AAABBB=X'))

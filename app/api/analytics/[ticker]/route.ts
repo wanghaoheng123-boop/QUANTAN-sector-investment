@@ -6,7 +6,10 @@ import {
   alignCloses, logReturns, correlation, betaWithDayBefore, whyNoSpyFigures, flatPrice, currencyGap,
   BETA_WITH_DAY_BEFORE, NO_BETA_ABROAD, SPY_DAY_MISMATCH,
 } from '@/lib/quant/relativeStrength'
-import { dailyCandles, dayTiming } from '@/lib/data/yahooBars'
+import { dailyCandles, dayTiming, payoutsByDay } from '@/lib/data/yahooBars'
+import { withPayouts } from '@/lib/quant/totalReturn'
+import { fetchYahooChart } from '@/lib/data/yahooQuotes'
+import { volumeUnit } from '@/lib/format'
 import { errorResponse, withRetry } from '@/lib/api/reliability'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
 import { applyRateLimit } from '@/lib/api/rateLimit'
@@ -49,8 +52,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
 
   try {
     const [chart, spyChart, quote] = await Promise.all([
-      withRetry(() => yahooFinance.chart(symbol, { period1, interval: '1d' }), { attempts: 2, timeoutMs: 9000, retryLabel: 'analytics chart' }),
-      withRetry(() => yahooFinance.chart('SPY', { period1, interval: '1d' }), { attempts: 2, timeoutMs: 9000, retryLabel: 'spy chart' }),
+      withRetry(() => fetchYahooChart(symbol, period1, '1d'), { attempts: 2, timeoutMs: 9000, retryLabel: 'analytics chart' }),
+      withRetry(() => fetchYahooChart('SPY', period1, '1d'), { attempts: 2, timeoutMs: 9000, retryLabel: 'spy chart' }),
       withRetry(() => yahooFinance.quote(symbol), { attempts: 2, timeoutMs: 6000, retryLabel: 'analytics quote' })
         .catch((err) => {
           // Phase 14 wave 24: log instead of silent null suppression so a
@@ -61,12 +64,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
     ])
 
     const candles = dailyCandles(chart?.quotes ?? [], chart?.meta).candles.filter((c) => c.close > 0)
-    const closes = candles.map((c) => c.close)
     const dates = candles.map((c) => c.time)
+    /** With every payout put back: each figure below is about returns. */
+    const closes = withPayouts(candles.map((c) => c.close), dates, payoutsByDay(chart.dividends, chart.meta))
 
     const spy = dailyCandles(spyChart?.quotes ?? [], spyChart?.meta).candles.filter((c) => c.close > 0)
-    const spyCloses = spy.map((c) => c.close)
     const spyDates = spy.map((c) => c.time)
+    const spyCloses = withPayouts(spy.map((c) => c.close), spyDates, payoutsByDay(spyChart.dividends, spyChart.meta))
 
     const rets = dailyReturns(closes)
     const slice252 = rets.length >= 5 ? rets.slice(-Math.min(252, rets.length)) : []
@@ -108,7 +112,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
 
     const corr1y = refusal || abroad ? null : correlation(lrA.slice(-252), lrB.slice(-252))
 
-    const q = quote as { dividendYield?: number; averageDailyVolume3Month?: number } | null
+    const q = quote as { dividendYield?: number; averageDailyVolume3Month?: number; quoteType?: string; currency?: string } | null
 
     return NextResponse.json(
       {
@@ -129,6 +133,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
         dividendYield: finiteOrNull((q?.dividendYield ?? NaN) / 100),
         // Yahoo sends 0 for currencies and mutual funds, which have no volume.
         avgVolume3m: finiteOrNull(q?.averageDailyVolume3Month) || null,
+        volumeUnit: volumeUnit(q?.quoteType, q?.currency),
         note: (refusal === SPY_DAY_MISMATCH ? `${NO_BETA_ABROAD} ${refusal}` : refusal) ?? [[
           n < MIN_BETA_RETURNS && `No beta to SPY: it needs at least ${MIN_BETA_RETURNS} shared daily returns, and there are ${n}.`,
           abroad && n >= MIN_BETA_RETURNS && (betaProxy === null ? flatPrice(Math.min(252, n - 1), 'beta') : BETA_WITH_DAY_BEFORE),

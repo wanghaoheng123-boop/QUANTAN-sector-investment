@@ -42,7 +42,7 @@ export function TechnicalsTab({
   return (
     <div className="space-y-6">
             <p className="text-xs text-slate-400">
-              Indicators use daily closes (~2y+ when available). The ±2×ATR(14) levels are distances from the last close, not stop placement.
+              Indicators use daily closes (~2y+ when available); ATR, pivots and the 52-week range use daily highs and lows. The ±2×ATR(14) levels are distances from the last close, not stop placement.
             </p>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
@@ -51,7 +51,7 @@ export function TechnicalsTab({
                 ['SMA50', money(data.technicals.sma50)],
                 ['SMA200', money(data.technicals.sma200)],
                 ['RSI(14)', data.technicals.rsi14?.toFixed(1) ?? '—'],
-                ['MACD', data.technicals.macd.histogram?.toFixed(fine) ?? '—'],
+                ['MACD', data.technicals.macd.line?.toFixed(fine) ?? '—'],
                 ['MACD sig', data.technicals.macd.signal?.toFixed(fine) ?? '—'],
                 ['Boll %B', data.technicals.bollinger.pctB?.toFixed(2) ?? '—'],
                 ['ATR(14)', data.technicals.atr14?.toFixed(fine) ?? '—'],
@@ -68,10 +68,14 @@ export function TechnicalsTab({
               <p className="text-sm text-slate-300">{data.technicals.trendLabel}</p>
               <div className="grid grid-cols-2 gap-2 text-xs font-mono text-slate-400">
                 <span>Max DD (sample): {data.technicals.maxDrawdownPct != null ? fmtPct(data.technicals.maxDrawdownPct) : '—'}</span>
-                <span>Sharpe (ann.): {data.technicals.sharpe?.toFixed(2) ?? '—'}</span>
+                <span>Sharpe (ann.): {data.technicals.sharpe?.toFixed(2) ?? '—'}{data.technicals.sharpeStandardError != null && ` ± ${data.technicals.sharpeStandardError.toFixed(2)}`}</span>
                 <span>Sortino (ann.): {data.technicals.sortino?.toFixed(2) ?? '—'}</span>
                 <span>Vol 20d/60d: {data.technicals.volRegime20over60?.toFixed(2) ?? '—'}</span>
               </div>
+              {data.technicals.ratiosUnavailable && <p className="text-[10px] text-slate-400">{data.technicals.ratiosUnavailable}</p>}
+              <p className="text-[10px] text-slate-400">
+                From {data.technicals.returnDays} daily returns. Dividends and fund payouts are counted as far as Yahoo lists them.{data.technicals.sharpeStandardError != null && ' ± is one standard error.'}
+              </p>
             </div>
 
             {/* 200-day MA deviation regime: distance and slope, described (Q-153).
@@ -174,13 +178,14 @@ export function TechnicalsTab({
                   <div>Excess 60d: {data.relative.excessReturn60dVsSpy != null ? fmtPct(data.relative.excessReturn60dVsSpy) : '—'}</div>
                   <div>Aligned days: {data.relative.alignedSessions}</div>
                 </div>
+                <p className="mt-2 text-[10px] text-slate-400">Dividends and fund payouts of both sides are counted as far as Yahoo lists them.</p>
                 {data.relative.correlationUnavailable && <p className="mt-2 text-[10px] text-slate-400">{data.relative.correlationUnavailable}</p>}
                 {data.relative.currencyNote && <p className="mt-2 text-[10px] text-slate-400">{data.relative.currencyNote}</p>}
               </div>
             )}
 
             <div className="rounded-xl border border-slate-700 p-4 space-y-3">
-              <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Extended analytics (5y history)</h3>
+              <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Extended analytics</h3>
               {advLoading && <p className="text-xs text-slate-400">Loading up-day share & beta proxy…</p>}
               {!advLoading && advError && (
                 <p role="status" data-testid="adv-error" className="text-xs text-amber-400">Extended analytics failed to load ({advError}).</p>
@@ -192,7 +197,7 @@ export function TechnicalsTab({
                   <div>Beta* (vs SPY logs): {adv.betaVsSpyLogReturns?.toFixed(2) ?? '—'}{adv.betaStandardError != null && ` ± ${adv.betaStandardError.toFixed(2)}`}</div>
                   <div>ρ 1y: {adv.correlationVsSpy1y?.toFixed(2) ?? '—'}</div>
                   <div>Div. yield: {adv.dividendYield != null ? fmtPct(adv.dividendYield) : '—'}</div>
-                  <div className="md:col-span-2">Avg vol 3m: {adv.avgVolume3m != null ? fmtB(adv.avgVolume3m) : '—'}</div>
+                  <div className="md:col-span-2">Avg vol 3m: {adv.avgVolume3m != null ? [fmtB(adv.avgVolume3m), adv.volumeUnit].filter(Boolean).join(' ') : '—'}</div>
                 </div>
               )}
               {adv?.note && <p className="text-[10px] text-slate-400">{adv.note}</p>}
@@ -247,7 +252,7 @@ export function TechnicalsTab({
               <div className="text-sm font-mono text-blue-200">
                 Half-Kelly fraction:{' '}
                 {halfKelly(kellyP, kellyWin, kellyLoss) != null
-                  ? `${(halfKelly(kellyP, kellyWin, kellyLoss)! * 100).toFixed(2)}% of bankroll`
+                  ? `${(halfKelly(kellyP, kellyWin, kellyLoss)! * 100).toFixed(2)}% of bankroll lost in an average loss`
                   : '—'}
               </div>
             </div>

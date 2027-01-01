@@ -44,7 +44,7 @@ function SessionMoveCard({ move, compact = false }: { move: SessionMove; compact
       <div className="text-[10px] text-slate-400 mt-1">{move.sector} · Yahoo Finance</div>
       {!compact && (
         <p className="text-[10px] text-slate-400 mt-3 leading-relaxed">
-          A measurement of today&apos;s move, not a trade signal: no entry, stop or target is computed.
+          A measurement of one session&apos;s move, not a trade signal: no entry, stop or target is computed.
         </p>
       )}
     </div>
