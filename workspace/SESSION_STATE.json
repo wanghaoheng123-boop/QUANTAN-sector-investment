@@ -1444,10 +1444,11 @@
         "Draft #382 Q-304: futures in points",
         "Third bug hunt (20 findings, HUNT3-*); draft #383 Q-305: option figures of the latest session",
         "Draft #384 Q-306: risk figures count payouts",
-        "Draft #385 Q-307: labels of the Quant Lab"
+        "Draft #385 Q-307: labels of the Quant Lab",
+        "Independent review of #382 to #384, remarks repaired; joint test of #372 to #385"
       ],
       "open": [
-        "Owner: merge the drafts #372 to #382; #283 (the fair value is the price for most companies, HUNT-13); Q-191; #280"
+        "Owner: merge the drafts #372 to #385; #283 (the fair value is the price for most companies, HUNT-13); Q-191; #280"
       ],
       "next_free_id": "Q-309"
     }
