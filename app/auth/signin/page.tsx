@@ -5,7 +5,7 @@ import SignInButtons from './SignInButtons'
 import { getAuthOptions } from '@/lib/auth'
 
 export const metadata = {
-  title: 'Sign in · QUANTAN',
+  title: 'Sign in',
 }
 
 export default async function SignInPage() {

@@ -18,6 +18,8 @@
  * PRIME DIRECTIVE is the product working — a tool that says "I don't know"
  * correctly is worth more than one that renders a confident number from nothing.
  */
+export const metadata = { title: 'Factor Attribution' }
+
 export default function FactorAttributionPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-8 space-y-4">

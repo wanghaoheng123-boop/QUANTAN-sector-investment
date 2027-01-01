@@ -4,6 +4,8 @@ import { TailRiskBanner } from '@/components/risk/TailRiskBanner'
 import { OosValidationCard } from '@/components/portfolio/OosValidationCard'
 import { loadPortfolioResults } from '@/lib/backtest/portfolioResults'
 
+export const metadata = { title: 'Portfolio' }
+
 export default function PortfolioPage() {
   const result = loadPortfolioResults(join(process.cwd(), 'scripts/portfolio-backtest-results.json'))
 

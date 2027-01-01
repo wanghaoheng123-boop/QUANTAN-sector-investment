@@ -21,7 +21,10 @@ export const viewport: Viewport = {
 }
 
 export const metadata: Metadata = {
-  title: 'QUANTAN — Market Intelligence',
+  title: {
+    default: 'QUANTAN — Market Intelligence',
+    template: '%s · QUANTAN',
+  },
   // Q153-C13 / Q149-D11: this said "Institutional-grade … real-time prices …
   // dark pool data … curated signal briefs" — marketing language CLAUDE.md
   // forbids, "real-time" for vendor-delayed feeds, and "dark pool data" for a
