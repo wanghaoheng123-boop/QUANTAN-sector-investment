@@ -2862,3 +2862,13 @@ What changed and why: `reviews/optimisation-program-2026-11-19/progress.md`. Les
 - A value "0: none yet" switched a fallback on for everybody whose clock is a second slow. Try clocks that are wrong, both ways.
 - Using the site like a visitor found four serious faults in an hour that 5,600 tests did not: the tests ask about one button, one box,
   one page at a time.
+
+## 2027-01-01 (evening) — a second bug hunt, drafts for Q-300 to Q-302
+
+What changed and why: `reviews/optimisation-program-2026-11-19/progress.md`. Lessons:
+- I had tried the search box with 41 symbols, all of them listed. The reviewer tried symbols that are gone. Test what should not be found.
+- A block of requests in Playwright sees nothing when the site has a service worker. "Opens after 55 ms" looked like a pass of another
+  kind. Count what was blocked, and use `serviceWorkers: 'block'`.
+- A figure that is part of another cannot be larger than it. Such checks between two fields of one answer find faults that a check of each
+  field does not: 16 of 119 companies.
+- 252 sessions are a year for a share and eight months for a coin. Count time by dates.

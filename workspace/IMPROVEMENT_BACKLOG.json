@@ -3313,7 +3313,8 @@
       "npm run test"
     ],
     "notes_2026_10_17": "Accountant gate on #240, backlog item L1 (reviews/q086-accountant-2026-10-17.md). Pre-existing; pulls every composite fair value toward the price.",
-    "notes_2026_12_23": "Implemented in draft PR #283: the forward-earnings anchor is dropped and a composite needs two estimates (MIN_ANCHORS), which replaces decision N3b of reviews/q086-dcf-fcfe-2026-10-17.md. Accountant gate recorded in reviews/q176-q177-pe-inputs-2026-12-23.md: both approved. It also recommends removing the composite, the zone labels and the band pillar; owner decision. Done when #283 merges."
+    "notes_2026_12_23": "Implemented in draft PR #283: the forward-earnings anchor is dropped and a composite needs two estimates (MIN_ANCHORS), which replaces decision N3b of reviews/q086-dcf-fcfe-2026-10-17.md. Accountant gate recorded in reviews/q176-q177-pe-inputs-2026-12-23.md: both approved. It also recommends removing the composite, the zone labels and the band pillar; owner decision. Done when #283 merges.",
+    "notes_2027_01_01": "How large it is on the live site: the \"Fair mid\" equals the price at 12 of 14 companies, and all 14 read \"Inside neutral band\" (HUNT-13)."
   },
   {
     "id": "Q-147",
@@ -4467,7 +4468,8 @@
     ],
     "notes_2026_12_23": "Found while measuring #283: in 21 of 25 companies the base value was 2% to 81% of the price. Doubling every DCF leaves 13 of the 21 below the price, so the default rate and growth alone do not explain it. Accountant gate, recomputed: at the defaults (9% rate, 5% growth, 2.5% terminal, 5 years) the base value is 17.56 x Yahoo's free cash flow for every company, 74.5% of it terminal value, so it is below the price whenever basic market value exceeds that multiple. The open question is whether one default suits every company.",
     "notes_2026_12_25": "Part of the answer: the starting cash flow is Yahoo's own figure with a fixed tax of about 37.5%, median 0.81 of the statement's (Q-148).",
-    "notes_2026_12_27": "Answered (accountant, 45 companies). 24 of 32 values are below the price, median 0.53 of it. Every company gets the same 17.56 times its cash flow, and Yahoo's cash flow is usually too low (statement 1.30 times as large at the median). With inputs of each company the median gap shrinks from 1.91 to 1.22 times, but the spread between companies stays: most single gaps remain unexplained. The price implies growth above 15% a year for 20 of 32. Repaired: the share count (#349). Proposed to the owner, all under Q-083: cash flow of the statement, and no value for REITs, health insurers and companies with a negative year (28 values, 20 below the price, median 0.64). Say the defaults on the page: Q-274."
+    "notes_2026_12_27": "Answered (accountant, 45 companies). 24 of 32 values are below the price, median 0.53 of it. Every company gets the same 17.56 times its cash flow, and Yahoo's cash flow is usually too low (statement 1.30 times as large at the median). With inputs of each company the median gap shrinks from 1.91 to 1.22 times, but the spread between companies stays: most single gaps remain unexplained. The price implies growth above 15% a year for 20 of 32. Repaired: the share count (#349). Proposed to the owner, all under Q-083: cash flow of the statement, and no value for REITs, health insurers and companies with a negative year (28 values, 20 below the price, median 0.64). Say the defaults on the page: Q-274.",
+    "notes_2027_01_01": "Evidence from the accounting review of Q-300: Yahoo's free cash flow is 0.78 of that of the last twelve months at the median of 100 companies. With the twelve-month figure the value is 0.31 times the price for Microsoft (0.02 now), 0.63 for Coca-Cola (0.19), 0.49 for Apple (0.38), 1.37 for Pfizer (1.52). That figure has faults of its own: leased cars at General Motors, no capital expenditure for Coinbase and Prologis, one-off payments at Honeywell."
   },
   {
     "id": "Q-192",
@@ -7080,5 +7082,94 @@
       "npm run test"
     ],
     "notes_2027_01_01": "Draft #375. 186 series of 34 symbols are the same with the old and the new reader."
+  },
+  {
+    "id": "Q-300",
+    "title": "Values per share rest on an impossible cash flow",
+    "domain": "Quant/Valuation",
+    "priority": "P1",
+    "status": "in_progress",
+    "owner_role": "Quant",
+    "files": [
+      "lib/quant/buildFundamentalsPayload.ts",
+      "components/stock/quantlab/tabs/ValuationTab.tsx"
+    ],
+    "acceptance_criteria": [
+      "A free cash flow above the cash from operations gives no value, and the page says why",
+      "All other companies keep their figures to the last digit"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_01": "Draft #378. Accounting review done; its two changes are made."
+  },
+  {
+    "id": "Q-301",
+    "title": "Two figures of the technicals tab are not what their names say",
+    "domain": "Quant/Technicals",
+    "priority": "P2",
+    "status": "in_progress",
+    "owner_role": "Quant",
+    "files": [
+      "lib/quant/buildFundamentalsPayload.ts",
+      "components/stock/quantlab/tabs/TechnicalsTab.tsx"
+    ],
+    "acceptance_criteria": [
+      "The 52-week range agrees with the one of Yahoo within half a percent",
+      "The MACD line stands beside its signal"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_01": "Draft #379."
+  },
+  {
+    "id": "Q-302",
+    "title": "Six labels say something else than the figure beside them",
+    "domain": "UI/Copy",
+    "priority": "P3",
+    "status": "in_progress",
+    "owner_role": "UI",
+    "files": [
+      "components/backtest/LiveSignalsPanel.tsx",
+      "components/backtest/InstrumentTable.tsx",
+      "app/backtest/page.tsx",
+      "components/crypto/BtcQuantLab.tsx",
+      "components/risk/TailRiskBanner.tsx"
+    ],
+    "acceptance_criteria": [
+      "Each label is true of its figure, also with a filter and when a source fails"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_01": "Draft #380."
+  },
+  {
+    "id": "Q-303",
+    "title": "Every page has the same title in the browser tab",
+    "domain": "UI/Accessibility",
+    "priority": "P3",
+    "status": "pending",
+    "owner_role": "UI",
+    "files": [
+      "app/layout.tsx"
+    ],
+    "acceptance_criteria": [
+      "Each page has its own title; a stock page names its symbol",
+      "The titles of the pages that #254 redesigns fit that draft"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_01": "Found by the second bug hunt (HUNT-21)."
   }
 ]

@@ -814,3 +814,21 @@ An independent review of #373 to #376 found one serious fault, two medium ones a
 **Not verified:** the Euro Stoxx 50 on the live server (only after a merge).
 
 **Next:** the log of ^VIX over the weekend and on Monday, then Q-297. Monday after 15:00 UTC: Q-293 (dividend yields of option-income funds).
+
+## 1 January 2027, evening: old findings closed, a second bug hunt, three more drafts
+
+- 180 old open findings compared with the code on main: 24 closed with their evidence, 150 still true.
+- #377 after its review: Enter opens only the symbol that was typed. Anything else is marked first. The first version opened a fund that
+  bets against an index for "SQ".
+
+| Draft | What changes |
+|---|---|
+| #378 Q-300 | no value per share from an impossible cash flow (Equinor, General Motors and 12 others) |
+| #379 Q-301 | the 52-week range and MACD are what their names say |
+| #380 Q-302 | six labels are true of the figure beside them |
+
+**Decisions**
+- Q-300: refuse, not replace. Yahoo's statements are empty in the answer we use, and the figures of the last twelve months have faults of
+  their own. Which cash flow to use stays the owner's question (Q-191); the measurements stand there.
+- Q-301: the range by date, not by 252 sessions, because coins trade every day.
+- "Fair mid" is the price itself for most companies (HUNT-13). Not repaired again: #283 does it and waits for the owner.
