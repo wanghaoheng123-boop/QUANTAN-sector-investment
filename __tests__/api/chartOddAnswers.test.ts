@@ -56,10 +56,13 @@ it.each(Object.keys(META))('without "%s" the chart keeps its prices', async (fie
   expect([status, candles?.map((c) => c.close)]).toEqual([200, [11, 12, 13]])
 })
 
-it.each(Object.keys(META))('with "%s" in another shape the chart keeps its prices', async (field) => {
+it.each(Object.keys(META))('with "%s" in another shape the chart keeps its prices, and what the other fields say', async (field) => {
   for (const odd of ['odd', 7, {}, null, [[]]]) {
-    yahoo({ ...META, [field]: odd })
-    expect([odd, (await chart()).candles?.map((c) => c.close)]).toEqual([odd, [11, 12, 13]])
+    yahoo({ ...META, exchangeTimezoneName: 'Pacific/Auckland', [field]: odd }) // there it is the next day already
+    const { candles, currency } = await chart()
+    expect([odd, candles?.map((c) => c.close)]).toEqual([odd, [11, 12, 13]])
+    expect([odd, candles?.[0].time]).toEqual([odd, field === 'exchangeTimezoneName' ? '2026-12-15' : '2026-12-16'])
+    if (field !== 'currency') expect([odd, currency]).toEqual([odd, 'USD'])
   }
 })
 
