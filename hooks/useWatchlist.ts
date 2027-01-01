@@ -1,11 +1,53 @@
 'use client'
 
 import { useSession } from 'next-auth/react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import { canonicalizeTickerCase } from '@/lib/tickerNormalize'
 
 const GUEST_KEY = 'ag-watchlist-guest'
 const MAX_ITEMS = 64
+
+/** Lists the browser refused to save, by key. They last until the page is left. */
+const unsaved = new Map<string, string>()
+const listeners = new Set<() => void>()
+
+/** Calls back when a button on this page or another tab changes a list. */
+function subscribe(onChange: () => void): () => void {
+  listeners.add(onChange)
+  window.addEventListener('storage', onChange)
+  return () => {
+    listeners.delete(onChange)
+    window.removeEventListener('storage', onChange)
+  }
+}
+
+/** The list as it is now, in the form it is saved in; '' without one. */
+function readRaw(key: string): string {
+  const kept = unsaved.get(key)
+  if (kept !== undefined) return kept
+  try {
+    return localStorage.getItem(key) ?? ''
+  } catch (err) {
+    // Phase 14 wave 24: localStorage.getItem can throw in some sandbox /
+    // disabled-storage environments. Falls back to empty list and logs.
+    console.warn('[useWatchlist] read failed', err)
+    return ''
+  }
+}
+
+function save(key: string, list: string[]): void {
+  const raw = JSON.stringify(Array.from(new Set(list)).slice(0, MAX_ITEMS))
+  try {
+    localStorage.setItem(key, raw)
+    unsaved.delete(key)
+  } catch (err) {
+    // Phase 14 wave 24: QuotaExceededError (private/incognito mode or
+    // exceeded 5–10 MB quota).
+    console.warn('[useWatchlist] save failed', err)
+    unsaved.set(key, raw)
+  }
+  listeners.forEach((onChange) => onChange())
+}
 
 function safeParse(raw: string | null): string[] {
   if (!raw) return []
@@ -29,34 +71,15 @@ export function useWatchlist() {
       ? `ag-watchlist-${session.user.email}`
       : GUEST_KEY
 
-  const [items, setItems] = useState<string[]>([])
-  const [hydrated, setHydrated] = useState(false)
+  // Q-295: one list for all buttons and tabs, read anew for each change. Each button had a copy
+  // of its own and wrote it back whole, so the last star set removed the others. null: on the server.
+  const raw = useSyncExternalStore(subscribe, () => readRaw(storageKey), () => null)
+  const items = useMemo(() => safeParse(raw), [raw])
 
-  useEffect(() => {
-    setHydrated(false)
-    try {
-      setItems(safeParse(typeof window !== 'undefined' ? localStorage.getItem(storageKey) : null))
-    } catch (err) {
-      // Phase 14 wave 24: localStorage.getItem can throw in some sandbox /
-      // disabled-storage environments. Falls back to empty list and logs.
-      console.warn('[useWatchlist] hydrate failed', err)
-      setItems([])
-    }
-    setHydrated(true)
-  }, [storageKey])
-
-  const persist = useCallback(
-    (next: string[]) => {
-      const capped = Array.from(new Set(next.map((t) => canonicalizeTickerCase(t)))).slice(0, MAX_ITEMS)
-      setItems(capped)
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(capped))
-      } catch (err) {
-        // Phase 14 wave 24: QuotaExceededError (private/incognito mode or
-        // exceeded 5–10 MB quota). The in-memory state survives; only the
-        // persistence step fails. Surfaced via warn for diagnosability.
-        console.warn('[useWatchlist] persist failed', err)
-      }
+  const remove = useCallback(
+    (ticker: string) => {
+      const u = canonicalizeTickerCase(ticker)
+      save(storageKey, safeParse(readRaw(storageKey)).filter((x) => x !== u))
     },
     [storageKey]
   )
@@ -64,21 +87,14 @@ export function useWatchlist() {
   const toggle = useCallback(
     (ticker: string) => {
       const u = canonicalizeTickerCase(ticker)
-      if (items.includes(u)) persist(items.filter((x) => x !== u))
-      else persist([...items, u])
+      const now = safeParse(readRaw(storageKey))
+      if (now.includes(u)) remove(u)
+      else save(storageKey, [...now, u])
     },
-    [items, persist]
-  )
-
-  const remove = useCallback(
-    (ticker: string) => {
-      const u = canonicalizeTickerCase(ticker)
-      persist(items.filter((x) => x !== u))
-    },
-    [items, persist]
+    [storageKey, remove]
   )
 
   const has = useCallback((ticker: string) => items.includes(canonicalizeTickerCase(ticker)), [items])
 
-  return { items, toggle, remove, has, hydrated, storageKey, isGuest: storageKey === GUEST_KEY }
+  return { items, toggle, remove, has, hydrated: raw !== null, storageKey, isGuest: storageKey === GUEST_KEY }
 }
