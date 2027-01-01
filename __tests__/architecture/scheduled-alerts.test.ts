@@ -217,25 +217,25 @@ function alertPermissions(f: string): string[] {
 }
 
 describe('Q107-O2 — a workflow-level permissions block is a CEILING', () => {
-  it.each(['refresh-data.yml', 'nightly-backtest.yml', 'stryker-weekly.yml'])(
-    '%s allows every scope its alert job requests',
-    (f) => {
-      // THIS COST A LIVE BREAK, twice over. A top-level `permissions:` block is a
-      // ceiling, not a default: a job may narrow it and may never exceed it.
-      // `refresh-data.yml` declared `contents: write` at workflow level while the
-      // alert job asked for `issues: write`, so GitHub rejected the ENTIRE FILE —
-      // `startup_failure`, zero jobs, verified live on run 33646555241. The weekly
-      // refresh was dead on `main` for the third time in this package.
-      //
-      // The previous test asserted the alert job HAD `issues: write`. It did. What
-      // was never checked is whether the workflow permitted it to take effect —
-      // presence without reachability, one more time.
-      const ceiling = workflowPermissions(f)
-      // No block: the job inherits the repo default.
-      const missing = alertPermissions(f).filter((p) => ceiling !== null && !ceiling.has(p))
+  it('a workflow with a permissions block allows every scope its alert job requests', () => {
+    // THIS COST A LIVE BREAK, twice over. A top-level `permissions:` block is a
+    // ceiling, not a default: a job may narrow it and may never exceed it.
+    // `refresh-data.yml` declared `contents: write` at workflow level while the
+    // alert job asked for `issues: write`, so GitHub rejected the ENTIRE FILE —
+    // `startup_failure`, zero jobs, verified live on run 33646555241. The weekly
+    // refresh was dead on `main` for the third time in this package.
+    //
+    // The previous test asserted the alert job HAD `issues: write`. It did. What
+    // was never checked is whether the workflow permitted it to take effect —
+    // presence without reachability, one more time.
+    // Without a block the jobs inherit the repo default, and there is nothing to compare.
+    const limited = all.filter((f) => wired(f) && workflowPermissions(f) !== null)
+    expect(limited).toContain('refresh-data.yml')
+    for (const f of limited) {
+      const missing = alertPermissions(f).filter((p) => !workflowPermissions(f)!.has(p))
       expect(missing, `${f}: alert requests scopes outside the workflow ceiling`).toEqual([])
-    },
-  )
+    }
+  })
 
   it('the CALLER grants every scope the CALLED workflow asks for', () => {
     // THE SAME CEILING RULE, ONE LEVEL DOWN, and it cost a second live break.

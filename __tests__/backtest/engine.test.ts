@@ -145,16 +145,17 @@ describe('Backtest Engine', () => {
     }
   })
 
-  it('no look-ahead bias: signals use only past data', () => {
-    // The engine uses lookbackCloses = closes.slice(0, i + 1)
-    // and executes at next-day open. We verify by checking that
-    // entry dates precede execution dates in the trade log.
-    const rows = generateRows(500, 100, 0.0003, 0.02)
-    const result = backtestInstrument('TEST', 'Technology', rows)
-    // Each trade's entryPrice should be based on next-day open
-    // which is always after the signal date
-    for (const trade of result.closedTrades) {
-      expect(trade.date).toBeTruthy()
+  it('no look-ahead: nothing after the close of the signal day changes the decision, and it buys at the next open', () => {
+    const first = (data: OhlcvRow[]) => backtestInstrument('TEST', 'Technology', data).closedTrades[0]
+    const traded = [1, 2, 3, 4, 5, 6].map((seed) => generateRows(600, 100, 0.0004, 0.03, seed)).filter((rows) => first(rows))
+    expect(traded.length).toBeGreaterThan(1)
+    for (const rows of traded) {
+      const trade = first(rows)
+      const signalDay = rows.findIndex((r) => new Date(r.time * 1000).toISOString().startsWith(trade.date))
+      for (const factor of [1, 0.7, 1.4]) {
+        const changed = rows.map((r, i) => (i <= signalDay ? r : { ...r, open: r.open * factor, high: r.high * factor, low: r.low * factor, close: r.close * factor }))
+        expect(first(changed)).toMatchObject({ date: trade.date, entryPrice: changed[signalDay + 1].open })
+      }
     }
   })
 

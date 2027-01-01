@@ -4,6 +4,8 @@ import {
   DEFAULT_PORTFOLIO_CONFIG,
 } from '@/lib/backtest/portfolioBacktest'
 import { DEFAULT_EXIT_CONFIG } from '@/lib/backtest/exitRules'
+import { perSideCostPct } from '@/lib/backtest/executionModel'
+import { REGIME_PATH_POSITION_FRACTION } from '@/lib/backtest/strategyConstants'
 import type { OhlcvRow } from '@/lib/backtest/dataLoader'
 
 // ─── Synthetic OHLCV fixture builders ───────────────────────────────────────
@@ -41,9 +43,14 @@ function uptrendSeries(bars: number, slope = 0.05, amp = 1, phase = 0): OhlcvRow
   return makeOhlcv(bars, (i) => 100 + i * slope + Math.sin(i * 0.1 + phase) * amp)
 }
 
-/** Sideways with noise around 100. */
-function sidewaysSeries(bars: number, amp = 1, phase = 0): OhlcvRow[] {
-  return makeOhlcv(bars, (i) => 100 + Math.sin(i * 0.2 + phase) * amp)
+/**
+ * A steady climb (0.4 % a bar), then a one-bar crash to ~7 % below the 200-day average: the production
+ * signal buys there (FIRST_DIP). `slide` lets the price fall on after the crash, `wobble` adds a wave.
+ */
+function dipSeries(crashAt = 300, { slide = 0, wobble = 0 } = {}): OhlcvRow[] {
+  const floor = 100 * 1.004 ** (crashAt - 1) * 0.64
+  const trend = (i: number) => (i < crashAt ? 100 * 1.004 ** i : floor * (1 - slide * (i - crashAt)))
+  return makeOhlcv(380, (i) => trend(i) * (1 + wobble * Math.sin(i * 1.7)), 0.2)
 }
 
 // ─── Edge cases ─────────────────────────────────────────────────────────────
@@ -81,64 +88,55 @@ describe('runPortfolioBacktest — edge cases', () => {
 // ─── F1.2 acceptance test ───────────────────────────────────────────────────
 
 describe('runPortfolioBacktest — F1.2 (curve-based portfolio max DD)', () => {
-  it('reports a reasonable max DD on a healthy uptrend portfolio', () => {
-    // 5 uptrend instruments with decorrelated noise.
-    const data = {
-      A: uptrendSeries(400, 0.06, 1, 0),
-      B: uptrendSeries(400, 0.05, 1, 1.5),
-      C: uptrendSeries(400, 0.04, 1, 3),
-      D: uptrendSeries(400, 0.05, 1, 4.5),
-      E: uptrendSeries(400, 0.06, 1, 6),
-    }
-    const sectorMap = { A: 'T1', B: 'T2', C: 'T3', D: 'T4', E: 'T5' }
-    const res = runPortfolioBacktest(data, sectorMap)
-    // Curve-based DD must be a real fraction in [0, 1].
-    expect(res.maxDrawdown).toBeGreaterThanOrEqual(0)
-    expect(res.maxDrawdown).toBeLessThan(1)
-    // We can't assert exact magnitude on synthetic data, but it must not be
-    // identically equal to the worst instrument's individual DD when curves
-    // are truly diversified — that would indicate the F1.2 fix is missing.
+  it('the maximum drawdown is the deepest fall of the portfolio value from its peak', () => {
+    const data = { A: dipSeries(300, { slide: 0.002 }), B: dipSeries(305, { slide: 0.001 }) }
+    const res = runPortfolioBacktest(data, { A: 'T1', B: 'T2' })
+    expect(res.totalTrades).toBe(2)
+    let peak = 0
+    const falls = res.equityCurve.map((value) => 1 - value / (peak = Math.max(peak, value)))
+    expect(res.maxDrawdown).toBeCloseTo(Math.max(...falls), 10)
+    expect(res.maxDrawdown).toBeGreaterThan(0.01)
   })
 })
 
 // ─── F1.7 acceptance test ───────────────────────────────────────────────────
 
 describe('runPortfolioBacktest — F1.7 (correlation-adjusted Kelly)', () => {
-  it('correlation gate at 0 is permissive (acts as no-op)', () => {
-    const data = {
-      A: uptrendSeries(400, 0.05, 1, 0),
-      B: uptrendSeries(400, 0.05, 1, 0),  // perfectly correlated
-    }
-    const sectorMap = { A: 'T', B: 'T' }
-    const res = runPortfolioBacktest(data, sectorMap, { correlationGate: 0 })
-    // Smoke test: function completes and returns sensible structure.
-    expect(res).toBeTruthy()
-    expect(res.totalTrades).toBeGreaterThanOrEqual(0)
+  const bought = (data: Record<string, OhlcvRow[]>, correlationGate?: number) => {
+    const { trades } = runPortfolioBacktest(data, { A: 'T1', B: 'T2' }, correlationGate === undefined ? {} : { correlationGate })
+    return Object.fromEntries(trades.map((t) => [t.ticker, t.shares]))
+  }
+
+  it('an instrument that moves exactly like one in the portfolio is not bought, whatever the limit', () => {
+    const twins = { A: dipSeries(), B: dipSeries() }
+    for (const gate of [undefined, 0, 0.99]) expect(Object.keys(bought(twins, gate))).toEqual(['A'])
+    expect(Object.keys(bought({ A: dipSeries(), B: dipSeries(305) }))).toEqual(['A', 'B'])
   })
 
-  it('correlation gate of 0.99 effectively disables shrinking', () => {
-    const data = {
-      A: uptrendSeries(400, 0.05, 1, 0),
-      B: uptrendSeries(400, 0.05, 1, 0),
-    }
-    const sectorMap = { A: 'T', B: 'T' }
-    const res = runPortfolioBacktest(data, sectorMap, { correlationGate: 0.99 })
-    expect(res).toBeTruthy()
+  it('the higher the limit, the less a similar instrument is cut', () => {
+    const similar = { A: dipSeries(), B: dipSeries(300, { wobble: 0.02 }) }
+    const [strict, normal, loose, off] = [0, 0.2, 0.5, 1].map((gate) => bought(similar, gate))
+    expect(strict.B).toBeGreaterThan(0)
+    expect(normal.B).toBeGreaterThan(strict.B)
+    expect(loose.B).toBeGreaterThan(normal.B)
+    expect(off.B).toBeGreaterThan(loose.B)
+    expect(bought(similar)).toEqual(normal) // the default
+    for (const shares of [strict, normal, loose]) expect(shares.A).toBe(off.A)
   })
 })
 
 // ─── F1.18 acceptance test ──────────────────────────────────────────────────
 
 describe('runPortfolioBacktest — F1.18 (Kelly cash-bankroll)', () => {
-  it('never produces a final capital that goes nonsensically negative', () => {
-    const data = {
-      A: sidewaysSeries(400, 5, 0),
-      B: sidewaysSeries(400, 5, 1.5),
-      C: sidewaysSeries(400, 5, 3),
+  it('sizes each purchase by the cash that is left, not by the whole portfolio', () => {
+    const data = { A: dipSeries(300), B: dipSeries(305), C: dipSeries(310) }
+    const { trades } = runPortfolioBacktest(data, { A: 'T1', B: 'T2', C: 'T3' })
+    expect(trades.map((t) => t.ticker).sort()).toEqual(['A', 'B', 'C'])
+    let cash = DEFAULT_PORTFOLIO_CONFIG.initialCapital
+    for (const t of [...trades].sort((x, y) => x.entryDate.localeCompare(y.entryDate))) {
+      expect(t.shares, t.ticker).toBe(Math.floor((cash * REGIME_PATH_POSITION_FRACTION.half) / t.entryPrice))
+      cash -= t.shares * t.entryPrice * (1 + perSideCostPct())
     }
-    const sectorMap = { A: 'T', B: 'T', C: 'T' }
-    const res = runPortfolioBacktest(data, sectorMap)
-    expect(res.finalCapital).toBeGreaterThan(0)
   })
 })
 
@@ -159,9 +157,8 @@ describe('runPortfolioBacktest — F1.20 (VaR sample threshold)', () => {
     const sectorMap = { A: 'T' }
     const res = runPortfolioBacktest(data, sectorMap)
     // 330 - 220 = ~110 daily returns → var95 should exist
-    if (res.dailyReturns.length >= 100) {
-      expect(res.varMetrics.var95_1d).not.toBeNull()
-    }
+    expect(res.dailyReturns.length).toBeGreaterThanOrEqual(100)
+    expect(res.varMetrics.var95_1d).not.toBeNull()
   })
 })
 
@@ -193,18 +190,9 @@ describe('runPortfolioBacktest — result shape', () => {
 // ─── D2/D4 (2026-07-11): default exit policy is LABEL-MATCHED (time-only) ───
 describe('runPortfolioBacktest — D2/D4 label-matched default exits', () => {
   /**
-   * Strong exponential uptrend (0.4%/bar, 300 bars) then a one-bar crash to
-   * ~7% BELOW the 200SMA, held flat. The crash bar's dev enters (−10, 0) with
-   * a still-rising SMA slope and a nearSma history → the production regime
-   * path emits BUY (FIRST_DIP), so trades deterministically exist. Under the
-   * label-matched default the ONLY position-level exits are time_exit
-   * (20 bars) and end_of_data / max_drawdown.
+   * On `dipSeries` trades deterministically exist. Under the label-matched default the ONLY
+   * position-level exits are time_exit (20 bars) and end_of_data / max_drawdown.
    */
-  function dipSeries(): OhlcvRow[] {
-    const p299 = 100 * Math.pow(1.004, 299)
-    return makeOhlcv(380, (i) => (i < 300 ? 100 * Math.pow(1.004, i) : p299 * 0.64), 0.2)
-  }
-
   it('trades exist and exit ONLY via time_exit / end_of_data (no stops, SELLs, or targets)', () => {
     const res = runPortfolioBacktest({ A: dipSeries() }, { A: 'Technology' })
     expect(res.totalTrades).toBeGreaterThan(0)
@@ -220,7 +208,10 @@ describe('runPortfolioBacktest — D2/D4 label-matched default exits', () => {
   it('the return of a trade is what is left after the costs of both sides', () => {
     const { trades } = runPortfolioBacktest({ A: dipSeries() }, { A: 'Technology' })
     expect(trades.length).toBeGreaterThan(0)
-    for (const t of trades) expect(t.pnlPct).toBeLessThan((t.exitPrice - t.entryPrice) / t.entryPrice)
+    for (const t of trades) {
+      const paid = t.entryPrice * (1 + perSideCostPct())
+      expect(t.pnlPct).toBeCloseTo((t.exitPrice * (1 - perSideCostPct()) - paid) / paid, 5)
+    }
   })
 
   it('legacy stop-based policy remains available via exit: DEFAULT_EXIT_CONFIG', () => {
