@@ -817,7 +817,7 @@ describe('Q-162 accountant gate: a volatility that is not a finite positive meas
   })
 })
 
-// Q-301: it was the highest and lowest close of 252 sessions. Those of a new listing were up to 24% off,
+// Q-301: it was the highest and lowest close of 252 sessions. Those of a new listing were up to 20% off,
 // and 252 sessions are eight months of Bitcoin.
 describe('the 52-week range', () => {
   /** One bar a day up to 2026-03-10, all alike but for the days named. */

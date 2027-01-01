@@ -42,7 +42,7 @@ export function TechnicalsTab({
   return (
     <div className="space-y-6">
             <p className="text-xs text-slate-400">
-              Indicators use daily closes (~2y+ when available). The ±2×ATR(14) levels are distances from the last close, not stop placement.
+              Indicators use daily closes (~2y+ when available); ATR, pivots and the 52-week range use daily highs and lows. The ±2×ATR(14) levels are distances from the last close, not stop placement.
             </p>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
@@ -180,7 +180,7 @@ export function TechnicalsTab({
             )}
 
             <div className="rounded-xl border border-slate-700 p-4 space-y-3">
-              <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Extended analytics (up to 5 years)</h3>
+              <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Extended analytics</h3>
               {advLoading && <p className="text-xs text-slate-400">Loading up-day share & beta proxy…</p>}
               {!advLoading && advError && (
                 <p role="status" data-testid="adv-error" className="text-xs text-amber-400">Extended analytics failed to load ({advError}).</p>
