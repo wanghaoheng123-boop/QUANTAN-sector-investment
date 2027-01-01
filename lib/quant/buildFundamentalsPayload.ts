@@ -65,6 +65,15 @@ function pickShares(keyStats: AnyRec | null, financialData: AnyRec | null): { sh
 export type Fcf0Source = 'financialData.freeCashflow' | 'statement.freeCashflow' | 'statement.ocfLessCapex'
 
 /**
+ * Q-300: free cash flow is what investments leave of the cash from operations. Yahoo's was the larger of
+ * the two at 16 of 119 companies on 2027-01-01 (Honeywell 3.6 times, Equinor 1.3 times), and is not used then.
+ */
+const isAboveOperating = (financialData: AnyRec | null) => {
+  const [free, operating] = [num(financialData?.freeCashflow), num(financialData?.operatingCashflow)]
+  return free !== null && free > 0 && operating !== null && free > operating
+}
+
+/**
  * The DCF's starting cash flow, and where it came from. Positive only: a DCF
  * grows a cash flow forward, and growing a negative one is not a valuation
  * (accountant S4 — the OCF − capex fallback used to return a negative value,
@@ -72,7 +81,7 @@ export type Fcf0Source = 'financialData.freeCashflow' | 'statement.freeCashflow'
  */
 function pickFcf0(cashflowModule: unknown, financialData: AnyRec | null): { value: number; source: Fcf0Source } | null {
   const fc = num(financialData?.freeCashflow)
-  if (fc && fc > 0) return { value: fc, source: 'financialData.freeCashflow' }
+  if (fc && fc > 0 && !isAboveOperating(financialData)) return { value: fc, source: 'financialData.freeCashflow' }
   const cashflowHistory = extractStatementRows(cashflowModule, [
     'cashflowStatements',
     'cashflowStatementHistory',
@@ -308,7 +317,9 @@ export function buildFundamentalsPayload(
 
   const sharesReason = shares === null ? 'Yahoo supplied no count of all shares, so a per-share value cannot be computed.' : null
   const fcfReason =
-    fcf0 == null ? 'Yahoo supplied no positive free cash flow for this company, and a DCF needs one to grow.' : null
+    fcf0 !== null ? null
+      : isAboveOperating(financialData) ? "Yahoo's free cash flow is above the cash from operations it is a part of, so it is not used."
+        : 'Yahoo supplied no positive free cash flow for this company, and a DCF needs one to grow.'
   const spreadReason =
     // Compared with a tolerance (re-gate N5): 0.06 - 0.04 is 0.0199999… in
     // floating point, so an exact 2pp spread was refused on half the slider grid.

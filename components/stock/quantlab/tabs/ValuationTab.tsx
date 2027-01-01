@@ -152,9 +152,9 @@ export function ValuationTab({
               <p>
                 FCFE model: the cash flow is{' '}
                 {data.dcf.inputs.fcf0Source === 'statement.ocfLessCapex'
-                  ? <>the latest annual statement&apos;s operating cash flow less capex (Yahoo&apos;s <code>freeCashflow</code> field was absent)</>
+                  ? <>the latest annual statement&apos;s operating cash flow less capex (Yahoo&apos;s <code>freeCashflow</code> field was absent or not usable)</>
                   : data.dcf.inputs.fcf0Source === 'statement.freeCashflow'
-                    ? <>the latest annual statement&apos;s free cash flow (Yahoo&apos;s <code>freeCashflow</code> field was absent)</>
+                    ? <>the latest annual statement&apos;s free cash flow (Yahoo&apos;s <code>freeCashflow</code> field was absent or not usable)</>
                     : <>Yahoo&apos;s <code>freeCashflow</code> field (often lower than the figure of the annual statement)</>}
                 , treated here as cash available to equity holders with no net borrowing. The vendor&apos;s exact definition is
                 not verified by this platform. It is grown and discounted at the rate you set, with no net-debt bridge; the
