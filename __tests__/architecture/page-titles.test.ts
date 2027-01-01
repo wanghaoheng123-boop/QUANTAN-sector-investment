@@ -6,8 +6,8 @@ import type { Metadata } from 'next'
 import { NAV_ALL } from '@/components/SiteNav'
 
 const APP = join(process.cwd(), 'app')
-/** These two belong to the redesign of the home page and the desk. */
-const EXEMPT = ['/', '/desk']
+/** The first two belong to the redesign of the home page and the desk; /crypto only leads on to /crypto/btc. */
+const EXEMPT = ['/', '/desk', '/crypto']
 /** Addresses to try each dynamic route with. A new dynamic route needs a row. */
 const EXAMPLES: Record<string, Record<string, string>[]> = {
   '/briefs/sector/[sector]': [{ sector: 'technology' }, { sector: 'energy' }],
