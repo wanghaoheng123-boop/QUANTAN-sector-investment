@@ -103,7 +103,8 @@ describe('aggregatePortfolio — end-aligned combine goldens', () => {
     ticker: 'BBB', sector: 'Energy', equityCurve: c2, bnhCurve: bnh2,
     closedTrades: [], totalReturn: 0, annualizedReturn: 0,
   })
-  const s = aggregatePortfolio([r1, r2])
+  let s: ReturnType<typeof aggregatePortfolio>
+  beforeEach(() => { s = aggregatePortfolio([r1, r2]) })
 
   it('combines end-aligned curves: return, annualization, drawdown', () => {
     expect(s.initialCapital).toBe(300_000)

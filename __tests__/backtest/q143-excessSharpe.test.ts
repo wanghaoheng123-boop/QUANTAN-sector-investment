@@ -20,7 +20,7 @@
  * here is recomputed inline, so on the pre-Q-143 tree these fail on their
  * ASSERTIONS rather than on a missing module.
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { aggregatePortfolio, backtestInstrument } from '@/lib/backtest/engine'
@@ -119,7 +119,8 @@ describe('ACCEPTANCE (engine.ts) — 99% cash at 0% + 1% compounding at exactly 
   for (let t = 1; t < N; t++) P.push(P[t - 1] * (1 + rfD + eps[t]))
   const E = P.map((p) => 99_000 + p)
   const B = cumulative(noise(N, 0.012, 9).map((x) => x + 0.0004))
-  const s = aggregatePortfolio([member('AAA', E, P, B)])
+  let s: ReturnType<typeof aggregatePortfolio>
+  beforeEach(() => { s = aggregatePortfolio([member('AAA', E, P, B)]) })
 
   it('the portfolio Sharpe is ~0, not the large negative the idle-cash hurdle gave', () => {
     expect(s.sharpeRatio).not.toBeNull()
@@ -138,7 +139,8 @@ describe('ACCEPTANCE (engine.ts) — leverage invariance, k ∈ {0.5, 2}, to 1e-
   const w = Array.from({ length: N }, (_, t) => (Math.floor(t / 60) % 3 === 0 ? 0.15 + 0.02 * u() : 0))
   const B = cumulative(R)
   const base = fromWeights(w, R)
-  const s1 = aggregatePortfolio([member('AAA', base.E, base.P, B)])
+  let s1: ReturnType<typeof aggregatePortfolio>
+  beforeEach(() => { s1 = aggregatePortfolio([member('AAA', base.E, base.P, B)]) })
   for (const k of [0.5, 2]) {
     it(`k = ${k}`, () => {
       const lev = fromWeights(w.map((x) => k * x), R)
@@ -171,7 +173,8 @@ describe('engine.ts — the comparator is the equal-weight basket of the same me
   const b = fromWeights(wb, Rb)
   const Ba = cumulative(Ra)
   const Bb = cumulative(Rb, 37)
-  const s = aggregatePortfolio([member('AAA', a.E, a.P, Ba), member('BBB', b.E, b.P, Bb)])
+  let s: ReturnType<typeof aggregatePortfolio>
+  beforeEach(() => { s = aggregatePortfolio([member('AAA', a.E, a.P, Ba), member('BBB', b.E, b.P, Bb)]) })
   const dates = weekdaysEnding(N)
   const q = periodsPerYear(dates)
   const rfD = BACKTEST_RFR_ANNUAL / q
@@ -211,9 +214,13 @@ describe('engine.ts — the comparator is the equal-weight basket of the same me
 
 // ─── per instrument (core.ts) and period split ──────────────────────────────
 
-describe('ACCEPTANCE (core.ts) — per-instrument Sharpe is the excess construction, beside its own B&H', () => {
-  const rows = loadStockHistory('AAPL')
-  const r = backtestInstrument('AAPL', 'Technology', rows)
+describe.each(['0', '1'])('ACCEPTANCE (core.ts) — per-instrument Sharpe is the excess construction, beside its own B&H (enhanced signal: %s)', (enhanced) => {
+  let r: ReturnType<typeof backtestInstrument>
+  beforeEach(() => {
+    vi.stubEnv('QUANTAN_USE_ENHANCED_SIGNAL', enhanced)
+    r = backtestInstrument('AAPL', 'Technology', loadStockHistory('AAPL'))
+  })
+  afterAll(() => vi.stubEnv('QUANTAN_USE_ENHANCED_SIGNAL', '0'))
   const q = 252
   const rfD = BACKTEST_RFR_ANNUAL / q
 
@@ -260,21 +267,19 @@ type Payload = {
 }
 
 describe('ACCEPTANCE — committed fixtures through /api/backtest (regime-only path)', () => {
-  let body: Payload
-  beforeAll(async () => {
+  // One test: the route keeps its answer for an hour, so a second test would only check the stored copy.
+  it('the Sharpes lie in their ranges, and every one of them ships with its pair', async () => {
     const { GET } = await import('@/app/api/backtest/route')
     const res = await GET(new Request('http://localhost/api/backtest'))
-    body = (await res.json()) as Payload
-  }, 120_000)
+    const body = (await res.json()) as Payload
 
-  it('portfolio Sharpe in [0.8, 1.3] and the basket in [0.8, 1.2] (ranges survive the weekly refresh)', () => {
+    // Portfolio in [0.8, 1.3], the basket in [0.8, 1.2]: ranges that survive the weekly refresh.
     expect(body.portfolio.sharpeRatio!).toBeGreaterThanOrEqual(0.8)
     expect(body.portfolio.sharpeRatio!).toBeLessThanOrEqual(1.3)
     expect(body.portfolio.comparatorSharpe!).toBeGreaterThanOrEqual(0.8)
     expect(body.portfolio.comparatorSharpe!).toBeLessThanOrEqual(1.2)
-  })
 
-  it('STRUCTURAL: the portfolio, every result, and every period carry the pair whenever a Sharpe is non-null', () => {
+    // STRUCTURAL: the portfolio, every result, and every period carry the pair whenever a Sharpe is non-null.
     if (body.portfolio.sharpeRatio != null) expectPaired(body.portfolio, 'payload.portfolio')
     let instruments = 0
     let periods = 0

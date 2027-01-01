@@ -7,7 +7,7 @@
  * BRANCHES (FCF fallback via OCF−|capex|, short-term-debt name variants,
  * forward-heuristic PE fallback chain).
  */
-import { describe, it, expect } from 'vitest'
+import { beforeEach, describe, it, expect } from 'vitest'
 import {
   buildFundamentalsPayload, dcfApplicability, scenarioRates, scenarioOrderNote, MIN_RATE_SPREAD,
   type FundamentalsQuery,
@@ -92,10 +92,11 @@ const richQuoteSummary = {
 describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
   const { closes, dates, ohlc } = series(320)
   const spy = series(320, 0.0008)
-  const payload = buildFundamentalsPayload(
+  let payload: ReturnType<typeof buildFundamentalsPayload>
+  beforeEach(() => { payload = buildFundamentalsPayload(
     'ACME', richQuoteSummary, closes, dates, ohlc, spy.closes, spy.dates, 150, Q, undefined, { running: false, endsWithNewYork: true },
     QUOTE_ROW,
-  )
+  ) })
 
   it('assembles narrative / market / health from the Yahoo modules', () => {
     expect(payload.symbol).toBe('ACME')
@@ -392,9 +393,10 @@ describe('buildFundamentalsPayload — when the stock\'s day ends (Q-203)', () =
 
 describe('buildFundamentalsPayload — MINIMAL fixture (fail-closed)', () => {
   const { closes, dates, ohlc } = series(30)
-  const payload = buildFundamentalsPayload(
+  let payload: ReturnType<typeof buildFundamentalsPayload>
+  beforeEach(() => { payload = buildFundamentalsPayload(
     'BARE', {}, closes, dates, ohlc, [], [], null, Q,
-  )
+  ) })
 
   it('never throws; degrades to nulls/empties without modules', () => {
     expect(payload.symbol).toBe('BARE')
@@ -702,7 +704,8 @@ describe('Q-086 accountant re-gate (N1, N2, N3a, N5, N8)', () => {
 // sized on it; the methodology line printed "~22.0%".
 describe('Q-162 DV-10b: no measured volatility → the bands are refused, never sized on 0.22', () => {
   const spy = series(320, 0.0008)
-  const failedChart = buildFundamentalsPayload('X', richQuoteSummary, [], [], [], spy.closes, spy.dates, 150, Q, undefined, undefined, QUOTE_ROW)
+  let failedChart: ReturnType<typeof buildFundamentalsPayload>
+  beforeEach(() => { failedChart = buildFundamentalsPayload('X', richQuoteSummary, [], [], [], spy.closes, spy.dates, 150, Q, undefined, undefined, QUOTE_ROW) })
 
   it('A6: a failed chart fetch reports volatility as null with a reason (was 0.22)', () => {
     expect(failedChart.volatility.annualized).toBeNull()

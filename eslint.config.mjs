@@ -69,6 +69,37 @@ const TABS_HAVE_ONE_HOME = {
   message: 'Use Tabs, or TabList with tabPanelProps, from @/components/ui/Tabs: they own the names, the arrow keys and the focus.',
 }
 
+// Q-280: code called beside a test, not in it, belongs to no test. The weekly mutation run then tries every
+// mutant of that code against all tests, which took it past its time limit. Not seen: a call through a helper, a
+// route, a component, a dynamic import or `import * as`, and a function passed on by name. The time limit in stryker-weekly.yml catches those, once a week.
+const COMPUTE_INSIDE_TESTS = {
+  create(context) {
+    const mutated = new Set()
+    /** `describe` for describe, describe.each(rows) and describe.skip. */
+    const nameOf = (callee) => (callee.type === 'MemberExpression' ? nameOf(callee.object) : callee.type === 'CallExpression' ? nameOf(callee.callee) : callee.name)
+    /** Whether the code at `node` runs while the file is read, or in beforeAll. */
+    const runsBesideTests = (node) => {
+      for (let at = node.parent; at; at = at.parent) {
+        if (!/Function/.test(at.type)) continue
+        const isArgument = at.parent.type === 'CallExpression' && at.parent.arguments.includes(at)
+        if (!isArgument || /^(it|test|beforeEach|afterEach|vi)$/.test(nameOf(at.parent.callee))) return false
+      }
+      return true
+    }
+    return {
+      ImportDeclaration({ source, specifiers }) {
+        // A list of tests is made from the fixtures and the execution model; both cost next to nothing.
+        if (/(^@|\/)\/?lib\/(quant|options|backtest(?!\/(dataLoader|executionModel)))\//.test(source.value)) for (const { local } of specifiers) mutated.add(local.name)
+      },
+      CallExpression(node) {
+        if (mutated.has(node.callee.name) && runsBesideTests(node)) {
+          context.report({ node, message: 'Call this inside the test, or in beforeEach: beside it, the weekly mutation run tries every mutant of it against all tests.' })
+        }
+      },
+    }
+  },
+}
+
 const config = [
   {
     ignores: [
@@ -93,6 +124,11 @@ const config = [
         ignoreRestSiblings: true,
       }],
     },
+  },
+  {
+    files: ['__tests__/**'],
+    plugins: { quantan: { rules: { 'compute-inside-tests': COMPUTE_INSIDE_TESTS } } },
+    rules: { 'quantan/compute-inside-tests': 'error' },
   },
   {
     files: ['app/**', 'components/**', 'hooks/**', 'lib/**'],

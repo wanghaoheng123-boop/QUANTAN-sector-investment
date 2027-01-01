@@ -15,7 +15,7 @@
  * of the copy it authors, so a fixture that stops rendering a branch fails
  * here instead of silently shrinking what is checked.
  */
-import { describe, it, expect } from 'vitest'
+import { beforeEach, describe, it, expect } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
 import FlowScanner from '@/components/options/FlowScanner'
@@ -53,25 +53,26 @@ function visibleText(el: ReactElement): string[] {
   return out
 }
 
-const SURFACES: [string, ReactElement, string[]][] = [
-  ['FlowScanner', <FlowScanner key="f" items={unusualFlow([mk('C1', 3000, 100), mk('C0', 3000, 0), mk('CM', 900, undefined)], [])} delayedMinutes={15} />,
+const SURFACES: [string, () => ReactElement, string[]][] = [
+  ['FlowScanner', () => <FlowScanner key="f" items={unusualFlow([mk('C1', 3000, 100), mk('C0', 3000, 0), mk('CM', 900, undefined)], [])} delayedMinutes={15} />,
     ['volume at least 3× open interest', 'carries no trade side', 'could not be applied', 'new (OI 0)', 'OI n/a']],
-  ['FlowScanner (empty)', <FlowScanner key="fe" items={[]} delayedMinutes={15} />, ['No unusual flow']],
-  ['FlowScanner (delay unknown)', <FlowScanner key="fn" items={unusualFlow([mk('C1', 3000, 100)], [])} delayedMinutes={null} />,
+  ['FlowScanner (empty)', () => <FlowScanner key="fe" items={[]} delayedMinutes={15} />, ['No unusual flow']],
+  ['FlowScanner (delay unknown)', () => <FlowScanner key="fn" items={unusualFlow([mk('C1', 3000, 100)], [])} delayedMinutes={null} />,
     ['delay is not stated']],
-  ['GexChart (level)', <GexChart key="g1" gex={gex(OI_C)} spot={SPOT} />,
+  ['GexChart (level)', () => <GexChart key="g1" gex={gex(OI_C)} spot={SPOT} />,
     ['expiry chosen above only', 'dealers are long calls and short puts', 'zero-gamma flip is the spot', 'modelled dealer long gamma']],
-  ['GexChart (no crossing)', <GexChart key="g2" gex={gex(OI_CALLS_ONLY)} spot={SPOT} />, ['no crossing within ±15%']],
-  ['GexChart (inconsistent)', <GexChart key="g3" gex={gex(OI_C, { ...PRICING, dividendYield: 0.05 })} spot={SPOT} />,
+  ['GexChart (no crossing)', () => <GexChart key="g2" gex={gex(OI_CALLS_ONLY)} spot={SPOT} />, ['no crossing within ±15%']],
+  ['GexChart (inconsistent)', () => <GexChart key="g3" gex={gex(OI_C, { ...PRICING, dividendYield: 0.05 })} spot={SPOT} />,
     ['not computed: pricing inputs']],
-  ['MaxPainGauge (above)', <MaxPainGauge key="m1" maxPain={105} spot={100} />,
+  ['MaxPainGauge (above)', () => <MaxPainGauge key="m1" maxPain={105} spot={100} />,
     ['minimises the total open-interest-weighted payout', 'not where the price will go', 'above spot']],
-  ['MaxPainGauge (below)', <MaxPainGauge key="m2" maxPain={95} spot={100} />, ['below spot']],
-  ['MaxPainGauge (unavailable)', <MaxPainGauge key="m3" maxPain={null} spot={100} />, ['unavailable']],
+  ['MaxPainGauge (below)', () => <MaxPainGauge key="m2" maxPain={95} spot={100} />, ['below spot']],
+  ['MaxPainGauge (unavailable)', () => <MaxPainGauge key="m3" maxPain={null} spot={100} />, ['unavailable']],
 ]
 
 describe.each(SURFACES)('%s — on-panel copy passes the Q-164 wording decider', (_name, el, reach) => {
-  const texts = visibleText(el)
+  let texts: string[]
+  beforeEach(() => { texts = visibleText(el()) })
 
   it('reaches the copy it is meant to check', () => {
     const all = texts.join(' \n ')

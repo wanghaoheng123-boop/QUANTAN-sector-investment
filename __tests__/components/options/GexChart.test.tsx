@@ -8,7 +8,7 @@
  * covers one expiry, and never stated the dealer-positioning assumption every
  * bar depends on.
  */
-import { describe, it, expect } from 'vitest'
+import { beforeEach, describe, it, expect } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import GexChart from '@/components/options/GexChart'
 import { computeGex } from '@/lib/options/gex'
@@ -56,10 +56,13 @@ describe('GexChart — the "Flip" readout is the zero-gamma level', () => {
 
 describe('GexChart — the chart is never wider than its box (Q-278)', () => {
   // On a phone the longest bar and its figure were out of sight, 106 px at 320 px.
-  const { calls, puts } = chain(OI_C)
   const strikeGex = [[90, -200e6], [100, 100e6], [110, -50e6], [120, 50e6], [130, 10e6]].map(([strike, gex]) => ({ strike, gex }))
-  const html = renderToStaticMarkup(<GexChart gex={{ ...computeGex(calls, puts, SPOT, PRICING), strikeGex, zeroGammaLevel: 105, zeroGammaReason: null } as Parameters<typeof GexChart>[0]['gex']} spot={SPOT} />)
-  const svg = new DOMParser().parseFromString(html, 'text/html').querySelector('svg[role="img"]')!
+  let svg: Element
+  beforeEach(() => {
+    const { calls, puts } = chain(OI_C)
+    const html = renderToStaticMarkup(<GexChart gex={{ ...computeGex(calls, puts, SPOT, PRICING), strikeGex, zeroGammaLevel: 105, zeroGammaReason: null } as Parameters<typeof GexChart>[0]['gex']} spot={SPOT} />)
+    svg = new DOMParser().parseFromString(html, 'text/html').querySelector('svg[role="img"]')!
+  })
   const read = (selector: string, ...names: string[]) => [...svg.querySelectorAll(selector)].map((e) => [e.textContent, ...names.map((name) => e.getAttribute(name))].filter((v) => v !== ''))
   /** The axis stands at 180 of 440. */
   const AXIS = '40.909%'

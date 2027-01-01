@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { beforeEach, describe, it, expect } from 'vitest'
 import { regimeSignal, enhancedCombinedSignal, DEFAULT_CONFIG } from '@/lib/backtest/signals'
 import { smaLatest } from '@/lib/quant/indicators'
 import type { OhlcBar, OhlcvBar } from '@/lib/quant/indicators'
@@ -137,8 +137,12 @@ describe('Regime Signal', () => {
 describe('Regime Signal — zone boundaries & invariants', () => {
   const flat = Array.from({ length: 260 }, () => 100)        // SMA200 = 100, slope 0
   const rising = Array.from({ length: 260 }, (_, i) => 100 + i * 0.1) // rising SMA
-  const sFlat = smaLatest(flat, 200)!
-  const sRising = smaLatest(rising, 200)!
+  let sFlat: number
+  let sRising: number
+  beforeEach(() => {
+    sFlat = smaLatest(flat, 200)!
+    sRising = smaLatest(rising, 200)!
+  })
 
   it('flat series has zero (non-positive) slope → dips are not buyable', () => {
     const r = regimeSignal(sFlat * 0.95, flat)

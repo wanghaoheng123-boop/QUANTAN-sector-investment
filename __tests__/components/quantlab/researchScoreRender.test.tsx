@@ -9,7 +9,7 @@
  * so the path from the builder to the screen is the one under test (the same
  * pattern as dcfRefusalRender.test.tsx).
  */
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { buildFundamentalsPayload } from '@/lib/quant/buildFundamentalsPayload'
 import { SummaryTab } from '@/components/stock/quantlab/tabs/SummaryTab'
@@ -124,7 +124,8 @@ describe('Q-162 — the Summary tab renders a missing total as "—" with its re
 })
 
 describe('Q-162 / DV-10b — a failed chart fetch renders a refused band, not zones on 22%', () => {
-  const html = render(build(RICH, []))
+  let html: string
+  beforeEach(() => { html = render(build(RICH, [])) })
 
   it('A6: the band panel says why there is no band — volatility, not "not enough anchors"', () => {
     expect(html).toMatch(/data-testid="bands-refused-volatility"[^>]*>No band: Volatility could not be measured: 0 usable daily closes, and at least 8 are needed/)
