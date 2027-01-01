@@ -4781,7 +4781,7 @@
     "title": "Give stocks outside the Americas a beta to SPY that allows for the different closing hours, or decide not to",
     "domain": "Quant/Data",
     "priority": "P3",
-    "status": "partial",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "app/api/analytics/[ticker]/route.ts",
@@ -4798,7 +4798,8 @@
       "npm run test"
     ],
     "notes_2026_12_23": "Q-203 shows a dash. Candidates: Scholes and Williams 1977, Dimson 1979, or weekly returns. Measured on two years: the methods agree for Europe (SAP.DE 0.81 and 0.91) and disagree for Tokyo (7203.T 0.61 and 0.18), so picking one by its result would be a choice of answer. Currencies: Yahoo's daily close is the price at the start of its row; moved back one day, AUDUSD=X agrees with the New York fund on the same currency.",
-    "notes_2027_01_01": "Draft #369: shares outside the Americas get a beta to SPY from two days (Dimson 1979) with its standard error. Pass marks were committed before the test; quant-validator: approve with changes, all applied. Funds, currencies, indices and the correlation keep the dash."
+    "notes_2027_01_01": "Draft #369: shares outside the Americas get a beta to SPY from two days (Dimson 1979) with its standard error. Pass marks were committed before the test; quant-validator: approve with changes, all applied. Funds, currencies, indices and the correlation keep the dash.",
+    "notes_2027_01_01_merged": "#369 merged on 2027-01-01."
   },
   {
     "id": "Q-206",
@@ -5303,7 +5304,8 @@
     ],
     "notes_2026_12_24": "Measured 2026-12-24 15:42 UTC: BRK-A, KC=F and SB=F of 20 symbols that answered. Yahoo's newest row mixes prices of different moments. The weekly and monthly bars handle it since Q-200 (only the close counts); the daily chart draws the row as it comes. The third criterion comes from reading the code, it was not observed.",
     "notes_2026_12_24_decided": "Second criterion answered, 15:45 UTC with 5-minute bars: the price is right. The open belongs to another moment (for KC=F the whole range). 4 of 30 symbols: KC=F, SB=F, OJ=F, SEB; BRK-A earlier.",
-    "notes_2026_12_31": "Draft #362. One rule for the range of a day, a week and a month. The first version stretched currencies to a close that is replaced afterwards; found by the review, repaired. Open: the third criterion, measurable from Sunday, 3 January, 23:00 UTC."
+    "notes_2026_12_31": "Draft #362. One rule for the range of a day, a week and a month. The first version stretched currencies to a close that is replaced afterwards; found by the review, repaired. Open: the third criterion, measurable from Sunday, 3 January, 23:00 UTC.",
+    "notes_2027_01_01_merged": "#362 merged on 2027-01-01."
   },
   {
     "id": "Q-226",
@@ -5337,7 +5339,7 @@
     "title": "Compute the option volatility from bid and ask instead of correcting Yahoo's",
     "domain": "Options/Quant",
     "priority": "P3",
-    "status": "partial",
+    "status": "done",
     "owner_role": "Quant",
     "files": [
       "lib/options/chain.ts"
@@ -5353,7 +5355,8 @@
       "npm run test"
     ],
     "notes_2026_12_24": "Yahoo's figure rests on whole days, a rate of 0 and the share price instead of the forward (Q-224). The rescaling removes the first. With our own figure none of the three would matter. The scripts of 2026-12-24 already do it in ten lines; what is missing is the rule for wide or one-sided quotes.",
-    "notes_2027_01_01": "Draft #366, reviewed by quant-validator. Compared live on 10,420 contracts. What is left stands in Q-290."
+    "notes_2027_01_01": "Draft #366, reviewed by quant-validator. Compared live on 10,420 contracts. What is left stands in Q-290.",
+    "notes_2027_01_01_merged": "#366 merged on 2027-01-01."
   },
   {
     "id": "Q-228",
@@ -6025,7 +6028,7 @@
     "title": "The volume of the running week and month counts the last day twice until 18 hours after its last trade",
     "domain": "Data/API",
     "priority": "P2",
-    "status": "partial",
+    "status": "done",
     "owner_role": "data-integrity",
     "files": [
       "lib/data/yahooBars.ts",
@@ -6040,7 +6043,8 @@
       "npx vitest run __tests__/api/chartPeriods.test.ts"
     ],
     "notes_2026_12_25": "Found in the log of the settling measurement. SETTLED_AFTER_MS is 18 hours; the S&P 500 was settled 12.4 hours after its last trade on 24 December and BHP.AX after 15.7. RELIANCE.NS was not at 14.8, TEVA.TA not at 16.6, 2222.SR not at 19.8 and 0700.HK not at 27.0. In every sample left in the log the close was the same exactly when the day was settled, so a shorter wait looks better; the wait only guards against a share that closes where it did the day before.",
-    "notes_2026_12_31": "Draft #360. Measured in the night of 28 December: five symbols were in the row of their week after 10 to 17 hours, none of 14 in that of its month within 18.8. So no fixed wait is right; it is 12 hours now and the rows decide. The review found a second cause (Q255-R2), repaired in the same draft."
+    "notes_2026_12_31": "Draft #360. Measured in the night of 28 December: five symbols were in the row of their week after 10 to 17 hours, none of 14 in that of its month within 18.8. So no fixed wait is right; it is 12 hours now and the rows decide. The review found a second cause (Q255-R2), repaired in the same draft.",
+    "notes_2027_01_01_merged": "#360 merged on 2027-01-01."
   },
   {
     "id": "Q-256",
@@ -6653,7 +6657,7 @@
     "title": "The weekly mutation run has become too slow for its time limit",
     "domain": "CI",
     "priority": "P2",
-    "status": "partial",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       ".github/workflows/stryker-weekly.yml",
@@ -6670,14 +6674,15 @@
       "npm run test"
     ],
     "notes_2026_12_27": "Before the weekly run of Sunday, 3 January 2027. First idea to measure: only the tests that can kill a mutant of this file, or two parts instead of one. A longer limit does not do it: about 6 h 40 min would be needed, and GitHub ends a job after 6 hours.",
-    "notes_2027_01_01": "Draft #367. Measured on GitHub: 52, 35, 86, 109 and 17 minutes for the five parts."
+    "notes_2027_01_01": "Draft #367. Measured on GitHub: 52, 35, 86, 109 and 17 minutes for the five parts.",
+    "notes_2027_01_01_merged": "#367 merged on 2027-01-01."
   },
   {
     "id": "Q-281",
     "title": "A test of the sector page fails when it runs between 14:30 and 14:35 UTC",
     "domain": "Testing",
     "priority": "P3",
-    "status": "partial",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "__tests__/components/TickerPagesLiveTick.test.tsx"
@@ -6689,14 +6694,15 @@
     "verify_commands": [
       "npx vitest run TickerPagesLiveTick"
     ],
-    "notes_2026_12_31": "Draft #358. The whole suite passed with the clock set to six other moments, among them a weekend, a new year, a leap day and the change to summer time."
+    "notes_2026_12_31": "Draft #358. The whole suite passed with the clock set to six other moments, among them a weekend, a new year, a leap day and the change to summer time.",
+    "notes_2027_01_01_merged": "#358 merged on 2027-01-01."
   },
   {
     "id": "Q-282",
     "title": "The workflow linter is downloaded at every run",
     "domain": "CI",
     "priority": "P3",
-    "status": "partial",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       ".github/workflows/ci.yml"
@@ -6707,14 +6713,15 @@
     "verify_commands": [
       "npm run lint:workflows"
     ],
-    "notes_2026_12_31": "Draft #359. VERIFIED in two runs: the first saved the copy, the second took it and downloaded nothing."
+    "notes_2026_12_31": "Draft #359. VERIFIED in two runs: the first saved the copy, the second took it and downloaded nothing.",
+    "notes_2027_01_01_merged": "#359 merged on 2027-01-01."
   },
   {
     "id": "Q-283",
     "title": "Small text, names and sizes keep some people out, and no check of a pull request sees it",
     "domain": "UI",
     "priority": "P2",
-    "status": "partial",
+    "status": "done",
     "owner_role": "frontend-engineer",
     "files": [
       "components/IndicatorPanel.tsx",
@@ -6728,7 +6735,8 @@
     "verify_commands": [
       "npm run build && npm run test:width"
     ],
-    "notes_2026_12_31": "Draft #361. 29 of 45 views had a barrier, now none; eight pages with real data at 375 and 1280 px: none. After the review the colours are judged a second time with scrolling boxes open."
+    "notes_2026_12_31": "Draft #361. 29 of 45 views had a barrier, now none; eight pages with real data at 375 and 1280 px: none. After the review the colours are judged a second time with scrolling boxes open.",
+    "notes_2027_01_01_merged": "#361 merged on 2027-01-01."
   },
   {
     "id": "Q-284",
@@ -6755,7 +6763,7 @@
     "title": "Tests and next dev run another signal than production, and a test can pass without checking anything",
     "domain": "Testing",
     "priority": "P2",
-    "status": "partial",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "lib/featureFlags.ts",
@@ -6768,14 +6776,15 @@
     "verify_commands": [
       "npm test"
     ],
-    "notes_2026_12_31": "Draft #363. Reverses the documented choice of \"research parity in dev\"."
+    "notes_2026_12_31": "Draft #363. Reverses the documented choice of \"research parity in dev\".",
+    "notes_2027_01_01_merged": "#363 merged on 2027-01-01."
   },
   {
     "id": "Q-287",
     "title": "The weekly data goes live without a test",
     "domain": "CI",
     "priority": "P1",
-    "status": "partial",
+    "status": "done",
     "owner_role": "sre-devops",
     "files": [
       ".github/workflows/refresh-data.yml",
@@ -6789,14 +6798,15 @@
       "npx vitest run scheduled-alerts dataVintage",
       "npm run verify:data"
     ],
-    "notes_2026_12_31": "Draft #364. Rehearsed twice with real data on 31 December: 56 of 56 instruments, everything green."
+    "notes_2026_12_31": "Draft #364. Rehearsed twice with real data on 31 December: 56 of 56 instruments, everything green.",
+    "notes_2027_01_01_merged": "#364 merged on 2027-01-01."
   },
   {
     "id": "Q-288",
     "title": "The checks run on another Node version than the site",
     "domain": "CI",
     "priority": "P2",
-    "status": "partial",
+    "status": "done",
     "owner_role": "sre-devops",
     "files": [
       "package.json",
@@ -6809,14 +6819,15 @@
     "verify_commands": [
       "npx vitest run node-version"
     ],
-    "notes_2026_12_31": "Draft #365. All 11 checks pass on Node 24.24."
+    "notes_2026_12_31": "Draft #365. All 11 checks pass on Node 24.24.",
+    "notes_2027_01_01_merged": "#365 merged on 2027-01-01."
   },
   {
     "id": "Q-289",
     "title": "The option Greeks are only tested at one year and without a dividend",
     "domain": "Testing",
     "priority": "P3",
-    "status": "partial",
+    "status": "done",
     "owner_role": "test-engineer",
     "files": [
       "__tests__/options/greeksDerivatives.test.ts"
@@ -6827,7 +6838,8 @@
     "verify_commands": [
       "npx vitest run greeksDerivatives"
     ],
-    "notes_2027_01_01": "Draft #368."
+    "notes_2027_01_01": "Draft #368.",
+    "notes_2027_01_01_merged": "#368 merged on 2027-01-01."
   },
   {
     "id": "Q-290",
@@ -6857,7 +6869,7 @@
     "title": "Monthly candles of currency pairs close at the price at the start of their last day",
     "domain": "Data/API",
     "priority": "P2",
-    "status": "partial",
+    "status": "done",
     "owner_role": "data-integrity",
     "files": [
       "lib/data/yahooBars.ts"
@@ -6869,14 +6881,15 @@
     "verify_commands": [
       "npx vitest run chartPeriods"
     ],
-    "notes_2027_01_01": "Draft #370. Found while measuring Q-284."
+    "notes_2027_01_01": "Draft #370. Found while measuring Q-284.",
+    "notes_2027_01_01_merged": "#370 merged on 2027-01-01."
   },
   {
     "id": "Q-292",
     "title": "The long-term chart of a future lacks every month that begins on a Sunday",
     "domain": "Data/API",
     "priority": "P2",
-    "status": "partial",
+    "status": "done",
     "owner_role": "data-integrity",
     "files": [
       "app/api/chart/[ticker]/route.ts",
@@ -6889,6 +6902,7 @@
     "verify_commands": [
       "npx vitest run chartFutureMonths"
     ],
-    "notes_2027_01_01": "Draft #371."
+    "notes_2027_01_01": "Draft #371.",
+    "notes_2027_01_01_merged": "#371 merged on 2027-01-01."
   }
 ]

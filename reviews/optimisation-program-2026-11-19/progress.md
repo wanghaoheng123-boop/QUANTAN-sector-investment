@@ -766,10 +766,20 @@ The run tested 30e50b7d, `main` before the ten merges of the same day.
 - Q-292: months of a future are built from daily rows in a function of their own, so that no line changes that another draft changes.
 - All fourteen drafts, #358 to #371, were merged on a throwaway branch: types, lint, tests, the build and 45 page views pass. Two pairs did not fit together although each draft was green alone. Both are repaired; the drafts merge in any order.
 - The mutation run on all drafts together found what no test run had: the new look-ahead test of #363 took too long there, and that part
-  of the weekly run would have ended without a score. It takes 0.4 instead of 6 seconds now. The run on the repaired state: options
-  83.55 (78.91 before #368); technicals and multiTimeframe 76.51 (79.12 before #363, and the test added since brings back more than it lost);
-  the three long parts are still going.
+  of the weekly run would have ended without a score. It takes 0.4 instead of 6 seconds now. The run on the merged state:
+
+| Part | Before | Merged | Why |
+|---|---|---|---|
+| options | 78.91 | 83.55 | the Greeks are tested as slopes of the price (#368) |
+| rest of lib/quant | 82.05 | 83.05 | |
+| technicals, multiTimeframe | 79.12 | 76.51 | backtests on the research signal noticed faults by accident; a direct test, added after this run, brings back more than was lost |
+| indicators | 96.09 | 90.64 | the old score was false: one slow Sharpe test ran into its time limit for 42 faults it cannot see |
+| lib/backtest | 71.26 | still running | |
+
+- **Merged on 1 January 2027, 10:47 to 10:49 UTC, on the owner's word: #358 to #371.** `main` is then file for file the state that was tested. The live
+  site was checked after the deployment: gold shows 317 months, EUR/USD's November closes like its daily chart, SAP has a beta with its
+  standard error, 14 pages open without an error. A last independent review found nothing that should stop the merge.
 
 **Not verified:** the refresh job itself on GitHub in its new form; the evening trade of a future (Q-225, Sunday 23:00 UTC).
 
-**Next:** the drafts wait for the owner; #367 helps the run of Sunday, 08:00 UTC, and #364 that of 22:00 UTC, only if merged before.
+**Next:** watch the mutation run (Sunday 3 January, 08:00 UTC) and the data refresh (22:00 UTC), both in their new form.
