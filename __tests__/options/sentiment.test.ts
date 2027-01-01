@@ -11,7 +11,7 @@ function makeContract(strike: number, volume: number, openInterest: number, type
     change: 0,
     contractSize: 'REGULAR',
     expiration: expiry,
-    lastTradeDate: new Date(),
+    idle: false, lastTradeDate: new Date(),
     impliedVolatility: 0.25,
     roughVolatility: false,
     inTheMoney: false,
@@ -85,6 +85,15 @@ describe('putCallRatio', () => {
     expect(r.oiRatio).toBeNull()
     expect(r.volumeRatioReason).toBe('no_volume')
     expect(r.oiRatioReason).toBe('no_open_interest')
+  })
+
+  // Q-305: with no trade dates the page said "nothing traded", and with those of the puts missing it said 0.00.
+  it('a side whose volumes are not known gives no ratio, and that is the reason', () => {
+    const [known, unknown] = [[makeContract(100, 4, 8, 'call')], [{ ...makeContract(95, 0, 8, 'put'), volume: undefined }]]
+    for (const [calls, puts] of [[known, unknown], [unknown, known], [unknown, unknown]]) {
+      expect(putCallRatio(calls, puts)).toMatchObject({ volumeRatio: null, volumeRatioReason: 'volume_unknown', oiRatio: 1 })
+    }
+    expect(putCallRatio(known, [...unknown, makeContract(90, 2, 8, 'put')])).toMatchObject({ volumeRatio: 0.5, volumeRatioReason: null })
   })
 
   it('a defined ratio carries no reason', () => {

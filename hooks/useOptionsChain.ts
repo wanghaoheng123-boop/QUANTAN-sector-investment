@@ -19,7 +19,13 @@ export interface OptionsFigures {
   chain: EnrichedChain
   gex: GexResult | null
   flow: UnusualFlowItem[]
-  sentiment: { maxPain: number | null; putCallVolumeRatio: number | null; putCallOiRatio: number | null } | null
+  sentiment: {
+    maxPain: number | null
+    putCallVolumeRatio: number | null
+    putCallVolumeRatioReason?: string | null
+    putCallOiRatio: number | null
+    putCallOiRatioReason?: string | null
+  } | null
   /** What the route says about the vendor's delay, as it came. The page that shows it reads it. */
   dataProvenance: unknown
   /** When our server got the answer from the vendor. It is not the time of the quotes. */

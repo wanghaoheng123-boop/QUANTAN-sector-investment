@@ -54,20 +54,19 @@ describe('sessionEndInstant', () => {
 
 describe('fetchOptionsChain on and around the expiry day', () => {
   it.each([
-    ['Thursday evening in winter', '2026-12-17T23:30:00Z', '2026-12-18', 21.5],
-    ['just before midnight in UTC', '2026-12-17T23:45:00Z', '2026-12-18', 21.25],
-    ['later that evening, when it is Friday in UTC', '2026-12-18T00:00:00Z', '2026-12-18', 21],
-    ['a summer evening, when it is Friday in UTC', '2026-07-17T02:00:00Z', '2026-07-17', 18],
-    ['Thursday evening in summer', '2026-07-16T23:30:00Z', '2026-07-17', 20.5],
-    ['the morning of the expiry day', '2026-12-18T15:00:00Z', '2026-12-18', 6],
-    ['the morning of a half day', '2026-12-24T15:00:00Z', '2026-12-24', 3],
-    ['four weeks before', '2026-11-20T21:00:00Z', '2026-12-18', 672],
-    ['over the change of the clocks', '2027-03-12T21:00:00Z', '2027-03-15', 71],
+    // Q-305: counted from the time of the quotes, 15 minutes ago or the last close.
+    ['Thursday evening in winter', '2026-12-17T23:30:00Z', '2026-12-18', 24],
+    ['later that evening, when it is Friday in UTC', '2026-12-18T00:00:00Z', '2026-12-18', 24],
+    ['a summer evening, when it is Friday in UTC', '2026-07-17T02:00:00Z', '2026-07-17', 24],
+    ['the morning of the expiry day', '2026-12-18T15:00:00Z', '2026-12-18', 6.25],
+    ['the morning of a half day', '2026-12-24T15:00:00Z', '2026-12-24', 3.25],
+    ['four weeks before', '2026-11-20T21:15:00Z', '2026-12-18', 672],
+    ['over the change of the clocks', '2027-03-12T21:15:00Z', '2027-03-15', 71],
   ])('%s: the Greeks use the time left until the close, and the volatility that goes with it', async (_name, now, ymd, hours) => {
     vi.setSystemTime(new Date(now))
     __SYNTHETIC__yahoo([ymd, '2027-01-15'])
     const { calls, puts, currentExpiry } = await fetchOptionsChain('X')
-    const years = hours / 24 / 365
+    const years = (hours * 3_600_000) / (365 * 86_400_000)
     const { impliedVolatility } = calls[0]
     const rate = getRiskFreeRateSync(years * 365)
     // The call and the put cost the same, so the forward is the strike; 2 is the middle of 1.90 and 2.10.
@@ -145,11 +144,12 @@ describe('when the answer for the next expiry is of no use', () => {
 
 describe('the volatility of a strike comes from the quotes (Q-227)', () => {
   const NOW = new Date('2026-12-18T15:00:00Z')
+  const QUOTED_MS = NOW.getTime() - 15 * 60_000
   const TODAY = '2026-12-18'
   const smile = (strike: number) => 0.3 + (200 - strike) / 200
   /** Quotes made with a forward of 201 and a volatility that follows the smile. */
   const quote = (strike: number, side: 'call' | 'put', ymd = TODAY) => {
-    const years = (Date.parse(`${ymd}T21:00:00Z`) - NOW.getTime()) / (365 * 86_400_000)
+    const years = (Date.parse(`${ymd}T21:00:00Z`) - QUOTED_MS) / (365 * 86_400_000)
     const rate = getRiskFreeRateSync(years * 365)
     const price = blackScholesPrice(201 * Math.exp(-rate * years), strike, years, rate, smile(strike), side)
     return contract(ymd, { strike, bid: price - 0.0001, ask: price + 0.0001 })
@@ -218,7 +218,7 @@ describe('the volatility of a strike comes from the quotes (Q-227)', () => {
     const IN_A_YEAR = '2027-12-17'
     /** A quote whose bid and ask are the prices at these shares of the volatility of its strike. */
     const wide = (strike: number, side: 'call' | 'put', low: number, high: number) => {
-      const years = (Date.parse(`${IN_A_YEAR}T21:00:00Z`) - NOW.getTime()) / (365 * 86_400_000)
+      const years = (Date.parse(`${IN_A_YEAR}T21:00:00Z`) - QUOTED_MS) / (365 * 86_400_000)
       const rate = getRiskFreeRateSync(years * 365)
       const at = (share: number) => blackScholesPrice(201 * Math.exp(-rate * years), strike, years, rate, smile(strike) * share, side)
       return contract(IN_A_YEAR, { strike, bid: at(low), ask: at(high) })

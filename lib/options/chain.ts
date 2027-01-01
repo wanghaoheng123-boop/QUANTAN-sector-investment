@@ -8,7 +8,7 @@ import { yahooOptions } from '@/lib/data/yahooOptions'
 import { blackScholesPrice, greeks, impliedVolatility } from './greeks'
 import type { Greeks } from './greeks'
 import { withRetry } from '@/lib/api/reliability'
-import { sessionEndInstant } from '@/lib/api/marketHours'
+import { lastSessionDateYmd, lastSessionMoment, nyDateYmd, sessionEndInstant } from '@/lib/api/marketHours'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -21,6 +21,7 @@ export interface CallOrPut {
   /** Q-156: null when the vendor gives none — never a measured-looking 0. */
   change: number | null
   percentChange?: number
+  /** Contracts traded in the latest session; missing when the vendor gives none, or no day of the last trade. */
   volume?: number
   openInterest?: number
   bid?: number
@@ -28,7 +29,10 @@ export interface CallOrPut {
   contractSize: string
   /** The close of the expiry day in New York. */
   expiration: Date
-  lastTradeDate: Date
+  /** When `lastPrice` was paid. */
+  lastTradeDate: Date | null
+  /** Not known to have traded in the latest session: `lastPrice` is older. */
+  idle: boolean
   /** One for the call and the put of a strike, for the time left: see volatilityByStrike. */
   impliedVolatility: number | null
   /** Its quotes also fit a volatility a tenth lower: see volatilityByStrike. */
@@ -164,9 +168,34 @@ export function volatilityByStrike(
   return result
 }
 
+/** How late Yahoo's option quotes are, as the answer of /api/options says too. */
+const QUOTE_DELAY_MS = 15 * 60_000
+
+/**
+ * The time of the quotes of a chain, which carry none themselves: 15 minutes ago while options trade,
+ * else the last close. Counted from our clock instead, the time left shrank while the quotes stood still:
+ * on the holiday of 2027-01-01 every volatility for Monday was 12% too high, and on a Monday before the
+ * open it would be twice as high (Q-305). A trade in the chain that is newer shows that the quotes are.
+ */
+function timeOfQuotes(contracts: CallOrPut[], now: number): number {
+  const trades = contracts.map((c) => c.lastTradeDate?.getTime() ?? 0).filter((t) => t <= now)
+  return Math.max(lastSessionMoment(new Date(now - QUOTE_DELAY_MS)).getTime(), ...trades)
+}
+
+/**
+ * Yahoo leaves the volume of a contract standing until it trades again, for weeks. Measured on 27 chains
+ * on 2027-01-01: 1,202 of 3,037 contracts had not traded in the last session, and the put/call ratio of
+ * HYG was 1.14 instead of 0.13 (Q-305).
+ */
+function inSession(contract: CallOrPut, session: number): CallOrPut {
+  if (contract.lastTradeDate === null) return { ...contract, volume: undefined, idle: true }
+  return nyDateYmd(contract.lastTradeDate) >= session ? contract : { ...contract, volume: 0, idle: true }
+}
+
 const quoteOf = (c: CallOrPut): Quote => ({ strike: c.strike, bid: c.bid ?? 0, ask: c.ask ?? 0 })
 
 function normaliseContract(raw: Record<string, unknown>): CallOrPut {
+  const lastTrade = toDate(raw.lastTradeDate)
   return {
     contractSymbol: String(raw.contractSymbol ?? ''),
     strike: Number(raw.strike ?? 0),
@@ -180,14 +209,15 @@ function normaliseContract(raw: Record<string, unknown>): CallOrPut {
     ask: raw.ask != null ? Number(raw.ask) : undefined,
     contractSize: String(raw.contractSize ?? 'REGULAR'),
     expiration: sessionEndInstant(toDate(raw.expiration)),
-    lastTradeDate: toDate(raw.lastTradeDate ?? raw.expiration),
+    lastTradeDate: Number.isNaN(lastTrade.getTime()) ? null : lastTrade,
+    idle: false,
     impliedVolatility: null, // set for the whole expiry at once
     roughVolatility: false,
     inTheMoney: Boolean(raw.inTheMoney),
   }
 }
 
-const yearsTo = (expiry: Date, now: number) => Math.max(0, (expiry.getTime() - now) / (365 * DAY_MS))
+const yearsTo = (expiry: Date, from: number) => Math.max(0, (expiry.getTime() - from) / (365 * DAY_MS))
 
 /**
  * Day-count convention (F3.7 — Phase 13 S2 documentation):
@@ -218,11 +248,11 @@ const yearsTo = (expiry: Date, now: number) => Math.max(0, (expiry.getTime() - n
 function enrichContract(
   contract: CallOrPut,
   spot: number,
-  today: number,
+  asOf: number,
   type: 'call' | 'put',
   q: number,
 ): EnrichedContract {
-  const T = yearsTo(contract.expiration, today)
+  const T = yearsTo(contract.expiration, asOf)
   const sigma = contract.impliedVolatility
 
   // Q-052-NEW: tenor-matched risk-free rate. T is in years; convert to days
@@ -259,7 +289,12 @@ const LAST_HOUR_MS = 60 * 60_000
 export async function fetchOptionsChain(
   symbol: string,
   date?: Date,
-): Promise<EnrichedChain & { /** The one its Greeks were computed with, as a fraction. */ dividendYield: number }> {
+): Promise<EnrichedChain & {
+  /** The one its Greeks were computed with, as a fraction. */
+  dividendYield: number
+  /** The moment from which the time left is counted, in ms: see timeOfQuotes. */
+  asOf: number
+}> {
   // Use validateResult: false to tolerate Yahoo schema drift.
   // Wrapped in withRetry to apply a per-call timeout and one retry,
   // matching the pattern used by /api/prices and /api/fundamentals.
@@ -300,11 +335,15 @@ export async function fetchOptionsChain(
     .find((q) => Number(q?.regularMarketPrice) > 0)
   const spot = Number(quote?.regularMarketPrice ?? 0)
   const q = dividendYieldOf(quote)
-  const today = Date.now()
 
-  const calls = (block.calls ?? []).map(normaliseContract)
-  const puts = (block.puts ?? []).map(normaliseContract)
-  const years = yearsTo(sessionEndInstant(toDate(block.expirationDate)), today)
+  const contracts = [block.calls, block.puts].map((side) => (side ?? []).map(normaliseContract))
+  const close = sessionEndInstant(toDate(block.expirationDate))
+  const now = Date.now()
+  // An expiry that is over has no time left, whatever the time of its quotes.
+  const asOf = close.getTime() <= now ? now : timeOfQuotes(contracts.flat(), now)
+  const session = lastSessionDateYmd(new Date(asOf))
+  const [calls, puts] = contracts.map((side) => side.map((c) => inSession(c, session)))
+  const years = yearsTo(close, asOf)
   const volatility = volatilityByStrike(calls.map(quoteOf), puts.map(quoteOf), years, getRiskFreeRateSync(years * 365))
   const shared = (c: CallOrPut): CallOrPut => ({ ...c, ...volatility.get(c.strike) })
 
@@ -312,9 +351,10 @@ export async function fetchOptionsChain(
     ticker: String(raw.underlyingSymbol ?? symbol),
     underlyingPrice: spot,
     dividendYield: q,
+    asOf,
     expirationDates,
     currentExpiry: block.expirationDate != null ? toDate(block.expirationDate) : date ?? null,
-    calls: calls.map((c) => enrichContract(shared(c), spot, today, 'call', q)),
-    puts: puts.map((p) => enrichContract(shared(p), spot, today, 'put', q)),
+    calls: calls.map((c) => enrichContract(shared(c), spot, asOf, 'call', q)),
+    puts: puts.map((p) => enrichContract(shared(p), spot, asOf, 'put', q)),
   }
 }

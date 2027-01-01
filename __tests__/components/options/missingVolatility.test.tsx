@@ -13,7 +13,7 @@ const __SYNTHETIC__contract = (iv: number | null, roughVolatility = false): Enri
   const greek = iv === null ? null : 0.41
   return {
     contractSymbol: 'X', strike: 200, lastPrice: 2, change: 0, openInterest: 10, volume: 5, contractSize: 'REGULAR',
-    expiration: expiry, lastTradeDate: expiry, inTheMoney: false,
+    expiration: expiry, idle: false, lastTradeDate: expiry, inTheMoney: false,
     impliedVolatility: iv, roughVolatility, delta: greek, gamma: greek, theta: greek, vega: greek, rho: greek,
   }
 }

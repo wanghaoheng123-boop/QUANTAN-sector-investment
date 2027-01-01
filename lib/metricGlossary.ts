@@ -471,7 +471,7 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
   },
   iv: {
     label: 'Implied Volatility (IV)',
-    definition: 'The annualised volatility that, put into an option-pricing model, reproduces the option\'s quoted price in the time left until the close of its expiry day. The price is the middle of bid and ask. The call and the put of a strike share one figure: that of the contract out of the money, measured from the forward price that the calls and puts of the expiry give together.',
+    definition: 'The annualised volatility that, put into an option-pricing model, reproduces the option\'s quoted price in the time left until the close of its expiry day, counted from the time of the quotes: outside trading hours that is the last close. The price is the middle of bid and ask. The call and the put of a strike share one figure: that of the contract out of the money, measured from the forward price that the calls and puts of the expiry give together.',
     range: 'Annualised percentage. Varies widely by underlying, strike and expiry. Shown as "—" when the out-of-the-money contract of the strike has no bid and ask, or an ask below its bid; when the expiry has no strike at which the call and the put both have them; when only a volatility above 500% would give the price; or when the expiry is over. Shown with a "~" when the bids and asks it is computed from leave room for a figure a tenth lower, 27% instead of 30% for example.',
     howToUse: 'The market\'s price of volatility, not a forecast this platform has validated. The platform computes no IV rank or percentile, so there is no history here to say whether a given IV is high or low for this name. Quotes are delayed by at least 15 minutes at the vendor, the response can come from a cache up to 5 minutes older, and the panel asks again every 5 minutes while it is open. Between two answers, and when a request fails, the figures are older still.',
   },
@@ -504,9 +504,9 @@ export const METRIC_GLOSSARY: Record<string, MetricMeta> = {
     // The flowSentiment entry that followed is removed with the label it
     // described (Q-165 DV-1): nothing on the platform classifies flow
     // direction, because the vendor data carries no trade side.
-    definition: 'Today\'s traded volume on a contract divided by its open interest. Open interest is normally published once a day for the previous session; the vendor does not say when its figure was last updated.',
+    definition: 'The volume of a contract in the latest session divided by its open interest. Open interest is normally published once a day for the previous session; the vendor does not say when its figure was last updated.',
     range: '0 upward. The unusual-flow screen lists a contract when its volume is at least 3× its open interest and at least 500 contracts; when open interest is 0 the ratio is undefined and the contract is shown as "new (OI 0)".',
-    howToUse: 'A screen, not a reading of intent. Quotes are delayed by at least 15 minutes at the vendor, the response can come from a cache up to 5 minutes older, and the panel asks again every 5 minutes while it is open. Between two answers, and when a request fails, the figures are older still. The data carries no trade side, so it cannot say whether contracts were bought or sold, or opened or closed. A high ratio says today\'s volume was large relative to prior open interest, and nothing about direction.',
+    howToUse: 'A screen, not a reading of intent. Quotes are delayed by at least 15 minutes at the vendor, the response can come from a cache up to 5 minutes older, and the panel asks again every 5 minutes while it is open. Between two answers, and when a request fails, the figures are older still. The data carries no trade side, so it cannot say whether contracts were bought or sold, or opened or closed. A high ratio says the volume of that session was large relative to prior open interest, and nothing about direction.',
   },
 
   // -------- Volume / Flow --------

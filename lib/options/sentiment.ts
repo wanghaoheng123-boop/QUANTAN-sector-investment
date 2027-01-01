@@ -11,6 +11,8 @@ export type PutCallVolumeNullReason =
   | 'no_call_volume'
   /** Neither side traded. */
   | 'no_volume'
+  /** No contract of one side says whether it traded. */
+  | 'volume_unknown'
 export type PutCallOiNullReason =
   /** Puts have open interest, calls have none. */
   | 'no_call_oi'
@@ -19,8 +21,8 @@ export type PutCallOiNullReason =
 
 export interface PutCallRatio {
   /**
-   * Σ put volume / Σ call volume. Null when call volume is 0 — the ratio is
-   * undefined, and `volumeRatioReason` says why. (Pre-Q-165 a zero call
+   * Σ put volume / Σ call volume. Null when call volume is 0 or a side's is
+   * not known — the ratio is undefined, and `volumeRatioReason` says why. (Pre-Q-165 a zero call
    * volume with put volume returned the sentinel 99, which the page rendered
    * as "P/C Vol Ratio: 99.00" — a placeholder displayed as a measurement.)
    */
@@ -62,9 +64,11 @@ export function putCallRatio(calls: CallOrPut[], puts: CallOrPut[]): PutCallRati
   const callOI  = sumFiniteField(calls, (c) => c.openInterest)
   const putOI   = sumFiniteField(puts,  (p) => p.openInterest)
 
+  const volumeUnknown = [calls, puts].some((side) => side.length > 0 && side.every((c) => c.volume == null))
+
   return {
-    volumeRatio: callVol > 0 ? putVol / callVol : null,
-    volumeRatioReason: callVol > 0 ? null : putVol > 0 ? 'no_call_volume' : 'no_volume',
+    volumeRatio: callVol > 0 && !volumeUnknown ? putVol / callVol : null,
+    volumeRatioReason: volumeUnknown ? 'volume_unknown' : callVol > 0 ? null : putVol > 0 ? 'no_call_volume' : 'no_volume',
     oiRatio: callOI > 0 ? putOI / callOI : null,
     oiRatioReason: callOI > 0 ? null : putOI > 0 ? 'no_call_oi' : 'no_open_interest',
   }

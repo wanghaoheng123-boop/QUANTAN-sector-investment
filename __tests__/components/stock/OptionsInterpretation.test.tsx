@@ -133,23 +133,37 @@ describe('/api/options — the payload (real route, real chain enrichment)', () 
   })
 })
 
+async function showOptions(payload: unknown) {
+  const storage = memoryStorage()
+  vi.stubGlobal('localStorage', storage)
+  Object.defineProperty(window, 'localStorage', { value: storage, configurable: true })
+  vi.stubGlobal('EventSource', SilentEventSource)
+  vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(String(url).startsWith('/api/options/') ? json(payload) : json({}))))
+
+  const { default: StockPage } = await import('@/app/stock/[ticker]/page')
+  await act(async () => {
+    render(<Suspense fallback={null}><StockPage params={Promise.resolve({ ticker: 'TEST' })} /></Suspense>)
+  })
+  await waitFor(() => screen.getByRole('tab', { name: 'Options' }))
+  await act(async () => { fireEvent.click(screen.getByRole('tab', { name: 'Options' })) })
+
+  await waitFor(() => expect(document.body.textContent).toContain('P/C Vol Ratio:'))
+}
+
 describe('/stock/[ticker] Options tab — what the page renders', () => {
+  it('each put/call ratio has its own figure, or its own reason (Q-305)', async () => {
+    const payload = await routePayload()
+    const sentiment = { maxPain: 100, putCallVolumeRatio: 0.25, putCallVolumeRatioReason: null, putCallOiRatio: 0.75, putCallOiRatioReason: null }
+    await showOptions({ ...payload, sentiment })
+    expect(document.body.textContent).toContain('P/C Vol Ratio: 0.25P/C OI Ratio: 0.75')
+    cleanup()
+    await showOptions({ ...payload, sentiment: { maxPain: 100, putCallVolumeRatio: null, putCallVolumeRatioReason: 'no_volume', putCallOiRatio: null, putCallOiRatioReason: 'no_call_oi' } })
+    expect(document.body.textContent).toContain('P/C Vol Ratio: — (nothing traded in the latest session)P/C OI Ratio: — (no open calls)')
+  })
+
   it('renders "—" for a null P/C volume ratio and no BULLISH / BEARISH anywhere', async () => {
     const payload = await routePayload()
-    const storage = memoryStorage()
-    vi.stubGlobal('localStorage', storage)
-    Object.defineProperty(window, 'localStorage', { value: storage, configurable: true })
-    vi.stubGlobal('EventSource', SilentEventSource)
-    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(String(url).startsWith('/api/options/') ? json(payload) : json({}))))
-
-    const { default: StockPage } = await import('@/app/stock/[ticker]/page')
-    await act(async () => {
-      render(<Suspense fallback={null}><StockPage params={Promise.resolve({ ticker: 'TEST' })} /></Suspense>)
-    })
-    await waitFor(() => screen.getByRole('tab', { name: 'Options' }))
-    await act(async () => { fireEvent.click(screen.getByRole('tab', { name: 'Options' })) })
-
-    await waitFor(() => expect(document.body.textContent).toContain('P/C Vol Ratio:'))
+    await showOptions(payload)
     await waitFor(() => expect(screen.getByText('Unusual Flow Scanner')).toBeInTheDocument())
     await waitFor(() => expect(document.body.textContent).toContain('TESTP95'))
     // Red-team R2: scoped to the options panel, case-insensitive. The Dark
@@ -199,7 +213,7 @@ describe('stock page options tab — choosing an expiry (Q-237)', () => {
   const vendor = (_symbol: string, { date }: { date?: Date } = {}) => {
     const expiration = date ?? EXPIRIES[0]
     const i = EXPIRIES.findIndex((d) => d.getTime() === expiration.getTime())
-    const row = { contractSymbol: `C${i}`, strike: 200 + i, lastPrice: 1, volume: 500, openInterest: 50, bid: 40, ask: 41, expiration }
+    const row = { contractSymbol: `C${i}`, strike: 200 + i, lastPrice: 1, volume: 500, openInterest: 50, bid: 40, ask: 41, expiration, lastTradeDate: new Date() }
     return Promise.resolve({
       underlyingSymbol: 'TEST', quote: { regularMarketPrice: 190 }, expirationDates: EXPIRIES,
       options: [{ expirationDate: expiration, calls: i < 0 ? [] : [row], puts: i < 0 ? [] : [{ ...row, contractSymbol: `P${i}`, openInterest: 20 }] }],
