@@ -22,7 +22,7 @@ const bars = Array.from({ length: 300 }, (_, i) => ({ date: new Date(Date.UTC(20
 const chartsWithout = (lost: (symbol: string) => boolean, message: string) =>
   mocks.chart.mockImplementation(async (symbol: string) => { if (lost(symbol)) throw new Error(message); return { quotes: bars, meta: {} } })
 
-async function ask(route: keyof typeof ROUTES, chartError: string, summaryError: string, lost = (_symbol: string) => true) {
+async function ask(route: keyof typeof ROUTES, chartError: string, summaryError: string, lost = (symbol: string) => symbol !== 'SPY') {
   chartsWithout(lost, chartError)
   mocks.quoteSummary.mockRejectedValue(new Error(summaryError))
   const { GET } = await ROUTES[route]()
@@ -31,7 +31,7 @@ async function ask(route: keyof typeof ROUTES, chartError: string, summaryError:
 }
 
 it.each(Object.keys(ROUTES) as (keyof typeof ROUTES)[])('/api/%s: not found, and no error in the log', async (route) => {
-  const { status, text } = await ask(route, 'No data found, symbol may be delisted', 'Quote not found for symbol: NOSUCH', (symbol) => symbol !== 'SPY')
+  const { status, text } = await ask(route, 'No data found, symbol may be delisted', 'Quote not found for symbol: NOSUCH')
   expect(status).toBe(404)
   expect(text).toMatch(/found/i)
   expect(errors).not.toHaveBeenCalled()
