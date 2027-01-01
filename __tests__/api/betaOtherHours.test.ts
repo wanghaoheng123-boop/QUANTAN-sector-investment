@@ -14,7 +14,8 @@ const spy = Array.from({ length: DAYS }, (_, i) => 0.01 * Math.sin(i * 2.1) + 0.
 /** Before the last 253 returns the share moves quite differently. */
 const share = spy.map((r, i) => (i < DAYS - 253 ? 5 * r : 0.7 * r + 0.5 * spy[i - 1] + 0.004 * Math.cos(i * 1.3)))
 /** The last 252 returns, and SPY's one day more. */
-const YEAR = betaWithDayBefore(share.slice(-253), spy.slice(-253))!
+let YEAR: NonNullable<ReturnType<typeof betaWithDayBefore>>
+beforeEach(() => { YEAR = betaWithDayBefore(share.slice(-253), spy.slice(-253))! })
 
 function bars(returns: number[], hour: number) {
   let close = 100
