@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChartBars } from '@/components/TickerChart'
 import { markSynthetic } from '@/lib/synthetic'
 
-const { drawn, toast } = vi.hoisted(() => ({ drawn: { range: '' }, toast: { toasts: [], showToast: () => {}, dismissToast: () => {} } }))
+const { drawn, toast } = vi.hoisted(() => ({ drawn: { range: '' } as { range: string; before?: unknown[] }, toast: { toasts: [], showToast: () => {}, dismissToast: () => {} } }))
 vi.mock('@/hooks/useErrorToast', () => ({ useErrorToast: () => toast }))
 vi.mock('next-auth/react', () => ({
   useSession: () => ({ data: null, status: 'unauthenticated' }), signIn: () => {}, signOut: () => {},
@@ -23,7 +23,7 @@ vi.mock('next/navigation', () => ({
 }))
 vi.mock('@/hooks/useKLineChart', () => {
   const ref = { current: null }
-  return { useKLineChart: ({ range }: { range: string }) => ((drawn.range = range), {
+  return { useKLineChart: ({ range, before }: { range: string; before?: unknown[] }) => ((drawn.range = range), (drawn.before = before), {
     chartReadyGen: 0, initError: false, crosshairData: null, emaLineRefs: { current: {} },
     vwapRef: ref, bbUpperRef: ref, bbMidRef: ref, bbLowerRef: ref, volSmaRef: ref,
   }) }
@@ -105,6 +105,7 @@ describe.each(PAGES)('%s', (_name, page) => {
     ['the answer is an error', () => json({ error: 'Yahoo is away' }), 'Yahoo is away'],
     ['the answer is not JSON', () => new Response('<html>'), 'JSON'],
     ['the bars are invented', () => bars(0, { candles: markSynthetic([{ close: 1 }]) }), '[I3]'],
+    ['the older bars are invented', () => bars(707, { before: markSynthetic([{ close: 1 }]) }), '[I3]'],
   ])('a refresh fails because %s: the chart stays, with the reason and the time', async (_why, failing, reason) => {
     vi.setSystemTime(new Date(2026, 11, 22, 10, 14, 40)) // the refresh is in the next minute
     await mount()
@@ -252,6 +253,12 @@ describe.each(PAGES)('%s', (_name, page) => {
     await shows('$707.00')
   })
 
+  it('the chart gets the older bars, for its lines (Q-308)', async () => {
+    await mount(() => bars(505, { before: [{ time: 1_797_999_000, open: 1, high: 1, low: 1, close: 1, volume: null }] }))
+    await shows('$505.00')
+    expect(drawn.before).toEqual([{ time: 1_797_999_000, open: 1, high: 1, low: 1, close: 1, volume: null }])
+  })
+
   it('the bars of the timeframe before stay, under their own name, until the new ones come', async () => {
     await mount()
     await shows('$505.00')
@@ -260,12 +267,12 @@ describe.each(PAGES)('%s', (_name, page) => {
     await choose('2Y')
     await shows('$505.00')
     expect(text()).toContain('5m on show · Loading 2Y…')
-    expect(text()).toContain('INTRADAY BARS')
+    expect(text()).toContain('5-MINUTE BARS')
     expect(drawn.range).toBe('5m')
     await act(async () => send(bars(707, { interval: '1wk' })))
     await shows('$707.00')
     expect(text()).not.toContain('Loading 2Y…')
-    expect(text()).toContain('DAILY+ BARS')
+    expect(text()).toContain('WEEKLY BARS')
     expect(drawn.range).toBe('2Y')
   })
 

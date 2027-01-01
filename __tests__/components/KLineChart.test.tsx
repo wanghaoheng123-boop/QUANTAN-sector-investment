@@ -475,11 +475,11 @@ describe('KLineChart legend change % (UX-8)', () => {
 
 describe('KLineChart crosshair OHLCV readout (UX-37)', () => {
   /** Simulates a crosshair move over a bar of the main chart. */
-  function hover(chart: ChartStub, candle: SeriesStub, bar: Record<string, number>, volume: number) {
+  function hover(chart: ChartStub, candle: SeriesStub, bar: Record<string, number>, volume?: number) {
     const volSeries = chart.series.find((s) => s.kind === 'histogram')!
     const seriesData = new Map<unknown, Record<string, number>>([
       [candle, bar],
-      [volSeries, { value: volume }],
+      ...(volume === undefined ? [] : [[volSeries, { value: volume }] as const]),
     ])
     act(() => { chart.crosshairHandlers[0]({ time: '2024-01-10', seriesData, point: { x: 90, y: 73 }, sourceEvent: {} }) })
   }
@@ -498,6 +498,14 @@ describe('KLineChart crosshair OHLCV readout (UX-37)', () => {
     expect(getByText('$105.00')).toBeInTheDocument() // L
     expect(getByText('$111.00')).toBeInTheDocument() // C
     expect(getByText('2.50M')).toBeInTheDocument()  // Vol
+  })
+
+  it('a bar without a volume shows none, and not 0 (Q-308)', async () => {
+    const { chart, candle, getByTestId } = await mountChart(flags(), CANDLES.map((c, i) => ({ ...c, volume: i < CANDLES.length - 1 ? c.volume : null })))
+    expect(getByTestId('kline-legend').textContent).toContain('Vol —')
+    hover(chart, candle, { open: 109, high: 115, low: 105, close: 111 })
+    expect(getByTestId('kline-legend').textContent).toMatch(/Vol ?—/)
+    expect(getByTestId('kline-legend').textContent).not.toMatch(/Vol ?0/)
   })
 
   it('replaces the last-bar summary while hovering and restores it on mouse-out', async () => {
@@ -708,6 +716,9 @@ describe('KLineChart legend (Q-170)', () => {
     const { getByTestId, unmount } = await mountChart(lines, still)
     expect(getByTestId('kline-legend').textContent).toMatch(/EMA 20VWAP 20: no volumeVol SMA\(20\)$/)
     unmount()
+    const without = await mountChart(lines, CANDLES.map((c) => ({ ...c, volume: null })))
+    expect(without.getByTestId('kline-legend').textContent).toMatch(/EMA 20VWAP 20: no volumeVol SMA\(20\): no volume$/)
+    cleanup()
     const last = await mountChart(lines, still.map((c, i) => (i === still.length - 1 ? { ...c, volume: 5 } : c)))
     expect(last.getByTestId('kline-legend').textContent).toMatch(/EMA 20VWAP 20Vol SMA\(20\)$/)
   })

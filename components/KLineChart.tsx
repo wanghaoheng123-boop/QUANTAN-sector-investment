@@ -30,7 +30,8 @@ interface Candle {
   high: number
   low: number
   close: number
-  volume: number
+  /** null: the source gives none. */
+  volume: number | null
   /** The day of a weekly or monthly bar that holds one day so far. */
   day?: string
 }
@@ -43,6 +44,8 @@ import type { KLineIndicatorFlags } from './klineTypes'
 
 export interface KLineChartProps {
   candles: Candle[]
+  /** Bars older than these, for the averages, RSI and the like. They are not drawn. */
+  before?: Candle[]
   color: string
   ticker: string
   /** Unit of the candle prices. null prints no sign. */
@@ -190,7 +193,8 @@ export function legendChangePct(
 }
 
 /** Compact volume for the legend (1.23M / 45.6K / 987). */
-function formatLegendVolume(v: number): string {
+function formatLegendVolume(v: number | null): string {
+  if (v === null) return '—'
   if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(2)}M`
   if (v >= 1_000) return `${(v / 1_000).toFixed(1)}K`
   return v.toFixed(0)
@@ -202,6 +206,7 @@ function formatLegendVolume(v: number): string {
 
 export default function KLineChart({
   candles,
+  before,
   color,
   ticker,
   currency,
@@ -296,6 +301,7 @@ export default function KLineChart({
     macdRef,
     atrRef,
     candles,
+    before,
     ticker,
     range,
     color,
@@ -369,6 +375,9 @@ export default function KLineChart({
   const latestName = latestCandle?.day ? barDay(latestCandle.day) : latestCandle && barName?.(latestCandle.time)
   const missingSession = missingDay && latestCandle ? `${barDay(missingDay)} is not in Yahoo's daily history yet` : null
 
+  const counted = (before?.length ?? 0) + sortedCandlesPreview.length
+  /** Lines that need the volume of the last 20 bars, and how a bar has one for them. */
+  const needsVolume: Partial<Record<VisKey, (volume: number | null) => boolean>> = { vwap: Boolean, volSma: (volume) => volume !== null }
   const activeIndicators = INDICATOR_DEFS.filter((d) => vis[d.key])
 
   // Memoize last RSI and ATR to avoid recomputing on every render (e.g., crosshair move)
@@ -476,9 +485,9 @@ export default function KLineChart({
             <span key={d.key} className="flex items-center gap-1 shrink-0">
               <span className={`w-4 h-0.5 ${d.color} inline-block rounded`} />
               <span className="text-slate-400">
-                {d.label}{sortedCandlesPreview.length <= d.bars
+                {d.label}{counted <= d.bars
                   ? `: needs more than ${d.bars} bars`
-                  : d.key === 'vwap' && !sortedCandlesPreview.slice(-d.bars).some((c) => c.volume > 0) && ': no volume'}
+                  : needsVolume[d.key] && !sortedCandlesPreview.slice(-d.bars).some((c) => needsVolume[d.key]?.(c.volume)) && ': no volume'}
               </span>
             </span>
           ))}

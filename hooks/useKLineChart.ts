@@ -51,7 +51,8 @@ interface Candle {
   high: number
   low: number
   close: number
-  volume: number
+  /** null: the source gives none. */
+  volume: number | null
 }
 
 // ─── indicator adapters (identical to those in KLineChart.tsx) ────────────────
@@ -86,13 +87,12 @@ function calcBollingerBands(prices: number[], period = 20, std = 2): BollingerRo
   }))
 }
 
-function calcVWAP(candles: Candle[]): { time: Time; value: number }[] {
+function calcVWAP(candles: Candle[]): number[] {
   const highs = candles.map((c) => c.high)
   const lows = candles.map((c) => c.low)
   const closes = candles.map((c) => c.close)
-  const volumes = candles.map((c) => c.volume)
-  const values = rollingVwapArray(highs, lows, closes, volumes, VWAP_BARS)
-  return candles.map((c, i) => ({ time: c.time as Time, value: values[i] }))
+  const volumes = candles.map((c) => c.volume ?? 0)
+  return rollingVwapArray(highs, lows, closes, volumes, VWAP_BARS)
 }
 
 function calcATR(candles: Candle[], period = 14): number[] {
@@ -105,8 +105,11 @@ function calcATR(candles: Candle[], period = 14): number[] {
   return atrArray(bars, period)
 }
 
-function calcVolumeSMA(volumes: number[], period = 20): number[] {
-  return smaArray(volumes, period)
+/** The average of the last bars that have a volume. NaN at a bar without one. */
+function calcVolumeSMA(volumes: (number | null)[], period = 20): number[] {
+  const average = smaArray(volumes.filter((v) => v !== null), period)
+  let known = 0
+  return volumes.map((v) => (v === null ? NaN : average[known++]))
 }
 
 // ─── constants ───────────────────────────────────────────────────────────────
@@ -156,7 +159,7 @@ export interface CrosshairData {
   high: number
   low: number
   close: number
-  volume: number
+  volume: number | null
 }
 
 export interface UseKLineChartParams {
@@ -165,6 +168,8 @@ export interface UseKLineChartParams {
   macdRef: React.RefObject<HTMLDivElement | null>
   atrRef: React.RefObject<HTMLDivElement | null>
   candles: Candle[]
+  /** Older bars: the lines count them, and nothing is drawn of them. */
+  before?: Candle[]
   ticker: string
   /** The timeframe on the page. Its bars arrive later than its name. */
   range: string
@@ -203,6 +208,7 @@ export function useKLineChart({
   macdRef,
   atrRef,
   candles,
+  before,
   ticker,
   range,
   color,
@@ -437,7 +443,7 @@ export function useKLineChart({
             low: candleData.low,
             close: candleData.close,
             price: candleData.close,
-            volume: volumeData && 'value' in volumeData ? volumeData.value : 0,
+            volume: volumeData && 'value' in volumeData ? volumeData.value : null,
           })
         }
       }
@@ -740,7 +746,10 @@ export function useKLineChart({
       close: c.close,
     })) as CandlestickData<Time>[]
 
-    const closes = sortedCandles.map((c) => c.close)
+    // The lines are computed on `counted`, and drawn from its bar `skip` on.
+    const counted = [...sortChartCandles(before ?? []), ...sortedCandles]
+    const skip = counted.length - sortedCandles.length
+    const closes = counted.map((c) => c.close)
 
     // The library prints two decimals on every axis unless told otherwise.
     const digits = priceDigits(closes[closes.length - 1], ticker)
@@ -751,24 +760,19 @@ export function useKLineChart({
       series.current?.applyOptions(axis(digits > 2 ? digits + 1 : 2))
     }
 
-    const volumes = sortedCandles.map((c) => c.volume)
-    const volSMA = calcVolumeSMA(volumes, 20)
+    const volSMA = calcVolumeSMA(counted.map((c) => c.volume), 20)
 
     const lineData = (values: number[]) =>
       sortedCandles
-        .map((c, i) => ({ time: c.time as Time, value: values[i] }))
+        .map((c, i) => ({ time: c.time as Time, value: values[skip + i] }))
         .filter((d) => !isNaN(d.value)) as LineData<Time>[]
 
-    const volArr = sortedCandles.map((c, i) => {
-      const isUp = c.close >= c.open
-      const isUnusual = volSMA[i] && c.volume > volSMA[i] * 2
-      const baseColor = isUp ? '#22c55e' : '#ef4444'
-      return {
-        time: c.time as Time,
-        value: c.volume,
-        color: isUnusual ? baseColor + 'dd' : baseColor + '60',
-      }
-    }) as HistogramData<Time>[]
+    const volArr = sortedCandles.flatMap((c, i): HistogramData<Time>[] => {
+      if (c.volume === null) return []
+      const baseColor = c.close >= c.open ? '#22c55e' : '#ef4444'
+      const isUnusual = c.volume > volSMA[skip + i] * 2
+      return [{ time: c.time as Time, value: c.volume, color: isUnusual ? baseColor + 'dd' : baseColor + '60' }]
+    })
 
     candleRef.current.setData(candleArr)
     volumeRef.current?.setData(volArr)
@@ -805,7 +809,7 @@ export function useKLineChart({
     }
 
     // Use `vis` (not props-only `indicators`) so in-chart legend toggles refresh series data.
-    fill(vwapRef.current, vis.vwap, () => calcVWAP(sortedCandles).filter((d) => !isNaN(d.value)) as LineData<Time>[])
+    fill(vwapRef.current, vis.vwap, () => lineData(calcVWAP(counted)))
 
     const bb = vis.bollingerBands ? calcBollingerBands(closes) : []
     fill(bbUpperRef.current, vis.bollingerBands, () => lineData(bb.map((b) => b.upper)))
@@ -830,8 +834,8 @@ export function useKLineChart({
         sortedCandles
           .map((c, i) => ({
             time: c.time as Time,
-            value: macdVals[i].histogram,
-            color: macdVals[i].histogram >= 0 ? '#00d08490' : '#ff475790',
+            value: macdVals[skip + i].histogram,
+            color: macdVals[skip + i].histogram >= 0 ? '#00d08490' : '#ff475790',
           }))
           .filter((d) => !isNaN(d.value)) as HistogramData<Time>[]
       )
@@ -843,7 +847,7 @@ export function useKLineChart({
 
     // ATR(14) data
     if (showRSI && atrLineRef.current && atrChartRef.current) {
-      const atrVals = calcATR(sortedCandles, 14)
+      const atrVals = calcATR(counted, 14)
       atrLineRef.current.setData(lineData(atrVals))
     }
 
@@ -857,7 +861,7 @@ export function useKLineChart({
     // `vis` is tracked through `visSerialised` (its JSON.stringify), so a new
     // object with identical flags does not re-run this effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [candles, ticker, range, showRSI, indicatorsProp, visSerialised, chartReadyGen, renderFib])
+  }, [candles, before, ticker, range, showRSI, indicatorsProp, visSerialised, chartReadyGen, renderFib])
 
   return {
     chartReadyGen,

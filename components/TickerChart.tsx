@@ -6,7 +6,7 @@ import dynamic from 'next/dynamic'
 import type { KLineChartProps } from '@/components/KLineChart'
 import { ChartErrorBoundary } from '@/components/ChartErrorBoundary'
 import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
-import { chartBarKindLabel, isStockIntradayPollRange } from '@/lib/chartYahoo'
+import { BAR_SIZE, isStockIntradayPollRange } from '@/lib/chartYahoo'
 import { assertNotSynthetic } from '@/lib/synthetic'
 
 const KLineChart = dynamic(() => import('@/components/KLineChart'), { ssr: false })
@@ -19,7 +19,7 @@ const ANSWER_WAIT_MS = 25_000
 const NO_BARS = 'no bars in this period'
 
 /** One answer of /api/chart, with the ticker and timeframe it was asked for. */
-interface ChartBars extends Pick<KLineChartProps, 'candles' | 'currency' | 'interval' | 'missingDay' | 'range'> {
+interface ChartBars extends Pick<KLineChartProps, 'candles' | 'before' | 'currency' | 'interval' | 'missingDay' | 'range'> {
   ticker: string
   cached: boolean
   /** When /api/chart gave this answer: a copy on the way can be older than the request. */
@@ -51,10 +51,11 @@ export function useChartBars(ticker: string, range: string, active: boolean) {
       // I3: r.json() is `any`, so this is where invented bars could still get in.
       assertNotSynthetic(data, 'chart API response')
       assertNotSynthetic(data?.candles, 'chart API candles')
+      assertNotSynthetic(data?.before, 'chart API older bars')
       if (data?.error) throw new Error(typeof data.error === 'string' ? data.error : 'Chart data unavailable')
       if (!data?.candles?.length) throw new Error(NO_BARS)
       setBars({
-        ticker, range, candles: data.candles, currency: data.currency ?? null, interval: data.interval ?? null,
+        ticker, range, candles: data.candles, before: data.before, currency: data.currency ?? null, interval: data.interval ?? null,
         missingDay: data.missingDay ?? null, cached: data._cached === true,
         loadedAt: new Date(Date.now() - 1000 * Math.max(0, parseInt(r.headers.get('age') ?? '', 10) || 0)),
       })
@@ -117,7 +118,7 @@ export function TickerChart({ chart, title, currency, color, indicators, quoteDe
           {/* Announced, unlike the price itself: reading out every tick would be noise. */}
           {quoteDegraded && <span role="status" className="text-amber-400/70">QUOTE DEGRADED</span>}
           {bars && bars.range !== range && <span>{bars.range} on show · Loading {range}…</span>}
-          <span>{chartBarKindLabel(bars?.range ?? range)} BARS</span>
+          {bars?.interval && BAR_SIZE[bars.interval] && <span>{BAR_SIZE[bars.interval]} BARS</span>}
           {bars?.cached && <DataFreshnessIndicator cached label="chart" />}
         </div>
       </div>
@@ -132,6 +133,7 @@ export function TickerChart({ chart, title, currency, color, indicators, quoteDe
         <ChartErrorBoundary label={ticker} fallbackHeight={480}>
           <KLineChart
             candles={bars.candles}
+            before={bars.before}
             color={color}
             ticker={ticker}
             currency={currency ?? bars.currency}

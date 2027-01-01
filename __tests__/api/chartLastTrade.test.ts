@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { BAR_NAME } from '@/components/KLineChart'
-import { STOCK_CHART_RANGES } from '@/lib/chartYahoo'
+import { BAR_SIZE, STOCK_CHART_RANGES } from '@/lib/chartYahoo'
 
 const { chartMock } = vi.hoisted(() => ({ chartMock: vi.fn() }))
 vi.mock('yahoo-finance2', () => ({ default: class { chart = chartMock } }))
@@ -112,7 +112,9 @@ describe('a bar stays a bar', () => {
   })
 })
 
-it.each(STOCK_CHART_RANGES)('the legend has a name for the bars of %s', async (range) => {
+it.each(STOCK_CHART_RANGES)('the bars of %s have a size that the badge names as the button does', async (range) => {
   const { interval } = await served(range, [bar('15:00')], US)
   expect(BAR_NAME).toHaveProperty([interval])
+  const size = { '1m': '1-MINUTE', '3m': '3-MINUTE', '5m': '5-MINUTE', '15m': '15-MINUTE', '1H': '1-HOUR', '4H': '4-HOUR', '2Y': 'WEEKLY', '5Y': 'WEEKLY', ALL: 'MONTHLY' } as Record<string, string>
+  expect(BAR_SIZE[interval]).toBe(size[range] ?? 'DAILY')
 })

@@ -8,9 +8,10 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import type { IChartApi, ISeriesApi } from 'lightweight-charts'
 import KLineChart from '@/components/KLineChart'
 import { allEmaOff } from '@/lib/chartEma'
+import { atrArray, bollingerArray, emaFull, macdArray, rollingVwapArray, rsiArray, smaArray } from '@/lib/quant/indicators'
 
 const charts = vi.hoisted((): IChartApi[] => [])
-const drawn = vi.hoisted((): { candles?: ISeriesApi<'Candlestick'> } => ({}))
+const drawn = vi.hoisted((): { candles?: ISeriesApi<'Candlestick'>; lines: ISeriesApi<'Line'>[][]; columns: ISeriesApi<'Histogram'>[][] } => ({ lines: [], columns: [] }))
 
 vi.mock('lightweight-charts', async (original) => {
   const real = await original<typeof import('lightweight-charts')>()
@@ -21,6 +22,12 @@ vi.mock('lightweight-charts', async (original) => {
       charts.push(chart)
       const addCandles = chart.addCandlestickSeries.bind(chart)
       chart.addCandlestickSeries = (options) => (drawn.candles = addCandles(options))
+      const [addLine, addColumns] = [chart.addLineSeries.bind(chart), chart.addHistogramSeries.bind(chart)]
+      const [lines, columns]: [ISeriesApi<'Line'>[], ISeriesApi<'Histogram'>[]] = [[], []]
+      drawn.lines.push(lines)
+      drawn.columns.push(columns)
+      chart.addLineSeries = (options) => { const line = addLine(options); lines.push(line); return line }
+      chart.addHistogramSeries = (options) => { const column = addColumns(options); columns.push(column); return column }
       return chart
     },
   }
@@ -33,6 +40,8 @@ const pen = new Proxy({}, {
 
 beforeEach(() => {
   charts.length = 0
+  drawn.lines = []
+  drawn.columns = []
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   vi.stubGlobal('matchMedia', () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }))
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as never)
@@ -56,8 +65,8 @@ const bars = (from: number, to: number, step = HOUR, level = 100) => Array.from(
 
 const indicators = { ...allEmaOff(), ema9: true, vwap: false, bollingerBands: false, fibonacci: false, volSma: true }
 type Bars = React.ComponentProps<typeof KLineChart>['candles']
-const chartOf = (candles: Bars, range = '1h', ticker = 'BTC', lines = {}) => (
-  <KLineChart candles={candles} color="#fff" ticker={ticker} currency="USD" interval={null} missingDay={null} range={range} showRSI indicators={{ ...indicators, ...lines }} />
+const chartOf = (candles: Bars, range = '1h', ticker = 'BTC', lines = {}, before?: Bars) => (
+  <KLineChart candles={candles} before={before} color="#fff" ticker={ticker} currency="USD" interval={null} missingDay={null} range={range} showRSI indicators={{ ...indicators, ...lines }} />
 )
 
 /** The first and last bar in view of a pane, as numbers of the endless series. */
@@ -69,8 +78,8 @@ const view = (pane = 0, step = HOUR) => {
 /** The library moves the view at the next animation frame. */
 const settled = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 
-async function mount(first: Bars) {
-  const utils = render(chartOf(first))
+async function mount(first: Bars, before?: Bars, lines = {}) {
+  const utils = render(chartOf(first, '1h', 'BTC', lines, before))
   await waitFor(() => expect(charts).toHaveLength(4))
   // The bars come one render after the charts: on a busy machine that is later than the two frames below.
   await waitFor(() => expect(drawn.candles?.data()).toHaveLength(first.length))
@@ -225,5 +234,75 @@ describe('the bars in view (Q-254)', () => {
     await refresh(other, '1h', 'ETH')
     expect(view()).toEqual([0, 499])
     expect(drawn.candles?.data()[0]).toMatchObject({ close: other[0].close })
+  })
+})
+
+describe('older bars for the lines (Q-308)', () => {
+  const ON = { vwap: true, bollingerBands: true, ema200: true }
+  /** The value at the last bar of each line of a pane. */
+  const ends = (pane: number) => drawn.lines[pane].flatMap((line) => line.data().slice(-1)).map((d) => (d as { value: number }).value)
+  const all = bars(0, 299)
+  const closes = all.map((b) => b.close)
+  const of = (pick: 'high' | 'low' | 'volume') => all.map((b) => b[pick] as number)
+
+  it('count for every line, and are not drawn', async () => {
+    await mount(all.slice(260), all.slice(0, 260), ON)
+    const { mid, upper, lower } = bollingerArray(closes, 20, 2)
+    const { line, signal, histogram } = macdArray(closes, 12, 26, 9)
+    const expected = [
+      [emaFull(closes, 9), emaFull(closes, 200), mid, upper, lower, rollingVwapArray(of('high'), of('low'), closes, of('volume'), 20), smaArray(of('volume'), 20)],
+      [rsiArray(closes, 14)],
+      [line, signal],
+      [atrArray(all.map(({ open, high, low, close }) => ({ open, high, low, close })), 14)],
+    ]
+    expected.forEach((lines, pane) => {
+      const shown = ends(pane)
+      for (const values of lines) expect(shown.some((end) => Math.abs(end - values.at(-1)!) < 1e-9)).toBe(true)
+    })
+    expect((drawn.columns[2][0].data().at(-1) as { value: number }).value).toBeCloseTo(histogram.at(-1)!, 9)
+    const times = all.slice(260).map((b) => b.time)
+    expect(drawn.candles?.data().map((b) => b.time)).toEqual(times)
+    for (const series of [...drawn.lines.flat(), ...drawn.columns.flat()]) {
+      if (series.data().length) expect(series.data().map((d) => d.time)).toEqual(times)
+    }
+    for (const pane of [0, 1, 2, 3]) expect(view(pane)).toEqual([260, 299])
+  })
+
+  it('the legend does not ask for more bars than there are with them', async () => {
+    const short = await mount(all.slice(260), undefined, ON)
+    expect(short.container.textContent).toContain('needs more than 200 bars')
+    cleanup()
+    const long = await mount(all.slice(260), all.slice(0, 260), ON)
+    expect(long.container.textContent).not.toContain('needs more than')
+  })
+
+  it('come anew with every refresh', async () => {
+    const { refresh } = await mount(all.slice(260), all.slice(0, 260))
+    const first = ends(1)[0]
+    await refresh(all.slice(260), '1h', 'BTC', {}, all.slice(200, 260))
+    expect(ends(1)[0]).not.toBe(first)
+    expect(ends(1)[0]).toBeCloseTo(rsiArray(closes.slice(200), 14).at(-1)!, 9)
+  })
+})
+
+describe('a bar without a volume (Q-308)', () => {
+  /** Each third bar has no volume, as the hours before and after a US session. */
+  const gaps = bars(0, 99).map((b, i) => ({ ...b, volume: i % 3 === 0 ? null : b.volume }))
+
+  it('has no column and does not lower the average', async () => {
+    await mount(gaps)
+    const known = gaps.filter((b) => b.volume !== null)
+    const [columns] = drawn.columns[0]
+    expect(columns.data().map((d) => d.time)).toEqual(known.map((b) => b.time))
+    const average = smaArray(known.map((b) => b.volume as number), 20)
+    const line = drawn.lines[0].find((l) => Math.abs((l.data().at(-1) as { value: number })?.value - average.at(-1)!) < 1e-9)!
+    expect(line.data().map((d) => d.time)).toEqual(known.slice(19).map((b) => b.time))
+  })
+
+  it('stands out only against bars with a volume', async () => {
+    // 20 quiet hours without a volume, then the session: no bar of it has more than twice the average of the others.
+    await mount([...bars(0, 39), ...bars(40, 59).map((b) => ({ ...b, volume: null })), ...bars(60, 64)])
+    const colours = drawn.columns[0][0].data().map((d) => (d as { color: string }).color)
+    expect(colours.filter((c) => c.endsWith('dd'))).toEqual([])
   })
 })

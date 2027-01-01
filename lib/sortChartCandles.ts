@@ -8,7 +8,8 @@ export type ChartCandleRow = {
   high: number
   low: number
   close: number
-  volume: number
+  /** null: the source gives none. */
+  volume: number | null
 }
 
 /** Comparable unix seconds for daily strings or UTCTimestamp numbers. */
@@ -29,9 +30,9 @@ export function sortChartCandles<T extends ChartCandleRow>(rows: T[]): T[] {
     const high = Number(raw.high)
     const low = Number(raw.low)
     const close = Number(raw.close)
-    const volume = Number(raw.volume)
-    if (![open, high, low, close, volume].every((x) => Number.isFinite(x))) continue
-    if (volume < 0 || high < low) continue
+    const volume = raw.volume === null ? null : Number(raw.volume)
+    if (![open, high, low, close, volume ?? 0].every((x) => Number.isFinite(x))) continue
+    if ((volume ?? 0) < 0 || high < low) continue
     const key = chartTimeKey(raw.time)
     if (!Number.isFinite(key) || key <= 0) continue
     valid.push({
