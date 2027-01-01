@@ -74,7 +74,7 @@ export function TechnicalsTab({
               </div>
               {data.technicals.ratiosUnavailable && <p className="text-[10px] text-slate-400">{data.technicals.ratiosUnavailable}</p>}
               <p className="text-[10px] text-slate-400">
-                From {data.technicals.returnDays} daily returns. Dividends and fund payouts are counted as far as Yahoo lists them. ± is one standard error.
+                From {data.technicals.returnDays} daily returns. Dividends and fund payouts are counted as far as Yahoo lists them.{data.technicals.sharpeStandardError != null && ' ± is one standard error.'}
               </p>
             </div>
 

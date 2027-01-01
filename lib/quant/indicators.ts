@@ -659,6 +659,9 @@ export function sharpeRatio(
   return (mean / sd) * Math.sqrt(annualization)
 }
 
+/** Returns below the target before their spread says anything. */
+export const MIN_LOSSES = 30
+
 /**
  * Sortino ratio — canonical single-source-of-truth implementation.
  *
@@ -751,7 +754,7 @@ export function sortinoRatio(
   const negDevs = returns
     .map((x) => Math.min(0, x - marDaily))
     .filter((x) => x < 0)
-  if (negDevs.length < 30) return null
+  if (negDevs.length < MIN_LOSSES) return null
 
   // Q110-Q4 (2026-09-05) — A RATIO NEEDS DISPERSION IN THE RETURNS, NOT MERELY
   // AN OFFSET FROM MAR. `sharpeRatio` above guards the same way and

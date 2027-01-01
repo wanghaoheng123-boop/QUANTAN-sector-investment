@@ -1,6 +1,7 @@
 import { runDcf, type DcfResult } from './dcf'
 import { computeAdaptiveBands } from './priceBands'
 import { measureAnnualizedVol, TRADING_DAYS } from './volatility'
+import { MIN_LOSSES } from './indicators'
 import {
   sma,
   rsi,
@@ -640,9 +641,13 @@ export function buildFundamentalsPayload(
       sharpe,
       sharpeStandardError: sharpe === null ? null : sharpeStandardError(sharpe, dr.length, returns.perYear),
       sortino,
-      ratiosUnavailable: enough
-        ? null
-        : `No Sharpe or Sortino ratio: they need at least ${MIN_RATIO_RETURNS} daily returns, and there are ${dr.length}.`,
+      ratiosUnavailable: !enough
+        ? `No Sharpe or Sortino ratio: they need at least ${MIN_RATIO_RETURNS} daily returns, and there are ${dr.length}.`
+        : sharpe === null
+          ? 'No Sharpe or Sortino ratio: every daily return is the same.'
+          : sortino === null
+            ? `No Sortino ratio: it needs at least ${MIN_LOSSES} days with a loss, and there are ${dr.filter((r) => r < 0).length}.`
+            : null,
       returnDays: dr.length,
       vol20dAnnualized: vol20d,
       vol60dAnnualized: vol60d,
