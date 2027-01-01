@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import YahooFinance from 'yahoo-finance2'
 import { yahooOptions } from '@/lib/data/yahooOptions'
 import { aggregateMinuteQuotesToN } from '@/lib/chartYahoo'
-import { dailyCandles, foldLastTrade, periodCandles, type YahooChartRow } from '@/lib/data/yahooBars'
+import { dailyCandles, foldLastTrade, futureMonths, periodCandles, type YahooChartRow } from '@/lib/data/yahooBars'
 import { priceUnit } from '@/lib/data/yahooQuotes'
+import { futuresRoot } from '@/lib/data/securityId'
 import { sortChartCandles } from '@/lib/sortChartCandles'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
@@ -227,10 +228,9 @@ export async function GET(
       period1.setUTCHours(0, 0, 0, 0)
     }
 
-    // Yahoo sends no month of a future that begins on a Sunday: 47 of 317 (2027-01-01). Its days are all there.
-    const asked = interval === '1mo' && ticker.endsWith('=F') ? '1d' : interval
+    const monthsFromDays = interval === '1mo' && futuresRoot(ticker) !== null
     const result = await withRetry(
-      () => yahooFinance.chart(ticker, { period1, interval: asked }),
+      () => yahooFinance.chart(ticker, { period1, interval: monthsFromDays ? '1d' : interval }),
       { attempts: 2, timeoutMs: 7000, retryLabel: `chart ${ticker}` },
     )
 
@@ -271,7 +271,8 @@ export async function GET(
 
     // Only daily bars are sessions; a weekly bar has no day to complete or to be behind.
     const { candles, missingDay }: { candles: ServedCandle[]; missingDay: string | null } =
-      interval === '1d' ? dailyCandles(result.quotes, result.meta)
+      monthsFromDays ? { candles: futureMonths(result.quotes, result.meta), missingDay: null }
+        : interval === '1d' ? dailyCandles(result.quotes, result.meta)
         : { candles: interval === '1wk' || interval === '1mo' ? periodCandles(result.quotes, result.meta, interval) : lastDays(intraday(), recent?.days), missingDay: null }
     const currency = priceUnit(result.meta?.currency, result.meta?.instrumentType)
     evictCacheIfNeeded()

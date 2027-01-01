@@ -35,7 +35,6 @@ interface ChartMeta {
   instrumentType?: unknown
   regularMarketPrice?: unknown
   regularMarketTime?: unknown
-  dataGranularity?: unknown
   currentTradingPeriod?: { regular?: { start?: unknown; end?: unknown } }
 }
 
@@ -126,7 +125,7 @@ export interface PeriodCandle extends DailyCandle {
 }
 
 /**
- * Yahoo's weekly or monthly rows, or daily ones, as one candle per period, named by its first day.
+ * Yahoo's weekly or monthly rows as one candle per period, named by its first day.
  *
  * Measured on 29 symbols, 2026-12-23: the newest day comes as a row of its own, stamped
  * with the last trade, and the row of its week or month stops at the session before. Once
@@ -146,8 +145,7 @@ export function periodCandles(
   now = Date.now(),
 ): PeriodCandle[] {
   const lastTrade = parseQuoteTime(meta?.regularMarketTime)
-  // Among daily rows each day stands once.
-  const canBeSettled = lastTrade !== null && meta?.dataGranularity !== '1d' && now - Date.parse(lastTrade) >= SETTLED_AFTER_MS
+  const canBeSettled = lastTrade !== null && now - Date.parse(lastTrade) >= SETTLED_AFTER_MS
   const periods = new Map<string, PeriodCandle>()
   for (const { row, day: ownDay } of withDays(rows, dayNamer(meta))) {
     const day = ROUND_THE_CLOCK.has(meta?.instrumentType) ? mondayForSunday(ownDay) : ownDay
@@ -228,6 +226,31 @@ export function dailyCandles(
   // Outside the bar's own range it is not this session's close.
   const isItsClose = bar && bar.close >= bar.low * (1 - FLOAT32_TOLERANCE) && bar.close <= bar.high * (1 + FLOAT32_TOLERANCE)
   return answer(isItsClose ? sortChartCandles([...candles, bar]) : candles, lastTradeDay)
+}
+
+/**
+ * The months of a future from its daily rows. Yahoo sends no monthly row for a month that begins on a
+ * Sunday (47 of 317 for gold); where it does, its close is the same as here (14 futures, 2027-01-01).
+ *
+ * A month holds its own open and close, but not each day's: a close outside the range of its day can be
+ * a wrong price, such as one of the yen in December 2001 that is a tenth of the real one.
+ */
+export function futureMonths(rows: ReadonlyArray<YahooChartRow>, meta: ChartMeta | undefined): PeriodCandle[] {
+  const lastTrade = parseQuoteTime(meta?.regularMarketTime)
+  const months = new Map<string, PeriodCandle>()
+  for (const { row, day: ownDay } of withDays(rows, dayNamer(meta))) {
+    const day = mondayForSunday(ownDay)
+    const time = PERIOD_START['1mo'](day)
+    const isNewestDay = new Date(row.date).toISOString() === lastTrade
+    const bar = isNewestDay ? newestBar(row, time) : pricedBar(row, time)
+    if (!bar) continue
+    const sofar = months.get(time)
+    months.set(time, sofar
+      ? { ...bar, open: sofar.open, high: Math.max(sofar.high, bar.high), low: Math.min(sofar.low, bar.low), volume: sofar.volume + bar.volume }
+      : isNewestDay ? { ...bar, day } : bar)
+  }
+  return sortChartCandles([...months.values()].map((bar) =>
+    ({ ...bar, high: Math.max(bar.open, bar.close, bar.high), low: Math.min(bar.open, bar.close, bar.low) })))
 }
 
 export interface DayTiming {
