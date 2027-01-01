@@ -160,6 +160,7 @@ async function main() {
   const quarantined = [];
   const quarantine = (label, msg) => {
     console.error(`::warning title=Quarantined ${label}::${msg}`);
+    planned.delete(label);
     quarantined.push(label);
   };
   const run = (label, fn) => fn().catch((err) => quarantine(label, err?.message ?? String(err)));
@@ -168,19 +169,18 @@ async function main() {
   await run('BTC', fetchBTC);
 
   for (const { ticker, why } of incompleteSeries([...planned.values()].map((p) => p.doc), Date.now())) {
-    planned.delete(ticker);
     quarantine(ticker, `REFUSED to save ${ticker}: ${why}`);
+  }
+  // Exit codes: 1, nothing was saved; 2, some instruments wait and the others are written:
+  // the run commits them and still ends RED, because a human has to look; 0, all clean.
+  // If most wait, the fault is a general one, and the few others have too few to be compared with.
+  if (quarantined.length > planned.size) {
+    console.error(`\nFAIL: ${quarantined.length} of ${quarantined.length + planned.size} instruments could not be saved, so none was — see the warnings above.`);
+    process.exit(1);
   }
   for (const { filePath, doc } of planned.values()) writeFileSync(filePath, JSON.stringify(doc, null, 2), 'utf8');
 
   console.log(`\nDone. Success: ${planned.size}  |  Quarantined: ${quarantined.length}`);
-
-  // Exit codes: 1, nothing could be saved; 2, some instruments wait and the others are
-  // written: the run commits them and still ends RED, because a human has to look; 0, all clean.
-  if (planned.size === 0) {
-    console.error(`\nFAIL: not one of ${quarantined.length} instruments could be saved — see the warnings above.`);
-    process.exit(1);
-  }
   // Export the quarantined set so LATER GATES can tell "deliberately held back"
   // from "the fetch failed". Without this the freshness check downstream sees a
   // quarantined ticker as a stale fixture, exits 1, and the commit step is

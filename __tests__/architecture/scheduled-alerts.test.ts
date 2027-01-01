@@ -322,6 +322,13 @@ describe('Q107-A23 — quarantine is understood by EVERY gate between fetch and 
       'git add scripts/backtestData/', `git commit -m "chore(data): weekly backtest data refresh ($(date -u +'%Y-%m-%d'))"`,
       'git push origin HEAD:main', 'echo "pushed=true" >> "$GITHUB_OUTPUT"',
     ])
+    expect(steps[fetched].trim().split(/\n\s*/)).toEqual([
+      'name: Refresh backtest data from Yahoo Finance', 'id: refresh', 'run: |', 'set +e', 'node scripts/fetchBacktestData.mjs', 'code=$?', 'set -e',
+      'echo "code=$code" >> "$GITHUB_OUTPUT"', 'if [ "$code" -eq 0 ] || [ "$code" -eq 2 ]; then exit 0; fi', 'exit $code',
+    ])
+    const red = only('Fail the run if anything was quarantined')
+    expect(red).toBeGreaterThan(pushed)
+    expect(steps[red]).toMatch(/^ *if: steps\.refresh\.outputs\.code == '2'$[\s\S]*^ *exit 1$/m)
     expect(rd()).not.toMatch(/^\s*(defaults|shell|continue-on-error):/m)
   })
 

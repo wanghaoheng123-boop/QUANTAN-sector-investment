@@ -98,8 +98,20 @@ describe('the weekly refresh', () => {
     const before = files()
     const { status, stderr } = refresh('2027-01-03T23:00:00Z', { all })
     expect(status).toBe(1)
-    expect(stderr).toContain('FAIL: not one of 56 instruments could be saved')
+    expect(stderr).toContain('FAIL: 56 of 56 instruments')
     expect(files()).toEqual(before)
+  })
+
+  it('saves nothing when more instruments wait than could be saved: too few are left to compare with', () => {
+    const before = files()
+    const names = Object.keys(before).map((name) => (name === 'BTC' ? 'BTC-USD' : name))
+    const failing = (n: number) => Object.fromEntries(names.slice(0, n).map((name) => [name, { fails: 'Too Many Requests' }]))
+    const { status, stderr } = refresh('2027-01-03T23:00:00Z', failing(29))
+    expect(status).toBe(1)
+    expect(stderr).toContain('FAIL: 29 of 56 instruments')
+    expect(files()).toEqual(before)
+    expect(refresh('2027-01-03T23:00:00Z', failing(28)).status).toBe(2)
+    expect(without(files(), Object.keys(before).filter((name) => files()[name] === before[name]))).toHaveLength(28)
   })
 
   it('the data check fails on a broken file', () => {

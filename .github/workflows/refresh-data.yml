@@ -36,7 +36,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Exit 1 means nothing could be saved: this step fails and every step below it
+      # Exit 1 means nothing was saved: this step fails and every step below it
       # is skipped. Exit 2 means "some instruments wait, and every file that WAS
       # written is verified append-only". Those writes are safe to commit; the run
       # still ends red at the end of the job so a human looks. Treating 2 as failure
