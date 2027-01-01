@@ -165,21 +165,27 @@ export function periodCandles(
     else if (bar) periods.set(time, isNewestDay ? { ...bar, high: Math.max(bar.open, bar.high), low: Math.min(bar.open, bar.low), day } : bar)
   }
   const candles = sortChartCandles([...periods.values()])
-  return meta?.instrumentType === 'CURRENCY' && interval === '1mo' ? monthsClosedByTheNextOpen(candles) : candles
+  return meta?.instrumentType === 'CURRENCY' && interval === '1mo' ? monthsAtTheirLastPrice(candles, meta.regularMarketPrice, lastTrade && dayNamer(meta)(lastTrade)) : candles
 }
 
-/** A last day that moves a currency further is rarer than a wrong price at Yahoo: 43 of 7,429 months are beyond it, among them rows in another unit. */
+/** Two prices further apart are not both right, and mostly the odd one is a wrong price of Yahoo: 43 of 7,429 months, 3 of them real moves. */
 const LAST_DAY_MOVE = 0.05
 
 /**
  * Yahoo closes the month of a currency, like its day (see `closedByTheNextOpen`), at the price its last day
- * STARTED with. Against the last hourly price of 592 months (26 pairs, 2027-01-01) its median error is 17 basis
- * points, and 90% are below 77. With the open of the next month it is 4, and 90% are below 27.
+ * STARTED with; only when the month ends on a weekend is it near the end of Friday. The price it ended with is
+ * the open of the next month or, without a trade since, the last price. Judged by the last hourly price of
+ * 598 months (26 pairs, 2027-01-01), the median error falls from 17 to 4 basis points.
+ *
+ * Limit: in August 2008 Yahoo's prices begin on the 8th or the 26th, so that July closes too late.
  */
-function monthsClosedByTheNextOpen(months: PeriodCandle[]): PeriodCandle[] {
+function monthsAtTheirLastPrice(months: PeriodCandle[], lastPrice: unknown, lastTradeDay: string | null): PeriodCandle[] {
+  const monthOf = PERIOD_START['1mo']
   return months.map((month, i) => {
-    const next = months[i + 1]?.open ?? month.close
-    const close = Math.abs(next / month.close - 1) <= LAST_DAY_MOVE ? next : month.close
+    const following = monthOf(new Date(Date.parse(month.time) + 32 * 86_400_000).toISOString().slice(0, 10))
+    const ended = months[i + 1]?.time === following ? months[i + 1].open
+      : lastTradeDay && monthOf(lastTradeDay) === month.time && isNumber(lastPrice) ? lastPrice : month.close
+    const close = Math.abs(ended / month.close - 1) <= LAST_DAY_MOVE ? ended : month.close
     return { ...month, close, high: Math.max(month.high, close), low: Math.min(month.low, close) }
   })
 }
