@@ -95,7 +95,7 @@ python server_trading_agents.py`
             <button
               type="button"
               onClick={() => setOpen(true)}
-              className="flex flex-col items-center gap-1.5 rounded-lg bg-gradient-to-b from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600 text-white px-2 py-3 text-center shadow-lg shadow-amber-900/30 transition-colors"
+              className="flex flex-col items-center gap-1.5 rounded-lg bg-gradient-to-b from-amber-700 to-amber-800 hover:from-amber-800 hover:to-amber-900 text-white px-2 py-3 text-center shadow-lg shadow-amber-900/30 transition-colors"
             >
               <Rocket className="w-5 h-5" aria-hidden="true" />
               <span className="text-[10px] font-bold leading-tight uppercase tracking-wide">

@@ -1,7 +1,8 @@
 /**
  * Does every page, and all that its tabs open, fit a screen of 320 px? That is the width at
  * which a page must not need sideways scrolling (WCAG 2.2, 1.4.10 Reflow). And does no box cut
- * off the text in it, where nobody can scroll to the rest?
+ * off the text in it, where nobody can scroll to the rest? Does axe find a barrier: text without
+ * contrast, a control without a name, too small, or out of reach of the keyboard?
  *
  *   npm run build && npm run test:width
  *
@@ -11,7 +12,8 @@
  * It does not see: text that is cut off at the top or bottom, by "clip-path", or by the edge of
  * the screen where that does not make the page wider; what a field holds, and a canvas; what a
  * press opens, except a tab; what comes later without a request; Safari and Firefox; other
- * timeframes and expiries.
+ * timeframes and expiries; the contrast of text on a gradient, which axe cannot judge: their number
+ * is printed at the end.
  */
 import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
@@ -36,6 +38,10 @@ const LONGEST_MS = 15_000
 const PAGE_LIMIT_MS = 30_000
 /** A page that is frozen, or asks a question, would hold up the run for ever. */
 const CHROME_LIMIT_MS = 20_000
+/** WCAG 2.2, levels A and AA, and what axe calls best practice. It says nothing about most of WCAG: no program can. */
+const AXE = readFileSync('node_modules/axe-core/axe.min.js', 'utf8')
+const AXE_RULES = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']
+
 const SITE_FONTS = 'https://fonts.googleapis.com/'
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
@@ -44,7 +50,7 @@ const within = (ms, what, promise) => {
   return Promise.race([promise, new Promise((_, fail) => { timer = setTimeout(() => fail(new Error(`${what} within ${ms / 1000} s`)), ms) })]).finally(() => clearTimeout(timer))
 }
 
-/** What has been started, so that it also ends after an error or Ctrl-C. SIGKILL, because something frozen does not listen to less. */
+/** What has been started, so that it also ends after an error or Ctrl-C. SIGKILL at the latest, because something frozen does not listen to less. */
 const started = []
 let stopping
 const stopAll = () => (stopping ??= Promise.allSettled(started.map((stop) => stop())))
@@ -68,6 +74,25 @@ function look(inTab) {
   }
 }
 
+/**
+ * Runs in the page, where axe is loaded: one line for each kind of barrier, and how many texts axe could not judge.
+ * It judges no text that has scrolled beyond the box that gives it its ground, so the colours are judged once more with all boxes open.
+ */
+async function barriersOf(rules) {
+  const run = (runOnly) => window.axe.run(document, { runOnly, resultTypes: ['violations', 'incomplete'] })
+  const first = await run(rules)
+  const opened = document.head.appendChild(document.createElement('style'))
+  opened.textContent = '* { overflow: visible !important }'
+  const second = await run(['color-contrast'])
+  opened.remove()
+  const open = [...first.incomplete, ...second.incomplete]
+  const line = ({ id, nodes }) => `${id} x${nodes.length}: ${nodes[0].failureSummary.split('\n')[1].trim().slice(0, 160)}\n         ${nodes[0].html.replace(/\s+/g, ' ').slice(0, 160)}`
+  return {
+    barriers: [...new Set([...first.violations, ...second.violations, ...open.filter(({ error }) => error)].map(line))],
+    undecided: second.incomplete.reduce((sum, { nodes }) => sum + nodes.length, 0),
+  }
+}
+
 async function startApp() {
   const port = await new Promise((done, fail) => {
     const probe = createServer().on('error', fail).listen(0, () => { const { port } = probe.address(); probe.close(() => done(port)) })
@@ -88,24 +113,34 @@ async function startApp() {
   return { base, unanswered }
 }
 
-/** Chrome's own protocol, so that no package is needed. */
-async function openChrome() {
+/** Starts Chrome and answers with the address it listens on. */
+async function startChrome() {
   const path = process.env.CHROME_PATH || ['/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((p) => existsSync(p))
   if (!path || !existsSync(path)) throw new Error(`No Chrome found${path ? ` at ${path}` : ''}: set CHROME_PATH`)
   const folder = mkdtempSync(join(tmpdir(), 'page-width-'))
   const chrome = spawn(path, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${folder}`, '--no-first-run', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost', ...(process.env.CI ? ['--no-sandbox'] : []), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
   started.push(async () => {
     const gone = new Promise((done) => chrome.once('exit', done))
-    if (chrome.exitCode === null && chrome.signalCode === null && chrome.kill('SIGKILL')) await gone
-    chrome.stderr.destroy() // On a Mac a helper of Chrome lives on and holds it open, and this script would never end.
+    if (chrome.exitCode === null && chrome.signalCode === null) {
+      chrome.kill('SIGTERM') // Asked to end, it ends its helpers too. After SIGKILL they live on.
+      await Promise.race([gone, sleep(3_000)])
+      if (chrome.exitCode === null && chrome.signalCode === null && chrome.kill('SIGKILL')) await gone
+    }
+    chrome.stderr.destroy() // A helper that lives on holds it open, and this script would never end.
     rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
   })
-  const address = await within(CHROME_LIMIT_MS, 'Chrome did not start', new Promise((done, fail) => {
-    let said = ''
+  let said = ''
+  return within(CHROME_LIMIT_MS, 'Chrome did not start', new Promise((done, fail) => {
     chrome.stderr.on('data', (d) => { said += d; const m = said.match(/DevTools listening on (\S+)/); if (m) done(m[1]) })
     chrome.on('error', fail)
-    chrome.on('exit', () => fail(new Error(`Chrome did not start: ${said.slice(0, 500)}`)))
-  }))
+    chrome.on('exit', () => fail(new Error('Chrome ended at once')))
+  })).catch((error) => { throw new Error(`${error.message}. It said: ${said.slice(0, 500) || 'nothing'}`) })
+}
+
+/** Chrome's own protocol, so that no package is needed. */
+async function openChrome() {
+  // On GitHub it hung at the start once in 36 runs (Q-283). A Chrome that never starts fails twice.
+  const address = await startChrome().catch((error) => { console.log(`${error.message}\nOne more try.`); return startChrome() })
   const socket = new WebSocket(address)
   await within(CHROME_LIMIT_MS, 'No connection to Chrome', new Promise((done, fail) => { socket.onopen = done; socket.onerror = () => fail(new Error('No connection to Chrome')) }))
   const waiting = new Map()
@@ -164,7 +199,7 @@ async function viewsOf({ send, listeners }, { base, unanswered }, { page, addres
       if (now.over > widest.over) widest = now
       isDone = !missingKinds(kinds, now.text).length && Date.now() > changed + QUIET_MS
     }
-    return { page, address, tab, status: 200, over: widest.over, parts: widest.parts, cut: await run(`(${cutOff})()`), text: now.text, isDone }
+    return { page, address, tab, status: 200, over: widest.over, parts: widest.parts, cut: await run(`(${cutOff})()`), ...await run(`(${barriersOf})(${JSON.stringify(AXE_RULES)})`), text: now.text, isDone }
   }
   try {
     browserContextId = (await send('Target.createBrowserContext')).browserContextId
@@ -185,6 +220,7 @@ async function viewsOf({ send, listeners }, { base, unanswered }, { page, addres
     }
     const status = await run('performance.getEntriesByType("navigation")[0].responseStatus')
     if (status !== 200) return [{ page, address, status }]
+    await run(`${AXE}; 0`)
     const views = [await watch()]
     const openTabs = async (tabs, before = '') => {
       const count = await run(`${tabs}.length`)
@@ -214,16 +250,31 @@ async function tryCutOff(sample, rule) {
 }
 
 /** On a site without a fault, a rule that sees nothing any more would look the same. */
-async function proveCutOff({ send }) {
+async function proveRules({ send }) {
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
-  const { result } = await send('Runtime.evaluate', { expression: `(${tryCutOff})(${JSON.stringify(SAMPLE)}, ${cutOff})`, awaitPromise: true, returnByValue: true }, sessionId)
-  if (result.value !== '') throw new Error(`The rule for text that is cut off is wrong about: ${result.value ?? result.description}`)
+  const run = async (expression) => {
+    const { result } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId)
+    return result.value ?? result.description
+  }
+  const wrong = await run(`(${tryCutOff})(${JSON.stringify(SAMPLE)}, ${cutOff})`)
+  if (wrong !== '') throw new Error(`The rule for text that is cut off is wrong about: ${wrong}`)
+  // One barrier for each group of rules. The grey text has scrolled beyond the box that gives it its ground: only the second look sees it.
+  const small = '<button style="width: 9px; height: 9px; padding: 0">x</button>'
+  const page = `${small}${small}<select><option>One</option></select><button aria-label="Show">4</button><p style="line-height: 1 !important; width: 40px">Two lines of text</p><h1>One</h1><p lang="zz-nope">Text</p>
+    <h3>Three</h3>
+    <section style="background: #888; width: 90px"><div style="overflow: auto"><table style="width: 400px"><tr><td>One</td><td style="color: #777">Grey</td></tr></table></div></section>`
+  await run(`${AXE}; 0`)
+  const see = async () => String((await run(`document.body.innerHTML = ${JSON.stringify(page)}; (${barriersOf})(${JSON.stringify(AXE_RULES)})`)).barriers)
+  const seen = await see()
+  for (const rule of ['select-name', 'color-contrast', 'label-content-name-mismatch', 'avoid-inline-spacing', 'target-size', 'heading-order', 'valid-lang']) if (!seen.includes(rule)) throw new Error(`axe no longer sees ${rule}, only: ${seen}`)
+  await run(`axe._audit.rules.find((r) => r.id === 'button-name').matches = () => { throw new Error('planted') }; 0`)
+  if (!(await see()).includes('button-name')) throw new Error('A rule of axe that crashes goes unnoticed')
 }
 
 try {
   const [app, chrome] = await Promise.all([startApp(), openChrome()])
-  await proveCutOff(chrome)
+  await proveRules(chrome)
   const pages = pagesFrom(readdirSync('app', { recursive: true }))
   const views = []
   let n = 0
@@ -232,6 +283,7 @@ try {
   }))
   const { lines, isOk } = verdict(views, [...app.unanswered])
   console.log(lines.join('\n'))
+  console.log(`axe could not judge the colours of ${views.reduce((sum, v) => sum + (v.undecided ?? 0), 0)} texts, most of them on a gradient`)
   process.exitCode = isOk ? 0 : 1
 } finally {
   await stopAll()

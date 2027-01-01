@@ -271,7 +271,7 @@ describe('buildLiveInstrumentSignal — alternate-branch payloads', () => {
       DEEP_DIP: '#eab308',
       BEAR_ALERT: '#f97316',
       CRASH_ZONE: '#ef4444',
-      INSUFFICIENT_DATA: '#64748b',
+      INSUFFICIENT_DATA: '#94a3b8',
     })
   })
 })

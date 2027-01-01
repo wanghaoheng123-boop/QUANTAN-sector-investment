@@ -369,7 +369,7 @@ export default function BacktestPage() {
                 <span key={label}><span className="text-slate-400">{label}:</span> {value}</span>
               ))}
               {!data && (
-                <span data-testid="rules-unconfirmed" className="text-slate-500">
+                <span data-testid="rules-unconfirmed" className="text-slate-400">
                   These are the regime-only path&apos;s rules; which path produced the results is confirmed when they load.
                 </span>
               )}

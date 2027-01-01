@@ -136,7 +136,7 @@ export function LiveSignalsPanel() {
         label="Signals"
       />
       {lastFetched && (
-        <span className="text-[10.5px] text-slate-500 font-mono">fetched {lastFetched}</span>
+        <span className="text-[10.5px] text-slate-400 font-mono">fetched {lastFetched}</span>
       )}
       <button
         type="button"
@@ -268,7 +268,7 @@ export function LiveSignalsPanel() {
   const zoneColorMap: Record<string, string> = {
     EXTREME_BULL: '#ef4444', EXTENDED_BULL: '#f97316', HEALTHY_BULL: '#22c55e',
     FIRST_DIP: '#84cc16', DEEP_DIP: '#eab308', BEAR_ALERT: '#f97316',
-    CRASH_ZONE: '#ef4444', INSUFFICIENT_DATA: '#64748b',
+    CRASH_ZONE: '#ef4444', INSUFFICIENT_DATA: '#94a3b8',
   }
 
   const ariaSort = (key: SortKey): SortDirection =>
@@ -286,7 +286,7 @@ export function LiveSignalsPanel() {
             <span className={`text-lg font-bold ${regimeColor}`}>{marketRegimeLabel}</span>
           </div>
           <p className="text-xs text-slate-400 leading-relaxed">{regimeDesc}</p>
-          <p className="text-[10px] text-slate-500 mt-1">A count of the model&apos;s current labels, not a forecast.</p>
+          <p className="text-[10px] text-slate-400 mt-1">A count of the model&apos;s current labels, not a forecast.</p>
         </div>
         {/* Breadth indicators */}
         <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
@@ -309,11 +309,11 @@ export function LiveSignalsPanel() {
         <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
           <div className="text-xs text-slate-400 uppercase tracking-widest mb-2">Filters</div>
           <div className="flex flex-wrap gap-2 mb-1">
-            <select value={filterSector} onChange={e => setFilterSector(e.target.value)}
+            <select value={filterSector} aria-label="Filter by sector" onChange={e => setFilterSector(e.target.value)}
               className="bg-slate-800 text-slate-300 text-[11px] rounded px-2 py-1 border border-slate-700">
               {sectors.map(s => <option key={s} value={s}>{s === 'All' ? `All Sectors (${total})` : s}</option>)}
             </select>
-            <select value={filterAction} onChange={e => setFilterAction(e.target.value)}
+            <select value={filterAction} aria-label="Filter by label" onChange={e => setFilterAction(e.target.value)}
               className="bg-slate-800 text-slate-300 text-[11px] rounded px-2 py-1 border border-slate-700">
               {[['All','All Actions'],['BUY','BUY only'],['HOLD','HOLD only'],['SELL','SELL only']].map(([v,l]) => (
                 <option key={v} value={v}>{l}</option>
@@ -354,7 +354,7 @@ export function LiveSignalsPanel() {
             const sBuy = sInsts.filter(i => i.action === 'BUY').length
             const sSell = sInsts.filter(i => i.action === 'SELL').length
             const dominant = sBuy > sSell ? 'BUY' : sSell > sBuy ? 'SELL' : 'HOLD'
-            const col = dominant === 'BUY' ? '#22c55e' : dominant === 'SELL' ? '#ef4444' : '#64748b'
+            const col = dominant === 'BUY' ? '#22c55e' : dominant === 'SELL' ? '#ef4444' : '#94a3b8'
             return (
               <div key={sector} className="flex flex-col items-center px-3 py-2 rounded-lg border border-slate-800" style={{ backgroundColor: col + '15' }}>
                 <span className="text-[10px] text-slate-400 mb-1">{sector}</span>
@@ -422,7 +422,7 @@ export function LiveSignalsPanel() {
               const kellyFraction = typeof inst.KellyFraction === 'number' ? inst.KellyFraction : null
 
               const actionColor = action === 'BUY' ? 'text-emerald-400' : action === 'SELL' ? 'text-red-400' : 'text-slate-400'
-              const zoneColor = zone != null ? (zoneColorMap[zone] ?? '#64748b') : '#64748b'
+              const zoneColor = zone != null ? (zoneColorMap[zone] ?? '#94a3b8') : '#94a3b8'
               const zoneLabel = zone != null ? zone.replace(/_/g, ' ') : '—'
 
               const changePctColor = changePct == null ? 'text-slate-400' : changePct >= 0 ? 'text-emerald-400' : 'text-red-400'

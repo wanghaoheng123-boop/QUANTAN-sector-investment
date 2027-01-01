@@ -19,7 +19,7 @@ export const SECTORS: Sector[] = [
     name: 'Technology',
     etf: 'XLK',
     description: 'Software, semiconductors, hardware, and IT services leading innovation cycles',
-    color: '#3b82f6',
+    color: '#4f8ff7',
     bgGradient: 'from-blue-900/20 to-blue-950/10',
     borderColor: 'border-blue-500/30',
     icon: '⚡',

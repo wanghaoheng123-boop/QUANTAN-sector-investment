@@ -156,7 +156,7 @@ describe('ma200Regime — dipSignal by slope direction', () => {
     const ins = ma200Regime(100, [99, 100, 101])
     expect(ins).toEqual({
       zone: 'INSUFFICIENT_DATA', deviationPct: null, slopePositive: null, slopePct: null,
-      label: 'Insufficient Data', color: '#64748b', riskLevel: 'medium',
+      label: 'Insufficient Data', color: '#94a3b8', riskLevel: 'medium',
       interpretation: 'Fewer than 200 daily closes available — cannot compute 200-day SMA.',
       dipSignal: 'INSUFFICIENT_DATA', dipSignalExplained: 'Not enough history to assess.',
     })

@@ -74,12 +74,13 @@ export function missingKinds(kinds, text) {
   return (kinds ?? []).filter((kind) => !marksOf(kind).some((mark) => plain.includes(mark)))
 }
 
-function problemOf({ page, tab, status, over, parts, cut, text, isDone }) {
+function problemOf({ page, tab, status, over, parts, cut, barriers, text, isDone }) {
   if (status !== 200) return `status ${status}`
   const kinds = kindsOf(page, tab)
   if (!kinds) return 'write down in SHOWS (__tests__/browser/pageWidthRules.mjs) what it shows'
   if (over > 0) return `${over} px too wide\n       ${parts.join('\n       ')}`
   if (cut.length) return `its text is cut off or torn apart\n       ${cut.slice(0, 3).join('\n       ')}`
+  if (barriers.length) return `not everybody can use it (axe)\n       ${barriers.join('\n       ')}`
   // Without its figures a page is short, so it would fit for the wrong reason.
   const [missing] = missingKinds(kinds, text)
   if (missing) return `its width says nothing: ${missing}${FIGURES[missing] ? ` (${FIGURES[missing].join(' or ')})` : ''} is not on it`
@@ -87,7 +88,7 @@ function problemOf({ page, tab, status, over, parts, cut, text, isDone }) {
 }
 
 /**
- * `views`: { page (folder in `app`), address, tab?, status, over (px), parts (what sticks out), cut (text that a box cuts off, or a sign apart from its number), text, isDone }
+ * `views`: { page (folder in `app`), address, tab?, status, over (px), parts (what sticks out), cut (text that a box cuts off, or a sign apart from its number), barriers (what axe reports), text, isDone }
  * `unanswered`: addresses the app or a page asked for and `inventedVendors.mjs` does not know
  */
 export function verdict(views, unanswered) {

@@ -11,7 +11,7 @@ function AnnualTable<Row extends { endDate: string }>({ title, rows, columns }: 
   return (
     <section>
       <h3 className="mb-4 text-sm font-semibold text-white">{title}</h3>
-      <div className="overflow-x-auto rounded-xl border border-slate-800">
+      <div role="region" aria-label={title} tabIndex={0} className="overflow-x-auto rounded-xl border border-slate-800">
         <table className="w-full text-xs font-mono">
           <thead>
             <tr className="text-slate-400 border-b border-slate-800 text-left">

@@ -1082,6 +1082,23 @@
     },
     {
       "kind": "npm-package",
+      "id": "axe-core",
+      "lifecycle": "active",
+      "classification": "test-tooling",
+      "vendor": "n/a",
+      "end_user_exposed": false,
+      "authenticated": false,
+      "licence_status": "NOT_APPLICABLE",
+      "finding": "Not a data vendor: accessibility checks in the browser test. MPL-2.0; it is loaded into the page by the test only and is not part of the site.",
+      "recorded_by": "Q-283 (agent, lead engineer) — factual position recorded from the repository; no legal conclusion drawn",
+      "recorded_on": "2026-12-31",
+      "evidence": [
+        "package.json"
+      ],
+      "routes_to": []
+    },
+    {
+      "kind": "npm-package",
       "id": "better-sqlite3",
       "lifecycle": "withdrawn",
       "classification": "native-module",

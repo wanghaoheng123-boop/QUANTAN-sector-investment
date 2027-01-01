@@ -80,8 +80,10 @@ describe('the gamma panel', () => {
 
   it('nothing measured, no open interest, no price and an expiry that is over each get their own reason', () => {
     expect(panel([100, null]).textContent).toContain('Gamma exposure is not shown: less than 1% of it can be measured')
-    expect(panel([0, 0.02]).textContent).toBe('No gamma exposure to show: this expiry has no open interest.')
-    expect(panel([0, null]).textContent).toBe('No gamma exposure to show: this expiry has no open interest.')
+    expect(panel([0, 0.02]).textContent).toBe('No gamma exposure to show: the vendor reports no open interest for this expiry.')
+    expect(panel([0, null]).textContent).toBe('No gamma exposure to show: the vendor reports no open interest for this expiry.')
+    // An expiry without a single contract: what the vendor reports is all that is known.
+    expect(render(<GexChart spot={200} gex={computeGex([], [], 200, PRICING)} />).container.textContent).toBe('No gamma exposure to show: the vendor reports no open interest for this expiry.')
     expect(render(<GexChart spot={0} gex={computeGex([__SYNTHETIC__contract(0.25)], [], 0, PRICING)} />).container.textContent).toBe('No gamma exposure to show: the price of the underlying is missing.')
     expect(panel([100, 0]).textContent).toBe('No gamma exposure to show: it is zero at every strike of this expiry.')
   })

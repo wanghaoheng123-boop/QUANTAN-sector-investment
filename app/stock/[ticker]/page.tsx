@@ -317,7 +317,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                     </div>
                   )}
                   {noOptions && (
-                    <div className="text-center py-12 text-gray-500 text-sm" role="status">
+                    <div className="text-center py-12 text-gray-400 text-sm" role="status">
                       {ticker.startsWith('^') ? 'This page does not show options for an index.' : `No options data available for ${ticker}.`}
                     </div>
                   )}
@@ -364,7 +364,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                           appropriate for the panel size. */}
                       <ChartErrorBoundary label="Options Chain" fallbackHeight={360}>
                         <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
-                          <h3 className="text-sm font-semibold text-white mb-4">Options Chain</h3>
+                          <h2 className="text-sm font-semibold text-white mb-4">Options Chain</h2>
                           <OptionsChainTable chain={options.chain} onExpiry={pickExpiry} loading={wantedExpiry} error={optionsError} />
                         </div>
                       </ChartErrorBoundary>
@@ -374,7 +374,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                         {options.gex && (
                           <ChartErrorBoundary label="Gamma Exposure (GEX)" fallbackHeight={320}>
                             <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
-                              <h3 className="text-sm font-semibold text-white mb-4">Gamma Exposure (GEX)</h3>
+                              <h2 className="text-sm font-semibold text-white mb-4">Gamma Exposure (GEX)</h2>
                               <GexChart
                                 gex={options.gex}
                                 // Phase 14 wave 41 (UX-F4): defensive spot guard at call site.
@@ -398,7 +398,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                         {options.sentiment && (
                           <ChartErrorBoundary label="Max Pain & Sentiment" fallbackHeight={320}>
                             <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
-                              <h3 className="text-sm font-semibold text-white mb-4">Max Pain</h3>
+                              <h2 className="text-sm font-semibold text-white mb-4">Max Pain</h2>
                               <MaxPainGauge
                                 maxPain={options.sentiment.maxPain}
                                 spot={Number.isFinite(options.chain.underlyingPrice) && options.chain.underlyingPrice > 0
@@ -407,7 +407,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                               />
                               <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
                                 <div>
-                                  <span className="text-gray-500">P/C Vol Ratio: </span>
+                                  <span className="text-gray-400">P/C Vol Ratio: </span>
                                   <span className="text-gray-300 font-mono">
                                     {/* Phase 14 wave 41 (UX-F2): explicit Number.isFinite guard
                                         for NaN / Infinity. Q-165 correction: this guard never
@@ -420,7 +420,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                                   </span>
                                 </div>
                                 <div>
-                                  <span className="text-gray-500">P/C OI Ratio: </span>
+                                  <span className="text-gray-400">P/C OI Ratio: </span>
                                   <span className="text-gray-300 font-mono">
                                     {Number.isFinite(options.sentiment.putCallOiRatio)
                                       ? (options.sentiment.putCallOiRatio as number).toFixed(2)
@@ -436,7 +436,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                       {/* Unusual Flow */}
                       <ChartErrorBoundary label="Unusual Flow Scanner" fallbackHeight={280}>
                         <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
-                          <h3 className="text-sm font-semibold text-white mb-4">Unusual Flow Scanner</h3>
+                          <h2 className="text-sm font-semibold text-white mb-4">Unusual Flow Scanner</h2>
                           <FlowScanner items={options.flow} delayedMinutes={optionsDelayedMinutes} />
                         </div>
                       </ChartErrorBoundary>
@@ -454,6 +454,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
 
               {activeTab === 'news' && (
                 <div {...panel('news')}>
+                  <h2 className="sr-only">News</h2>
                   <NewsFeed ticker={ticker} color={color} />
                 </div>
               )}
@@ -473,7 +474,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
               )}
 
               <div className="bg-slate-900/40 rounded-2xl border border-slate-800 p-6">
-                <h3 className="text-xs font-medium text-slate-400 uppercase tracking-widest mb-4">Session snapshot</h3>
+                <h2 className="text-xs font-medium text-slate-400 uppercase tracking-widest mb-4">Session snapshot</h2>
                 <div className="space-y-4">
                   <div className="flex justify-between items-center border-b border-slate-800/50 pb-2">
                     <span className="text-sm text-slate-400">1d change</span>
@@ -491,7 +492,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
 
               <div className="bg-blue-500/10 border border-blue-500/20 rounded-2xl p-5 relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none" />
-                <h3 className="text-sm font-bold text-white mb-2 relative z-10">How often this page updates</h3>
+                <h2 className="text-sm font-bold text-white mb-2 relative z-10">How often this page updates</h2>
                 <p className="text-xs text-slate-400 leading-relaxed relative z-10">
                   While the market is open, the price refreshes every 15 seconds. Charts up to 1W reload every 30 to 60 seconds. The options tab asks for its figures again every {Math.floor(OPTIONS_RENEW_MS / 60_000)} minutes while it is open. Prices, charts, fundamentals, options and news come from Yahoo Finance.
                 </p>

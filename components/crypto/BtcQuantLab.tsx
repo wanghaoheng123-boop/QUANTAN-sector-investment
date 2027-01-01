@@ -72,7 +72,7 @@ function MetricCard({ label, value, sub, color }: { label: string; value: string
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="bg-slate-900/40 rounded-2xl border border-slate-800 p-6">
-      <h3 className="text-sm font-semibold text-white mb-4 uppercase tracking-widest text-slate-400">{title}</h3>
+      <h2 className="text-sm font-semibold text-white mb-4 uppercase tracking-widest text-slate-400">{title}</h2>
       {children}
     </div>
   )

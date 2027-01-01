@@ -170,7 +170,7 @@ exports[`BacktestPage (Q-058-NEW snapshot precondition) > renders centered loadi
           25% per instrument; one position alone cannot trigger it from entry
         </span>
         <span
-          class="text-slate-500"
+          class="text-slate-400"
           data-testid="rules-unconfirmed"
         >
           These are the regime-only path's rules; which path produced the results is confirmed when they load.
@@ -545,7 +545,7 @@ exports[`BacktestPage (Q-058-NEW snapshot precondition) > renders error fallback
           25% per instrument; one position alone cannot trigger it from entry
         </span>
         <span
-          class="text-slate-500"
+          class="text-slate-400"
           data-testid="rules-unconfirmed"
         >
           These are the regime-only path's rules; which path produced the results is confirmed when they load.

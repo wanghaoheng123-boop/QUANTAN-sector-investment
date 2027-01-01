@@ -6,6 +6,7 @@ import { isUntradeable } from '@/lib/backtest/resultFlags'
 import { MetricTooltip } from '@/components/MetricTooltip'
 import { SortableTh, type SortDirection } from '@/components/ui/SortableTh'
 import { formatPercent, formatSignedPercent, UI_LOCALE } from '@/lib/format'
+import { sectorBadge } from '@/lib/sectorColors'
 import {
   SHARPE_DIFF_LABEL, formatHeadlineSharpe, formatSharpeDiff, headlineSharpeTitle, pairedSharpe, riskFreeNote, sharpeDiffTitle,
 } from '@/lib/backtest/formatMetrics'
@@ -88,6 +89,7 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
         <select
           value={filterSector}
           onChange={e => setFilterSector(e.target.value)}
+          aria-label="Filter by sector"
           className="bg-slate-800 text-slate-300 text-xs rounded-lg px-3 py-1.5 border border-slate-700"
         >
           {sectors.map(s => <option key={s} value={s}>{s}</option>)}
@@ -125,7 +127,7 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
           </thead>
           <tbody className="divide-y divide-slate-800/50">
             {filtered.map(r => {
-              const sectorColor = sectorColors[r.sector] ?? '#64748b'
+              const sectorColor = sectorColors[r.sector] ?? '#94a3b8'
               // Q-136: a sizing-rule refusal, not a 0% strategy result.
               const untradeable = isUntradeable(r)
               return (
@@ -142,7 +144,7 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
                     )}
                   </td>
                   <td className="px-3 py-2.5">
-                    <span className="text-[10px] px-1.5 py-0.5 rounded" style={{ color: sectorColor, backgroundColor: sectorColor + '15' }}>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded" style={sectorBadge(sectorColor)}>
                       {r.sector}
                     </span>
                   </td>

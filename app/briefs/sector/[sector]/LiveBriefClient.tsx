@@ -146,7 +146,7 @@ export default function LiveBriefClient({ slug, initialBrief }: { slug: string; 
 
           {(brief.peRatio !== null || brief.dividendYield !== null || brief.marketCap !== null) && (
             <div className="rounded-xl border border-slate-800 p-5 mb-6 bg-slate-900/40">
-              <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-4">Key Statistics</h3>
+              <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-4">Key Statistics</h2>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 {brief.peRatio !== null && (
                   <div>
@@ -172,7 +172,7 @@ export default function LiveBriefClient({ slug, initialBrief }: { slug: string; 
 
           {brief.signals.length > 0 && (
             <div className="rounded-xl border border-slate-800 p-5 mb-6 bg-slate-900/40">
-              <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-4">Embedded Signals</h3>
+              <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-4">Embedded Signals</h2>
               <div className="space-y-2.5">
                 {brief.signals.map((s, i) => (
                   <div key={i} className="flex items-start justify-between gap-4">
@@ -188,9 +188,9 @@ export default function LiveBriefClient({ slug, initialBrief }: { slug: string; 
 
           {brief.holdings.length > 0 && (
             <div className="rounded-xl border border-slate-800 p-5 mb-6 bg-slate-900/40">
-              <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-4">
+              <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-4">
                 Top Holdings · Avg {formatSignedPoints(brief.holdingsAvgChange)}
-              </h3>
+              </h2>
               <div className="space-y-2">
                 {brief.holdings.map(h => (
                   <div key={h.ticker} className="flex items-center justify-between">
@@ -214,9 +214,9 @@ export default function LiveBriefClient({ slug, initialBrief }: { slug: string; 
 
           {brief.news.length > 0 && (
             <div className="mb-8">
-              <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-4">
+              <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-4">
                 Latest Headlines · Source: Yahoo Finance
-              </h3>
+              </h2>
               <div className="space-y-3">
                 {brief.news.map((item, i) => (
                   <a

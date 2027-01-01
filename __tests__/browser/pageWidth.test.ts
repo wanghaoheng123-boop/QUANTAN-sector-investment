@@ -12,7 +12,7 @@ import { SHOWS, kindsOf, pagesFrom, verdict } from './pageWidthRules.mjs'
 
 const files = (readdirSync('app', { recursive: true }) as string[]).map((f) => f.replaceAll('\\', '/'))
 const pages: { page: string; address: string }[] = pagesFrom(files)
-const view = { page: 'desk', address: '/desk', status: 200, over: 0, parts: [] as string[], cut: [] as string[], text: '$765,432.10', isDone: true }
+const view = { page: 'desk', address: '/desk', status: 200, over: 0, parts: [] as string[], cut: [] as string[], barriers: [] as string[], text: '$765,432.10', isDone: true }
 
 describe('which pages the check opens', () => {
   it('every page of the app, with an example for each variable part', () => {
@@ -53,13 +53,14 @@ describe('which figures a view must show', () => {
 
 describe('the verdict', () => {
   it('passes a view that fits and shows its invented figures', () => {
-    expect(verdict([view, { page: 'auth/signin', address: '/auth/signin', status: 200, over: 0, parts: [], cut: [], text: 'By signing in you agree', isDone: true }], []))
+    expect(verdict([view, { page: 'auth/signin', address: '/auth/signin', status: 200, over: 0, parts: [], cut: [], barriers: [], text: 'By signing in you agree', isDone: true }], []))
       .toEqual({ isOk: true, lines: ['ok   /auth/signin', 'ok   /desk', '2 views, 0 failed'] })
   })
 
   it.each([
     ['is too wide', { over: 1, parts: ['ends at 321 px: <p class="x">'] }, 'FAIL /desk: 1 px too wide\n       ends at 321 px: <p class="x">'],
     ['cuts off text in a box', { cut: ['62 px of "Implied / sh"', '9 px', '8 px', '7 px'] }, 'FAIL /desk: its text is cut off or torn apart\n       62 px of "Implied / sh"\n       9 px\n       8 px'],
+    ['keeps someone out', { barriers: ['target-size x3: 20 px', 'b', 'c', 'd'] }, 'FAIL /desk: not everybody can use it (axe)\n       target-size x3: 20 px\n       b\n       c\n       d'],
     ['shows no figures: it may be short only for that', { text: 'Prices are unavailable' }, 'FAIL /desk: its width says nothing: quote (765432.1 or 76.54%) is not on it'],
     ['has no figures and is empty', { page: 'auth/signin', text: 'Markets Portfolio' }, 'FAIL /desk: its width says nothing: By signing in you agree is not on it'],
     ['was still loading when the time was up', { isDone: false }, 'FAIL /desk: its width says nothing: it was still loading when the time was up'],

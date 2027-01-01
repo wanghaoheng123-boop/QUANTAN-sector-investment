@@ -70,21 +70,6 @@ jobs:
             --timeout 180 \
             --exit
 
-      # WHAT THIS JOB STILL CANNOT DO, measured rather than assumed (Q-115).
-      #
-      # It cannot audit a MOBILE viewport. @axe-core/cli@4 pins Chrome at
-      # 756x413 and ignores the window size: `--chrome-options` was tried as
-      # "headless,window-size=375x812", with an escaped comma, and without
-      # headless, and all three reported `testEnvironment.windowWidth: 756`.
-      # So every target-size, reflow and orientation result from this job is a
-      # tablet-landscape result, whatever the route.
-      #
-      # That matters concretely. On /desk at a real 375px width the drill links
-      # measured 29x15 CSS px, and WCAG 2.2 SC 2.5.8 was satisfied only by the
-      # spacing exception, with a minimum centre-to-centre distance of 25.2px
-      # against a 24px requirement — 1.2px of margin, invisible to this job.
-      #
-      # `--rules target-size` DOES work and the rule executes (verified locally
-      # against axe-core 4.13.0: `passes` over 28 nodes on /desk, not skipped).
-      # It is not added here because at the viewport this job can reach it tells
-      # us nothing we do not already know. Residual, filed as Q-116.
+      # Not a phone's width: @axe-core/cli@4 pins Chrome at 756x413 and ignores the
+      # window size (Q-115, measured three ways). Every pull request checks 320 px with
+      # invented figures (`npm run test:width`, Q-283); this job adds real data.

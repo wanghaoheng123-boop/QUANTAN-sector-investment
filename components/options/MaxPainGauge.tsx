@@ -82,7 +82,7 @@ export default function MaxPainGauge({ maxPain, spot }: Props) {
         <span>{formatPrice(max, 'USD')}</span>
       </div>
 
-      <p className="text-xs text-gray-500">{DEFINITION}</p>
+      <p className="text-xs text-gray-400">{DEFINITION}</p>
     </div>
   )
 }
