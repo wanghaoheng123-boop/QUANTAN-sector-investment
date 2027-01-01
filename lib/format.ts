@@ -121,11 +121,11 @@ export function priceDigits(price: number | null | undefined, symbol = ''): numb
  * FUTURE and USD for them exactly as it does for gold (2027-01-01).
  */
 const IN_POINTS = new Set<string | null>([
-  // Share indices, sectors, the GSCI and the dividends of the S&P 500
+  // Indices: shares, sectors, commodities, houses, the dollar, and the dividends of the S&P 500
   'ES', 'NQ', 'YM', 'RTY', 'MES', 'MNQ', 'MYM', 'M2K', 'QSPX', 'QNDX', 'QDOW', 'QRTY', 'NKD', 'NIY', 'EMD', 'SMC', 'MSC', 'ESX',
-  'RS1', 'RSV', 'RSG', 'BIO', 'RX', 'GD', 'SDA', 'XAB', 'XAE', 'XAF', 'XAI', 'XAK', 'XAP', 'XAR', 'XAU', 'XAV', 'XAY', 'XAZ',
+  'RS1', 'RSV', 'RSG', 'BIO', 'RX', 'GD', 'SDA', 'SDI', 'MNK', 'MNI', 'TPY', 'ESG', 'AW', 'CUS', 'DX', 'XAB', 'XAE', 'XAF', 'XAI', 'XAK', 'XAP', 'XAR', 'XAU', 'XAV', 'XAY', 'XAZ',
   // US government bonds
-  'ZT', 'Z3N', 'ZF', 'ZN', 'TN', 'ZB', 'UB',
+  'ZT', 'Z3N', 'ZF', 'ZN', 'TN', 'MTN', 'ZB', 'UB', 'MWN',
   // Interest rates and yields
   'ZQ', 'SR1', 'SR3', 'ESR', 'TBF3', '2YY', '5YY', '10Y', '30Y',
 ])
