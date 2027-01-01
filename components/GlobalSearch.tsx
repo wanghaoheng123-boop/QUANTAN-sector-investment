@@ -41,9 +41,6 @@ async function searchFor(query: string, signal: AbortSignal): Promise<Answer> {
   }
 }
 
-/** Opened without waiting for the search: capitals, or a mark or digit that symbols carry. */
-const writtenAsSymbol = (text: string) => text === text.toUpperCase() || /[.\-=^\d]/.test(text)
-
 /** The spelling the page behind the row is headed with. */
 const inOurSpelling = (quotes: Quote[]) => quotes.map((q) => ({ ...q, symbol: displayTicker(q.symbol) }))
 
@@ -96,6 +93,7 @@ export default function GlobalSearch({ onNavigate }: {
   const [active, setActive] = useState(-1)
   /** Enter was pressed before the answer for this text had come. */
   const enterWaits = useRef(false)
+  const askNow = useRef(() => {})
   const inputRef = useRef<HTMLInputElement>(null)
   const router = useRouter()
   const pathname = usePathname()
@@ -158,10 +156,14 @@ export default function GlobalSearch({ onNavigate }: {
     setAnswer(null)
     if (!text) return
     const abort = new AbortController()
-    const timer = setTimeout(async () => {
+    const ask = async () => {
+      clearTimeout(timer)
+      askNow.current = () => {}
       const next = await searchFor(text, abort.signal)
       if (!abort.signal.aborted) setAnswer(next)
-    }, 280)
+    }
+    const timer = setTimeout(ask, 280)
+    askNow.current = ask
     return () => {
       clearTimeout(timer)
       abort.abort()
@@ -222,9 +224,11 @@ export default function GlobalSearch({ onNavigate }: {
       if (rows[active]) return select(rows[active])
       if (!text) return
       if (current) return openAnswer(current)
-      const symbol = yahooSymbolFromParam(text)
-      if (symbol && writtenAsSymbol(text)) return goToStock(symbol)
+      // Only symbols carry these marks. Any other text can be a name ("3M", "COCA-COLA"): ask first.
+      const symbol = /[=^]/.test(text) && yahooSymbolFromParam(text)
+      if (symbol) return goToStock(symbol)
       enterWaits.current = true
+      askNow.current()
       openList()
     }
   }

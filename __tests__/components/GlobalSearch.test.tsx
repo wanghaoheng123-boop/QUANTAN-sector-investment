@@ -140,10 +140,29 @@ describe('Enter', () => {
     expect(opened()).toEqual(['/stock/AAPL'])
   })
 
-  it.each([
-    ['MSFT', 'MSFT'], ['brk-b', 'BRK-B'], ['BRK.B', 'BRK-B'], ['7203.T', '7203.T'],
-    ['^N225', '%5EN225'], ['EURUSD=X', 'EURUSD%3DX'], ['gc=f', 'GC%3DF'], ['VIX', '%5EVIX'],
-  ])('a text written as a symbol opens at once: %s', (typed, path) => {
+  it.each([['3M', 'MMM'], ['COCA-COLA', 'KO'], ['APPLE', 'AAPL'], ['Amazon.com', 'AMZN']])(
+    'capitals, digits, hyphens and dots are in names too, so a quick Enter waits: %s', async (typed, first) => {
+      render(<GlobalSearch />)
+      type(typed)
+      press('Enter')
+      expect(opened()).toEqual([])
+      await calls[0].answer({ quotes: [row(first), row('ZZZ')] })
+      expect(opened()).toEqual([`/stock/${first}`])
+    })
+
+  it('Enter sends the search without the typing pause, and only once', async () => {
+    render(<GlobalSearch />)
+    type('MSFT')
+    expect(calls).toHaveLength(0)
+    press('Enter')
+    press('Enter')
+    await wait(1000)
+    expect(calls.map((c) => c.q)).toEqual(['MSFT'])
+    await calls[0].answer({ quotes: [row('ZZZ'), row('MSFT')] })
+    expect(opened()).toEqual(['/stock/MSFT'])
+  })
+
+  it.each([['^N225', '%5EN225'], ['EURUSD=X', 'EURUSD%3DX'], ['gc=f', 'GC%3DF']])('no name has such a mark, so it opens at once: %s', (typed, path) => {
     render(<GlobalSearch />)
     type(typed)
     press('Enter')
@@ -343,7 +362,7 @@ describe('what the box says', () => {
 
   it('Enter on a symbol leaves no spinner behind (fault D)', async () => {
     render(<GlobalSearch />)
-    type('MSFT')
+    type('^N225')
     await wait()
     press('Enter')
     expect(spinner()).toBeNull()
