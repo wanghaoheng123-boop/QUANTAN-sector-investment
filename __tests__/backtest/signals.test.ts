@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { regimeSignal, enhancedCombinedSignal, resolveBacktestSignal, DEFAULT_CONFIG } from '@/lib/backtest/signals'
+import { regimeSignal, enhancedCombinedSignal, DEFAULT_CONFIG } from '@/lib/backtest/signals'
 import { smaLatest } from '@/lib/quant/indicators'
 import type { OhlcBar, OhlcvBar } from '@/lib/quant/indicators'
 
@@ -433,20 +433,5 @@ describe('Regime Signal — Q05-1 null-slope fail-closed', () => {
     expect(result.deviationPct).toBeLessThan(-10)
     expect(result.action).toBe('SELL')
     expect(result.dipSignal).toBe('FALLING_KNIFE')
-  })
-})
-
-describe('the signal production runs', () => {
-  const climb = (i: number) => 100 * 1.004 ** i
-  it.each([
-    ['a long fall', (i: number) => 300 * 0.99 ** i, true, 'SELL', 1],
-    ['a drop to just below the average', (i: number) => (i < 259 ? climb(i) : climb(258) * 0.64), true, 'BUY', 0.15],
-    ['the same drop at full size', (i: number) => (i < 259 ? climb(i) : climb(258) * 0.64), false, 'BUY', 0.3],
-    ['a long climb', climb, true, 'HOLD', 0.1],
-  ])('%s: action and share of the capital', (_name, priceAt, halfKelly, action, share) => {
-    const closes = Array.from({ length: 260 }, (_, i) => priceAt(i))
-    const bars = generateBars(closes)
-    const signal = resolveBacktestSignal('TEST', '2024-01-01', closes[259], closes, bars, bars.map((b) => ({ ...b, volume: 1e6 })), { halfKelly })
-    expect(signal).toMatchObject({ action, KellyFraction: share })
   })
 })

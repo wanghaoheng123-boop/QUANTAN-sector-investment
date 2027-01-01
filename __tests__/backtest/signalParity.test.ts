@@ -46,4 +46,16 @@ describe('signal SSOT parity', () => {
     expect(live!.confidence).toBe(direct.confidence)
     expect(live!.KellyFraction).toBe(direct.KellyFraction)
   })
+
+  const climb = (i: number) => 100 * 1.004 ** i
+  it.each([
+    ['a long fall', (i: number) => 300 * 0.99 ** i, true, 'SELL', 1],
+    ['a drop to just below the average', (i: number) => (i < 259 ? climb(i) : climb(258) * 0.64), true, 'BUY', 0.15],
+    ['the same drop at full size', (i: number) => (i < 259 ? climb(i) : climb(258) * 0.64), false, 'BUY', 0.3],
+    ['a long climb', climb, true, 'HOLD', 0.1],
+  ])('the production signal after %s: action and share of the capital', (_name, priceAt, halfKelly, action, share) => {
+    const bars = Array.from({ length: 260 }, (_, i) => ({ open: priceAt(i), high: priceAt(i) * 1.01, low: priceAt(i) * 0.99, close: priceAt(i), volume: 1e6 }))
+    const signal = resolveBacktestSignal('TEST', '2024-01-01', priceAt(259), bars.map((b) => b.close), bars, bars, { halfKelly })
+    expect(signal).toMatchObject({ action, KellyFraction: share })
+  })
 })
