@@ -1,59 +1,44 @@
 type Rec = Record<string, unknown>
 
-function num(x: unknown): number | null {
-  if (typeof x === 'number' && Number.isFinite(x)) return x
-  return null
-}
+const num = (x: unknown): number | null => (typeof x === 'number' && Number.isFinite(x) ? x : null)
+const day = (x: unknown): string | null => (x instanceof Date && !Number.isNaN(x.getTime()) ? x.toISOString().slice(0, 10) : null)
 
 export interface EarningsSnapshot {
+  /** YYYY-MM-DD; null when Yahoo gives none, or one that is over. */
   nextEarningsDate: string | null
+  /** Yahoo's own estimate, not a date the company announced. */
+  nextEarningsIsEstimate: boolean
+  /** The newest quarter with a reported figure; the three figures below are its own. */
   lastQuarterEnd: string | null
   lastEPSActual: number | null
   lastEPSEstimate: number | null
   lastSurprisePct: number | null
 }
 
-export function parseEarningsSnapshot(summary: Rec): EarningsSnapshot {
-  const out: EarningsSnapshot = {
-    nextEarningsDate: null,
-    lastQuarterEnd: null,
-    lastEPSActual: null,
-    lastEPSEstimate: null,
-    lastSurprisePct: null,
-  }
+/** Reads yahoo-finance2's `calendarEvents` and `earningsHistory`: dates are Dates, and the OLDEST quarter comes first. */
+export function parseEarningsSnapshot(summary: Rec, now: Date): EarningsSnapshot {
+  const earnings = (summary.calendarEvents as Rec | null | undefined)?.earnings as Rec | undefined
+  const announced = Array.isArray(earnings?.earningsDate) ? day(earnings.earningsDate[0]) : null
+  const next = announced !== null && announced >= now.toISOString().slice(0, 10) ? announced : null
 
-  const cal = summary.calendarEvents as Rec | undefined
-  const earn = cal?.earnings as Rec | undefined
-  const dates = earn?.earningsDate as unknown
-  if (Array.isArray(dates) && dates.length > 0) {
-    const d0 = dates[0] as Rec
-    out.nextEarningsDate =
-      (d0?.fmt as string) ??
-      (typeof d0?.raw === 'number' ? new Date((d0.raw as number) * 1000).toISOString().slice(0, 10) : null) ??
-      null
-  }
+  const history = (summary.earningsHistory as Rec | null | undefined)?.history
+  const last = (Array.isArray(history) ? history : [])
+    .map((row: Rec | null) => ({ end: day(row?.quarter), actual: num(row?.epsActual), estimate: num(row?.epsEstimate) }))
+    .filter((q) => q.end !== null && q.actual !== null)
+    .reduce<{ end: string | null; actual: number | null; estimate: number | null }>(
+      (a, b) => (a.end === null || b.end! > a.end ? b : a),
+      { end: null, actual: null, estimate: null },
+    )
 
-  const eh = summary.earningsHistory as Rec | undefined
-  const hist = (eh?.history ?? eh?.earningsHistory) as unknown
-  if (Array.isArray(hist) && hist.length > 0) {
-    const row = hist[0] as Rec
-    const quarter = row.quarter as Rec | undefined
-    out.lastQuarterEnd =
-      (typeof quarter?.fmt === 'string' ? quarter.fmt : null) ??
-      (typeof quarter?.raw === 'number'
-        ? new Date(quarter.raw * 1000).toISOString().slice(0, 10)
-        : null) ??
-      null
-    const epsA = row.epsActual as Rec | undefined
-    const epsE = row.epsEstimate as Rec | undefined
-    out.lastEPSActual = num(epsA?.raw ?? epsA)
-    out.lastEPSEstimate = num(epsE?.raw ?? epsE)
-    const actual = out.lastEPSActual
-    const est = out.lastEPSEstimate
-    if (actual != null && est != null && Math.abs(est) > 1e-9) {
-      out.lastSurprisePct = ((actual - est) / Math.abs(est)) * 100
-    }
+  return {
+    nextEarningsDate: next,
+    nextEarningsIsEstimate: next !== null && earnings?.isEarningsDateEstimate === true,
+    lastQuarterEnd: last.end,
+    lastEPSActual: last.actual,
+    lastEPSEstimate: last.estimate,
+    lastSurprisePct:
+      last.actual !== null && last.estimate !== null && Math.abs(last.estimate) > 1e-9
+        ? ((last.actual - last.estimate) / Math.abs(last.estimate)) * 100
+        : null,
   }
-
-  return out
 }

@@ -3,7 +3,7 @@
 import { memo, useMemo, useState } from 'react'
 import type { EnrichedChain, EnrichedContract } from '@/lib/options/chain'
 import { MetricTooltip } from '@/components/MetricTooltip'
-import { toIsoDate, formatPercent } from '@/lib/format'
+import { toIsoDate, formatCurrency, formatPercent, formatSignedNumber } from '@/lib/format'
 
 const HEADER_TOOLTIPS: Record<string, string> = {
   IV: 'iv',
@@ -12,7 +12,12 @@ const HEADER_TOOLTIPS: Record<string, string> = {
 }
 
 interface Props {
+  /** The contracts of ONE expiry, `currentExpiry`; the others have to be asked for (Q-237). */
   chain: EnrichedChain
+  onExpiry: (day: string) => void
+  /** The expiry that was asked for and is not here yet. */
+  loading: string | null
+  error: string | null
 }
 
 // Phase 14 wave 41 — every formatter accepts `unknown` and gates on
@@ -25,9 +30,8 @@ function fmtPct(v: unknown): string {
   return formatPercent(typeof v === 'number' ? v : null, 1)
 }
 
-function fmtNum(v: unknown, decimals = 2): string {
-  if (typeof v !== 'number' || !Number.isFinite(v)) return '—'
-  return v.toFixed(decimals)
+function fmtNum(v: unknown): string {
+  return typeof v === 'number' ? formatSignedNumber(v).replace('+', '') : '—'
 }
 
 function fmtVol(v: unknown): string {
@@ -52,7 +56,7 @@ const ContractCell = memo(function ContractCell({
   spot: number
   side: 'call' | 'put'
 }) {
-  if (!contract) return <td className="px-2 py-1 text-gray-500 text-xs" colSpan={5}>—</td>
+  if (!contract) return <td className="px-2 py-1 text-gray-400 text-xs" colSpan={5}>—</td>
   const itm = side === 'call' ? spot > contract.strike : spot < contract.strike
   const cellCls = `px-2 py-1 text-xs tabular-nums text-right ${itm ? 'text-emerald-400' : 'text-gray-300'}`
   return (
@@ -61,24 +65,25 @@ const ContractCell = memo(function ContractCell({
       <td className={cellCls}>{fmtNum(contract.delta)}</td>
       <td className={cellCls}>{fmtVol(contract.openInterest)}</td>
       <td className={cellCls}>{fmtVol(contract.volume)}</td>
-      <td className={cellCls}>${fmtNum(contract.lastPrice)}</td>
+      <td className={cellCls}>{formatCurrency(contract.lastPrice)}</td>
     </>
   )
 })
 
 const MAX_VISIBLE_EXPIRIES = 8
 
-function OptionsChainTableImpl({ chain }: Props) {
+function OptionsChainTableImpl({ chain, onExpiry, loading, error }: Props) {
   // Phase 14 wave 41 — `toIsoDate` SSOT replaces the duplicated defensive
   // ternaries. The currentExpiry / expirationDates fields are typed Date
   // but are strings at runtime (JSON cannot reconstruct Date). The prior
   // unconditional `.toISOString()` here crashed the table on first paint.
-  const [selectedExpiry, setSelectedExpiry] = useState<string>(
-    toIsoDate(chain.currentExpiry, ''),
-  )
+  const expiryStr = toIsoDate(chain.currentExpiry, '')
   const [showAllExpiries, setShowAllExpiries] = useState(false)
-
-  const expiryStr = selectedExpiry || toIsoDate(chain.currentExpiry, '')
+  const expiries = chain.expirationDates
+    .map((d) => toIsoDate(d, ''))
+    .filter((str) => str.length > 0)  // drop malformed expirations
+  // The expiry on show stays in sight when the list is folded.
+  const folded = expiries.filter((str, i) => i < MAX_VISIBLE_EXPIRIES || str === expiryStr)
 
   // Phase 14 wave 41 (task #15 perf) — every derived list is now memoised.
   // The filter / Set construction / sort / Map allocation chain previously
@@ -121,39 +126,42 @@ function OptionsChainTableImpl({ chain }: Props) {
     ? chain.underlyingPrice
     : 0
 
+  const withoutIv = [...calls, ...puts].filter((c) => c.impliedVolatility === null).length
+
   return (
     <div className="space-y-3">
       {/* Expiry selector */}
       <div className="flex items-center gap-2 flex-wrap">
         <span className="text-xs text-gray-400 uppercase tracking-wide">Expiry:</span>
-        {(showAllExpiries ? chain.expirationDates : chain.expirationDates.slice(0, MAX_VISIBLE_EXPIRIES))
-          .map((d) => toIsoDate(d, ''))
-          .filter((str) => str.length > 0)  // drop malformed expirations
-          .map((str) => (
-            <button
-              key={str}
-              type="button"
-              onClick={() => setSelectedExpiry(str)}
-              className={`text-xs px-2 py-0.5 rounded border transition-colors focus:outline-none focus:ring-1 focus:ring-indigo-400 ${
-                str === expiryStr
-                  ? 'border-indigo-500 bg-indigo-500/20 text-indigo-300'
-                  : 'border-gray-600 text-gray-400 hover:border-gray-400'
-              }`}
-              aria-pressed={str === expiryStr}
-              aria-label={`Show expiry ${str}`}
-            >
-              {str}
-            </button>
-          ))}
-        {chain.expirationDates.length > MAX_VISIBLE_EXPIRIES && (
+        {(showAllExpiries ? expiries : folded).map((str) => (
+          <button
+            key={str}
+            type="button"
+            onClick={() => onExpiry(str)}
+            className={`text-xs px-2 py-0.5 rounded border transition-colors focus:outline-none focus:ring-1 focus:ring-indigo-400 ${
+              str === expiryStr
+                ? 'border-indigo-500 bg-indigo-500/20 text-indigo-300'
+                : 'border-gray-600 text-gray-400 hover:border-gray-400'
+            }`}
+            aria-pressed={str === expiryStr}
+            aria-label={`Show expiry ${str}`}
+          >
+            {str}
+          </button>
+        ))}
+        {expiries.length > folded.length && (
           <button
             onClick={() => setShowAllExpiries((v) => !v)}
             className="text-xs px-2 py-0.5 rounded border border-gray-600 text-gray-400 hover:border-gray-400 hover:text-gray-200"
           >
-            {showAllExpiries ? 'Show less' : `+${chain.expirationDates.length - MAX_VISIBLE_EXPIRIES} more`}
+            {showAllExpiries ? 'Show less' : `Show ${expiries.length - folded.length} more`}
           </button>
         )}
       </div>
+
+      <p role="status" className={`min-h-4 text-xs ${error && !loading ? 'text-amber-400' : 'text-gray-400'}`}>
+        {loading ? `Loading ${loading}…` : error ? `${error} Still showing ${expiryStr}.` : ''}
+      </p>
 
       {/* Chain table */}
       <div className="overflow-x-auto">
@@ -170,7 +178,7 @@ function OptionsChainTableImpl({ chain }: Props) {
               {['IV', 'Δ', 'OI', 'Vol', 'Last'].map((h) => {
                 const mk = HEADER_TOOLTIPS[h]
                 return (
-                  <th key={`c-${h}`} scope="col" className="px-2 py-1 text-xs text-gray-500 text-right">
+                  <th key={`c-${h}`} scope="col" className="px-2 py-1 text-xs text-gray-400 text-right">
                     <span className="inline-flex items-center justify-end">
                       {h}
                       {mk && <MetricTooltip metricKey={mk} compact />}
@@ -182,7 +190,7 @@ function OptionsChainTableImpl({ chain }: Props) {
               {['IV', 'Δ', 'OI', 'Vol', 'Last'].map((h) => {
                 const mk = HEADER_TOOLTIPS[h]
                 return (
-                  <th key={`p-${h}`} scope="col" className="px-2 py-1 text-xs text-gray-500 text-right">
+                  <th key={`p-${h}`} scope="col" className="px-2 py-1 text-xs text-gray-400 text-right">
                     <span className="inline-flex items-center justify-end">
                       {h}
                       {mk && <MetricTooltip metricKey={mk} compact />}
@@ -213,8 +221,15 @@ function OptionsChainTableImpl({ chain }: Props) {
       </div>
 
       <p className="text-xs text-gray-400">
-        Spot: ${fmtNum(spot)} · {calls.length} calls · {puts.length} puts · ITM highlighted
+        Spot: {formatCurrency(spot)} · {calls.length} calls · {puts.length} puts · ITM highlighted
       </p>
+      {withoutIv > 0 && (
+        <p className="text-xs text-gray-400">
+          IV is blank for {withoutIv} of {calls.length + puts.length} contracts. A strike has one only when its
+          out-of-the-money option has a usable bid and ask, at least one strike of this expiry has them for both the call and the put,
+          the expiry is not over, and a volatility of up to 500% gives the price. Outside US trading hours many contracts have no quote.
+        </p>
+      )}
     </div>
   )
 }
@@ -222,8 +237,8 @@ function OptionsChainTableImpl({ chain }: Props) {
 // Phase 14 wave 41 (task #15 perf) — React.memo wrapping. The parent stock
 // page re-renders on every quote tick (~every 15 s during market hours via
 // the SSE useLiveQuote subscription); without memo, the entire chain table
-// re-walked even when the chain prop reference was unchanged. The boot
-// fetch sets chain once; SSE updates rarely change it. memo skips the
+// re-walked even when the chain prop reference was unchanged. Only a new
+// answer of the options route changes it. memo skips the
 // re-render walk when chain prop is referentially stable.
 const OptionsChainTable = memo(OptionsChainTableImpl)
 export default OptionsChainTable

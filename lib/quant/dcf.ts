@@ -17,12 +17,15 @@
  * All outputs are illustrative; garbage-in/garbage-out applies to any DCF.
  */
 
+/** Years of explicit growth before the terminal value. */
+export const EXPLICIT_YEARS = 5
+
 export interface DcfInputs {
   fcf0: number
   shares: number
   wacc: number
   terminalGrowth: number
-  /** Year 1–5 growth rate (constant for simplicity). */
+  /** Growth rate of the explicit years (constant for simplicity). */
   explicitGrowth: number
   explicitYears?: number
   /**
@@ -48,7 +51,7 @@ export interface DcfResult {
 
 export function runDcf(input: DcfInputs): DcfResult | null {
   const { fcf0, shares, wacc, terminalGrowth, explicitGrowth } = input
-  const n = input.explicitYears ?? 5
+  const n = input.explicitYears ?? EXPLICIT_YEARS
   const netDebt = Number.isFinite(input.netDebt) ? (input.netDebt as number) : 0
   if (!Number.isFinite(fcf0) || !Number.isFinite(shares) || shares <= 0) return null
   if (wacc <= terminalGrowth || wacc <= 0 || wacc >= 0.5) return null

@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { Sector } from '@/lib/sectors'
 import type { SessionMove } from '@/lib/sessionMoves'
 import Sparkline from '@/components/Sparkline'
-import { safeFixed } from '@/lib/format'
+import { formatCurrency, formatSignedPoints, safeFixed } from '@/lib/format'
 
 interface SectorCardProps {
   sector: Sector
@@ -17,6 +17,8 @@ interface SectorCardProps {
   }
   /** Q-135: today's measured move; absent when Yahoo gave no usable quote. */
   move?: SessionMove | null
+  /** Q-188: what to say about the price's age, or that there is none (`tradeNote`). */
+  note?: string | null
 }
 
 const MOVE_CONFIG = {
@@ -28,7 +30,7 @@ const MOVE_CONFIG = {
 // R5-H-2 (Phase 14 S1): wrap with React.memo so SectorCard only re-renders when its props
 // change. The dashboard grid renders one card per sector — without memo, a parent state
 // update (e.g. a live-quote tick for a single sector) re-renders all N cards.
-function SectorCard({ sector, quote, move }: SectorCardProps) {
+function SectorCard({ sector, quote, move, note }: SectorCardProps) {
   const pct = quote?.changePct ?? null
   const isUp = pct != null && pct >= 0
   const sparkData =
@@ -87,7 +89,7 @@ function SectorCard({ sector, quote, move }: SectorCardProps) {
             {quote ? (
               <>
                 <div className="text-xl font-bold text-white font-mono leading-none transition-all duration-300">
-                  ${safeFixed(quote.price, 2)}
+                  {formatCurrency(quote.price)}
                 </div>
                 {/* F6.3 (Phase 13 S2): icon + sign prefix + aria-label so direction is
                     clear without relying on color hue (WCAG 2.2 SC 1.4.1). */}
@@ -99,16 +101,17 @@ function SectorCard({ sector, quote, move }: SectorCardProps) {
                     aria-label={`${isUp ? 'up' : 'down'} ${safeFixed(Math.abs(pct), 2)} percent`}
                   >
                     <span aria-hidden="true">{isUp ? '▲' : '▼'}</span>{' '}
-                    {isUp ? '+' : '−'}{safeFixed(Math.abs(pct), 2)}%
+                    {formatSignedPoints(pct)}
                   </div>
                 )}
               </>
-            ) : (
+            ) : !note && (
               <div className="space-y-1">
                 <div className="h-5 w-20 bg-slate-800 rounded animate-pulse" />
                 <div className="h-3 w-12 bg-slate-800 rounded animate-pulse" />
               </div>
             )}
+            {note && <div className="text-[10px] mt-1 text-amber-400">{note}</div>}
           </div>
           {sparkData.length >= 2 ? (
             <div className="flex flex-col items-end gap-0.5 relative group/sparkline">
@@ -121,11 +124,11 @@ function SectorCard({ sector, quote, move }: SectorCardProps) {
                         labels stay visually consistent. Values unchanged. */}
                     <div className="flex justify-between gap-3">
                       <span className="text-slate-400">Prev close</span>
-                      <span className="text-slate-300">${safeFixed(priorPrice, 2)}</span>
+                      <span className="text-slate-300">{formatCurrency(priorPrice)}</span>
                     </div>
                     <div className="flex justify-between gap-3">
                       <span className="text-slate-400">Last</span>
-                      <span className="text-white font-medium">${safeFixed(lastPrice, 2)}</span>
+                      <span className="text-white font-medium">{formatCurrency(lastPrice)}</span>
                     </div>
                   </div>
                   <div className="absolute left-1/2 -translate-x-1/2 top-full border-4 border-transparent border-t-slate-700" />

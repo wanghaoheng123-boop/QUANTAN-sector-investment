@@ -78,24 +78,19 @@ describe('R8-C-1: backtest engine — equity bookkeeping invariants', () => {
         expect(v).toBeGreaterThan(0)
       }
     })
-
-    it(`seed ${seed}: closed-trade pnlPct matches (exit - entry) / entry`, () => {
-      const rows = generateRandomRows(400, seed)
-      const result = backtestInstrument('TEST', 'Technology', rows)
-
-      // I2 — per-trade P&L attribution is consistent.
-      for (const t of result.closedTrades) {
-        if (t.exitPrice == null || t.pnlPct == null) continue
-        if (t.action !== 'BUY' && t.action !== 'SELL') continue
-        const expected = t.action === 'BUY'
-          ? (t.exitPrice - t.entryPrice) / t.entryPrice
-          : (t.entryPrice - t.exitPrice) / t.entryPrice
-        // Engine records gross trade pnlPct without tx-cost deduction in
-        // the Trade record; compare with tight tolerance.
-        expect(t.pnlPct).toBeCloseTo(expected, 8)
-      }
-    })
   }
+
+  it('closed-trade pnlPct matches (exit - entry) / entry', () => {
+    // I2 — per-trade P&L attribution is consistent. Not every seed trades, so all are looked at together.
+    const trades = SEEDS.flatMap((seed) => backtestInstrument('TEST', 'Technology', generateRandomRows(400, seed)).closedTrades)
+    expect(trades.length).toBeGreaterThan(1)
+    for (const t of trades) {
+      // Engine records gross trade pnlPct without tx-cost deduction in
+      // the Trade record; compare with tight tolerance.
+      expect(t.action).toBe('BUY')
+      expect(t.pnlPct).toBeCloseTo((t.exitPrice! - t.entryPrice) / t.entryPrice, 8)
+    }
+  })
 
   // Q02 regression: a corrupt next-open (0 / NaN / Infinity) on a bar where an
   // entry would otherwise fire used to make `shares` Infinity/NaN — the
@@ -118,7 +113,9 @@ describe('R8-C-1: backtest engine — equity bookkeeping invariants', () => {
       expect(Number.isFinite(result.totalReturn)).toBe(true)
       expect(Number.isFinite(result.finalPrice)).toBe(true)
       expect(result.sharpeRatio === null || Number.isFinite(result.sharpeRatio)).toBe(true)
-      expect(Number.isFinite(result.winRate)).toBe(true)
+      // Q-167 (QV-2): winRate is null exactly when nothing closed; otherwise finite.
+      if (result.winRate === null) expect(result.totalTrades).toBe(0)
+      else expect(Number.isFinite(result.winRate)).toBe(true)
     })
   }
 

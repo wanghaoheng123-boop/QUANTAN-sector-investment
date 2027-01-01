@@ -5,7 +5,7 @@ import type { ChartEmaPeriod } from '@/lib/chartEma'
 import {
   CHART_EMA_PERIODS,
 } from '@/lib/chartEma'
-import { sortChartCandles } from '@/lib/sortChartCandles'
+import { chartTimeKey, sortChartCandles } from '@/lib/sortChartCandles'
 import {
   rsiArray,
   atrArray,
@@ -13,6 +13,7 @@ import {
 } from '@/lib/quant/indicators'
 import { useKLineChart } from '@/hooks/useKLineChart'
 import { assertNotSynthetic } from '@/lib/synthetic'
+import { formatPrice, formatSignedPoints, priceDigits } from '@/lib/format'
 
 const TIMEFRAMES = ['1D', '1W', '1M', '3M', '6M', '1Y', 'ALL'] as const
 type Timeframe = typeof TIMEFRAMES[number]
@@ -30,6 +31,8 @@ interface Candle {
   low: number
   close: number
   volume: number
+  /** The day of a weekly or monthly bar that holds one day so far. */
+  day?: string
 }
 
 // KLineIndicatorFlags lives in ./klineTypes (neutral leaf) to avoid a
@@ -38,17 +41,43 @@ interface Candle {
 export type { KLineIndicatorFlags } from './klineTypes'
 import type { KLineIndicatorFlags } from './klineTypes'
 
-interface KLineChartProps {
+export interface KLineChartProps {
   candles: Candle[]
   color: string
   ticker: string
-  range?: string
+  /** Unit of the candle prices. null prints no sign. */
+  currency: string | null
+  /** The interval of these bars as /api/chart names it. null: not known. */
+  interval: string | null
+  /** A day at the end of the chart that Yahoo has no prices for. */
+  missingDay: string | null
+  /** The timeframe chosen on the page. Another one shows all of its bars; a refresh keeps the reader's zoom. */
+  range: string
   showRSI?: boolean
   indicators?: KLineIndicatorFlags
   /** Callback when user selects a timeframe (only when built-in selector is shown) */
   onTimeframeChange?: (tf: Timeframe) => void
   /** When set, parent page controls range via its own toolbar — hide duplicate timeframe row */
   hideTimeframeSelector?: boolean
+}
+
+/** "Dec 22" for a bar's own calendar day, wherever the reader is. */
+const BAR_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+const barDay = (time: string | number) => BAR_DAY.format(chartTimeKey(time) * 1000)
+const BAR_MONTH = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+const BAR_TIME = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' })
+/** "Dec 23, 16:30 UTC", in the zone of the chart's time axis. */
+const barTime = (time: string | number) => `${BAR_TIME.format(chartTimeKey(time) * 1000)} UTC`
+/** A day, week or month, or the time Yahoo stamped: a bar's beginning, or its last trade. For the intervals of /api/chart. */
+export const BAR_NAME: Record<string, (time: string | number) => string> = {
+  '1m': barTime,
+  '3m (from 1m)': barTime,
+  '5m': barTime,
+  '15m': barTime,
+  '1h': barTime,
+  '1d': barDay,
+  '1wk': (time) => `week of ${barDay(time)}`,
+  '1mo': (time) => BAR_MONTH.format(chartTimeKey(time) * 1000),
 }
 
 const DEFAULT_INDICATORS: Required<KLineIndicatorFlags> = {
@@ -174,6 +203,10 @@ export default function KLineChart({
   candles,
   color,
   ticker,
+  currency,
+  interval,
+  missingDay,
+  range,
   showRSI = true,
   indicators: indicatorsIn,
   onTimeframeChange,
@@ -216,6 +249,19 @@ export default function KLineChart({
   const showBuiltinTimeframes = hideTimeframeSelector !== true && onTimeframeChange != null
 
   const sortedCandlesPreview = useMemo(() => sortChartCandles(candles), [candles])
+  // The longest price text belongs to the lowest price, the highest, or the one nearest to zero, which has the most decimals.
+  const extremes = useMemo(() => {
+    const r = { low: Infinity, high: -Infinity, least: Infinity, volume: 0 }
+    for (const c of sortedCandlesPreview) {
+      for (const price of [c.open, c.high, c.low, c.close]) {
+        r.low = Math.min(r.low, price)
+        r.high = Math.max(r.high, price)
+        if (price !== 0) r.least = Math.min(r.least, Math.abs(price))
+      }
+      r.volume = Math.max(r.volume, formatLegendVolume(c.volume).length)
+    }
+    return r
+  }, [sortedCandlesPreview])
 
   const [vis, setVis] = useState<Record<VisKey, boolean>>(() => buildVisFromProps(indicatorsProp))
 
@@ -249,6 +295,8 @@ export default function KLineChart({
     macdRef,
     atrRef,
     candles,
+    ticker,
+    range,
     color,
     showRSI,
     indicatorsProp,
@@ -267,20 +315,22 @@ export default function KLineChart({
     bbMidRef.current?.applyOptions({ visible: bb })
     bbLowerRef.current?.applyOptions({ visible: bb })
     volSmaRef.current?.applyOptions({ visible: indicatorsProp.volSma !== false })
-  }, [indicatorsProp, emaLineRefs, vwapRef, bbUpperRef, bbMidRef, bbLowerRef, volSmaRef])
+    // chartReadyGen: the lines exist only once the library has loaded.
+  }, [indicatorsProp, chartReadyGen, emaLineRefs, vwapRef, bbUpperRef, bbMidRef, bbLowerRef, volSmaRef])
 
   const INDICATOR_DEFS = useMemo(() => {
     const emaDefs = CHART_EMA_PERIODS.map((p) => ({
       key: `ema${p}` as ChartEmaKey,
       label: `EMA ${p}`,
+      bars: p,
       color: EMA_LEGEND_TAILWIND[p],
     }))
     return [
       ...emaDefs,
-      { key: 'vwap' as const, label: 'VWAP', color: 'bg-cyan-500' },
-      { key: 'bollingerBands' as const, label: 'BB(20,2)', color: 'bg-amber-400/60' },
-      { key: 'fibonacci' as const, label: 'Fib', color: 'bg-rose-400/60' },
-      { key: 'volSma' as const, label: 'Vol SMA(20)', color: 'bg-indigo-400/60' },
+      { key: 'vwap' as const, label: 'VWAP 20', bars: 20, color: 'bg-cyan-500' },
+      { key: 'bollingerBands' as const, label: 'BB(20,2)', bars: 20, color: 'bg-amber-400/60' },
+      { key: 'fibonacci' as const, label: 'Fib', bars: 0, color: 'bg-rose-400/60' },
+      { key: 'volSma' as const, label: 'Vol SMA(20)', bars: 20, color: 'bg-indigo-400/60' },
     ]
   }, [])
 
@@ -295,14 +345,28 @@ export default function KLineChart({
   // so it must read from the same basis as the number it colours.
   const chgPctNum = legendChangePct(sortedCandlesPreview)
   const isUp = chgPctNum == null ? true : chgPctNum >= 0
-  const priceStr = latestCandle
-    ? `$${latestCandle.close.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-    : ''
-  const chgPct = chgPctNum == null ? '0.00' : chgPctNum.toFixed(2)
+  const priceText = (value: number | null | undefined) => formatPrice(value, currency, priceDigits(value, ticker))
+  const priceStr = latestCandle ? priceText(latestCandle.close) : ''
+  // One figure of the hovered bar. It keeps the room of the longest one in the chart, so the line
+  // breaks at the same places for every bar (Q-261).
+  const barFigure = (label: string, text: string | null, longest: number, color: string) => (
+    <span className="text-slate-400">
+      {label} <span className={`inline-block ${color}`} style={{ minWidth: `${longest}ch` }}>{text}</span>
+    </span>
+  )
+  // With prices below zero, the one nearest to zero can have a minus sign as well.
+  const longestPrice = Math.max(...[extremes.low, extremes.high, extremes.low < 0 ? -extremes.least : extremes.least].map((p) => priceText(p).length))
   const volStr = latestCandle ? formatLegendVolume(latestCandle.volume) : ''
   const rangeStr = latestCandle
-    ? `H $${latestCandle.high.toLocaleString('en-US', { maximumFractionDigits: 0 })} L $${latestCandle.low.toLocaleString('en-US', { maximumFractionDigits: 0 })}`
+    ? `H ${priceText(latestCandle.high)} L ${priceText(latestCandle.low)}`
     : ''
+
+  const previousCandle = sortedCandlesPreview[sortedCandlesPreview.length - 2]
+  // Same condition as legendChangePct: otherwise the % is measured from the bar's own open.
+  const barName = BAR_NAME[interval ?? '']
+  const basisName = previousCandle?.close > 0 ? barName?.(previousCandle.time) : null
+  const latestName = latestCandle?.day ? barDay(latestCandle.day) : latestCandle && barName?.(latestCandle.time)
+  const missingSession = missingDay && latestCandle ? `${barDay(missingDay)} is not in Yahoo's daily history yet` : null
 
   const activeIndicators = INDICATOR_DEFS.filter((d) => vis[d.key])
 
@@ -321,9 +385,6 @@ export default function KLineChart({
     const last = vals[vals.length - 1]
     return Number.isFinite(last) ? last : null
   }, [sortedCandlesPreview])
-
-  // Suppress unused-variable warning for chartReadyGen (used only to trigger hook's data effect)
-  void chartReadyGen
 
   return (
     <div className="relative select-none">
@@ -356,14 +417,14 @@ export default function KLineChart({
               every page suppresses. It now renders in the always-present legend
               below, so it must NOT be duplicated here. */}
           <div className="text-[10px] font-mono text-slate-400">
-            {priceStr} {isUp ? '+' : ''}{chgPct}%
+            {priceStr} {formatSignedPoints(chgPctNum)}
           </div>
         </div>
       </div>
       )}
 
       {/* ── Enhanced legend with price / change / volume ── */}
-      <div className={`absolute ${showBuiltinTimeframes ? 'top-[52px]' : 'top-2'} left-3 right-3 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs bg-slate-950/80 backdrop-blur-sm px-3 py-2 rounded-lg border border-slate-800/50 max-h-[min(40vh,220px)] overflow-y-auto`}>
+      <div data-testid="kline-legend" role="region" aria-label="Chart legend" tabIndex={0} className={`relative mx-3 my-2 sm:absolute sm:m-0 ${showBuiltinTimeframes ? 'sm:top-[52px]' : 'sm:top-2'} sm:left-3 sm:right-3 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs bg-slate-950/80 backdrop-blur-sm px-3 py-2 rounded-lg border border-slate-800/50 max-h-[min(40vh,220px)] overflow-y-auto`}>
         {/* UX-37: hovering a bar swaps the last-bar summary for that bar's
             OHLCV — the interaction the on-page guide promises ("Hover crosshair
             shows OHLCV at any bar"). The hook has always computed this on every
@@ -372,33 +433,31 @@ export default function KLineChart({
             unreachable in the product. Mouse-out clears crosshairData and the
             summary returns. Deliberately not aria-live — announcing every mouse
             move is an AT anti-pattern. */}
-        {crosshairData ? (
-          <span className="flex items-center gap-3 text-xs font-mono">
-            <span className="text-slate-400">
-              O <span className="text-slate-300">{crosshairData.open.toFixed(2)}</span>
-            </span>
-            <span className="text-slate-400">
-              H <span className="text-green-400">{crosshairData.high.toFixed(2)}</span>
-            </span>
-            <span className="text-slate-400">
-              L <span className="text-red-400">{crosshairData.low.toFixed(2)}</span>
-            </span>
-            <span className="text-slate-400">
-              C <span className={crosshairData.close >= crosshairData.open ? 'text-green-400' : 'text-red-400'}>{crosshairData.close.toFixed(2)}</span>
-            </span>
-            <span className="text-slate-400">
-              Vol <span className="text-slate-300">{formatLegendVolume(crosshairData.volume)}</span>
-            </span>
+        {/* Both lines stand in the same place and one is hidden, so the box keeps its height. When it
+            followed the line on show, the box grew under a still mouse, which ended the hover, which
+            shrank it again: about 60 times a second (Q261-R2). */}
+        <span className="grid min-w-0">
+          <span className="col-start-1 row-start-1 flex flex-wrap items-center gap-x-3 gap-y-1 py-0.5 text-xs font-mono whitespace-nowrap" style={{ visibility: crosshairData ? undefined : 'hidden' }}>
+            {barFigure('O', crosshairData && priceText(crosshairData.open), longestPrice, 'text-slate-300')}
+            {barFigure('H', crosshairData && priceText(crosshairData.high), longestPrice, 'text-green-400')}
+            {barFigure('L', crosshairData && priceText(crosshairData.low), longestPrice, 'text-red-400')}
+            {barFigure('C', crosshairData && priceText(crosshairData.close), longestPrice, crosshairData && crosshairData.close < crosshairData.open ? 'text-red-400' : 'text-green-400')}
+            {barFigure('Vol', crosshairData && formatLegendVolume(crosshairData.volume), extremes.volume, 'text-slate-300')}
           </span>
-        ) : (
-          <>
+          <span className="col-start-1 row-start-1 flex flex-wrap items-center gap-x-4 gap-y-1" style={{ visibility: crosshairData ? 'hidden' : undefined }}>
             {/* Live price summary */}
             <span className={`text-sm font-mono font-bold mr-1 ${isUp ? 'text-green-400' : 'text-red-400'}`}>
               {isUp ? '▲' : '▼'} {priceStr}
             </span>
             <span className={`text-xs font-mono ${isUp ? 'text-green-400/80' : 'text-red-400/80'}`}>
-              {isUp ? '+' : ''}{chgPct}%
+              {formatSignedPoints(chgPctNum)}
             </span>
+            {latestName && (
+              <span className="text-[10px] font-mono text-slate-400">
+                {latestName}{basisName && basisName !== latestName && ` vs ${basisName.replace(`${latestName.split(',')[0]}, `, '')}`}
+              </span>
+            )}
+            {missingSession && <span className="text-[10px] text-amber-300">{missingSession}</span>}
             {volStr && (
               <span className="text-xs font-mono text-slate-400 border-l border-slate-700 pl-2">
                 Vol {volStr}
@@ -409,31 +468,28 @@ export default function KLineChart({
                 {rangeStr}
               </span>
             )}
-          </>
-        )}
-        <span className="border-l border-slate-700 pl-2 flex items-center gap-1.5">
+          </span>
+        </span>
+        <span className="border-l border-slate-700 pl-2 flex flex-wrap sm:flex-nowrap items-center gap-x-1.5 gap-y-1">
           {activeIndicators.map((d) => (
             <span key={d.key} className="flex items-center gap-1 shrink-0">
               <span className={`w-4 h-0.5 ${d.color} inline-block rounded`} />
-              <span className="text-slate-400">{d.label}</span>
+              <span className="text-slate-400">
+                {d.label}{sortedCandlesPreview.length <= d.bars
+                  ? `: needs more than ${d.bars} bars`
+                  : d.key === 'vwap' && !sortedCandlesPreview.slice(-d.bars).some((c) => c.volume > 0) && ': no volume'}
+              </span>
             </span>
           ))}
-        </span>
-        <span className="flex items-center gap-1.5 shrink-0">
-          <span className="text-blue-400 text-[10px]">●</span>
-          <span className="text-slate-400">Dark Pool</span>
-        </span>
-        <span className="flex items-center gap-1.5 shrink-0">
-          <span className="text-green-400 text-[10px]">▲</span>
-          <span className="text-slate-400">News</span>
         </span>
       </div>
 
       {/* F6.2 (Phase 13 S2): chart text alternative for screen readers — WCAG 1.1.1 + 4.1.2.
-          The canvas itself isn't accessible to AT; this role+aria-label gives a summary. */}
+          The canvas itself isn't accessible to AT; this role+aria-label gives a summary.
+          Not role="img": that hides what is inside, and the chart library puts a link there. */}
       <div
         ref={containerRef}
-        role="img"
+        role="figure"
         aria-label={
           // KL-4 (WS-F F1): on async-init failure, tell AT users the chart
           // failed rather than leaving a perpetual "loading" label.
@@ -441,9 +497,10 @@ export default function KLineChart({
             ? `Price chart for ${ticker} failed to load. Try refreshing the page.`
             : sortedCandlesPreview.length > 0 && latestCandle
             ? `Price chart for ${ticker}: ${sortedCandlesPreview.length} candles. ` +
-              `Latest close ${latestCandle.close?.toFixed(2) ?? 'N/A'}, ` +
-              `range ${Math.min(...sortedCandlesPreview.map(c => c.low ?? Infinity)).toFixed(2)}–` +
-              `${Math.max(...sortedCandlesPreview.map(c => c.high ?? 0)).toFixed(2)}.`
+              `Latest close ${priceText(latestCandle.close)}${latestName ? ` (${latestName})` : ''}, ` +
+              `range ${priceText(Math.min(...sortedCandlesPreview.map(c => c.low ?? Infinity)))}–` +
+              `${priceText(Math.max(...sortedCandlesPreview.map(c => c.high ?? 0)))}.` +
+              (missingSession ? ` ${missingSession}.` : '')
             : `Price chart for ${ticker} (loading)`
         }
         className="w-full rounded-t-lg overflow-hidden min-h-[200px]"
@@ -478,7 +535,7 @@ export default function KLineChart({
           </div>
           <div className="relative border-t border-slate-800">
             <div className="absolute left-3 top-1 z-10 text-[10px] text-slate-400 font-mono">
-              ATR(14) {latestAtr14 != null ? `$${latestAtr14.toFixed(2)}` : '—'}
+              ATR(14) {formatPrice(latestAtr14, currency, Math.max(priceDigits(latestAtr14), priceDigits(latestCandle?.close, ticker)))}
             </div>
             <div ref={atrRef} className="w-full rounded-b-lg overflow-hidden" />
           </div>

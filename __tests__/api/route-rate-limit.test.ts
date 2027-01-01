@@ -17,6 +17,8 @@ vi.mock('yahoo-finance2', () => ({
   },
 }))
 
+vi.mock('@/lib/data/yahooStatements', async (load) => ({ ...(await load<typeof import('@/lib/data/yahooStatements')>()), fetchAnnualStatements: async () => [] }))
+
 import { GET as analyticsGET } from '@/app/api/analytics/[ticker]/route'
 import { GET as fundamentalsGET } from '@/app/api/fundamentals/[ticker]/route'
 import { GET as maDeviationGET } from '@/app/api/ma-deviation/route'

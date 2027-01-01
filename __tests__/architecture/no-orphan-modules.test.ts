@@ -1,12 +1,12 @@
 /**
  * Dead-code sweep (2026-10-16) — no product module may be unreachable, or
- * reachable only from tests, without a recorded decision.
+ * reachable only from tests.
  *
  * Measured when this guard was written: `components/SectorRotationPanel.tsx`
  * had had no importer since PR #41 (2026-06-02) yet was still edited as if it
  * rendered, and `lib/appUrl.ts` was read only by its own unit test. Both are
- * deleted. Eight research modules are reachable only from tests and are kept
- * pending an owner decision, named below with the reason.
+ * deleted. A module that only tests reach fails here: wire it to a surface, or
+ * delete it with its tests.
  *
  * What this guard CANNOT see (each is a way to stay green with dead code):
  * - a module loaded through a non-literal specifier;
@@ -36,24 +36,6 @@ const workflowText = execSync('git ls-files -z .github/workflows', { cwd: ROOT }
   .filter(Boolean).map((p) => readFileSync(join(ROOT, p), 'utf8')).join('\n')
 const scriptText = readFileSync(join(ROOT, 'package.json'), 'utf8') + '\n' + workflowText
 const scriptEntries = tracked.filter((p) => scriptText.includes(p))
-
-/**
- * Reachable only from tests, kept on purpose. Each needs an owner decision:
- * wire it to a surface, or delete it with its tests.
- */
-const TEST_ONLY_PENDING: Record<string, string> = {
-  'lib/portfolio/diversification.ts': 'portfolio analytics with no portfolio input yet; /portfolio pages describe them as unwired',
-  'lib/portfolio/factorAttribution.ts': 'cited by app/portfolio/factor-attribution/page.tsx as the real regression awaiting a return series',
-  'lib/portfolio/greeks.ts': 'portfolio analytics with no portfolio input yet',
-  'lib/portfolio/stressTest.ts': 'portfolio analytics with no portfolio input yet',
-  'lib/portfolio/tracker.ts': 'portfolio analytics with no portfolio input yet',
-  'lib/portfolio/var.ts': 'portfolio analytics with no portfolio input yet',
-  'lib/quant/intermarket.ts': 'listed in AGENTS.md as a feature module; no surface computes it',
-  // Red-team D3: was reached only through a re-export in lib/backtest/engine.ts
-  // whose names no product file imported, so the guard counted it live. The
-  // barrel is deleted and the tests import the module directly.
-  'lib/backtest/walkForward.ts': 'embargo-0 walk-forward (CLAUDE.md I4: every invocation is in __tests__); the live OOS path is lib/optimize/gridSearch.ts',
-}
 
 const report = findOrphans(files, scriptEntries)
 
@@ -131,7 +113,7 @@ describe('dead-code guard: what it decided', () => {
     expect(report.unreachable).toEqual([])
   })
 
-  it('no product module is reachable only from tests, except the recorded ones', () => {
-    expect(report.testOnly).toEqual(Object.keys(TEST_ONLY_PENDING).sort())
+  it('no product module is reachable only from tests', () => {
+    expect(report.testOnly).toEqual([])
   })
 })

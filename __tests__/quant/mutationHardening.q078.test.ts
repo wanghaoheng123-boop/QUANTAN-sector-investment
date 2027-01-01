@@ -75,10 +75,17 @@ describe('computeResearchScore — exact pillar arithmetic', () => {
     excessVsSpy60d: null, bandPosition: null,
   }
 
-  it('all-null input: every pillar neutral 50, total 50', () => {
+  // MIGRATION NOTE (Q-162, 2026-11-19): this pin was 'all-null input: every
+  // pillar neutral 50, total 50' — it pinned the imputation I2 forbids (a 0–100
+  // number rendered with no input behind it). The replacement pins stay EXACT so
+  // string and arithmetic mutants still die: every pillar null with its own
+  // reason, no total, the reason string verbatim, and the weights text.
+  it('all-null input: every pillar null with a reason, no total (Q-162)', () => {
     const r = computeResearchScore(NULLS)
     expect(r.pillars).toHaveLength(5)
-    expect(r.pillars.map((p) => p.score)).toEqual([50, 50, 50, 50, 50])
+    expect(r.pillars.map((p) => p.score)).toEqual([null, null, null, null, null])
+    expect(r.pillars.map((p) => p.state)).toEqual(['missing', 'missing', 'missing', 'missing', 'missing'])
+    expect(r.pillars.map((p) => p.weight)).toEqual([0.2, 0.25, 0.2, 0.2, 0.15])
     expect(r.pillars.map((p) => p.name)).toEqual([
       'Value (multiples heuristic)',
       'Quality / balance sheet',
@@ -86,8 +93,23 @@ describe('computeResearchScore — exact pillar arithmetic', () => {
       'Relative strength (vs SPY)',
       'Valuation band fit',
     ])
-    expect(r.total).toBeCloseTo(50, 10)
-    expect(r.weights).toBe('20% value · 25% quality · 20% momentum · 20% vs SPY · 15% band position')
+    expect(r.pillars.map((p) => p.detail)).toEqual([
+      'No P/E reported (forward or trailing) — value pillar not scored.',
+      'No quality inputs reported (ROE, profit margin, debt/equity) — not scored.',
+      'No momentum inputs (RSI, trend, %B) — not scored.',
+      'Insufficient overlap with SPY — not scored.',
+      'No valuation band was drawn — not scored.',
+    ])
+    expect(r.total).toBeNull()
+    expect(r.observedPillars).toBe(0)
+    expect(r.observedWeight).toBe(0)
+    expect(r.minObservedWeight).toBe(0.6)
+    expect(r.totalUnavailableReason).toBe(
+      '0 of 5 pillars have a score, carrying 0% of the declared weight; a total needs at least 60%. ' +
+      'Not scored — Value (multiples heuristic): no data; Quality / balance sheet: no data; ' +
+      'Momentum & technicals: no data; Relative strength (vs SPY): no data; Valuation band fit: no data.',
+    )
+    expect(r.weights).toBe('20% value · 25% quality · 20% momentum · 20% vs SPY · 15% band position — heuristic weights, not backtested')
   })
 
   it('bullish composite: exact weighted total 76.0', () => {
@@ -130,9 +152,83 @@ describe('computeResearchScore — exact pillar arithmetic', () => {
     expect(score(17.99, null)).toBe(70)
     expect(score(18, null)).toBe(55)
     expect(score(28, null)).toBe(35)
-    expect(score(-5, null)).toBe(50) // non-positive → neutral
-    expect(score(null, 10)).toBe(85) // falls back to trailing
+    // MIGRATION NOTE (Q-162): was `expect(score(-5, null)).toBe(50) // non-positive
+    // → neutral`. A negative P/E is real data (negative earnings), not a missing
+    // one, and it is not scored: no ordering of "cheapness" survives the sign
+    // change of the denominator. A P/E of exactly 0 is an invalid vendor value
+    // and is treated as missing (accountant gate (ii)); it is not scored either.
+    expect(score(-5, null)).toBeNull()
+    expect(score(0, null)).toBeNull()
+    expect(score(null, -5)).toBeNull()
+    expect(score(-5, 10)).toBeNull() // a negative forward P/E is NOT replaced by the trailing one
+    expect(score(null, null)).toBeNull()
+    const state = (forwardPE: number | null, trailingPE: number | null) =>
+      computeResearchScore({ ...NULLS, forwardPE, trailingPE }).pillars[0].state
+    expect(state(-5, null)).toBe('not_meaningful')
+    // Accountant gate (ii): a P/E of exactly 0 is an invalid vendor value (zero
+    // earnings leave P/E undefined), so it is MISSING, not not-meaningful.
+    expect(state(0, null)).toBe('missing')
+    expect(state(-0.5, null)).toBe('not_meaningful')
+    expect(state(null, null)).toBe('missing')
+    expect(state(11.99, null)).toBe('observed')
+    expect(score(null, 10)).toBe(85) // falls back to trailing when forward is absent
     expect(score(30, 10)).toBe(35) // forward wins when present
+  })
+
+  // Q-162 exact pins for the fail-closed strings, so string and boundary
+  // mutants in the new branches die rather than survive behind regex asserts.
+  it('Q-162: exact reason, labels and rubric lines on the fail-closed branches', () => {
+    // One observed pillar: singular "has", and the not-meaningful label.
+    const one = computeResearchScore({ ...NULLS, forwardPE: -8, returnOnEquity: 0.2 })
+    expect(one.observedPillars).toBe(1)
+    expect(one.totalUnavailableReason).toBe(
+      '1 of 5 pillars has a score, carrying 25% of the declared weight; a total needs at least 60%. ' +
+      'Not scored — Value (multiples heuristic): not meaningful; Momentum & technicals: no data; ' +
+      'Relative strength (vs SPY): no data; Valuation band fit: no data.',
+    )
+    expect(one.rubricLines).toEqual([
+      'No total is shown: the pillars with a score carry less than 60% of the declared weight. A pillar with no score (no data, or a value the rubric cannot score) is never filled in with 50.',
+      'Only the “Relative strength (vs SPY)” pillar uses a benchmark (60d excess vs SPY). Value, quality, momentum, and band fit are symbol-specific Yahoo fields, not vs a peer basket.',
+    ])
+    expect(one.pillars[0].detail).toBe('Negative forward EPS estimate — P/E not meaningful (forward P/E -8.0); value pillar not scored.')
+    expect(computeResearchScore({ ...NULLS, forwardPE: 0 }).pillars[0].detail)
+      .toBe('No usable P/E: a forward P/E of 0 is not a valid multiple (zero earnings leave P/E undefined) — value pillar not scored.')
+    expect(computeResearchScore({ ...NULLS, forwardPE: -8, trailingPE: 15 }).pillars[0].detail)
+      .toBe('Negative forward EPS estimate — P/E not meaningful (forward P/E -8.0); value pillar not scored. The trailing P/E (15.0) is not substituted for a negative forward one.')
+    expect(computeResearchScore({ ...NULLS, trailingPE: 0, forwardPE: null }).pillars[0].detail)
+      .toBe('No usable P/E: a trailing P/E of 0 is not a valid multiple (zero earnings leave P/E undefined) — value pillar not scored.')
+    expect(computeResearchScore({ ...NULLS, forwardPE: 0, trailingPE: -5 }).pillars[0].detail)
+      .toBe('Negative earnings — P/E not meaningful (trailing P/E -5.0); value pillar not scored. The forward P/E of 0 is not a valid multiple and is ignored.')
+    // Tier details name their basis.
+    expect(computeResearchScore({ ...NULLS, forwardPE: 11 }).pillars[0].detail).toBe('Low multiple vs. broad market heuristic (forward P/E 11.0).')
+    expect(computeResearchScore({ ...NULLS, forwardPE: 20 }).pillars[0].detail).toBe('Elevated multiple (forward P/E 20.0).')
+    expect(computeResearchScore({ ...NULLS, forwardPE: 40 }).pillars[0].detail).toBe('Very high multiple — growth or hype priced in (forward P/E 40.0).')
+    // Partly observed pillars name each absent sub-input, in rubric order.
+    expect(computeResearchScore({ ...NULLS, profitMargin: 0.25 }).pillars[1].detail)
+      .toBe('healthy margins · not reported: ROE, debt/equity')
+    expect(computeResearchScore({ ...NULLS, debtToEquity: 3 }).pillars[1].detail)
+      .toBe('high debt/equity · not reported: ROE, profit margin')
+    expect(computeResearchScore({ ...NULLS, pctB: 0.1 }).pillars[2].detail)
+      .toBe('near lower Bollinger · not reported: RSI, trend')
+    expect(computeResearchScore({ ...NULLS, trendScore: -1 }).pillars[2].detail)
+      .toBe('trend hostile · not reported: RSI, %B')
+    // Observed inputs that move no rule: scored 50, said so, never "No … inputs".
+    const flat = computeResearchScore({ ...NULLS, returnOnEquity: 0.05, profitMargin: 0.1, debtToEquity: 1, pctB: 0.5 })
+    expect(flat.pillars[1]).toMatchObject({ score: 50, state: 'observed', detail: "reported inputs inside the rubric's no-adjustment ranges" })
+    expect(flat.pillars[2]).toMatchObject({
+      score: 50, state: 'observed', detail: "reported inputs inside the rubric's no-adjustment ranges · not reported: RSI, trend",
+    })
+    // A rescaled total: exact coverage line, and the reading guide kept.
+    const partial = computeResearchScore({ ...NULLS, forwardPE: 10, returnOnEquity: 0.2, rsi14: 50, excessVsSpy60d: 0 })
+    expect(partial.observedWeight).toBe(0.85)
+    expect(partial.total).toBeCloseTo((85 * 20 + 70 * 25 + 50 * 20 + 50 * 20) / 85, 10)
+    expect(partial.rubricLines[1]).toBe(
+      'This total is based on 4 of 5 pillars (85% of the declared weight), rescaled to 100%. Not scored: Valuation band fit.',
+    )
+    expect(partial.rubricLines[2]).toBe(
+      'Rough guide: under ~40 often means several weak pillars (e.g. stretched multiple, poor 60d RS vs SPY, or soft quality). Above ~65 means multiple pillars align — still not a buy/sell call.',
+    )
+    expect(partial.rubricLines).toHaveLength(4)
   })
 
   it('relative-strength pillar clamps at [0, 100]', () => {

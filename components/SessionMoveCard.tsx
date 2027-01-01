@@ -8,7 +8,7 @@
  */
 import { memo } from 'react'
 import { formatMovePct, type SessionMove } from '@/lib/sessionMoves'
-import { safeFixed, formatFreshness } from '@/lib/format'
+import { formatCurrency, formatFreshness } from '@/lib/format'
 
 // Colour-blind-safe: an icon and a word as well as a hue (WCAG 1.4.1).
 const DIRECTION = {
@@ -35,10 +35,10 @@ function SessionMoveCard({ move, compact = false }: { move: SessionMove; compact
         <span className="text-xs text-slate-400 font-mono">{move.etf}</span>
       </div>
       <div className={`font-mono font-bold ${compact ? 'text-lg' : 'text-2xl'} ${d.text}`}>{pct(move.changePct)}</div>
-      <div className="text-[11px] text-slate-400 mt-0.5">vs prior close · last ${safeFixed(move.price, 2)}</div>
+      <div className="text-[11px] text-slate-400 mt-0.5">vs prior close · last {formatCurrency(move.price)}</div>
       {!compact && move.quoteTime && (
         <div className="text-[10px] text-slate-400 mt-1 font-mono">
-          Quote {formatFreshness(move.quoteTime, { stamp: 'vendor', calendar: 'us-equity' })}
+          Quote {formatFreshness(move.quoteTime, { stamp: 'vendor', calendar: 'us-equity', marketOpen: move.marketOpen })}
         </div>
       )}
       <div className="text-[10px] text-slate-400 mt-1">{move.sector} · Yahoo Finance</div>

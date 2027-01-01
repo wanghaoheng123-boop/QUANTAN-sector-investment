@@ -11,9 +11,8 @@
  * are legitimately inactive when their branch is not reached — but a fixture
  * that FORCES each supported boundary.
  *
- * Every test pins the signal path explicitly. Under vitest NODE_ENV is 'test',
- * which makes the enhanced path the default (`lib/featureFlags.ts`); an unpinned
- * test would exercise the path production never runs.
+ * Every test names its signal path: the threshold is read on the enhanced one only,
+ * which is off by default (`lib/featureFlags.ts`).
  *
  * Fixtures are real committed price histories, not synthetic series, so the
  * boundaries are ones the engine actually meets.
@@ -29,7 +28,8 @@ import { REGIME_PATH_POSITION_FRACTION } from '@/lib/backtest/strategyConstants'
 const TICKER = 'SO'
 const SECTOR = 'Utilities'
 
-const rows: OhlcvRow[] = loadStockHistory(TICKER)
+/** Not the newest bars: whether the strategy bought lately depends on the market (Q-287). */
+const rows: OhlcvRow[] = loadStockHistory(TICKER).filter((bar) => bar.time < Date.UTC(2026, 6, 1) / 1000)
 
 function signalAt(i: number, confidenceThreshold: number, path: 'enhanced' | 'resolve' = 'enhanced') {
   const window = rows.slice(0, i + 1)

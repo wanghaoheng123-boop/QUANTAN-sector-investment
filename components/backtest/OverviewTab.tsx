@@ -17,8 +17,8 @@
 import EquityCurveChart from '@/components/backtest/EquityCurveChart'
 import { ChartErrorBoundary } from '@/components/ChartErrorBoundary'
 import SectorHeatmap from '@/components/backtest/SectorHeatmap'
-import type { BacktestResult } from '@/lib/backtest/engine'
-import { isUntradeable } from '@/lib/backtest/resultFlags'
+import type { BacktestResult, ExcludedMember } from '@/lib/backtest/engine'
+import { isUntradeable, withoutExcludedMembers } from '@/lib/backtest/resultFlags'
 import { TX_COST_RULE, rulesForPath, rulesMismatchNote, type SignalPath } from '@/lib/backtest/strategyDescription'
 
 /** Re-exported: the cost-copy spec imports it from the component that renders it. */
@@ -30,10 +30,15 @@ interface OverviewTabProps {
   initialCapital: number
   /** Q-134: the path that produced `results`; rules render only when they describe it. */
   signalPath?: SignalPath
+  /** Q-167 F4: members the server left out of the portfolio figures; optional for older cached responses. */
+  excludedMembers?: readonly ExcludedMember[]
 }
 
-export function OverviewTab({ results, sectorSummary, initialCapital, signalPath }: OverviewTabProps) {
+export function OverviewTab({ results, sectorSummary, initialCapital, signalPath, excludedMembers = [] }: OverviewTabProps) {
   const rules = rulesForPath(signalPath)
+  // Q-167 F4: the heatmap above renders the server's sectorSummary, which
+  // already excludes these members; the chart must not rank them either.
+  const members = withoutExcludedMembers(results, excludedMembers)
   return (
     <div className="space-y-6">
       {/* Sector heatmap */}
@@ -42,10 +47,15 @@ export function OverviewTab({ results, sectorSummary, initialCapital, signalPath
       {/* Equity curves — top performers */}
       <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-6">
         <h2 className="text-sm font-semibold text-white mb-4 uppercase tracking-wider text-slate-400">Equity Curves — Top 8 by Return</h2>
+        {excludedMembers.length > 0 && (
+          <p role="status" data-testid="overview-excluded-members" className="mb-3 text-[11px] text-amber-300">
+            Not ranked here: {excludedMembers.map((m) => m.ticker).join(', ')} — not in the portfolio figures (see the note above).
+          </p>
+        )}
         <ChartErrorBoundary label="Equity Curves" fallbackHeight={320}>
           <EquityCurveChart
             // F2: a flat curve that never traded is not a "top performer".
-            instruments={results.filter((r) => !isUntradeable(r)).sort((a, b) => b.annualizedReturn - a.annualizedReturn).slice(0, 8)}
+            instruments={members.filter((r) => !isUntradeable(r)).sort((a, b) => b.annualizedReturn - a.annualizedReturn).slice(0, 8)}
             initialCapital={initialCapital}
           />
         </ChartErrorBoundary>

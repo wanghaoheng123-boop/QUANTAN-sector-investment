@@ -1,5 +1,7 @@
 'use client'
 
+import { formatSignedPercent } from '@/lib/format'
+
 interface SectorSummary {
   totalReturn: number
   annReturn: number
@@ -29,36 +31,49 @@ export default function SectorHeatmap({ sectorSummary }: Props) {
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
         {entries.map(([sector, data]) => {
           const ret = data.annReturn
-          const isPositive = ret >= 0
+          // Q-168 (UX-6): the sign came from a hand-written '+'/'−' prefix in
+          // front of toFixed, which prints its own '-', so a negative sector
+          // rendered "−-0.04%" — visibly and in the aria-label. The sign now
+          // comes from formatSignedPercent alone (U+2212, one place), and the
+          // colour follows the DISPLAYED sign: a value that rounds to 0.00%
+          // is neither green nor red.
+          const annText = formatSignedPercent(ret)
+          const totalText = formatSignedPercent(data.totalReturn)
+          const tone = annText.startsWith('+') ? 'up' : annText.startsWith('\u2212') ? 'down' : 'flat'
           const abs = Math.abs(ret)
 
           // Gradient based on return magnitude and sign
           let bgClass = 'bg-slate-800/60'
-          if (abs > 0.20) bgClass = isPositive ? 'bg-emerald-900/40' : 'bg-red-900/40'
-          else if (abs > 0.10) bgClass = isPositive ? 'bg-emerald-900/20' : 'bg-red-900/20'
-          else if (abs > 0) bgClass = isPositive ? 'bg-emerald-900/10' : 'bg-red-900/10'
+          if (tone !== 'flat') {
+            const up = tone === 'up'
+            if (abs > 0.20) bgClass = up ? 'bg-emerald-900/40' : 'bg-red-900/40'
+            else if (abs > 0.10) bgClass = up ? 'bg-emerald-900/20' : 'bg-red-900/20'
+            else bgClass = up ? 'bg-emerald-900/10' : 'bg-red-900/10'
+          }
+          const textClass = tone === 'up' ? 'text-emerald-400' : tone === 'down' ? 'text-red-400' : 'text-slate-300'
+          const barClass = tone === 'up' ? 'bg-emerald-500' : tone === 'down' ? 'bg-red-500' : 'bg-slate-500'
 
           return (
             <div
               key={sector}
               role="img"
-              aria-label={`${sector}: ${isPositive ? '+' : '−'}${(ret * 100).toFixed(2)}% annualised`}
+              aria-label={`${sector}: ${annText} annualised`}
               className={`${bgClass} rounded-xl p-4 border border-slate-800 transition-all hover:border-slate-700`}
             >
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-medium text-slate-300">{sector}</span>
                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-700/50 text-slate-400">{data.tickers.length} tickers</span>
               </div>
-              <div className={`text-2xl font-bold font-mono ${isPositive ? 'text-emerald-400' : 'text-red-400'}`}>
-                {isPositive ? '+' : '−'}{(ret * 100).toFixed(2)}%
+              <div className={`text-2xl font-bold font-mono ${textClass}`}>
+                {annText}
               </div>
               <div className="text-[10px] text-slate-400 mt-1">
-                {isPositive ? '+' : '−'}{(data.totalReturn * 100).toFixed(2)}% total
+                {totalText} total
               </div>
               {/* Bar visualization */}
               <div className="mt-2 h-1 bg-slate-700/50 rounded-full overflow-hidden">
                 <div
-                  className={`h-full rounded-full transition-all ${isPositive ? 'bg-emerald-500' : 'bg-red-500'}`}
+                  className={`h-full rounded-full transition-all ${barClass}`}
                   style={{ width: `${Math.min(abs * 200, 100)}%` }}
                 />
               </div>

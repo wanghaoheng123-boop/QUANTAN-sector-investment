@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import type { BacktestResult } from '@/lib/backtest/engine'
+import { formatSignedPercent } from '@/lib/format'
 
 interface Props {
   instruments: BacktestResult[]
@@ -71,7 +72,7 @@ export default function EquityCurveChart({ instruments, initialCapital }: Props)
         ctx.moveTo(PAD.left, y)
         ctx.lineTo(PAD.left + innerW, y)
         ctx.stroke()
-        ctx.fillStyle = '#475569'
+        ctx.fillStyle = '#94a3b8'
         ctx.font = '10px monospace'
         ctx.textAlign = 'right'
         ctx.fillText(`$${(v / 1000).toFixed(0)}K`, PAD.left - 4, y + 3)
@@ -87,7 +88,7 @@ export default function EquityCurveChart({ instruments, initialCapital }: Props)
       ctx.lineTo(PAD.left + innerW, zeroY)
       ctx.stroke()
       ctx.setLineDash([])
-      ctx.fillStyle = '#64748b'
+      ctx.fillStyle = '#94a3b8'
       ctx.font = '9px monospace'
       ctx.textAlign = 'right'
       ctx.fillText(`$${(initialCapital / 1000).toFixed(0)}K`, PAD.left - 4, zeroY + 3)
@@ -118,7 +119,7 @@ export default function EquityCurveChart({ instruments, initialCapital }: Props)
       for (let idx = 0; idx < instruments.length; idx++) {
         const inst = instruments[idx]
         const color = colors[idx % colors.length]
-        const label = `${inst.ticker} (${inst.totalReturn >= 0 ? '+' : ''}${(inst.totalReturn * 100).toFixed(1)}%)`
+        const label = `${inst.ticker} (${formatSignedPercent(inst.totalReturn, 1)})`
         const x = PAD.left + (idx < 4 ? idx * 130 : (idx - 4) * 130)
         const y = H - 8
         ctx.fillStyle = color
@@ -150,7 +151,7 @@ export default function EquityCurveChart({ instruments, initialCapital }: Props)
     ? 'Equity curve chart — no data'
     : `Equity curve chart — ${instruments.length} instruments, ` +
       `${winningInstruments} positive total return, ` +
-      `mean total return ${(totalReturn * 100).toFixed(1)}%.`
+      `mean total return ${formatSignedPercent(totalReturn, 1)}.`
 
   return (
     <div

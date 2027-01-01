@@ -34,6 +34,9 @@ const EMA_COLOR: Record<number, string> = {
   250: 'bg-orange-400',
 }
 
+/** On these two white is the readable text, on all others a dark one. */
+const WHITE_ON: readonly number[] = [8, 60]
+
 const INDICATOR_DEFS: IndicatorDef[] = [
   ...CHART_EMA_PERIODS.map((p) => ({
     key: `ema${p}` as ChartEmaKey,
@@ -41,7 +44,7 @@ const INDICATOR_DEFS: IndicatorDef[] = [
     color: EMA_COLOR[p] ?? 'bg-slate-400',
     dotColor: EMA_COLOR[p] ?? 'bg-slate-400',
   })),
-  { key: 'vwap', label: 'VWAP', color: 'bg-cyan-500', dotColor: 'bg-cyan-500' },
+  { key: 'vwap', label: 'VWAP 20', color: 'bg-cyan-500', dotColor: 'bg-cyan-500' },
   { key: 'bollingerBands', label: 'BB(20,2)', color: 'bg-amber-400/60', dotColor: 'bg-amber-400' },
   { key: 'fibonacci', label: 'Fib', color: 'bg-rose-400/60', dotColor: 'bg-rose-400' },
   { key: 'volSma', label: 'Vol SMA(20)', color: 'bg-indigo-400/60', dotColor: 'bg-indigo-400' },
@@ -66,7 +69,7 @@ export default function IndicatorPanel({
 }: IndicatorPanelProps) {
   return (
     <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4 w-full">
-      <h3 className="text-xs font-medium text-slate-400 uppercase tracking-widest mb-3">{title}</h3>
+      <h2 className="text-xs font-medium text-slate-400 uppercase tracking-widest mb-3">{title}</h2>
 
       <div className="space-y-3">
         {/* EMA Group */}
@@ -81,15 +84,12 @@ export default function IndicatorPanel({
                   key={p}
                   type="button"
                   onClick={() => onToggle(key)}
-                  // Phase 14 wave 24 Pattern D: aria-pressed conveys toggle
-                  // state to screen readers + aria-label disambiguates the
-                  // numeric label ("9" is announced as "EMA 9" instead of
-                  // just a bare number).
+                  // aria-pressed says whether it is shown, so the name stays the same.
                   aria-pressed={on}
-                  aria-label={`${on ? 'Hide' : 'Show'} EMA${p}`}
-                  className={`group relative px-1.5 py-0.5 rounded text-[10px] font-mono border transition-all duration-200 focus:outline-none focus:ring-1 focus:ring-blue-400 ${
+                  aria-label={`EMA ${p}`}
+                  className={`group relative min-h-6 min-w-6 px-1.5 py-0.5 rounded text-[10px] font-mono border transition-all duration-200 focus:outline-none focus:ring-1 focus:ring-blue-400 ${
                     on
-                      ? `${EMA_COLOR[p] ?? 'bg-slate-600'} text-white border-transparent shadow-sm`
+                      ? `${EMA_COLOR[p] ?? 'bg-slate-400'} ${WHITE_ON.includes(p) ? 'text-white' : 'text-slate-950'} border-transparent shadow-sm`
                       : 'border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-200'
                   }`}
                 >

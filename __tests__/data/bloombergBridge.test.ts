@@ -288,6 +288,26 @@ describe('Q-128/Q-129 — malformed bridge data cannot replace a valid price', (
     expect(q).toMatchObject({ price: 500, change: null, changePct: null, volume: null, high52w: null, low52w: null, pe: null })
   })
 
+  // MKC-V is McCormick's class; MKC.V is read as a Toronto Venture listing (Q-186).
+  it('a US class and an exchange listing are never posted under one name', async () => {
+    ok([{ symbol: 'MKC.V', last: 70 }])
+    const map = (await fetchBloombergQuotesViaBridge(['MKC-V', 'MKC.V']))!
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body))).toEqual({ tickers: ['MKC-V', 'MKC.V'] })
+    expect([...map.keys()]).toEqual(['MKC.V'])
+  })
+
+  it.each(['BRK.B', 'BRK-B'])('a caller asking for %s finds it under that name, whichever spelling comes back', async (asked) => {
+    for (const symbol of ['BRK.B', 'BRK-B', 'BRK/B US Equity']) {
+      ok([{ symbol, last: 100 }])
+      expect([...(await fetchBloombergQuotesViaBridge([asked]))!.keys()]).toEqual([asked])
+    }
+  })
+
+  it('a row for a symbol nobody asked for keeps its own name', async () => {
+    ok([{ symbol: 'SPY', last: 500 }])
+    expect([...(await fetchBloombergQuotesViaBridge(['AAPL']))!.keys()]).toEqual(['SPY'])
+  })
+
   it('carries null when the bridge supplies no timestamp', async () => {
     ok([{ symbol: 'AAPL', last: 201.5 }])
     expect((await fetchBloombergQuotesViaBridge(['AAPL']))?.get('AAPL')?.quoteTime).toBeNull()

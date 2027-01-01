@@ -8,14 +8,7 @@
  * optimization runs.
  */
 import { describe, it, expect } from 'vitest'
-import {
-  LOOP1_GRID,
-  LOOP2_GRID,
-  LOOP3_EXIT_GRID,
-  CURRENT_BASELINE,
-  OPTIMIZATION_TARGETS,
-  PARAM_INTERPRETATION,
-} from '@/lib/optimize/parameterSets'
+import { LOOP1_GRID, LOOP2_GRID, CURRENT_BASELINE, OPTIMIZATION_TARGETS } from '@/lib/optimize/parameterSets'
 
 describe('LOOP1_GRID', () => {
   it('has the documented 4×4×4×4×4 = 1024 combinations', () => {
@@ -78,32 +71,6 @@ describe('LOOP2_GRID', () => {
   })
 })
 
-describe('LOOP3_EXIT_GRID', () => {
-  it('all four exit-rule arrays are non-empty ascending numeric sets', () => {
-    const arrays = [
-      LOOP3_EXIT_GRID.maxHoldDays,
-      LOOP3_EXIT_GRID.profitTakePct,
-      LOOP3_EXIT_GRID.trailingStopPct,
-      LOOP3_EXIT_GRID.panicExitAtrMultiple,
-    ]
-    for (const arr of arrays) {
-      expect(arr.length).toBeGreaterThan(0)
-      for (let i = 1; i < arr.length; i++) expect(arr[i]).toBeGreaterThan(arr[i - 1])
-    }
-  })
-
-  it('profitTakePct values are fractions (0–1), not percent points', () => {
-    for (const v of LOOP3_EXIT_GRID.profitTakePct) {
-      expect(v).toBeGreaterThan(0)
-      expect(v).toBeLessThan(1)
-    }
-  })
-
-  it('panicExitAtrMultiple values are above 1 (volatility spike multiplier)', () => {
-    for (const v of LOOP3_EXIT_GRID.panicExitAtrMultiple) expect(v).toBeGreaterThan(1)
-  })
-})
-
 describe('OPTIMIZATION_TARGETS', () => {
   it('Loop 1 targets aggregate WR above the historical floor (56.35%)', () => {
     expect(OPTIMIZATION_TARGETS.loop1.minAggregateWinRate).toBeGreaterThan(0.5635)
@@ -122,20 +89,5 @@ describe('OPTIMIZATION_TARGETS', () => {
   it('Loop 3 portfolio targets — Sharpe ≥ 1 and max DD ≤ 20%', () => {
     expect(OPTIMIZATION_TARGETS.loop3.minPortfolioSharpe).toBeGreaterThanOrEqual(1.0)
     expect(OPTIMIZATION_TARGETS.loop3.maxPortfolioDrawdown).toBeLessThanOrEqual(0.20)
-  })
-})
-
-describe('PARAM_INTERPRETATION', () => {
-  it('describes every value in LOOP1_GRID.slopeThreshold', () => {
-    for (const v of LOOP1_GRID.slopeThreshold) {
-      expect(PARAM_INTERPRETATION.slopeThreshold[v]).toBeDefined()
-      expect(typeof PARAM_INTERPRETATION.slopeThreshold[v]).toBe('string')
-    }
-  })
-
-  it('describes every value in LOOP1_GRID.buyWScoreThreshold', () => {
-    for (const v of LOOP1_GRID.buyWScoreThreshold) {
-      expect(PARAM_INTERPRETATION.buyWScoreThreshold[v]).toBeDefined()
-    }
   })
 })

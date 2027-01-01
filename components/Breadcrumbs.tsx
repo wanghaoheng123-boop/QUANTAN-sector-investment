@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { displayTicker } from '@/lib/tickerNormalize'
 
 interface Crumb {
   label: string
@@ -38,7 +39,7 @@ function getBreadcrumbs(pathname: string): Crumb[] {
 
   if (pathname.startsWith('/stock/')) {
     crumbs.push({ label: 'Markets', href: '/' })
-    const ticker = decodeURIComponent(pathname.replace('/stock/', ''))
+    const ticker = displayTicker(pathname.replace('/stock/', ''))
     crumbs.push({ label: ticker })
     return crumbs
   }

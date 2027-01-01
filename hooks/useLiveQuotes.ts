@@ -74,10 +74,11 @@ export interface UseLiveQuotesResult {
    * the equity session is shut. Derived from a per-symbol map (see
    * `openBySymbol` below), so it falls back to false as soon as every symbol
    * that has reported is closed. Symbols that have never reported are unknown
-   * and never count as open; before the first report the map is empty and this
-   * is false, which is the pre-2026-08-15 initial state.
+   * and never count as open; null until one has reported.
    */
-  marketOpen: boolean
+  marketOpen: boolean | null
+  /** Why the server has no new prices; null again with the next one. A lost connection is `connections`. */
+  error: string | null
   /** True if EventSource is available in this environment. */
   supported: boolean
   /** Number of tickers actually subscribed (after MAX_LIVE_STREAMS cap). */
@@ -101,6 +102,8 @@ export function useLiveQuotes(tickers: ReadonlyArray<string>): UseLiveQuotesResu
   const [connections, setConnections] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(active.map((t) => [t, false])),
   )
+
+  const [error, setError] = useState<string | null>(null)
 
   /**
    * Per-symbol open state — the source of the aggregate `marketOpen`.
@@ -134,15 +137,14 @@ export function useLiveQuotes(tickers: ReadonlyArray<string>): UseLiveQuotesResu
     // effect body can't close over a stale identity.
     const subscribed = activeKey.split(',')
 
-    // Demultiplex map: the SERVER normalizes symbols (e.g. `VIX` → `^VIX`),
-    // so a payload's `ticker` may not be byte-identical to the key the caller
-    // subscribed with. Mapping both forms back to the caller's key keeps
-    // `quotes` addressable by exactly the strings that were passed in.
-    const keyByServerSymbol = new Map<string, string>()
+    // Demultiplex map: the SERVER answers with the normalized symbol (`^VIX` for
+    // `VIX`). Mapping it back to the caller's keys keeps `quotes` addressable by
+    // exactly the strings that were passed in, also when two of them name one
+    // security (BRK.B and BRK-B).
+    const keysByServerSymbol = new Map<string, string[]>()
     for (const t of subscribed) {
-      keyByServerSymbol.set(t, t)
-      const normalized = normalizeTicker(t)
-      if (normalized) keyByServerSymbol.set(normalized, t)
+      const symbol = normalizeTicker(t) ?? t
+      keysByServerSymbol.set(symbol, [...(keysByServerSymbol.get(symbol) ?? []), t])
     }
 
     closedManuallyRef.current = false
@@ -212,11 +214,14 @@ export function useLiveQuotes(tickers: ReadonlyArray<string>): UseLiveQuotesResu
           const raw = JSON.parse((evt as MessageEvent).data) as unknown
           const data = parseLiveQuote(raw)
           if (!data) return
-          const key = keyByServerSymbol.get(data.ticker)
-          if (!key) return  // not a symbol this hook subscribed to
-          setQuotes((q) => ({ ...q, [key]: data }))
-          // Authoritative for THIS symbol, in both directions.
-          setOpenBySymbol((m) => (m[key] === data.marketOpen ? m : { ...m, [key]: data.marketOpen }))
+          setError(null)
+          // No keys: not a symbol this hook subscribed to.
+          for (const key of keysByServerSymbol.get(data.ticker) ?? []) {
+            setQuotes((q) => ({ ...q, [key]: data }))
+            // Authoritative for THIS symbol, in both directions. null says nothing.
+            const open = data.marketOpen
+            if (open !== null) setOpenBySymbol((m) => (m[key] === open ? m : { ...m, [key]: open }))
+          }
         } catch (err) {
           console.warn('[useLiveQuotes] malformed quote payload', err)
         }
@@ -228,17 +233,15 @@ export function useLiveQuotes(tickers: ReadonlyArray<string>): UseLiveQuotesResu
           const data = JSON.parse((evt as MessageEvent).data) as { open?: unknown }
           if (typeof data.open !== 'boolean') return
           const open = data.open
-          // The server computes ONE isMarketOpen() per tick and stamps that
-          // same scalar onto every quote in the batch AND onto this event — so
-          // it carries no per-symbol information, and it is NOT written over
-          // the aggregate (that is the singular hook's pattern: correct for one
-          // symbol, wrong for a multi-asset subscription). It is folded into
-          // the map instead, for the symbols already in it.
+          // One scalar for the whole subscription: it carries no per-symbol
+          // information, so it is NOT written over the aggregate (wrong for a
+          // multi-asset subscription). It is folded into the map instead, for
+          // the symbols already in it.
           //
           // Applying it to those symbols is what actually breaks the latch:
-          // once the session closes the server STOPS polling quotes
-          // (app/api/stream/route.ts — `if (!open) return`), so this event is
-          // the last word we get about every symbol. Without it their per-
+          // once the session closes and a price has come, the server STOPS polling
+          // (app/api/stream/route.ts), so this event is the last word we get
+          // about every symbol. Without it their per-
           // symbol `true` would freeze and the aggregate would stay lit for as
           // long as the tab is open.
           //
@@ -256,6 +259,13 @@ export function useLiveQuotes(tickers: ReadonlyArray<string>): UseLiveQuotesResu
         } catch {
           /* ignore — best-effort */
         }
+      })
+
+      es.addEventListener('degraded', (evt) => {
+        if (closedManuallyRef.current) return
+        let message: unknown
+        try { message = (JSON.parse((evt as MessageEvent).data) as { message?: unknown }).message } catch { /* the event alone says it */ }
+        setError(typeof message === 'string' ? message : 'Stream degraded')
       })
 
       // Server-initiated soft close warning: schedule a reconnect right
@@ -321,14 +331,15 @@ export function useLiveQuotes(tickers: ReadonlyArray<string>): UseLiveQuotesResu
     // ticker-list changes.
   }, [activeKey, supported])
 
-  // ANY-semantics, derived — never latched. An empty map (nothing has reported
-  // yet) is false, which is the initial state the pill has always rendered.
-  const marketOpen = Object.values(openBySymbol).some(Boolean)
+  // ANY-semantics, derived — never latched. An empty map: nothing has reported yet.
+  const reported = Object.values(openBySymbol)
+  const marketOpen = reported.length ? reported.some(Boolean) : null
 
   return {
     quotes,
     connections,
     marketOpen,
+    error,
     supported,
     active: active.length,
     dropped,

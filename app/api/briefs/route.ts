@@ -11,6 +11,7 @@
 import { NextResponse } from 'next/server'
 import { DEGRADED_CACHE_CONTROL } from '@/lib/api/reliability'
 import YahooFinance from 'yahoo-finance2'
+import { yahooOptions } from '@/lib/data/yahooOptions'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 import { sanitizeError } from '@/lib/api/sanitize'
 import { isSafeHttpUrl } from '@/lib/security/urlValidation'
@@ -18,7 +19,7 @@ import { newsPublishTime } from '@/lib/news/publishTime'
 import { newsBriefId } from '@/lib/api/briefId'
 import { SECTOR_COLORS_BY_SLUG, DEFAULT_SECTOR_COLOR } from '@/lib/sectorColors'
 
-const yahooFinance = new YahooFinance({ suppressNotices: ['yahooSurvey'] })
+const yahooFinance = new YahooFinance(yahooOptions)
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

@@ -1,19 +1,34 @@
 /**
- * Options sentiment analysis: put/call ratios and max pain calculation.
+ * Options chain summaries: put/call ratios and max pain, for the one expiry
+ * the chain was loaded for.
  */
 
 import type { CallOrPut } from './chain'
 
+/** Why a put/call ratio is null. */
+export type PutCallVolumeNullReason =
+  /** Puts traded, calls did not: the ratio has a zero denominator. */
+  | 'no_call_volume'
+  /** Neither side traded. */
+  | 'no_volume'
+export type PutCallOiNullReason =
+  /** Puts have open interest, calls have none. */
+  | 'no_call_oi'
+  /** Neither side has open interest. */
+  | 'no_open_interest'
+
 export interface PutCallRatio {
   /**
-   * Sum(put volume) / Sum(call volume). Null only when BOTH sides are empty.
-   * If calls are empty but puts have volume, returns a clamped sentinel
-   * value (PCR_MAX = 99) instead of null — losing that bearish signal silently
-   * was the wave-41 F1 bug.
+   * Σ put volume / Σ call volume. Null when call volume is 0 — the ratio is
+   * undefined, and `volumeRatioReason` says why. (Pre-Q-165 a zero call
+   * volume with put volume returned the sentinel 99, which the page rendered
+   * as "P/C Vol Ratio: 99.00" — a placeholder displayed as a measurement.)
    */
   volumeRatio: number | null
-  /** Same semantics as volumeRatio, but based on open interest. */
+  volumeRatioReason: PutCallVolumeNullReason | null
+  /** Σ put open interest / Σ call open interest; same null semantics. */
   oiRatio: number | null
+  oiRatioReason: PutCallOiNullReason | null
 }
 
 /**
@@ -31,25 +46,15 @@ function sumFiniteField(rows: CallOrPut[], pick: (r: CallOrPut) => number | unde
   return s
 }
 
-/** Sentinel for "puts exist but calls don't" — see F1 below. */
-const PCR_MAX = 99
-
 /**
- * Computes put/call ratios by volume and open interest.
+ * Put/call ratios by volume and by open interest: Σ put / Σ call over the
+ * loaded expiry. A ratio, not a reading: no threshold here is claimed to
+ * separate any market outcome from another.
  *
- * Returns null when BOTH sides have zero activity (truly no signal).
- * Returns PCR_MAX (99 — a known sentinel meaning "extremely bearish") when
- * puts have activity but calls don't, instead of dropping the signal to
- * null.
- *
- * Reference contract:
- *   ratio > 1.0  → generally bearish
- *   ratio < 0.7  → generally bullish
- *   ratio >= 5   → extreme bearish (rare; usually data anomaly)
- *
- * Phase 14 wave 41 F1: previously returned `null` whenever calls were
- * zero even though puts had activity, silently dropping a strongly
- * bearish signal — particularly damaging on small/illiquid symbols.
+ * Q-165 (DV-4): a zero denominator returns null with a reason. Phase 14
+ * wave 41 (F1) had replaced that null with the sentinel 99 so the "puts but
+ * no calls" case would not vanish; the sentinel then rendered as a real
+ * ratio. The reason keeps the case visible without inventing a number.
  */
 export function putCallRatio(calls: CallOrPut[], puts: CallOrPut[]): PutCallRatio {
   const callVol = sumFiniteField(calls, (c) => c.volume)
@@ -57,24 +62,20 @@ export function putCallRatio(calls: CallOrPut[], puts: CallOrPut[]): PutCallRati
   const callOI  = sumFiniteField(calls, (c) => c.openInterest)
   const putOI   = sumFiniteField(puts,  (p) => p.openInterest)
 
-  const volumeRatio = callVol > 0
-    ? putVol / callVol
-    : putVol > 0
-      ? PCR_MAX
-      : null
-  const oiRatio = callOI > 0
-    ? putOI / callOI
-    : putOI > 0
-      ? PCR_MAX
-      : null
-
-  return { volumeRatio, oiRatio }
+  return {
+    volumeRatio: callVol > 0 ? putVol / callVol : null,
+    volumeRatioReason: callVol > 0 ? null : putVol > 0 ? 'no_call_volume' : 'no_volume',
+    oiRatio: callOI > 0 ? putOI / callOI : null,
+    oiRatioReason: callOI > 0 ? null : putOI > 0 ? 'no_call_oi' : 'no_open_interest',
+  }
 }
 
 /**
- * Max Pain — the strike price at which option holders (as a group) suffer the
- * greatest loss at expiry, i.e. the strike minimising total payout to all
- * option holders (equivalent to maximising pain for buyers).
+ * Max pain — the listed strike that minimises the total open-interest-weighted
+ * intrinsic payout to option holders if the underlying settled there at
+ * expiry: Σ_calls OI·100·max(K* − K, 0) + Σ_puts OI·100·max(K − K*, 0).
+ * A property of the open-interest distribution; premiums are not counted, and
+ * nothing here claims price tends toward it.
  *
  * Algorithm: for each candidate strike, compute what call writers and put
  * writers must pay out at expiry, sum them, return the minimum strike.
@@ -84,9 +85,10 @@ export function putCallRatio(calls: CallOrPut[], puts: CallOrPut[]): PutCallRati
  *   - Total open interest across all contracts is zero (no meaningful OI to
  *     derive max pain from — Phase 13 S2 fail-closed regression fix).
  *
- * Citation: Krishnan, V. (2017). "Gamma Exposure: Quantifying Hedging
- *           Flows." Squeezemetrics whitepaper — same OI-weighted payout
- *           framework as max pain.
+ * Q-165: the previous "Krishnan, V. (2017) … Squeezemetrics whitepaper"
+ * citation is removed — it could not be verified from this repository, it
+ * conflicted with gex.ts's "Krishnan, H." citation, and a GEX paper would not
+ * define max pain. The definition above is stated directly instead.
  */
 export function maxPain(
   calls: CallOrPut[],

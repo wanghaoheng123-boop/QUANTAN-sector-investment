@@ -1,6 +1,6 @@
 'use client'
 
-import { UI_LOCALE } from '@/lib/format'
+import { formatCurrency, formatSignedPercent } from '@/lib/format'
 import { useState, useMemo } from 'react'
 import type { Trade } from '@/lib/backtest/engine'
 import { ENGINE_MAX_HOLD_DAYS } from '@/lib/backtest/strategyConstants'
@@ -73,29 +73,26 @@ export default function TradeLog({ trades }: Props) {
   const losingTrades = closed.filter(t => t.netPnl <= 0)
   const netReturn = (t: Trade & { netPnl: number }) => t.netPnl / t.value
 
-  const avgWinPct = winningTrades.length > 0
-    ? (winningTrades.reduce((s, t) => s + netReturn(t), 0) / winningTrades.length * 100).toFixed(2)
-    : null
-  const avgLossPct = losingTrades.length > 0
-    ? Math.abs(losingTrades.reduce((s, t) => s + netReturn(t), 0) / losingTrades.length * 100).toFixed(2)
-    : null
+  const averageNet = (trades: typeof closed) => trades.length > 0
+    ? `avg net ${formatSignedPercent(trades.reduce((s, t) => s + netReturn(t), 0) / trades.length)}`
+    : '—'
 
   return (
     <div className="space-y-3">
       {/* Summary */}
       <div className="grid grid-cols-3 gap-3">
         <div className="bg-emerald-950/30 rounded-xl p-4 border border-emerald-800/30">
-          <div className="text-xs text-emerald-500 mb-1">Winning Trades</div>
+          <div className="text-xs text-emerald-400 mb-1">Winning Trades</div>
           <div className="text-xl font-bold font-mono text-emerald-400">{netUnknown ? '—' : winningTrades.length}</div>
-          <div className="text-[10px] text-emerald-600 mt-1">
-            {avgWinPct == null ? '—' : `avg net +${avgWinPct}%`}
+          <div className="text-[10px] text-emerald-400 mt-1">
+            {averageNet(winningTrades)}
           </div>
         </div>
         <div className="bg-red-950/30 rounded-xl p-4 border border-red-800/30">
-          <div className="text-xs text-red-500 mb-1">Losing Trades</div>
+          <div className="text-xs text-red-400 mb-1">Losing Trades</div>
           <div className="text-xl font-bold font-mono text-red-400">{netUnknown ? '—' : losingTrades.length}</div>
-          <div className="text-[10px] text-red-600 mt-1">
-            {avgLossPct == null ? '—' : `avg net −${avgLossPct}%`}
+          <div className="text-[10px] text-red-400 mt-1">
+            {averageNet(losingTrades)}
           </div>
         </div>
         <div className="bg-slate-900/60 rounded-xl p-4 border border-slate-800">
@@ -112,6 +109,7 @@ export default function TradeLog({ trades }: Props) {
         <select
           value={filterSector}
           onChange={e => setFilterSector(e.target.value)}
+          aria-label="Filter by sector"
           className="bg-slate-800 text-slate-300 text-xs rounded-lg px-3 py-1.5 border border-slate-700"
         >
           {sectors.map(s => <option key={s} value={s}>{s}</option>)}
@@ -167,15 +165,15 @@ export default function TradeLog({ trades }: Props) {
                   <td className={`px-3 py-2.5 font-bold ${t.action === 'BUY' ? 'text-emerald-400' : 'text-red-400'}`}>
                     {t.action}
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-slate-300">${t.entryPrice.toFixed(2)}</td>
+                  <td className="px-3 py-2.5 font-mono text-slate-300">{formatCurrency(t.entryPrice)}</td>
                   <td className="px-3 py-2.5 font-mono text-slate-300">
-                    {t.pnlPct !== null ? `$${t.exitPrice.toFixed(2)}` : '—'}
+                    {t.pnlPct !== null ? formatCurrency(t.exitPrice) : '—'}
                   </td>
                   <td className={`px-3 py-2.5 font-mono font-bold ${isWin ? 'text-emerald-400' : pnl < 0 ? 'text-red-400' : 'text-slate-400'}`}>
-                    {t.pnlPct !== null ? `${isWin ? '+' : ''}${(pnl * 100).toFixed(2)}%` : 'Open'}
+                    {t.pnlPct !== null ? formatSignedPercent(pnl) : 'Open'}
                   </td>
                   <td className="px-3 py-2.5 font-mono text-slate-400">{t.shares}</td>
-                  <td className="px-3 py-2.5 font-mono text-slate-400">${t.value.toLocaleString(UI_LOCALE)}</td>
+                  <td className="px-3 py-2.5 font-mono text-slate-400">{formatCurrency(t.value)}</td>
                   <td className="px-3 py-2.5 text-[10px] text-slate-400">{t.regime}</td>
                   <td className="px-3 py-2.5 text-[10px] text-slate-400">{t.dipSignal}</td>
                   <td className="px-3 py-2.5 font-mono text-slate-400">{t.confidence}</td>

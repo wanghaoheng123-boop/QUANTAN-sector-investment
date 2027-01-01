@@ -21,7 +21,7 @@ export default async function SignInPage() {
     <div className="min-h-[70vh] flex items-center justify-center px-4 py-16">
       <div className="w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900/50 p-8 space-y-6">
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 mx-auto rounded-xl bg-gradient-to-br from-blue-500 to-violet-600 flex items-center justify-center text-sm font-bold">
+          <div className="w-12 h-12 shrink-0 mx-auto rounded-xl bg-gradient-to-br from-blue-500 to-violet-600 flex items-center justify-center text-sm font-bold">
             AG
           </div>
           <h1 className="text-xl font-bold text-white">Sign in (optional)</h1>

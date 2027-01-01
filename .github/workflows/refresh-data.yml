@@ -24,30 +24,30 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       # Exposed so the alert job can say WHICH kind of red this was: a quarantine
-      # (data landed, deliberate), a refused landing (data NOT on main), or a
-      # break before that.
+      # with the other instruments on main (deliberate), a landing that was refused
+      # (Q-097), or a run that stopped before it. A quarantine alone does not tell:
+      # the tests and CI can still stop the data (Q-287).
       quarantine: ${{ steps.refresh.outputs.code }}
       landing: ${{ steps.land.outcome }}
+      pushed: ${{ steps.land.outputs.pushed }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version-file: 'package.json'
           cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
 
-      # scripts/fetchBacktestData.mjs already exits non-zero when a ticker
-      # throws or trips an integrity floor (its `failed > 0` guard), so a hard
-      # fetch failure fails this step and every step below it is skipped.
-      # Exit 2 means "some instruments were QUARANTINED by the vintage guard, and
-      # every fixture that WAS written is verified append-only". Those writes are
-      # safe to commit; the run still ends red at the end of the job so a human
-      # looks. Treating 2 as failure here is what discarded 55 clean refreshes and
-      # deadlocked the pipeline for a fortnight.
+      # Exit 1 means nothing was saved: this step fails and every step below it
+      # is skipped. Exit 2 means "some instruments wait, and every file that WAS
+      # written is verified append-only". Those writes are safe to commit; the run
+      # still ends red at the end of the job so a human looks. Treating 2 as failure
+      # here is what discarded 55 clean refreshes and deadlocked the pipeline for a
+      # fortnight.
       - name: Refresh backtest data from Yahoo Finance
         id: refresh
         run: |
@@ -164,6 +164,15 @@ jobs:
           console.log('OK: every fixture is within the freshness ceiling.')
           NODE
 
+      # Q-287: tested before it is committed, so that data which fails here leaves no commit
+      # behind. CI tests the commit again when it lands (Q-097). There the data also waits for
+      # `benchmark`, which fails when the strategy does worse, and for `verify:data`, which
+      # also asks a crypto exchange.
+      - name: Test the new data
+        run: |
+          npm run verify:integrity
+          npm test
+
       # `if: success()` is the default, but it is stated explicitly on both
       # steps below: the whole point of the gate above is that nothing commits
       # or pushes when the data is not verifiably fresh.
@@ -193,6 +202,7 @@ jobs:
           git add scripts/backtestData/
           git commit -m "chore(data): weekly backtest data refresh ($(date -u +'%Y-%m-%d'))"
           bash scripts/ci/land-through-ci.sh main
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
 
       # Placed LAST, on purpose: the quarantined data has already been committed
       # by the step above, and this turns the run red so the event is visible.
@@ -201,7 +211,7 @@ jobs:
       - name: Fail the run if anything was quarantined
         if: steps.refresh.outputs.code == '2'
         run: |
-          echo "::error title=Vintage quarantine::One or more instruments were refused by the vintage guard. Clean fixtures were committed; investigate the named bars."
+          echo "::error title=Quarantine::One or more instruments keep their data of the week before. The warnings of the refresh step say which and why."
           exit 1
 
   # Q107-O2: a scheduled workflow that fails silently is how this repo lost a
@@ -226,4 +236,4 @@ jobs:
     with:
       workflow: refresh-data.yml
       conclusion: ${{ needs.refresh.result }}
-      detail: ${{ needs.refresh.outputs.landing == 'failure' && 'The new data did NOT land on main. CI did not pass on it, or the push was refused. This is not a deliberate red. Open the run; if CI was started, the commit is on a bot/land- branch, and any quarantined instruments are named there too.' || needs.refresh.outputs.quarantine == '2' && needs.refresh.outputs.landing == 'success' && 'Instruments were QUARANTINED by the vintage guard and their previous fixtures kept; every OTHER ticker refreshed. This red is deliberate. Investigate the named bars.' || 'The data refresh did not complete. scripts/backtestData/ is now staler than it should be, and the benchmark reads it.' }}
+      detail: ${{ needs.refresh.outputs.landing == 'failure' && 'The new data did NOT land on main. CI did not pass on it, or the push was refused. This is not a deliberate red. Open the run; if CI was started, the commit is on a bot/land- branch, and any quarantined instruments are named there too.' || needs.refresh.outputs.quarantine == '2' && needs.refresh.outputs.pushed == 'true' && 'Some instruments were QUARANTINED and keep their data of the week before; every OTHER ticker refreshed. This red is deliberate. The warnings of the refresh step say which and why.' || 'The data refresh did not complete, and nothing was saved. scripts/backtestData/ is now staler than it should be, and the benchmark reads it.' }}

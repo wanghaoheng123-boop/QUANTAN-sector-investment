@@ -152,11 +152,26 @@ export { sma200DeviationPct, sma200Slope } from '@/lib/quant/indicators'
  * Price was within +5% of 200SMA in the last 20 bars — confirms it's not a "forever falling" stock.
  */
 export function priceWasNearSmaRecently(closes: number[], thresholdPct = 5): boolean {
-  if (closes.length < 220) return false
-  const start = closes.length - 20
-  for (let i = start; i < closes.length; i++) {
-    const slice = closes.slice(0, i + 1)
-    const smaAtBar = sma(slice, 200)
+  return priceWasNearSmaWithin(closes, closes.length - 1, (k) => sma(closes.slice(0, k + 1), 200), thresholdPct)
+}
+
+/**
+ * The rule of {@link priceWasNearSmaRecently} for the history ending at bar
+ * `end`, with `smaAt(k)` supplying the 200-SMA of bar k's own prefix —
+ * `smaLatest(closes.slice(0, k + 1), 200)`. Q-180: the backtest supplies it
+ * from a once-per-series `smaLatestArray` instead of re-summing 20 windows
+ * at every bar. Reads closes[end − 19 .. end] and smaAt of those bars only.
+ */
+export function priceWasNearSmaWithin(
+  closes: readonly number[],
+  end: number,
+  smaAt: (k: number) => number | null,
+  thresholdPct: number,
+): boolean {
+  if (end + 1 < 220) return false
+  const start = end + 1 - 20
+  for (let i = start; i <= end; i++) {
+    const smaAtBar = smaAt(i)
     if (smaAtBar == null) continue
     const px = closes[i]
     const dev = ((px - smaAtBar) / smaAtBar) * 100

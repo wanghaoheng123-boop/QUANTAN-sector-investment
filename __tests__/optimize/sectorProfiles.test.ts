@@ -7,11 +7,7 @@
  * production signals.
  */
 import { describe, it, expect } from 'vitest'
-import {
-  SECTOR_PROFILES,
-  getProfileForTicker,
-  getProfileForSector,
-} from '@/lib/optimize/sectorProfiles'
+import { SECTOR_PROFILES, getProfileForTicker } from '@/lib/optimize/sectorProfiles'
 
 describe('SECTOR_PROFILES', () => {
   const sectorNames = Object.keys(SECTOR_PROFILES)
@@ -66,16 +62,8 @@ describe('SECTOR_PROFILES', () => {
   })
 
   it('no ticker is assigned to multiple sectors', () => {
-    const seen = new Map<string, string>()
-    for (const [sectorName, p] of Object.entries(SECTOR_PROFILES)) {
-      for (const t of p.tickers) {
-        const prior = seen.get(t)
-        if (prior) {
-          throw new Error(`Ticker ${t} appears in both ${prior} and ${sectorName}`)
-        }
-        seen.set(t, sectorName)
-      }
-    }
+    const tickers = Object.values(SECTOR_PROFILES).flatMap((p) => p.tickers)
+    expect(tickers.filter((t, i) => tickers.indexOf(t) !== i)).toEqual([])
   })
 
   it('Technology profile has goldenCrossGate enabled (per docstring research)', () => {
@@ -119,18 +107,5 @@ describe('getProfileForTicker', () => {
     // Defaults should be conservative.
     expect(result.goldenCrossGate).toBe(false)
     expect(result.tlrGate).toBe(false)
-  })
-})
-
-describe('getProfileForSector', () => {
-  it('returns the profile for a known sector', () => {
-    const firstName = Object.keys(SECTOR_PROFILES)[0]
-    const profile = getProfileForSector(firstName)
-    expect(profile).not.toBeNull()
-    expect(profile!.sector).toBe(firstName)
-  })
-
-  it('returns null for an unknown sector', () => {
-    expect(getProfileForSector('NotASector')).toBeNull()
   })
 })

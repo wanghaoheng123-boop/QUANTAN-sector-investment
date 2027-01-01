@@ -12,7 +12,11 @@ const yahoo = (overrides: Partial<YahooQuoteLike> = {}): YahooQuoteLike => ({
   low52w: 150,
   pe: 30,
   marketCap: '3.5T',
+  currency: 'USD',
   quoteTime: '2026-05-07T15:30:00.000Z',
+  marketOpen: true,
+  calendar: 'us-equity',
+  timeZone: 'America/New_York',
   ...overrides,
 })
 
@@ -267,5 +271,38 @@ describe('mergeYahooAndBloomberg', () => {
       expect(out[0].price).toBe(0)
       expect(out[0].provenance!.price).toBe('bloomberg')
     })
+  })
+})
+
+// Q-195: the bridge sends no currency, and Yahoo's describes Yahoo's price.
+describe('mergeYahooAndBloomberg — currency belongs to the vendor of the price', () => {
+  const pence = yahoo({ currency: 'GBp' })
+
+  it('a Yahoo-priced row keeps Yahoo\'s currency', () => {
+    expect(mergeYahooAndBloomberg([pence], null)[0].currency).toBe('GBp')
+    const other = new Map([['MSFT', bb({ ticker: 'MSFT' })]])
+    expect(mergeYahooAndBloomberg([pence], other)[0]).toMatchObject({ ticker: 'AAPL', currency: 'GBp' })
+  })
+
+  it('a Bloomberg-priced row over a Yahoo row has no currency', () => {
+    expect(mergeYahooAndBloomberg([pence], new Map([['AAPL', bb()]]))[0]).toMatchObject({ price: 201, currency: null })
+  })
+
+  it('a Bloomberg-only row has no currency', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const [row] = mergeYahooAndBloomberg([], new Map([['AAPL', bb()]]))
+    warn.mockRestore()
+    expect(row).toHaveProperty('currency', null)
+  })
+})
+
+describe('the market a row trades on (Q-198)', () => {
+  const tokyo = yahoo({ marketOpen: true, calendar: 'unknown', timeZone: 'Asia/Tokyo' })
+  it.each([['Yahoo\'s price', null], ['Bloomberg\'s price', new Map([['AAPL', bb()]])]])('stays with %s', (_name, bloomberg) => {
+    expect(mergeYahooAndBloomberg([tokyo], bloomberg)[0]).toMatchObject({ marketOpen: true, calendar: 'unknown', timeZone: 'Asia/Tokyo' })
+  })
+
+  it('is not known for a row only Bloomberg priced', () => {
+    expect(mergeYahooAndBloomberg([], new Map([['AAPL', bb()]]))[0]).toMatchObject({ marketOpen: null, calendar: 'unknown', timeZone: null })
   })
 })

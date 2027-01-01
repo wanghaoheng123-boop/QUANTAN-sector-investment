@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { RefreshCw } from 'lucide-react'
+import { Tabs } from '@/components/ui/Tabs'
 import { QUANT_LAB_TABS } from '@/components/stock/quantlab/constants'
 import { useQuantLabFundamentals } from '@/components/stock/quantlab/hooks/useQuantLabFundamentals'
 import { useQuantLabLlm } from '@/components/stock/quantlab/hooks/useQuantLabLlm'
@@ -63,7 +64,7 @@ export default function QuantLabPanel({ ticker }: { ticker: string }) {
             {data?.narrative?.industry ? ` · ${data.narrative.industry}` : ''}
           </p>
           {data?.fetchedAt && (
-            <p className="text-[10px] text-slate-400 mt-1">Freshness: {formatFreshness(data.fetchedAt)}{/* Q-114: OUR fetch time — stamp defaults to 'ours'. */}</p>
+            <p className="text-[10px] text-slate-400 mt-1">Loaded: {formatFreshness(data.fetchedAt)}{/* Q-114: OUR fetch time, not the age of a price or a report. */}</p>
           )}
         </div>
         <button
@@ -77,22 +78,14 @@ export default function QuantLabPanel({ ticker }: { ticker: string }) {
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-1 px-3 sm:px-4 py-2 border-b border-slate-800/80 bg-slate-950/40">
-        {QUANT_LAB_TABS.map(({ key, label }) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setSub(key)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              sub === key ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      <div className="p-4 sm:p-6">
+      <Tabs
+        aria-label="Quant Lab sections"
+        listClassName="flex flex-wrap gap-1 px-3 sm:px-4 py-2 border-b border-slate-800/80 bg-slate-950/40"
+        tabClassName={(isSelected) => `px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${isSelected ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white hover:bg-slate-800/80'}`}
+        panelClassName="p-4 sm:p-6 focus-visible:-outline-offset-2"
+        value={sub}
+        onValueChange={setSub}
+        items={QUANT_LAB_TABS.map(({ key, label }) => ({ id: key, label, content: key === sub && (<>
         {loading && !data && (
           <div className="space-y-3 animate-pulse">
             <div className="h-24 bg-slate-800/60 rounded-xl" />
@@ -102,10 +95,12 @@ export default function QuantLabPanel({ ticker }: { ticker: string }) {
         {err && (
           <div className="rounded-xl border border-red-500/30 bg-red-950/20 p-4 text-sm text-red-200/90">
             {err}
-            <p className="text-xs text-red-300/60 mt-2">
-              ETFs and ADRs sometimes omit full statements; try a common US common stock (e.g. AAPL, MSFT).
-            </p>
           </div>
+        )}
+        {data?.noFundamentals && (sub === 'summary' || sub === 'financials' || sub === 'valuation') && (
+          <p className="mb-6 rounded-xl border border-slate-800 bg-slate-950/50 p-3 text-xs text-slate-300">
+            Yahoo has no company figures for {ticker}, such as earnings, debt or a P/E. What rests on its price alone is still here.
+          </p>
         )}
         {data && sub === 'summary' && (
           <SummaryTab data={data} summaryOpen={summaryOpen} setSummaryOpen={setSummaryOpen} />
@@ -144,7 +139,8 @@ export default function QuantLabPanel({ ticker }: { ticker: string }) {
         )}
         {data && sub === 'frameworks' && <FrameworksTab />}
         {sub === 'llm' && <LlmTab {...llm} />}
-      </div>
+        </>) }))}
+      />
     </div>
   )
 }

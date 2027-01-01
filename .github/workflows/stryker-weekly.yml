@@ -25,12 +25,12 @@
 # workflow badge alone (it stayed green through 5 weeks of dead runs; lesson
 # recorded 2026-07-10).
 #
-# KNOWN, UNRESOLVED: quant-indicators has previously reported a bimodal score
-# (74.29 on scheduled runs vs 86.83 on dispatches, same commit) driven by
-# indicators.ts/multiTimeframe.ts coverage attribution. It did NOT recur on
-# 2026-08-02, and even its low mode (74.29) clears 70 — but if this workflow
-# starts failing on that shard alone, suspect the swing before suspecting a
-# real regression. See workspace/SESSION_STATE.json → mutation_gate_verification.
+# A HIGH SCORE CAN BE FALSE (Q-280). quant-indicators read 74 in some weeks and 87 to 91
+# in others, on the same code. In the logs of 2026-11-22 (74.26, 306 minutes, 210 tests
+# per mutant) and 2026-12-20 (90.63, 147 minutes, 13 tests per mutant) one walk-forward
+# test caught 40 mutants, then 533: once it failed for every mutant, whatever the fault
+# (probably at its time limit). That test is gone since Q-248. If the score rises and the
+# minutes fall without a change, look for one test that catches hundreds.
 #
 # RE-SHARDED 2026-10-17 (Q-151). quant-indicators ran ~3h every week (999 of its
 # 1,816 mutants are static and take 96% of the time) and on 2026-10-11 a slower
@@ -41,7 +41,7 @@
 #   - the stryker step carries its own timeout, so overrunning it FAILS the
 #     job (a step timeout is a failure; a job timeout is a cancellation).
 # The 70% break threshold applies per shard; on the 2026-10-04 figures the two
-# halves score ~90.6 and ~84.4.
+# halves score ~90.6 and ~84.4 (the first figure was false, see above).
 name: Stryker Weekly
 
 on:
@@ -59,9 +59,9 @@ jobs:
           - name: quant-indicators
             mutate: 'lib/quant/indicators.ts'
           - name: quant-indicators-family
-            mutate: 'lib/quant/btc-indicators.ts,lib/quant/technicals.ts,lib/quant/multiTimeframe.ts'
+            mutate: 'lib/quant/technicals.ts,lib/quant/multiTimeframe.ts'
           - name: quant-rest
-            mutate: 'lib/quant/**/*.ts,!lib/quant/indicators.ts,!lib/quant/btc-indicators.ts,!lib/quant/technicals.ts,!lib/quant/multiTimeframe.ts'
+            mutate: 'lib/quant/**/*.ts,!lib/quant/indicators.ts,!lib/quant/technicals.ts,!lib/quant/multiTimeframe.ts'
           - name: backtest
             mutate: 'lib/backtest/**/*.ts'
           - name: options
@@ -71,7 +71,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: '20'
+          node-version-file: 'package.json'
           cache: 'npm'
       - run: npm ci
       - name: Stryker
@@ -79,7 +79,15 @@ jobs:
         # (which alerts) rather than a cancelled job (which the alerter cannot
         # distinguish from a human pressing cancel).
         timeout-minutes: 330
-        run: npx stryker run --mutate "${{ matrix.shard.mutate }}"
+        run: |
+          npx stryker run --mutate "${{ matrix.shard.mutate }}"
+          minutes=$((SECONDS / 60))
+          echo "Stryker took $minutes of 330 minutes."
+          # Q-280: a part reached its limit on 2026-12-27, and its score was lost.
+          if (( minutes > 165 )); then
+            echo "::error::Over half the limit. Look for 'static mutants' in this log: code called beside a test runs against all tests."
+            exit 1
+          fi
 
   # Q107-O2: a scheduled workflow that fails silently is how this repo lost a
   # fortnight of data. `always()` is load-bearing — without it this job is skipped
@@ -102,4 +110,4 @@ jobs:
     with:
       workflow: stryker-weekly.yml
       conclusion: ${{ needs.stryker.result }}
-      detail: ${{ 'The weekly mutation gate did not complete. A missing run is not a passing run.' }}
+      detail: ${{ 'The weekly mutation gate failed, did not complete, or took over half its time limit. A missing run is not a passing run.' }}

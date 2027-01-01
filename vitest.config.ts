@@ -17,6 +17,8 @@ export default defineConfig({
     // after another tripping it). Passing tests are unaffected; only the
     // failure budget grows.
     testTimeout: 30_000,
+    // Q-286: a loop over no trades checks nothing and looks like a pass. Such a test fails here.
+    expect: { requireAssertions: true },
     include: ['__tests__/**/*.test.ts', '__tests__/**/*.test.tsx'],
     // Q-027 / Phase 16: jest-dom matchers (toBeInTheDocument, toHaveAttribute,
     // etc.) registered globally for component specs.
@@ -70,14 +72,6 @@ export default defineConfig({
         'hooks/useLivePrices.ts',
         'hooks/useDialogA11y.ts',
         'hooks/useWatchlist.ts',
-        // SQLite — already integration-tested but skipped when better-sqlite3
-        // native binding is unavailable (which it is in default CI image)
-        'lib/data/warehouse.ts',
-        // (2026-06-27) The lib/data/providers HTTP layer (yahoo/polygon/
-        // alphavantage/fred + dispatcher + index) was deleted as dead code
-        // (zero prod callers), so its coverage excludes are gone with it. Only
-        // lib/data/providers/types.ts remains — pure interfaces, 0 executable
-        // lines, so it needs no exclude.
       ],
       reporter: ['text', 'text-summary', 'json-summary'],
       thresholds: {

@@ -189,7 +189,7 @@ describe('Q107-O2 — every scheduled workflow that can fail raises an alert', (
 })
 
 /**
- * Top-level `permissions:` scopes, if the workflow declares a block at all.
+ * Top-level permissions as `scope: level`, if the workflow declares a block at all.
  *
  * Returns `null` when there is no block — which is NOT the same as an empty one.
  * No block means the job inherits the repository default and may request what it
@@ -202,40 +202,47 @@ function workflowPermissions(f: string): Set<string> | null {
   const out = new Set<string>()
   for (const line of lines.slice(at + 1)) {
     if (/^\S/.test(line) && line.trim() !== '') break
-    const m = /^\s+([a-z-]+):\s*\S+/.exec(line)
+    const m = /^\s+([a-z-]+: (?:read|write))\b/.exec(line)
     if (m) out.add(m[1])
   }
   return out
 }
 
-/** Scopes the alert job asks for in a caller. */
+/** What the alert job asks for in a caller, as `scope: level`. */
 function alertPermissions(f: string): string[] {
   const block = jobBlocks(f)['alert'] ?? ''
   const at = block.indexOf('permissions:')
   if (at === -1) return []
-  return [...block.slice(at).matchAll(/^\s+([a-z-]+):\s*(read|write)\s*$/gm)].map((m) => m[1])
+  return [...block.slice(at).matchAll(/^\s+([a-z-]+: (?:read|write))\s*$/gm)].map((m) => m[1])
+}
+
+/** What is asked for and not granted; write includes read. */
+const notGranted = (asked: string[], granted: Iterable<string>) => {
+  const has = new Set(granted)
+  return asked.filter((p) => !has.has(p) && !has.has(p.replace('read', 'write')))
 }
 
 describe('Q107-O2 — a workflow-level permissions block is a CEILING', () => {
-  it.each(['refresh-data.yml', 'nightly-backtest.yml', 'stryker-weekly.yml'])(
-    '%s allows every scope its alert job requests',
-    (f) => {
-      // THIS COST A LIVE BREAK, twice over. A top-level `permissions:` block is a
-      // ceiling, not a default: a job may narrow it and may never exceed it.
-      // `refresh-data.yml` declared `contents: write` at workflow level while the
-      // alert job asked for `issues: write`, so GitHub rejected the ENTIRE FILE —
-      // `startup_failure`, zero jobs, verified live on run 33646555241. The weekly
-      // refresh was dead on `main` for the third time in this package.
-      //
-      // The previous test asserted the alert job HAD `issues: write`. It did. What
-      // was never checked is whether the workflow permitted it to take effect —
-      // presence without reachability, one more time.
-      const ceiling = workflowPermissions(f)
-      if (ceiling === null) return // no block: the job inherits the repo default
-      const missing = alertPermissions(f).filter((p) => !ceiling.has(p))
-      expect(missing, `${f}: alert requests scopes outside the workflow ceiling`).toEqual([])
-    },
-  )
+  it('a workflow with a permissions block allows every scope its alert job requests', () => {
+    // THIS COST A LIVE BREAK, twice over. A top-level `permissions:` block is a
+    // ceiling, not a default: a job may narrow it and may never exceed it.
+    // `refresh-data.yml` declared `contents: write` at workflow level while the
+    // alert job asked for `issues: write`, so GitHub rejected the ENTIRE FILE —
+    // `startup_failure`, zero jobs, verified live on run 33646555241. The weekly
+    // refresh was dead on `main` for the third time in this package.
+    //
+    // The previous test asserted the alert job HAD `issues: write`. It did. What
+    // was never checked is whether the workflow permitted it to take effect —
+    // presence without reachability, one more time.
+    // Without a block the jobs inherit the repo default, and there is nothing to compare.
+    const limited = all.filter((f) => wired(f) && workflowPermissions(f) !== null)
+    expect(limited).toContain('refresh-data.yml')
+    // `permissions: read-all` on one line would look like no block here.
+    for (const f of all) expect(read(f), f).not.toMatch(/^permissions:[ \t]*[^\s#]/m)
+    for (const f of limited) {
+      expect(notGranted(alertPermissions(f), workflowPermissions(f)!), `${f}: alert requests scopes outside the workflow ceiling`).toEqual([])
+    }
+  })
 
   it('the CALLER grants every scope the CALLED workflow asks for', () => {
     // THE SAME CEILING RULE, ONE LEVEL DOWN, and it cost a second live break.
@@ -253,7 +260,7 @@ describe('Q107-O2 — a workflow-level permissions block is a CEILING', () => {
     for (const f of all.filter(wired)) {
       const grants = alertPermissions(f)
       expect(grants.length, `${f}: caller grants nothing`).toBeGreaterThan(0)
-      expect(asks.filter((a) => !grants.includes(a)), `${f}: called workflow asks for scopes the caller did not grant`).toEqual([])
+      expect(notGranted(asks, grants), `${f}: called workflow asks for scopes the caller did not grant`).toEqual([])
     }
   })
 
@@ -261,8 +268,8 @@ describe('Q107-O2 — a workflow-level permissions block is a CEILING', () => {
     // Reachability: if either extractor returned nothing the assertion above is
     // empty-minus-empty and can never fail.
     expect(workflowPermissions('refresh-data.yml')).not.toBeNull()
-    expect(workflowPermissions('refresh-data.yml')?.has('contents')).toBe(true)
-    expect(alertPermissions('refresh-data.yml')).toContain('issues')
+    expect(workflowPermissions('refresh-data.yml')?.has('contents: write')).toBe(true)
+    expect(alertPermissions('refresh-data.yml')).toContain('issues: write')
   })
 })
 
@@ -301,6 +308,51 @@ describe('Q107-A23 — quarantine is understood by EVERY gate between fetch and 
     const script = readFileSync(join(ROOT, 'scripts/fetchBacktestData.mjs'), 'utf8')
     expect(script).toMatch(/GITHUB_OUTPUT/)
     expect(script).toMatch(/quarantined=\$\{quarantined\.join\(','\)\}/)
+  })
+
+  it('Q-287: the new data is tested after the fetch and before the push, and nothing excuses a failure', () => {
+    const steps = rd().replace(/^ *#.*\n/gm, '').split(/^ {6}- /m)
+    const only = (text: string) => {
+      const found = steps.flatMap((s, i) => (s.includes(text) ? [i] : []))
+      expect(found, text).toHaveLength(1)
+      return found[0]
+    }
+    const [fetched, tested, pushed] = [only('node scripts/fetchBacktestData.mjs'), only('npm test'), only('land-through-ci.sh')]
+    expect(fetched).toBeLessThan(tested)
+    expect(tested).toBeLessThan(pushed)
+    // The whole step, so that no `set +e`, `if:`, `shell:` or `continue-on-error` slips in.
+    expect(steps[tested].trim().split(/\n\s*/)).toEqual(['name: Test the new data', 'run: |', 'npm run verify:integrity', 'npm test'])
+    expect(steps[pushed].trim().split(/\n\s*/)).toEqual([
+      'name: Commit, check with CI, then land on main', 'id: land', 'if: success()', 'env:', 'GH_TOKEN: ${{ github.token }}', 'run: |',
+      'if git diff --quiet -- scripts/backtestData/; then',
+      'echo "No data changes — skipping commit (fixtures verified fresh above)."', 'exit 0', 'fi',
+      'git add scripts/backtestData/', `git commit -m "chore(data): weekly backtest data refresh ($(date -u +'%Y-%m-%d'))"`,
+      'bash scripts/ci/land-through-ci.sh main', 'echo "pushed=true" >> "$GITHUB_OUTPUT"',
+    ])
+    expect(steps[fetched].trim().split(/\n\s*/)).toEqual([
+      'name: Refresh backtest data from Yahoo Finance', 'id: refresh', 'run: |', 'set +e', 'node scripts/fetchBacktestData.mjs', 'code=$?', 'set -e',
+      'echo "code=$code" >> "$GITHUB_OUTPUT"', 'if [ "$code" -eq 0 ] || [ "$code" -eq 2 ]; then exit 0; fi', 'exit $code',
+    ])
+    const red = only('Fail the run if anything was quarantined')
+    expect(red).toBeGreaterThan(pushed)
+    expect(steps[red]).toMatch(/^ *if: steps\.refresh\.outputs\.code == '2'$[\s\S]*^ *exit 1$/m)
+    expect(rd()).not.toMatch(/^\s*(defaults|shell|continue-on-error):/m)
+  })
+
+  it.each([
+    ['2', 'success', 'true', /every OTHER ticker refreshed/],
+    ['2', 'success', '', /nothing was saved/], // no new data at all
+    ['2', 'skipped', '', /nothing was saved/],
+    ['0', 'skipped', '', /nothing was saved/],
+    ['1', 'skipped', '', /nothing was saved/],
+    ['0', 'failure', '', /did NOT land on main/],
+    ['2', 'failure', '', /did NOT land on main/],
+  ])('Q-287: fetch ended with %s, landing "%s", pushed="%s": the alert says what happened', (quarantine, landing, pushed, says) => {
+    expect(rd()).toMatch(/^ {6}landing: \$\{\{ steps\.land\.outcome \}\}\n {6}pushed: \$\{\{ steps\.land\.outputs\.pushed \}\}$/m)
+    // GitHub's `==`, `&&` and `||` on strings read the same in JavaScript.
+    const text = /^ {6}detail: \$\{\{ (.*) \}\}$/m.exec(rd())?.[1] ?? ''
+    const detail = new Function('needs', `return ${text}`)({ refresh: { outputs: { quarantine, landing, pushed } } })
+    expect(detail).toMatch(says)
   })
 
   it('the freshness gate RECEIVES it', () => {

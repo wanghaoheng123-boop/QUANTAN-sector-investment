@@ -11,7 +11,19 @@ import { NextResponse } from 'next/server'
 import { SECTORS } from '@/lib/sectors'
 import { canonicalSecurityId } from '@/lib/data/securityId'
 import { loadStockHistory, loadBtcHistory, availableTickers } from '@/lib/backtest/dataLoader'
-import { backtestInstrument, aggregatePortfolio } from '@/lib/backtest/engine'
+import {
+  backtestInstrument,
+  aggregatePortfolio,
+  type AnnualisationBasis,
+  type EngineBaseRateCounts,
+  type ExcludedMember,
+  type PortfolioExposure,
+  type PortfolioWindow,
+  type PortfolioWinRateInterval,
+  type SharpeBasis,
+  type StalenessAssessment,
+} from '@/lib/backtest/engine'
+import { engineBaseRate } from '@/lib/backtest/engineBaseRate'
 import { enhancedSignalEnabled } from '@/lib/featureFlags'
 import type { SignalPath } from '@/lib/backtest/strategyDescription'
 import { validateCsrf } from '@/lib/api/csrf'
@@ -57,12 +69,19 @@ let computing: ReturnType<typeof runBacktest> | null = null
  * only 1.32 kB per result, and a tab named "trades" warrants stronger evidence
  * than a click sweep before its data is removed.
  */
-type OmittedFromWire = 'bnhCurve' | 'dailyReturns'
+// Q-167: `equityDates` and `positionValueCurve` are server-side intermediates
+// of the dated combine and the exposure profile, the same kind as bnhCurve —
+// as date strings they would add ~700 kB to the response and undo Q-121.
+type OmittedFromWire = 'bnhCurve' | 'dailyReturns' | 'equityDates' | 'positionValueCurve'
 
 type WireResult = Omit<ReturnType<typeof backtestInstrument>, OmittedFromWire>
 
 function toWireResult(r: ReturnType<typeof backtestInstrument>): WireResult {
-  const { bnhCurve: _bnhCurve, dailyReturns: _dailyReturns, ...wire } = r
+  const {
+    bnhCurve: _bnhCurve, dailyReturns: _dailyReturns,
+    equityDates: _equityDates, positionValueCurve: _positionValueCurve,
+    ...wire
+  } = r
   return wire
 }
 
@@ -77,27 +96,75 @@ async function runBacktest(filterTickers?: string[]): Promise<{
   instruments: { ticker: string; sector: string; candles: number }[]
   results: WireResult[]
   portfolio: {
-    avgReturn: number
-    avgAnnReturn: number
-    bnhAvg: number
-    alpha: number
+    /**
+     * MIGRATION (Q-167 F2): avgReturn, avgAnnReturn, bnhAvg, alpha,
+     * maxPortfolioDd, initialCapital and finalCapital are null (were 0) when
+     * the dated combine could not run; `portfolioUnavailableReason` says why.
+     */
+    avgReturn: number | null
+    avgAnnReturn: number | null
+    bnhAvg: number | null
+    alpha: number | null
+    /**
+     * MIGRATION (Q-143): excess Sharpe/Sortino on invested capital of the dated
+     * combine (was the idle-cash hurdle). Non-null only with every comparator
+     * field below — the corrected figure is never shipped alone.
+     */
     sharpeRatio: number | null
     sortinoRatio: number | null
-    maxPortfolioDd: number
-    winRate: number
+    /** Q-143: equal-weight basket of the same members, same window, same construction, w = 1. */
+    comparatorSharpe: number | null
+    comparatorSortino: number | null
+    /** Q-143: iid difference, its SE and z (Jobson & Korkie 1981 / Memmel 2003). */
+    sharpeDiff: number | null
+    sharpeDiffSE: number | null
+    sharpeDiffZ: number | null
+    /** Q-143: `exposure.avgGross`, flat beside the Sharpe it qualifies. */
+    avgGrossExposure: number | null
+    /** Q-143: the basket held at the strategy's own invested share, compounded. */
+    timingMatchedReturn: number | null
+    /** Q-143: iid/Lo values, rf and its source, window start, observations. */
+    sharpeBasis: SharpeBasis | null
+    maxPortfolioDd: number | null
+    /** MIGRATION (Q-167, QV-2): null when no included instrument closed a trade (was 0). */
+    winRate: number | null
     profitFactor: number
     avgTradeReturn: number
     totalTrades: number
     totalInstruments: number
     sectorSummary: Record<string, { totalReturn: number; annReturn: number; tickers: string[] }>
-    initialCapital: number
-    finalCapital: number
+    initialCapital: number | null
+    finalCapital: number | null
+    /** Q-167 F2: why the curve-derived figures above are null; null when computed. */
+    portfolioUnavailableReason: string | null
     excludedTickers: string[]
     untradeableTickers: string[]
+    /** Q-167: members outside the dated combine (stale data / no usable dates), with last bar date. */
+    excludedMembers: ExcludedMember[]
+    /** Q-167 F5: whether members were tested for stale data (needs >= 3), and against what. */
+    staleness: StalenessAssessment
+    /** Q-167: elapsed-calendar-time annualisation of the portfolio figures; null if the combine did not run. */
+    annualisationBasis: AnnualisationBasis | null
+    /** Q-167 R9: dated window of the figures, B&H start, and which member(s) set the window end. */
+    portfolioWindow: PortfolioWindow | null
+    /** Q-167: share of capital actually in positions, on the dated combine; null if unavailable. */
+    exposure: PortfolioExposure | null
+    /** Q-167: unconditional same-mechanics win rate on the included members — the null for winRate. */
+    baseRateWinRate: number | null
+    /** Q-167: the counts behind baseRateWinRate (overlapping holds: a count, not an independent sample). */
+    baseRateSample: EngineBaseRateCounts | null
+    /**
+     * Q-167: iid and cluster-adjusted Wilson interval on winRate, with n and
+     * n_eff; `clusterUnit` and `rhoEstimator` say what the clusters and rho are.
+     */
+    winRateInterval: PortfolioWinRateInterval | null
   }
 }> {
   const instruments: { ticker: string; sector: string; candles: number }[] = []
   const results: ReturnType<typeof backtestInstrument>[] = []
+  // Q-167 U3: the engine-horizon base rate needs the rows, which only exist
+  // here; the aggregator pools these counts over the members it includes.
+  const baseRateByTicker = new Map<string, EngineBaseRateCounts>()
 
   // Check what's available locally
   const localTickers = availableTickers()
@@ -114,6 +181,7 @@ async function runBacktest(filterTickers?: string[]): Promise<{
       instruments.push({ ticker, sector: sector.name, candles: rows.length })
       if (rows.length >= 100) {
         results.push(backtestInstrument(ticker, sector.name, rows))
+        baseRateByTicker.set(ticker, engineBaseRate(rows))
       }
     }
   }
@@ -124,10 +192,11 @@ async function runBacktest(filterTickers?: string[]): Promise<{
     instruments.push({ ticker: 'BTC', sector: 'Crypto', candles: btcRows.length })
     if (btcRows.length >= 100) {
       results.push(backtestInstrument('BTC', 'Crypto', btcRows))
+      baseRateByTicker.set('BTC', engineBaseRate(btcRows))
     }
   }
 
-  const portfolio = aggregatePortfolio(results)
+  const portfolio = aggregatePortfolio(results, { baseRateByTicker })
 
   // Reshape to what the frontend expects. bnhAvg now comes from the aggregator so
   // it stays consistent with `alpha` (both averaged over the same combinable set,
@@ -148,6 +217,14 @@ async function runBacktest(filterTickers?: string[]): Promise<{
       alpha: portfolio.alpha,  // FIX C2: True portfolio alpha from combined equity
       sharpeRatio: portfolio.sharpeRatio,
       sortinoRatio: portfolio.sortinoRatio,
+      comparatorSharpe: portfolio.comparatorSharpe,
+      comparatorSortino: portfolio.comparatorSortino,
+      sharpeDiff: portfolio.sharpeDiff,
+      sharpeDiffSE: portfolio.sharpeDiffSE,
+      sharpeDiffZ: portfolio.sharpeDiffZ,
+      avgGrossExposure: portfolio.avgGrossExposure,
+      timingMatchedReturn: portfolio.timingMatchedReturn,
+      sharpeBasis: portfolio.sharpeBasis,
       maxPortfolioDd: portfolio.maxDrawdown,
       winRate: portfolio.winRate,
       profitFactor: portfolio.profitFactor,
@@ -157,8 +234,17 @@ async function runBacktest(filterTickers?: string[]): Promise<{
       sectorSummary: portfolio.sectorReturns,
       initialCapital: portfolio.initialCapital,
       finalCapital: portfolio.finalCapital,
+      portfolioUnavailableReason: portfolio.portfolioUnavailableReason,
       excludedTickers: portfolio.excludedTickers,
       untradeableTickers: portfolio.untradeableTickers,
+      excludedMembers: portfolio.excludedMembers,
+      staleness: portfolio.staleness,
+      annualisationBasis: portfolio.annualisationBasis,
+      portfolioWindow: portfolio.portfolioWindow,
+      exposure: portfolio.exposure,
+      baseRateWinRate: portfolio.baseRateWinRate,
+      baseRateSample: portfolio.baseRateSample,
+      winRateInterval: portfolio.winRateInterval,
     },
   }
 }

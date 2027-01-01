@@ -133,3 +133,57 @@ describe('correlationAdjustedKelly', () => {
     expect(correlationAdjustedKelly(0.25, null, 0.20)).toBe(0)
   })
 })
+
+// ─── Q-179: a near-constant series has no measurable correlation ────────────
+// The zero-variance guard compared the two-pass variance with exact zero. For a
+// constant NON-ZERO series the mean carries a rounding error, every deviation is
+// ~1e-19 instead of 0, the guard passes, and rho comes out ~1e-17: "uncorrelated",
+// so correlationAdjustedKelly applied NO shrinkage on the backtest path
+// (lib/backtest/portfolioBacktest.ts) to a series whose correlation is undefined.
+
+/** The exact two-pass variance the guard used to test against zero. */
+function twoPassVariance(a: number[]): number {
+  const m = a.reduce((s, x) => s + x, 0) / a.length
+  return a.reduce((s, x) => s + (x - m) * (x - m), 0)
+}
+const wave = Array.from({ length: 60 }, (_, i) => Math.sin(i * 0.9) * 0.01)
+
+describe('Q-179: correlation needs a variance that is real, not rounding error', () => {
+  it('a constant non-zero series gives null in either argument position', () => {
+    const flat = new Array(60).fill(0.001)
+    // Precondition, asserted so the fixture cannot stop exercising the defect:
+    // rounding leaves a non-zero variance that an exact-zero guard lets through.
+    expect(twoPassVariance(flat)).toBeGreaterThan(0)
+    expect(pearsonCorrelation(flat, wave)).toBeNull()
+    expect(pearsonCorrelation(wave, flat)).toBeNull()
+  })
+
+  it('a constant at LARGE magnitude is rejected too: the bound is relative, not absolute (red-team R1)', () => {
+    const big = new Array(60).fill(10000.01)
+    // Precondition: this constant's rounding variance is far above any plausible
+    // ABSOLUTE bound, so only a bound relative to the sum of squares rejects it.
+    expect(twoPassVariance(big)).toBeGreaterThan(1e-30)
+    expect(pearsonCorrelation(big, wave)).toBeNull()
+    expect(pearsonCorrelation(wave, big)).toBeNull()
+  })
+
+  it('a genuine variance just above the bound is measured (relative variance ~5e-17; red-team R3)', () => {
+    // Pins how HIGH the bound may go: 1 + 1e-6 x wave has relative variance ~4.9e-17,
+    // so any bound above that (1e-14, 1e-8, ...) would wrongly return null here.
+    const faint = wave.map((w) => 1 + w * 1e-6)
+    expect(pearsonCorrelation(faint, wave)).toBeCloseTo(1, 6)
+    expect(pearsonCorrelation(wave, faint)).toBeCloseTo(1, 6)
+  })
+
+  it('a small but genuine variance is still measured (relative std 1e-3)', () => {
+    const tiny = wave.map((w) => 0.001 + w * 1e-4)
+    expect(pearsonCorrelation(tiny, wave)).toBeCloseTo(1, 10)
+  })
+
+  it('a constant candidate sizes to zero Kelly (unmeasurable), not full Kelly (uncorrelated)', () => {
+    const flat = new Array(60).fill(0.001)
+    const rho = maxCorrelationVsPeers(flat, [wave], 20)
+    expect(rho).toBeNull()
+    expect(correlationAdjustedKelly(0.1, rho)).toBe(0)
+  })
+})

@@ -50,11 +50,13 @@ export function PriceRail({
   fair,
   buy,
   sell,
+  money,
 }: {
   price: number
   fair: number
   buy: number | null
   sell: number | null
+  money: (value: number | null) => string
 }) {
   const xs = [price, fair, buy, sell].filter((v): v is number => v != null && Number.isFinite(v))
   const rawLo = Math.min(...xs)
@@ -70,47 +72,47 @@ export function PriceRail({
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px] font-mono text-slate-300">
         <div>
           <span className="text-slate-400 block text-[9px] uppercase tracking-wide">Buy ceiling</span>
-          {buy != null ? `$${buy.toFixed(2)}` : '—'}
+          {money(buy)}
         </div>
         <div>
-          <span className="text-slate-400 block text-[9px] uppercase tracking-wide">Fair mid</span>${fair.toFixed(2)}
+          <span className="text-slate-400 block text-[9px] uppercase tracking-wide">Fair mid</span>{money(fair)}
         </div>
         <div>
-          <span className="text-slate-400 block text-[9px] uppercase tracking-wide">Spot</span>${price.toFixed(2)}
+          <span className="text-slate-400 block text-[9px] uppercase tracking-wide">Spot</span>{money(price)}
         </div>
         <div>
           <span className="text-slate-400 block text-[9px] uppercase tracking-wide">Sell floor</span>
-          {sell != null ? `$${sell.toFixed(2)}` : '—'}
+          {money(sell)}
         </div>
       </div>
       <div className="relative h-14 rounded-lg bg-slate-950 border border-slate-800 overflow-hidden">
-        <div className="absolute inset-y-0 w-px bg-slate-600 z-[1]" style={{ left: pos(fair) }} title={`Fair ${fair.toFixed(2)}`} />
+        <div className="absolute inset-y-0 w-px bg-slate-600 z-[1]" style={{ left: pos(fair) }} title={`Fair ${money(fair)}`} />
         {buy != null && (
           <div
             className="absolute inset-y-0 w-0.5 bg-emerald-500/90 z-[1]"
             style={{ left: pos(buy) }}
-            title={`Buy zone ceiling ${buy.toFixed(2)}`}
+            title={`Buy zone ceiling ${money(buy)}`}
           />
         )}
         {sell != null && (
           <div
             className="absolute inset-y-0 w-0.5 bg-rose-500/90 z-[1]"
             style={{ left: pos(sell) }}
-            title={`Sell zone floor ${sell.toFixed(2)}`}
+            title={`Sell zone floor ${money(sell)}`}
           />
         )}
         <div
           className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-white border-2 border-blue-500 shadow-lg z-[2]"
           style={{ left: pos(price) }}
-          title={`Spot ${price.toFixed(2)}`}
+          title={`Spot ${money(price)}`}
         />
         <div className="absolute bottom-1 left-2 right-2 flex justify-between text-[9px] text-slate-400 font-mono">
-          <span>${lo.toFixed(2)}</span>
-          <span>${hi.toFixed(2)}</span>
+          <span>{money(lo)}</span>
+          <span>{money(hi)}</span>
         </div>
       </div>
       <p className="text-[10px] text-slate-400 leading-relaxed">
-        Rail span ${lo.toFixed(2)}–${hi.toFixed(2)} (padded). Cheaper vs model when price is at or below the buy ceiling; above sell floor = richer vs model.
+        Rail span {money(lo)}–{money(hi)} (padded). Cheaper vs model when price is at or below the buy ceiling; above sell floor = richer vs model.
       </p>
     </div>
   )

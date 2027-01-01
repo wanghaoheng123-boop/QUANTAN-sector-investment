@@ -43,8 +43,40 @@ describe('landing page — a failed news or price fetch is said, not hidden', ()
     render(<Page />)
     await waitFor(() => expect(screen.getByText(/Too many requests — the news feed will load on the next visit/)).toBeInTheDocument())
     expect(screen.getByText(/Unavailable · Yahoo Finance/)).toBeInTheDocument()
-    expect(screen.queryByText(/Live from Yahoo Finance/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/From Yahoo Finance/)).not.toBeInTheDocument()
     expect(screen.queryByText(/No news available at the moment/)).not.toBeInTheDocument()
+  })
+
+  // Q-132: without a connection the request itself fails, and there is no answer to read.
+  it('neither is a request that never reached us', async () => {
+    vi.stubGlobal('EventSource', SilentEventSource)
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))))
+    const { default: Page } = await import('@/app/page')
+    render(<Page />)
+    expect(await screen.findByText('The news feed could not be reached.')).toBeInTheDocument()
+    expect(screen.getByText(/Unavailable · Yahoo Finance/)).toBeInTheDocument()
+    expect(screen.queryByText(/No news available at the moment/)).not.toBeInTheDocument()
+  })
+
+  it('articles that came are counted, and not called live: each has its own time', async () => {
+    vi.stubGlobal('EventSource', SilentEventSource)
+    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(respond(200, String(url).startsWith('/api/briefs') ? { briefs: [] } : { quotes: [] }))))
+    const { default: Page } = await import('@/app/page')
+    render(<Page />)
+    expect(await screen.findByText('From Yahoo Finance · 0 articles')).toBeInTheDocument()
+    expect(screen.getByText(/No news available at the moment/)).toBeInTheDocument()
+  })
+
+  it('the source of an article says what it is and that Yahoo served it (Q088-R2)', async () => {
+    const brief = { id: '1', title: 'An invented headline', summary: '', sector: 'energy', sectorName: 'Energy', sectorColor: '#f59e0b', timestamp: null, readTime: 1, tags: [], tickers: [], link: 'https://finance.yahoo.com/news/invented-1.html' }
+    vi.stubGlobal('EventSource', SilentEventSource)
+    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(respond(200, String(url).startsWith('/api/briefs')
+      ? { briefs: [{ ...brief, publisher: 'PR Newswire' }, { ...brief, id: '2', publisher: 'A Blog Nobody Knows' }] }
+      : { quotes: [] }))))
+    const { default: Page } = await import('@/app/page')
+    render(<Page />)
+    expect((await screen.findByText('PR Newswire')).closest('[data-source-kind]')).toHaveTextContent('Press releasePR Newswirevia Yahoo Finance')
+    expect(screen.getByText('A Blog Nobody Knows').closest('[data-source-kind]')).toHaveTextContent('Unclassified source')
   })
 
   it('a 500 from /api/prices raises the price-refresh notice', async () => {

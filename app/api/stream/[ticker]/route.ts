@@ -1,29 +1,26 @@
 /**
- * SSE streaming endpoint — real-time price + signal updates.
+ * SSE streaming endpoint — real-time price updates for one security.
  *
  * GET /api/stream/:ticker
  *
  * Emits Server-Sent Events:
- *   - "quote"  every 15 s during market hours (or immediately when first connected)
- *   - "signal" when the last computed signal changes
+ *   - "quote"  on connecting, then every 15 s while a new price can come and
+ *     once a minute otherwise (Q-198, `priceExpected`). It carries the state of
+ *     the security's own market.
+ *   - "degraded" when the first quote, or two in a row, could not be fetched
  *   - "heartbeat" every 30 s (keep-alive)
- *
- * Market hours: Mon–Fri 09:30–16:00 ET (UTC-4/UTC-5 depending on DST).
- * Outside market hours, emits one snapshot then switches to heartbeat-only.
+ *   - "closing_soon" / "close" — timed from lib/api/streamBudget.ts
  *
  * Vercel compatible: uses ReadableStream (Web Streams API), no Node.js streams.
  */
 
 import { normalizeTicker } from '@/lib/api/sanitize'
 import { isMarketOpen } from '@/lib/api/marketHours'
+import type { QuoteMarket } from '@/lib/data/freshness'
 import { applyRateLimit } from '@/lib/api/rateLimit'
-import YahooFinance from 'yahoo-finance2'
+import { fetchYahooQuotes } from '@/lib/data/yahooQuotes'
 import { withRetry } from '@/lib/api/reliability'
-import { parseQuoteTime } from '@/lib/format'
-import { normalizedChangePercent } from '@/lib/yahooQuoteFields'
 import { STREAM_AUTO_CLOSE_MS, STREAM_CLOSE_WARN_LEAD_MS } from '@/lib/api/streamBudget'
-
-const yahooFinance = new YahooFinance()
 
 /**
  * Vercel function timeout for this route, in SECONDS (Next.js route segment
@@ -44,16 +41,17 @@ const yahooFinance = new YahooFinance()
 export const maxDuration = 300
 
 const QUOTE_INTERVAL_MS = 15_000     // 15 s
+const QUIET_TICKS = 4                // once a minute while no new price is expected
 const HEARTBEAT_INTERVAL_MS = 30_000 // 30 s
 
-interface QuoteEvent {
+interface QuoteEvent extends QuoteMarket {
   ticker: string
   price: number
+  currency: string | null
   /** Q-145: null when Yahoo supplied none — never a measured 0. */
   change: number | null
   changePct: number | null
   volume?: number
-  marketOpen: boolean
   timestamp: string
   /**
    * The VENDOR's last-trade time, not ours (Q-101, 2026-09-13).
@@ -72,36 +70,47 @@ interface QuoteEvent {
   quoteTime: string | null
 }
 
-async function fetchQuote(symbol: string): Promise<QuoteEvent | null> {
+/** `answered` tells "Yahoo has no price for it" from "we got no answer we can read". */
+async function fetchQuote(symbol: string): Promise<{ quote: QuoteEvent | null; answered: boolean }> {
   try {
-    const q = await withRetry(
-      () => yahooFinance.quote(symbol, undefined, { validateResult: false }),
+    const quotes = await withRetry(
+      () => fetchYahooQuotes([symbol]),
       { attempts: 2, timeoutMs: 6000, retryLabel: 'stream quote' }
     )
-    const price = typeof q?.regularMarketPrice === 'number' && Number.isFinite(q.regularMarketPrice) && q.regularMarketPrice > 0 ? q.regularMarketPrice : null
-    if (!q || price == null) return null
-    const change = typeof q.regularMarketChange === 'number' && Number.isFinite(q.regularMarketChange) ? q.regularMarketChange : null
-    return {
-      ticker: symbol,
-      price,
-      // Q-145: null, not 0, when Yahoo gave none. And the SAME percent
-      // derivation as /api/prices and the multiplex stream: this route took
-      // regularMarketChangePercent raw, so a decimal-form value (0.016 meaning
-      // 1.6%) reached the stock page 100x too small — the DQ-5 defect the
-      // multiplex route fixed on 2026-08-14 and this one kept.
-      change,
-      changePct: normalizedChangePercent(q.regularMarketChangePercent ?? null, change, price),
-      volume: q.regularMarketVolume ?? undefined,
-      marketOpen: isMarketOpen(),
+    const q = quotes.get(symbol)
+    if (!q) return { quote: null, answered: true }
+    const quote = {
+      ticker: q.ticker,
+      price: q.price,
+      currency: q.currency,
+      change: q.change,
+      changePct: q.changePct,
+      volume: q.volume ?? undefined,
+      marketOpen: q.marketOpen,
+      calendar: q.calendar,
+      timeZone: q.timeZone,
       timestamp: new Date().toISOString(),
-      quoteTime: parseQuoteTime(q.regularMarketTime),
+      quoteTime: q.quoteTime,
     }
+    return { quote, answered: true }
   } catch (err) {
     // Phase 13 S2 fix: previously a silent catch — operators had no diagnostic
     // when stream quotes started failing.
     console.warn('[stream] quote fetch failed for', symbol, err)
-    return null
+    return { quote: null, answered: false }
   }
+}
+
+/**
+ * A new price can come at any moment. "Closed" alone does not rule that out: on
+ * 2026-12-23 Yahoo called Sydney closed at 05:12 UTC, and its prices, 20 minutes
+ * late there, went on until 05:35, the closing auction among them.
+ */
+const TAIL_MS = 60 * 60_000
+function priceExpected({ marketOpen, calendar, quoteTime }: QuoteEvent): boolean {
+  return marketOpen === true
+    || (calendar === 'us-equity' && isMarketOpen())
+    || (quoteTime !== null && Date.now() - Date.parse(quoteTime) < TAIL_MS)
 }
 
 function sseMessage(event: string, data: unknown): string {
@@ -165,9 +174,9 @@ export async function GET(
       // Emit initial quote immediately
       const initial = await fetchQuote(symbol)
       if (closed) return
-      if (initial) {
+      if (initial.quote) {
         try {
-          controller.enqueue(encode(sseMessage('quote', initial)))
+          controller.enqueue(encode(sseMessage('quote', initial.quote)))
         } catch {
           close()
           return
@@ -185,39 +194,35 @@ export async function GET(
         }
       }
 
-      // Phase 13 S2 fix: market-hours quote polling MUST always be armed
-      // (not gated by `isMarketOpen()` at start). Previously a client
-      // connecting pre-market (e.g. 9:25am ET) never received quote events
-      // even after the market opened at 9:30 — the gate at connection time
-      // permanently disabled the quote timer. Now the timer fires every
-      // QUOTE_INTERVAL_MS unconditionally, and the inner check decides
-      // whether to actually fetch + emit a quote OR skip silently.
-      let lastMarketOpen = isMarketOpen()
+      // Always armed: a client that connects before the bell must get prices
+      // from the bell on.
+      let { quote: last, answered } = initial
+      let misses = last ? 0 : 1
+      let empty = answered ? misses : 0
+      let ticks = 0
       quoteTimer = setInterval(async () => {
+        ticks += 1
+        // A failed request says nothing about the symbol, so it is asked again at the next
+        // tick. A symbol Yahoo has no price for is asked ever more slowly.
+        const wait = !answered ? 1 : !last ? Math.min(empty, QUIET_TICKS) : priceExpected(last) ? 1 : QUIET_TICKS
+        if (closed || ticks < wait) return
+        ticks = 0
+        const next = await fetchQuote(symbol)
         if (closed) return
-        const open = isMarketOpen()
-        // Notify client when market state transitions (open → close → open)
-        // so the UI can re-render the "DELAYED" / "LIVE" badge instead of
-        // assuming the initial-connection state forever.
-        if (open !== lastMarketOpen) {
-          lastMarketOpen = open
-          try {
-            controller.enqueue(encode(sseMessage('market_state', {
-              open,
-              timestamp: new Date().toISOString(),
-            })))
-          } catch {
-            close()
-            return
-          }
-        }
-        if (!open) return  // skip the fetch outside market hours
-        const q = await fetchQuote(symbol)
-        if (closed) return
-        if (q) {
-          try { controller.enqueue(encode(sseMessage('quote', q))) }
-          catch { close() }
-        }
+        const q = next.quote
+        last = q ?? last
+        answered = next.answered
+        misses = q ? 0 : misses + 1
+        if (answered && !q) empty += 1
+        // One miss is a blip. After two, the price on screen no longer follows the market.
+        if (!q && misses !== 2) return
+        try {
+          controller.enqueue(encode(q ? sseMessage('quote', q) : sseMessage('degraded', {
+            code: 'quote_unavailable',
+            message: 'The last two price updates failed.',
+            timestamp: new Date().toISOString(),
+          })))
+        } catch { close() }
       }, QUOTE_INTERVAL_MS)
 
       // Heartbeat to keep connection alive

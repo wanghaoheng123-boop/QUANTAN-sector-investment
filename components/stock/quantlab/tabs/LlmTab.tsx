@@ -184,8 +184,8 @@ export const LlmTab = memo(function LlmTab(props: LlmTabProps) {
                     type={llmShowKey ? 'text' : 'password'}
                     value={llmApiKey}
                     onChange={(e) => handleApiKeyChange(e.target.value)}
-                    placeholder="sk-...  (Paste your API key here)"
-                    className="w-full rounded bg-slate-950 border border-amber-500/30 text-amber-100 px-3 py-2 pr-9 text-xs font-mono placeholder:text-amber-200/30"
+                    placeholder="Paste your API key"
+                    className="w-full rounded bg-slate-950 border border-amber-500/30 text-amber-100 px-3 py-2 pr-9 text-xs font-mono placeholder:text-amber-200/60"
                     autoComplete="off"
                     spellCheck={false}
                     aria-label="LLM provider API key"
@@ -193,7 +193,7 @@ export const LlmTab = memo(function LlmTab(props: LlmTabProps) {
                   <button
                     type="button"
                     onClick={() => setLlmShowKey(s => !s)}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-amber-400/60 hover:text-amber-300 transition-colors"
+                    className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-amber-400/60 hover:text-amber-300 transition-colors"
                     title={llmShowKey ? 'Hide key' : 'Show key'}
                     aria-label={llmShowKey ? 'Hide API key' : 'Show API key'}
                   >

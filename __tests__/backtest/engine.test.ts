@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import {
   backtestInstrument,
   aggregatePortfolio,
@@ -7,7 +7,7 @@ import {
   BACKTEST_WARMUP_BARS,
 } from '@/lib/backtest/engine'
 import type { OhlcvRow } from '@/lib/backtest/engine'
-import { walkForwardAnalysis, walkForwardSummary } from '@/lib/backtest/walkForward'
+import { loadStockHistory } from '@/lib/backtest/dataLoader'
 
 // Deterministic LCG (same constants as engine.equity.invariant.test.ts). Fixtures
 // MUST NOT use Math.random(): a non-seeded fixture makes stryker-weekly mutation
@@ -69,6 +69,8 @@ describe('Transaction Cost Model', () => {
 })
 
 describe('Backtest Engine', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
   it('returns minimal result for insufficient data (<252 bars)', () => {
     const rows = generateRows(100, 100)
     const result = backtestInstrument('TEST', 'Technology', rows)
@@ -134,9 +136,10 @@ describe('Backtest Engine', () => {
   })
 
   it('closed trades have valid P&L percentages', () => {
-    const rows = generateRows(500, 100, 0.0003, 0.03)
-    const result = backtestInstrument('TEST', 'Technology', rows)
-    for (const trade of result.closedTrades) {
+    // One walk alone may not trade.
+    const trades = [1, 2, 3, 4, 5, 6].flatMap((seed) => backtestInstrument('TEST', 'Technology', generateRows(600, 100, 0.0004, 0.03, seed)).closedTrades)
+    expect(trades.length).toBeGreaterThan(1)
+    for (const trade of trades) {
       expect(trade.pnlPct).not.toBeNull()
       expect(Number.isFinite(trade.pnlPct)).toBe(true)
       expect(trade.entryPrice).toBeGreaterThan(0)
@@ -145,17 +148,45 @@ describe('Backtest Engine', () => {
     }
   })
 
-  it('no look-ahead bias: signals use only past data', () => {
-    // The engine uses lookbackCloses = closes.slice(0, i + 1)
-    // and executes at next-day open. We verify by checking that
-    // entry dates precede execution dates in the trade log.
-    const rows = generateRows(500, 100, 0.0003, 0.02)
-    const result = backtestInstrument('TEST', 'Technology', rows)
-    // Each trade's entryPrice should be based on next-day open
-    // which is always after the signal date
-    for (const trade of result.closedTrades) {
-      expect(trade.date).toBeTruthy()
+  // Random walks whose open lies beside the close of the day before, so that the two cannot be confused.
+  const walks = () => [1, 2, 3, 4, 5, 6].map((seed) => generateRows(600, 100, 0.0004, 0.03, seed)
+    .map((r, i) => ({ ...r, open: r.open * (1 + 0.004 * Math.cos(i)), high: r.high * 1.01, low: r.low * 0.99 })))
+  it.each([
+    ['production', '0', walks],
+    ['research', '1', () => [loadStockHistory('XOM').slice(0, 360)]], // it does not trade on the walks; one trade, as the weekly mutation run repeats this test
+  ])('no look-ahead: what comes after a day changes nothing up to that day (%s signal)', (_name, research, histories) => {
+    vi.stubEnv('QUANTAN_USE_ENHANCED_SIGNAL', research)
+    const run = (rows: OhlcvRow[]) => backtestInstrument('TEST', 'Technology', rows)
+    const atEntry = ({ date, entryPrice, shares, value, regime, dipSignal, confidence, reason, atrAtrPctAtEntry }: ReturnType<typeof run>['closedTrades'][number]) =>
+      ({ date, entryPrice, shares, value, regime, dipSignal, confidence, reason, atrAtrPctAtEntry })
+    let trades = 0
+    for (const rows of histories()) {
+      const days = rows.map((r) => new Date(r.time * 1000).toISOString().slice(0, 10))
+      const real = run(rows)
+      // A trade still open at the end is closed at the last close, which has no next open.
+      real.closedTrades.filter((t) => t.exitReason !== 'end_of_data').forEach((trade, n) => {
+        trades++
+        const [entry, exit] = [days.indexOf(trade.date), days.indexOf(trade.exitDate!) - 1]
+        expect([trade.entryPrice, trade.exitPrice]).toEqual([rows[entry + 1].open, rows[exit + 1].open])
+        for (const today of [entry, entry + 1, exit - 1, exit]) {
+          for (const factor of [0.5, 0.95, 1.05, 2]) {
+            // Every later bar moves by an amount of its own, and by ten days. Only the next open stays: today's order is filled there.
+            const other = run(rows.map((r, i) => {
+              if (i <= today) return r
+              const f = factor * (1 + 0.04 * Math.sin(i))
+              const [open, close] = [i === today + 1 ? r.open : r.open * f, r.close * f]
+              const time = i === today + 1 ? r.time : r.time + 10 * 86_400
+              return { ...r, time, open, close, high: Math.max(open, close) * 1.01, low: Math.min(open, close) * 0.99, volume: r.volume * f }
+            }))
+            const marks = real.equityDates.filter((d) => d <= days[today]).length
+            expect(other.equityCurve.slice(0, marks)).toEqual(real.equityCurve.slice(0, marks))
+            expect(atEntry(other.closedTrades[n])).toEqual(atEntry(trade))
+            if (today === exit) expect(other.closedTrades[n]).toEqual(trade)
+          }
+        }
+      })
     }
+    expect(trades).toBeGreaterThan(0)
   })
 
   it('respects custom config', () => {
@@ -179,8 +210,13 @@ describe('Portfolio Aggregation', () => {
 
     expect(portfolio.totalInstruments).toBe(2)
     expect(portfolio.totalTrades).toBe(r1.totalTrades + r2.totalTrades)
-    expect(portfolio.winRate).toBeGreaterThanOrEqual(0)
-    expect(portfolio.winRate).toBeLessThanOrEqual(1)
+    // Q-167 (QV-2): null, not 0, when neither instrument closed a trade.
+    if (portfolio.totalTrades === 0) {
+      expect(portfolio.winRate).toBeNull()
+    } else {
+      expect(portfolio.winRate).toBeGreaterThanOrEqual(0)
+      expect(portfolio.winRate).toBeLessThanOrEqual(1)
+    }
   })
 
   it('sector returns are grouped correctly', () => {
@@ -201,7 +237,8 @@ describe('Portfolio Aggregation', () => {
     const portfolio = aggregatePortfolio([])
     expect(portfolio.totalInstruments).toBe(0)
     expect(portfolio.totalTrades).toBe(0)
-    expect(portfolio.winRate).toBe(0)
+    // Q-167 MIGRATION (QV-2): was toBe(0) — no trades is not a 0% win rate.
+    expect(portfolio.winRate).toBeNull()
     expect(portfolio.excludedTickers).toEqual([])
   })
 
@@ -230,13 +267,15 @@ describe('Portfolio Aggregation', () => {
 
     // The stub must not perturb ANY equity-curve-derived figure — it is simply
     // dropped, so the mixed portfolio matches the full-only portfolio exactly.
-    expect(mixed.finalCapital).toBeCloseTo(fullOnly.finalCapital, 6)
-    expect(mixed.initialCapital).toBeCloseTo(fullOnly.initialCapital, 6)
-    expect(mixed.totalReturn).toBeCloseTo(fullOnly.totalReturn, 10)
-    expect(mixed.annualizedReturn).toBeCloseTo(fullOnly.annualizedReturn, 10)
-    expect(mixed.maxDrawdown).toBeCloseTo(fullOnly.maxDrawdown, 10)
-    expect(mixed.bnhAvg).toBeCloseTo(fullOnly.bnhAvg, 10)
-    expect(mixed.alpha).toBeCloseTo(fullOnly.alpha, 10)
+    // Q-167 F2: figures are nullable now; both portfolios computed them.
+    expect(fullOnly.portfolioUnavailableReason).toBeNull()
+    expect(mixed.finalCapital).toBeCloseTo(fullOnly.finalCapital!, 6)
+    expect(mixed.initialCapital).toBeCloseTo(fullOnly.initialCapital!, 6)
+    expect(mixed.totalReturn).toBeCloseTo(fullOnly.totalReturn!, 10)
+    expect(mixed.annualizedReturn).toBeCloseTo(fullOnly.annualizedReturn!, 10)
+    expect(mixed.maxDrawdown).toBeCloseTo(fullOnly.maxDrawdown!, 10)
+    expect(mixed.bnhAvg).toBeCloseTo(fullOnly.bnhAvg!, 10)
+    expect(mixed.alpha).toBeCloseTo(fullOnly.alpha!, 10)
     expect(mixed.sharpeRatio).toStrictEqual(fullOnly.sharpeRatio)
     expect(mixed.sortinoRatio).toStrictEqual(fullOnly.sortinoRatio)
 
@@ -262,90 +301,10 @@ describe('Portfolio Aggregation', () => {
 
     expect(portfolio.excludedTickers.sort()).toEqual(['AAA', 'BBB'])
     expect(portfolio.totalInstruments).toBe(0)
-    expect(portfolio.finalCapital).toBe(0)
-    expect(portfolio.totalReturn).toBe(0)
+    // Q-167 F2 MIGRATION: was toBe(0) — uncomputable is MISSING, not zero.
+    expect(portfolio.finalCapital).toBeNull()
+    expect(portfolio.totalReturn).toBeNull()
     expect(portfolio.sharpeRatio).toBeNull()
-  })
-})
-
-describe('Walk-Forward Analysis', () => {
-  // 30s timeout: under Stryker's INSTRUMENTED dry run this test exceeded the
-  // 5s vitest default and killed every weekly mutation run at startup (failed
-  // silently since 2026-06-07 behind the workflow's continue-on-error).
-  it('returns windows for sufficient data', () => {
-    const rows = generateRows(800, 100, 0.0003)
-    const windows = walkForwardAnalysis('TEST', 'Technology', rows, 252, 63)
-    expect(windows.length).toBeGreaterThan(0)
-  }, 30_000)
-
-  it('each window has valid structure', () => {
-    const rows = generateRows(800, 100, 0.0003)
-    const windows = walkForwardAnalysis('TEST', 'Technology', rows, 252, 63)
-    for (const w of windows) {
-      expect(w.periodLabel).toBeTruthy()
-      expect(w.startDate).toBeTruthy()
-      expect(w.endDate).toBeTruthy()
-      expect(Number.isFinite(w.isReturn)).toBe(true)
-      expect(Number.isFinite(w.osReturn)).toBe(true)
-    }
-  })
-
-  it('walk-forward summary computes averages', () => {
-    const rows = generateRows(800, 100, 0.0003)
-    const windows = walkForwardAnalysis('TEST', 'Technology', rows, 252, 63)
-    const summary = walkForwardSummary(windows)
-
-    expect(Number.isFinite(summary.avgIsReturn)).toBe(true)
-    expect(Number.isFinite(summary.avgOsReturn)).toBe(true)
-    expect(summary.overfittingIndex).toBeGreaterThanOrEqual(0)
-    expect(summary.overfittingIndex).toBeLessThanOrEqual(1)
-    expect(summary.windows).toEqual(windows)
-  })
-
-  it('empty windows produce default summary', () => {
-    const summary = walkForwardSummary([])
-    expect(summary.avgIsReturn).toBe(0)
-    expect(summary.avgOsReturn).toBe(0)
-    expect(summary.overfittingIndex).toBe(1)
-  })
-
-  // F1.1 (Phase 13 S2 — architectural fix) acceptance test
-  it('F1.1: out-of-sample returns are not structurally always zero', () => {
-    // Build a series with a strong, clear trend so the strategy generates
-    // trades AFTER the 252-bar warmup. Test asserts the OS scaffolding
-    // works — at least one window has either non-zero osReturn OR a
-    // populated osSharpe / valid date range. Previously the function
-    // ALWAYS returned osReturn=0 because of the testRows<252 short-circuit.
-    const rows = generateRows(1500, 100, 0.0008, 0.02)
-    const windows = walkForwardAnalysis('TEST', 'Technology', rows, 252, 63)
-
-    // At minimum, scaffolding must populate
-    expect(windows.length).toBeGreaterThan(0)
-    for (const w of windows) {
-      expect(w.startDate).not.toBe('')
-      expect(w.endDate).not.toBe('')
-      // Both isReturn and osReturn must be finite numbers (not NaN)
-      expect(Number.isFinite(w.isReturn)).toBe(true)
-      expect(Number.isFinite(w.osReturn)).toBe(true)
-    }
-
-    // Acceptance: ratio between non-zero IS and OS windows should be
-    // non-trivially > 0 in expectation. We can't guarantee a specific
-    // count on synthetic data, but at least one window should have
-    // EITHER a non-zero return on either side OR a populated Sharpe.
-    const anyNonTrivial = windows.some(
-      (w) =>
-        Math.abs(w.isReturn) > 1e-8 ||
-        Math.abs(w.osReturn) > 1e-8 ||
-        w.isSharpe != null ||
-        w.osSharpe != null,
-    )
-    // Synthetic data may not generate trades; if so, we still need
-    // scaffolding (windows exist) — that's the F1.1 fix.  The
-    // anyNonTrivial check is informational only.
-    if (windows.length > 0 && !anyNonTrivial) {
-      // Acceptable: synthetic series didn't trigger trades. F1.1 still fixed.
-    }
   })
 })
 
@@ -378,21 +337,42 @@ describe('F-9 / F-2 regression (2026-07-06)', () => {
     }
   })
 
-  it('F-2: portfolio bnhAvg is measured over the SAME end-aligned common window', () => {
+  // Q-167 MIGRATION: this fixture gave both instruments the SAME start date
+  // and different lengths, so they ENDED 180 days apart — and the old test
+  // end-aligned them anyway, pinning exactly the QV-5 defect (a member whose
+  // data stops early, shifted into the other's final dates). The histories are
+  // now unequal but end on the same day, and the oracle looks the window up
+  // by DATE.
+  it('F-2: portfolio bnhAvg is measured over the SAME dated common window', () => {
     // Unequal histories: the combine window is the SHORTER curve; B&H must be
     // measured over that window too, not each instrument's full history.
     const r1 = backtestInstrument('AAPL', 'Technology', generateRows(600, 100, 0.0008, 0.02))
-    const r2 = backtestInstrument('MSFT', 'Technology', generateRows(420, 80, 0.0004, 0.02))
+    const shift = 180 * 86_400
+    const r2 = backtestInstrument('MSFT', 'Technology',
+      generateRows(420, 80, 0.0004, 0.02).map((row) => ({ ...row, time: row.time + shift })))
+    expect(r2.lastBarDate).toBe(r1.lastBarDate)
     const portfolio = aggregatePortfolio([r1, r2])
+    expect(portfolio.excludedMembers).toEqual([])
 
-    const minLen = Math.min(r1.equityCurve.length, r2.equityCurve.length)
-    const tailReturn = (curve: number[]) => {
-      const start = curve[curve.length - minLen]
-      return (curve[curve.length - 1] - start) / start
+    // Q-167 R7 MIGRATION: this oracle read B&H from common[0] — r2's SEED date,
+    // a session neither strategy can trade (core.ts Q110-Q1: B&H starts at the
+    // first signal bar). It now starts at the first common date that is no
+    // member's seed: r2's first signal-bar close.
+    const common = r2.equityDates.filter((d) => r1.equityDates.includes(d))
+    const seeds = new Set([r1.equityDates[0], r2.equityDates[0]])
+    const startDate = common.find((d) => !seeds.has(d))!
+    expect(startDate).toBe(r2.equityDates[1])
+    expect(portfolio.portfolioWindow?.bnhStartDate).toBe(startDate)
+    const windowReturn = (r: typeof r1) => {
+      const b = r.bnhCurve as number[]
+      const start = b[r.equityDates.indexOf(startDate)]
+      return (b[r.equityDates.indexOf(common[common.length - 1])] - start) / start
     }
-    const expected = (tailReturn(r1.bnhCurve as number[]) + tailReturn(r2.bnhCurve as number[])) / 2
+    // r2 spans the whole window, so its share is exactly its own bnhReturn.
+    expect(windowReturn(r2)).toBeCloseTo(r2.bnhReturn, 12)
+    const expected = (windowReturn(r1) + windowReturn(r2)) / 2
     expect(portfolio.bnhAvg).toBeCloseTo(expected, 10)
-    expect(portfolio.alpha).toBeCloseTo(portfolio.totalReturn - expected, 10)
+    expect(portfolio.alpha).toBeCloseTo(portfolio.totalReturn! - expected, 10)
   })
 })
 
@@ -406,9 +386,14 @@ describe('F-4: net-of-cost win classification', () => {
   const fakeResult = (trades: ReturnType<typeof trade>[]) => ({
     ticker: 'FAKE', sector: 'Technology', initialPrice: 100, finalPrice: 100,
     totalReturn: 0, annualizedReturn: 0, sharpeRatio: null, sortinoRatio: null,
+    // Q-143: the comparator fields every result carries.
+    comparatorSharpe: null, comparatorSortino: null, sharpeDiff: null, sharpeDiffSE: null, sharpeDiffZ: null, avgGrossExposure: null, sharpeBasis: null, periodSplit: [],
     maxDrawdown: 0, winRate: 0, profitFactor: 0, avgTradeReturn: 0,
     totalTrades: trades.length, closedTrades: trades, openTrade: null,
     dailyReturns: [], equityCurve: new Array(40).fill(100_000),
+    // Q-167: the combine is by date; an undated result is excluded.
+    equityDates: Array.from({ length: 40 }, (_, k) => new Date(Date.UTC(2025, 0, 1 + k)).toISOString().slice(0, 10)),
+    positionValueCurve: new Array(40).fill(0), lastBarDate: '2025-02-09',
     days: 300, confidenceAvg: 80, bnhReturn: 0, excessReturn: 0, unaffordableEntries: 0,
   })
 

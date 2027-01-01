@@ -4,18 +4,13 @@
  * violations that silently corrupt downstream math:
  *
  *   HARD FAIL (exit 1):
- *     - duplicate timestamps
- *     - non-monotonic time
- *     - OHLC invariant broken (low ≤ open,close ≤ high) on any NON-FINAL bar
- *       (the final bar may be a still-forming partial — the fetch script clamps
- *       it going forward; tolerated here for fixtures fetched before the clamp)
- *     - calendar gap > 5 days between consecutive EQUITY bars
- *     - zero-volume equity bars
+ *     - every fault of `seriesFaults` (lib/dataVintage.mjs): a price of zero or outside
+ *       the bar's range, two bars for one day, a wrong order, and for equities a gap
+ *       over 5 days or a bar without volume
  *
  *   WARN (reported, exit 0):
  *     - single-day |close/close - 1| > 35% moves not in KNOWN_EVENTS
  *       (split artifacts look like this; real crashes belong in KNOWN_EVENTS)
- *     - final-bar OHLC clamp candidates
  *     - a session missing from ONE equity while its peers all have it
  *       (Q110-D1: the per-ticker gap rule above cannot see a one-day hole —
  *       Thu -> Mon is four days and passes the >5 threshold. Only comparing
@@ -27,6 +22,7 @@ import { readFileSync, readdirSync, existsSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
+import { isCryptoSeries, seriesFaults } from './lib/dataVintage.mjs';
 import { detectTickerHandover, DEFAULT_SIGMAS } from './lib/handoverDetect.mjs';
 import { findSessionHoles, DEFAULT_QUORUM } from './lib/sessionCoverage.mjs';
 
@@ -69,7 +65,7 @@ for (const f of readdirSync(dataDir).filter((x) => x.endsWith('.json'))) {
   const d = JSON.parse(readFileSync(path.join(dataDir, f), 'utf8'));
   const c = d.candles ?? [];
   const ticker = d.ticker ?? f.replace('.json', '');
-  const isCrypto = (d.sector ?? '').toLowerCase() === 'crypto' || ticker.startsWith('BTC');
+  const isCrypto = isCryptoSeries(ticker, d.sector);
   files++;
   rows += c.length;
 
@@ -100,49 +96,18 @@ for (const f of readdirSync(dataDir).filter((x) => x.endsWith('.json'))) {
     warnings++;
   }
 
-  const seen = new Set();
-  for (let i = 0; i < c.length; i++) {
-    const r = c[i];
-    const day = new Date(r.time * 1000).toISOString().slice(0, 10);
-    const isFinal = i === c.length - 1;
+  const dayOf = (time) => new Date(time * 1000).toISOString().slice(0, 10);
+  for (const { time, what } of seriesFaults(c, isCrypto)) {
+    console.error(`FAIL [${ticker}] the bar of ${dayOf(time)} ${what}`);
+    hardFailures++;
+  }
 
-    if (seen.has(r.time)) {
-      console.error(`FAIL [${ticker}] duplicate timestamp ${day}`);
-      hardFailures++;
-    }
-    seen.add(r.time);
-
-    if (i > 0) {
-      if (r.time <= c[i - 1].time) {
-        console.error(`FAIL [${ticker}] non-monotonic time at ${day}`);
-        hardFailures++;
-      }
-      const gapDays = (r.time - c[i - 1].time) / 86400;
-      if (!isCrypto && gapDays > 5) {
-        console.error(`FAIL [${ticker}] ${gapDays.toFixed(1)}-day gap ending ${day}`);
-        hardFailures++;
-      }
-      const move = Math.abs(r.close / c[i - 1].close - 1);
-      if (move > 0.35 && !KNOWN_EVENTS.has(`${ticker}|${day}`)) {
-        console.warn(`WARN [${ticker}] ${(move * 100).toFixed(1)}% single-day move on ${day} — split artifact? verify + add to KNOWN_EVENTS if genuine`);
-        warnings++;
-      }
-    }
-
-    const ohlcOk = r.low <= r.open && r.low <= r.close && r.high >= r.open && r.high >= r.close;
-    if (!ohlcOk) {
-      if (isFinal) {
-        console.warn(`WARN [${ticker}] final-bar OHLC inconsistency on ${day} (partial fetch bar; clamped on next refresh)`);
-        warnings++;
-      } else {
-        console.error(`FAIL [${ticker}] OHLC invariant broken on ${day}`);
-        hardFailures++;
-      }
-    }
-
-    if (!isCrypto && r.volume === 0) {
-      console.error(`FAIL [${ticker}] zero-volume bar on ${day}`);
-      hardFailures++;
+  for (let i = 1; i < c.length; i++) {
+    const day = dayOf(c[i].time);
+    const move = Math.abs(c[i].close / c[i - 1].close - 1);
+    if (move > 0.35 && !KNOWN_EVENTS.has(`${ticker}|${day}`)) {
+      console.warn(`WARN [${ticker}] ${(move * 100).toFixed(1)}% single-day move on ${day} — split artifact? verify + add to KNOWN_EVENTS if genuine`);
+      warnings++;
     }
   }
 }

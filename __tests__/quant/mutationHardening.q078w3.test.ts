@@ -4,7 +4,7 @@
  *
  * Targets the survivor pools with NO wave aboard after #123/#126:
  *   relativeStrength (56 survived + 3 no-cov), frameworks (30), sectorRotation
- *   (29+1), intermarket (27), riskFreeRate (25 + 7 no-cov), constants (4 + 13
+ *   (29+1), riskFreeRate (25 + 7 no-cov), constants (4 + 13
  *   no-cov), yahooSymbol (18).
  *
  * KEY LESSON APPLIED (from the #123 post-mortem): constants.ts and
@@ -21,16 +21,7 @@
  * every pinned boundary below lands on an IEEE-exact value.
  */
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import {
-  alignCloses,
-  logReturns,
-  correlation,
-  trailingReturn,
-  excessReturn,
-  relativeStrengthVsBenchmark,
-} from '@/lib/quant/relativeStrength'
-import { intermarketCorrelations, classifyRegime } from '@/lib/quant/intermarket'
-import type { CorrelationMap } from '@/lib/quant/intermarket'
+import { alignCloses, logReturns, correlation, trailingReturn, excessReturn } from '@/lib/quant/relativeStrength'
 import { momentumScore, meanReversionBoost, sectorScores } from '@/lib/quant/sectorRotation'
 import { rsiLatest } from '@/lib/quant/indicators'
 import {
@@ -112,56 +103,6 @@ describe('trailingReturn / excessReturn — exact arithmetic + boundaries', () =
     expect(excessReturn(stock, bench, 2)).toBeCloseTo(0.32 - 0.1, 14)
     expect(excessReturn([100], bench, 2)).toBeNull()
     expect(excessReturn(stock, [0, 1, 2], 2)).toBeNull()
-  })
-})
-
-describe('relativeStrengthVsBenchmark — full-row characterization golden', () => {
-  // Deterministic 130-bar series: SPY linear 400+i; TA geometric ×1.002/bar;
-  // TB linear-declining 200−0.5i; TZ flat-100 with a single 0 close at the
-  // 1-month-ago index (108) → pct1m null → ranks LAST via the ?? −Infinity sort.
-  const spy130 = Array.from({ length: 130 }, (_, i) => 400 + i)
-  const ta = Array.from({ length: 130 }, (_, i) => 100 * Math.pow(1.002, i))
-  const tb = Array.from({ length: 130 }, (_, i) => 200 - 0.5 * i)
-  const tz = (() => { const z = Array.from({ length: 130 }, () => 100); z[108] = 0; return z })()
-
-  it('pins every ratio/pct/rank on the 3-ticker fixture', () => {
-    const rows = relativeStrengthVsBenchmark({ TA: ta, TB: tb, TZ: tz }, spy130)
-    expect(rows.map((r) => r.ticker)).toEqual(['TA', 'TB', 'TZ'])
-    expect(rows.map((r) => r.rank)).toEqual([1, 2, 3])
-
-    const [a, b, z] = rows
-    expect(a.ratio).toBeCloseTo(0.24461349087989467, 12)
-    expect(a.ratio1mAgo).toBeCloseTo(0.24425879658706962, 12)
-    expect(a.pct1m).toBeCloseTo(0.0014521249501801361, 12)
-    expect(a.pct3m).toBeCloseTo(-0.0009281989408638749, 12)
-    expect(a.pct6m).toBeCloseTo(-0.020098805574122306, 12)
-
-    expect(b.ratio).toBeCloseTo(0.2561436672967864, 12)
-    expect(b.ratio1mAgo).toBeCloseTo(0.2874015748031496, 12)
-    expect(b.pct1m).toBeCloseTo(-0.10876039050159252, 12)
-    expect(b.pct3m).toBeCloseTo(-0.28525180263291944, 12)
-    expect(b.pct6m).toBeCloseTo(-0.4799702875536276, 12)
-
-    // TZ: 0 close at the 21-trading-day lookback → 1m leg null, 3m/6m intact.
-    expect(z.ratio).toBeCloseTo(0.1890359168241966, 12)
-    expect(z.ratio1mAgo).toBeNull()
-    expect(z.pct1m).toBeNull()
-    expect(z.pct3m).toBeCloseTo(-0.11909262759924388, 12)
-    expect(z.pct6m).toBeCloseTo(-0.23818525519848774, 12)
-  })
-
-  it('SPY gate boundaries: 21 bars → [], 22 bars → rows; spyLast ≤ 0 → []', () => {
-    expect(relativeStrengthVsBenchmark({ TA: ta }, spy130.slice(0, 21))).toEqual([])
-    const rows22 = relativeStrengthVsBenchmark({ TA: ta.slice(0, 22) }, spy130.slice(0, 22))
-    expect(rows22).toHaveLength(1)
-    // 22-bar ticker: ratio1m uses closes[0]/spy[0] exactly
-    expect(rows22[0].ratio1mAgo).toBeCloseTo(100 / 400, 14)
-    const spyDead = [...spy130]; spyDead[129] = 0
-    expect(relativeStrengthVsBenchmark({ TA: ta }, spyDead)).toEqual([])
-  })
-
-  it('skips tickers with < 22 bars', () => {
-    expect(relativeStrengthVsBenchmark({ TA: ta.slice(0, 21) }, spy130)).toEqual([])
   })
 })
 
@@ -262,83 +203,6 @@ describe('CODEX_FRAMEWORKS — full-content golden', () => {
         ],
       },
     ])
-  })
-})
-
-// ─── intermarket — deterministic window pins + regime boundaries ─────────────
-
-function isoDates(n: number, start = '2024-01-01'): string[] {
-  const s = new Date(start + 'T00:00:00Z')
-  return Array.from({ length: n }, (_, i) => new Date(s.getTime() + i * 86400_000).toISOString().slice(0, 10))
-}
-
-describe('intermarketCorrelations — 63d vs 252d window separation', () => {
-  // Regime-shift fixture (deterministic): the benchmark moves AGAINST the
-  // target's ±1% alternation for the first 150 bars, WITH it afterwards →
-  // corr63d (all same-direction) = 1, corr252d (mixed window) ≈ 0.1905.
-  // Any mutation of the slice(-63)/slice(-252) windowing separates the pins.
-  const n = 300
-  const dates = isoDates(n)
-  const tgt: number[] = [100]
-  for (let i = 1; i < n; i++) tgt.push(tgt[i - 1] * (i % 2 === 0 ? 1.01 : 0.99))
-  const ben: number[] = [50]
-  for (let i = 1; i < n; i++) {
-    const w = i % 2 === 0 ? 1.01 : 0.99
-    ben.push(ben[i - 1] * (i < 150 ? 2 - w : w))
-  }
-
-  it('pins both windows on the regime-shift fixture', () => {
-    const r = intermarketCorrelations(tgt, dates, { SPY: { closes: ben, dates } })
-    expect(r.SPY.corr63d).toBeCloseTo(1, 12)
-    expect(r.SPY.corr252d).toBeCloseTo(0.19047619047619116, 12)
-  })
-
-  it('n ≥ 63 boundary: 64 aligned closes → corr63d = −1 (anti region); 63 → null', () => {
-    const r64 = intermarketCorrelations(tgt.slice(0, 64), dates.slice(0, 64), {
-      SPY: { closes: ben.slice(0, 64), dates: dates.slice(0, 64) },
-    })
-    expect(r64.SPY.corr63d).toBeCloseTo(-1, 12)
-    expect(r64.SPY.corr252d).toBeNull()
-    const r63 = intermarketCorrelations(tgt.slice(0, 63), dates.slice(0, 63), {
-      SPY: { closes: ben.slice(0, 63), dates: dates.slice(0, 63) },
-    })
-    expect(r63.SPY.corr63d).toBeNull()
-  })
-
-  it('partially-supplied benchmarks: missing tickers get null entries', () => {
-    const r = intermarketCorrelations(tgt, dates, { SPY: { closes: ben, dates } })
-    for (const t of ['^VIX', 'UUP', 'TLT'] as const) {
-      expect(r[t]).toEqual({ corr63d: null, corr252d: null })
-    }
-  })
-
-  it('INTERMARKET_BENCHMARKS static tuple golden (fresh module instance)', async () => {
-    vi.resetModules()
-    const m = await import('@/lib/quant/intermarket')
-    expect([...m.INTERMARKET_BENCHMARKS]).toEqual(['SPY', '^VIX', 'UUP', 'TLT'])
-  })
-})
-
-describe('classifyRegime — exact threshold boundaries', () => {
-  function corrs(spy: number | null, vix: number | null): CorrelationMap {
-    return {
-      SPY: { corr63d: spy, corr252d: null },
-      '^VIX': { corr63d: vix, corr252d: null },
-      UUP: { corr63d: null, corr252d: null },
-      TLT: { corr63d: null, corr252d: null },
-    }
-  }
-
-  it('strict boundaries: exactly 0.5 / −0.3 / 0 / 0.3 are all mixed', () => {
-    expect(classifyRegime(corrs(0.5, -0.55))).toBe('mixed')   // spy > 0.5 strict
-    expect(classifyRegime(corrs(0.65, -0.3))).toBe('mixed')   // vix < −0.3 strict
-    expect(classifyRegime(corrs(0, 0.45))).toBe('mixed')      // spy < 0 strict
-    expect(classifyRegime(corrs(-0.2, 0.3))).toBe('mixed')    // vix > 0.3 strict
-  })
-
-  it('one-sided conditions never fire alone (&& not ||)', () => {
-    expect(classifyRegime(corrs(0.6, 0.5))).toBe('mixed')     // spy leg true, vix leg false
-    expect(classifyRegime(corrs(-0.5, -0.5))).toBe('mixed')   // spy-negative true, vix leg false
   })
 })
 

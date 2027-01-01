@@ -35,5 +35,8 @@ export const SECTOR_COLORS_BY_SLUG: Record<string, string> = (() => {
   return map
 })()
 
-/** Default fallback for an unknown sector (slate-500). */
-export const DEFAULT_SECTOR_COLOR = '#64748b'
+/** A sector's name in its colour, on a tint of it. */
+export const sectorBadge = (color: string) => ({ color, backgroundColor: `${color}15` })
+
+/** Default fallback for an unknown sector (slate-400). */
+export const DEFAULT_SECTOR_COLOR = '#94a3b8'

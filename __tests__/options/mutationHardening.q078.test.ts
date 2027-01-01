@@ -5,7 +5,7 @@
  * textbook values and no-constant identities) and sentiment.ts (83 —
  * put/call ratio sentinels + hand-computed max-pain payout curves).
  */
-import { describe, it, expect } from 'vitest'
+import { beforeEach, describe, it, expect } from 'vitest'
 import {
   normalCdf,
   normalPdf,
@@ -73,7 +73,7 @@ describe('blackScholesPrice — textbook ATM pins (S=K=100, T=1, r=5%, σ=20%)',
     expect(blackScholesPrice(100, 100, 0, r, sigma, 'call')).toBe(0)
     expect(blackScholesPrice(100, 100, T, r, 0, 'call')).toBe(0)
     expect(blackScholesPrice(0, 100, T, r, sigma, 'put')).toBe(0)
-    expect(blackScholesPrice(100, 0, T, r, sigma, 'put')).toBe(0)
+    for (const side of ['call', 'put'] as const) expect(blackScholesPrice(100, 0, T, r, sigma, side)).toBe(0)
   })
 })
 
@@ -81,8 +81,12 @@ describe('blackScholesPrice — textbook ATM pins (S=K=100, T=1, r=5%, σ=20%)',
 
 describe('greeks — ATM reference pins + structural identities', () => {
   const [S, K, T, r, sigma] = [100, 100, 1, 0.05, 0.2]
-  const call = greeks(S, K, T, r, sigma, 'call')
-  const put = greeks(S, K, T, r, sigma, 'put')
+  let call: ReturnType<typeof greeks>
+  let put: ReturnType<typeof greeks>
+  beforeEach(() => {
+    call = greeks(S, K, T, r, sigma, 'call')
+    put = greeks(S, K, T, r, sigma, 'put')
+  })
 
   it('pins the five call Greeks at the reference point', () => {
     expect(call.delta).toBeCloseTo(0.6368, 3)
@@ -117,7 +121,7 @@ describe('greeks — ATM reference pins + structural identities', () => {
     expect(greeks(80, 100, 0, r, sigma, 'call').delta).toBe(0)
     expect(greeks(80, 100, 0, r, sigma, 'put').delta).toBe(-1)
     expect(greeks(120, 100, 0, r, sigma, 'put').delta).toBe(0)
-    expect(greeks(100, 100, 0, r, sigma, 'call').delta).toBe(0) // ATM at expiry
+    for (const side of ['call', 'put'] as const) expect(greeks(100, 100, 0, r, sigma, side).delta).toBeCloseTo(0, 12) // ATM at expiry
   })
 
   it('degenerate live option (σ≤0 / S≤0 / K≤0) zeroes every Greek', () => {
@@ -130,13 +134,13 @@ describe('greeks — ATM reference pins + structural identities', () => {
 
 // ─── Implied volatility ──────────────────────────────────────────────────────
 
-describe('impliedVolatility — Newton-Raphson round trips', () => {
+describe('impliedVolatility — round trips', () => {
   const [S, T, r] = [100, 0.5, 0.05]
 
-  it('recovers the input vol from a BSM price (ATM Brenner seed + OTM fallback seed)', () => {
+  it('recovers the input vol from a BSM price (at the money and far from it)', () => {
     for (const [K, sigma, type] of [
-      [100, 0.3, 'call'], // ATM — Brenner-Subrahmanyam seed branch
-      [150, 0.45, 'call'], // deep OTM — moneyness fallback seed
+      [100, 0.3, 'call'], // at the money
+      [150, 0.45, 'call'], // far out of the money
       [70, 0.25, 'put'], // deep OTM put
     ] as const) {
       const price = blackScholesPrice(S, K, T, r, sigma, type)
@@ -168,17 +172,22 @@ describe('impliedVolatility — Newton-Raphson round trips', () => {
 
 const row = (o: Partial<CallOrPut>): CallOrPut => o as CallOrPut
 
-describe('putCallRatio — finite-guard sums and the PCR_MAX sentinel', () => {
+describe('putCallRatio — finite-guard sums; a zero denominator is null with a reason (Q-165, was PCR_MAX = 99)', () => {
   it('sums only finite non-negative fields', () => {
     const calls = [row({ volume: 10, openInterest: 0 }), row({ volume: NaN }), row({ volume: -5 })]
     const puts = [row({ volume: 25, openInterest: 7 })]
     const r = putCallRatio(calls, puts)
     expect(r.volumeRatio).toBeCloseTo(2.5, 12) // 25 / 10 — NaN and −5 ignored
-    expect(r.oiRatio).toBe(99) // puts have OI, calls none → sentinel, not null
+    // Q-165 (DV-4): puts have OI, calls none → undefined ratio, not the 99 sentinel.
+    expect(r.oiRatio).toBeNull()
+    expect(r.oiRatioReason).toBe('no_call_oi')
   })
 
-  it('null only when BOTH sides are silent', () => {
-    expect(putCallRatio([], [])).toEqual({ volumeRatio: null, oiRatio: null })
+  it('both sides silent → null with the both-silent reason', () => {
+    expect(putCallRatio([], [])).toEqual({
+      volumeRatio: null, volumeRatioReason: 'no_volume',
+      oiRatio: null, oiRatioReason: 'no_open_interest',
+    })
     const r = putCallRatio([row({ volume: 4 })], [])
     expect(r.volumeRatio).toBe(0) // calls active, puts zero → 0, not null
   })

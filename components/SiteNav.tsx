@@ -80,9 +80,9 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Portfolio',
     items: [
-      { href: '/portfolio', label: 'Portfolio', hint: 'Holdings and performance' },
-      { href: '/portfolio/factor-attribution', label: 'Factor Attribution', hint: 'OLS factor decomposition' },
-      { href: '/risk/scenarios', label: 'Risk Scenarios', hint: 'Stress tests and drawdown paths' },
+      { href: '/portfolio', label: 'Portfolio', hint: 'Example risk alerts' },
+      { href: '/portfolio/factor-attribution', label: 'Factor Attribution', hint: 'Not available yet' },
+      { href: '/risk/scenarios', label: 'Risk Scenarios', hint: 'Stress tests on example inputs' },
     ],
   },
 ]
@@ -233,7 +233,7 @@ function MobileDrawer({
 
   const section = (label: string, items: NavItem[]) => (
     <div key={label} className="mb-5 last:mb-0">
-      <h3 className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">{label}</h3>
+      <h2 className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">{label}</h2>
       <ul>
         {items.map((item) => {
           const active = isActivePath(pathname, item.href)

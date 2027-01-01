@@ -26,7 +26,7 @@ function AuthContent() {
           />
         ) : (
           <span
-            className="w-7 h-7 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center"
+            className="w-7 h-7 shrink-0 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center"
             aria-hidden="true"
           >
             <User className="w-4 h-4 text-slate-400" />

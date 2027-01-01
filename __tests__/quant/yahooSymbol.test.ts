@@ -38,7 +38,11 @@ describe('yahooSymbolFromParam', () => {
 
   it('preserves dash and dot separators in tickers', () => {
     expect(yahooSymbolFromParam('BRK-B')).toBe('BRK-B')
-    expect(yahooSymbolFromParam('BF.B')).toBe('BF.B')
+    expect(yahooSymbolFromParam('9988.HK')).toBe('9988.HK')
+  })
+
+  it('a US share class takes the hyphen Yahoo uses (Q-186)', () => {
+    expect(yahooSymbolFromParam('BF.B')).toBe('BF-B')
   })
 
   it('preserves futures equals-sign suffix', () => {

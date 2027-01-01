@@ -11,6 +11,8 @@
  */
 
 import { normalizeTicker } from '@/lib/api/sanitize'
+import type { QuoteMarket } from '@/lib/data/freshness'
+import { formatEtDateTime } from '@/lib/format'
 
 export interface TickLike {
   price: number
@@ -62,29 +64,44 @@ export function tickChange(tick: TickLike): SessionChange {
 }
 
 /** A live tick as the single-ticker stream delivers it (hooks/useLiveQuote). */
-export interface LiveTick extends TickLike {
+export interface LiveTick extends TickLike, QuoteMarket {
+  currency: string | null
   volume?: number
   /** The VENDOR's stamp (Q-101), never the stream's emit time. */
   quoteTime: string | null
 }
 
-export interface StockQuoteState extends SessionChange {
+export interface StockQuoteState extends SessionChange, QuoteMarket {
   price: number
+  currency: string | null
   marketCap: string
   quoteTime?: string | null
 }
+
+/** The tick's own market: open or closed describes the price it came with (Q-198). */
+const marketOf = ({ marketOpen, calendar, timeZone }: QuoteMarket): QuoteMarket => ({ marketOpen, calendar, timeZone })
 
 /** /stock/[ticker]: a tick replaces price and change; market cap comes only from the REST boot. */
 export function mergeStockTick(prev: StockQuoteState | null, tick: LiveTick): StockQuoteState {
   return {
     price: tick.price,
+    currency: tick.currency,
     ...tickChange(tick),
     marketCap: prev?.marketCap || '—',
     quoteTime: tick.quoteTime,
+    ...marketOf(tick),
   }
 }
 
-export interface SectorQuoteState extends SessionChange {
+/**
+ * The REST answer. A quote already on screen came from the stream, and this one may
+ * be a stored copy from before the close, so it adds only what a tick never carries.
+ */
+export function mergeStockBoot(prev: StockQuoteState | null, boot: StockQuoteState): StockQuoteState {
+  return prev ? { ...prev, marketCap: boot.marketCap } : boot
+}
+
+export interface SectorQuoteState extends SessionChange, QuoteMarket {
   price: number
   volume: number | null
   high52w: number | null
@@ -103,17 +120,52 @@ export function mergeSectorTick(prev: SectorQuoteState | null, tick: LiveTick): 
     low52w: prev?.low52w ?? null,
     pe: prev?.pe ?? null,
     quoteTime: tick.quoteTime,
+    ...marketOf(tick),
   }
+}
+
+/** As mergeStockBoot, for /sector/[slug]. */
+export function mergeSectorBoot(prev: SectorQuoteState | null, boot: SectorQuoteState): SectorQuoteState {
+  return prev
+    ? { ...prev, volume: prev.volume ?? boot.volume, high52w: boot.high52w, low52w: boot.low52w, pe: boot.pe }
+    : boot
 }
 
 export interface LandingQuote extends SessionChange {
   ticker: string
   price: number
+  /** From the REST boot only; a tick's own time stays in `live.quotes`. */
+  quoteTime?: string | null
 }
 
 /** The landing page's per-ticker quote after a tick from the multiplexed stream. */
 export function mergeLandingTick(ticker: string, tick: TickLike): LandingQuote {
   return { ticker, price: tick.price, ...tickChange(tick) }
+}
+
+type Dated = { quoteTime?: string | null } | null | undefined
+
+/**
+ * How far a price may trail the newest one on its page before it is dated. The 13 funds of
+ * the landing page were never more than 1 minute apart in four full sessions (2026-12-18 to 23).
+ */
+const LATE_MS = 5 * 60_000
+
+/** The time of the newest trade among a page's quotes; null when none has one. */
+export function newestTrade(quotes: readonly Dated[]): string | null {
+  return quotes.reduce<string | null>((max, q) => (q?.quoteTime && (!max || Date.parse(q.quoteTime) > Date.parse(max)) ? q.quoteTime : max), null)
+}
+
+/**
+ * Q-188 — what a price needs said beside it when the rest of its page is newer; null when
+ * nothing. Yahoo can stop for some tickers while others go on, and a stopped price looks
+ * like the others. A fact, not an alarm: a fund that trades rarely is dated, too.
+ */
+export function tradeNote(quote: Dated, newest: string | null): string | null {
+  if (!quote) return 'no price received'
+  if (!newest) return null
+  if (!quote.quoteTime) return 'trade time not reported'
+  return Date.parse(newest) - Date.parse(quote.quoteTime) >= LATE_MS ? `last trade ${formatEtDateTime(quote.quoteTime)}` : null
 }
 
 /**

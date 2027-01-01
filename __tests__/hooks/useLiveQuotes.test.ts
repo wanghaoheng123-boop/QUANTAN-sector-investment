@@ -156,10 +156,31 @@ describe('useLiveQuotes — marketOpen is derived, not latched (DQ-1)', () => {
     return { ...view, es }
   }
 
-  it('starts closed and stays closed before any data (no pre-data flash)', () => {
+  it('knows nothing before any data (no pre-data flash)', () => {
     const { result, unmount } = mount(['XLK', 'XLE'])
-    expect(result.current.marketOpen).toBe(false)
+    expect(result.current.marketOpen).toBeNull()
     expect(result.current.supported).toBe(true)
+    unmount()
+  })
+
+  it('keeps the reason for an outage until the next price (Q-209)', () => {
+    const { result, es, unmount } = mount(['XLK', 'XLE'])
+    es.emit('quote', quoteEvent('XLK', true))
+    expect(result.current.error).toBeNull()
+    es.emit('degraded', { code: 'quote_unavailable', message: 'The last two price updates failed.' })
+    expect(result.current.error).toBe('The last two price updates failed.')
+    expect(result.current.quotes.XLK?.price).toBe(100)
+    es.emit('quote', quoteEvent('XLK', true))
+    expect(result.current.error).toBeNull()
+    es.emit('degraded', {})
+    expect(result.current.error).toBe('Stream degraded')
+    es.emit('quote', quoteEvent('XLK', true))
+    es.emitRaw('degraded', '{ not json')
+    expect(result.current.error).toBe('Stream degraded')
+    // Neither a quote without a price nor a new connection is a price.
+    es.emit('quote', { ...quoteEvent('XLK', true), price: null })
+    es.open()
+    expect(result.current.error).toBe('Stream degraded')
     unmount()
   })
 
@@ -244,15 +265,23 @@ describe('useLiveQuotes — marketOpen is derived, not latched (DQ-1)', () => {
     unmount()
   })
 
-  it('a degraded stream (market_state open, zero quotes) reads CLOSED — fail-safe', () => {
+  it('nor for a quote that does not say whether its market is open (Q-198)', () => {
+    const { result, es, unmount } = mount(['XLK'])
+    es.emit('quote', { ...quoteEvent('XLK', true), marketOpen: undefined })
+    es.emit('market_state', { open: true, timestamp: '2026-08-15T14:30:00.000Z' })
+    expect(result.current.quotes.XLK?.price).toBe(100)
+    expect(result.current.marketOpen).toBeNull()
+    unmount()
+  })
+
+  it('a degraded stream (market_state open, zero quotes) does not know whether the market is open', () => {
     // Intended, not incidental: when the initial batch fails the route emits
     // `degraded` + market_state{open:true} and no quotes. Nothing has reported,
-    // so the map is empty and the pill says MARKET CLOSED rather than claiming
-    // LIVE over data that never arrived.
+    // so the map is empty and the pill cannot claim LIVE over data that never arrived.
     const { result, es, unmount } = mount(['XLK', 'XLE'])
     es.emit('degraded', { code: 'initial_quote_unavailable' })
     es.emit('market_state', { open: true, timestamp: '2026-08-15T14:30:00.000Z' })
-    expect(result.current.marketOpen).toBe(false)
+    expect(result.current.marketOpen).toBeNull()
     unmount()
   })
 
@@ -275,10 +304,24 @@ describe('useLiveQuotes — marketOpen is derived, not latched (DQ-1)', () => {
     unmount()
   })
 
+  it('a share class answered in Yahoo\'s spelling lands under the subscribed key (Q-186)', () => {
+    const { result, es, unmount } = mount(['BRK.B'])
+    es.emit('quote', { ...quoteEvent('BRK-B', true), price: 100 })
+    expect(result.current.quotes['BRK.B']?.price).toBe(100)
+    unmount()
+  })
+
+  it.each([[['BRK-B', 'BRK.B']], [['BRK.B', 'BRK-B']]])('one answer fills every spelling subscribed: %j', (tickers) => {
+    const { result, es, unmount } = mount(tickers)
+    es.emit('quote', { ...quoteEvent('BRK-B', true), price: 100 })
+    expect(tickers.map((t) => result.current.quotes[t]?.price)).toEqual([100, 100])
+    unmount()
+  })
+
   it('ignores quotes for symbols this hook never subscribed to', () => {
     const { result, es, unmount } = mount(['XLK'])
     es.emit('quote', quoteEvent('TSLA', true))
-    expect(result.current.marketOpen).toBe(false)
+    expect(result.current.marketOpen).toBeNull()
     expect(result.current.quotes.TSLA).toBeUndefined()
     unmount()
   })
@@ -286,7 +329,7 @@ describe('useLiveQuotes — marketOpen is derived, not latched (DQ-1)', () => {
   it('keeps the public API surface unchanged', () => {
     const { result, unmount } = mount(['XLK', 'XLE'])
     expect(Object.keys(result.current).sort()).toEqual(
-      ['active', 'connections', 'dropped', 'marketOpen', 'quotes', 'supported'],
+      ['active', 'connections', 'dropped', 'error', 'marketOpen', 'quotes', 'supported'],
     )
     expect(result.current.active).toBe(2)
     expect(result.current.dropped).toBe(0)

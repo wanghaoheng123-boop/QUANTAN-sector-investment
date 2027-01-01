@@ -32,7 +32,7 @@ import { rulesForPath } from '@/lib/backtest/strategyDescription'
 
 /** The Transaction Costs row exactly as the Strategy Rules grid renders it. */
 // Q-134: what the Overview tab renders on the production (regime-only) path.
-const RENDERED_TX_ROW = rulesForPath('regime-only')?.find(([title]) => title === 'Transaction Costs')?.[1] ?? ''
+const renderedTxRow = () => rulesForPath('regime-only')?.find(([title]) => title === 'Transaction Costs')?.[1] ?? ''
 
 const ROOT = join(__dirname, '..', '..')
 const perSide = costBpsPerSide()
@@ -66,25 +66,25 @@ describe('the SSOT itself', () => {
 
 describe('STRATEGY RULES → Transaction Costs (components/backtest/OverviewTab.tsx)', () => {
   it('states the per-side cost from the SSOT', () => {
-    expect(RENDERED_TX_ROW).toContain(`${perSide} bps per side`)
+    expect(renderedTxRow()).toContain(`${perSide} bps per side`)
   })
 
   it('states the round-trip cost from the SSOT', () => {
-    expect(RENDERED_TX_ROW).toContain(`≈${roundTrip} bps round-trip`)
+    expect(renderedTxRow()).toContain(`≈${roundTrip} bps round-trip`)
   })
 
   it('never calls the per-side number a round-trip number', () => {
     // The original defect, expressed as a property: whatever figure precedes
     // "round-trip" must be the round-trip figure.
-    const m = RENDERED_TX_ROW.match(/≈?~?(\d+)\s*bps\s+round-?\s?trip/i)
+    const m = renderedTxRow().match(/≈?~?(\d+)\s*bps\s+round-?\s?trip/i)
     expect(m).not.toBeNull()
     expect(Number(m![1])).toBe(roundTrip)
   })
 
   it('itemises the per-side cost exactly as the model composes it', () => {
-    expect(RENDERED_TX_ROW).toContain(`${DEFAULT_EXECUTION_COSTS.spreadBpsPerSide} bps spread`)
-    expect(RENDERED_TX_ROW).toContain(`${DEFAULT_EXECUTION_COSTS.slippageBpsPerSide} bps slippage`)
-    expect(RENDERED_TX_ROW).toContain(`${DEFAULT_EXECUTION_COSTS.commissionBpsPerSide} bps commission`)
+    expect(renderedTxRow()).toContain(`${DEFAULT_EXECUTION_COSTS.spreadBpsPerSide} bps spread`)
+    expect(renderedTxRow()).toContain(`${DEFAULT_EXECUTION_COSTS.slippageBpsPerSide} bps slippage`)
+    expect(renderedTxRow()).toContain(`${DEFAULT_EXECUTION_COSTS.commissionBpsPerSide} bps commission`)
     const parts =
       DEFAULT_EXECUTION_COSTS.spreadBpsPerSide +
       DEFAULT_EXECUTION_COSTS.slippageBpsPerSide +
@@ -93,7 +93,7 @@ describe('STRATEGY RULES → Transaction Costs (components/backtest/OverviewTab.
   })
 
   it('says the cost is charged on both legs', () => {
-    expect(RENDERED_TX_ROW).toMatch(/entry AND exit/i)
+    expect(renderedTxRow()).toMatch(/entry AND exit/i)
   })
 
   it('is derived, not hardcoded', () => {
@@ -108,7 +108,7 @@ describe('STRATEGY RULES → Transaction Costs (components/backtest/OverviewTab.
   })
 
   it('the grid renders the DERIVED constant, not a literal that happens to match', () => {
-    expect(RENDERED_TX_ROW).toBe(TX_COST_RULE)
+    expect(renderedTxRow()).toBe(TX_COST_RULE)
   })
 })
 
@@ -149,18 +149,18 @@ describe('THE CLASS: no /backtest surface may contradict the round-trip figure',
    * than its source, because the fix made it a template expression — scanning
    * the source there would find no digits and pass vacuously forever.
    */
-  const SURFACES: Array<[string, string]> = [
-    ['app/backtest/page.tsx', flatCode('app/backtest/page.tsx')],
-    ['STRATEGY RULES → Transaction Costs (rendered row)', RENDERED_TX_ROW],
+  const SURFACES: Array<[string, () => string]> = [
+    ['app/backtest/page.tsx', () => flatCode('app/backtest/page.tsx')],
+    ['STRATEGY RULES → Transaction Costs (rendered row)', renderedTxRow],
   ]
 
   it.each(SURFACES)('%s: every round-trip bps claim equals the SSOT', (_label, text) => {
-    for (const claim of claimsIn(text)) expect(claim).toBe(roundTrip)
+    for (const claim of claimsIn(text())) expect(claim).toBe(roundTrip)
   })
 
   it('the scan finds a claim on BOTH surfaces (guards against a vacuous pass)', () => {
     for (const [, text] of SURFACES) {
-      expect(claimsIn(text).length).toBeGreaterThanOrEqual(1)
+      expect(claimsIn(text()).length).toBeGreaterThanOrEqual(1)
     }
   })
 })

@@ -80,22 +80,13 @@ describe('Q-125 — the strategy collects dividends on shares it holds', () => {
     expect(withDiv.totalReturn - control.totalReturn).toBeCloseTo(expected, 10)
   })
 
-  it('BOUGHT at the ex-date open is NOT entitled', () => {
-    buyAt(W)                                    // fill lands on bar 201
-    const onExDate = run(fixture(280, { [W + 1]: 2 }))
-    buyAt(W)
+  it('entitled are the days after the purchase, up to and with the day of the sale', () => {
+    buyAt(W) // fills at the open of bar 201; the 60-bar time exit fills at the open of bar 262
     const control = run(fixture(280))
-    expect(onExDate.totalReturn).toBeCloseTo(control.totalReturn, 12)
-  })
-
-  it('SOLD at the ex-date open IS entitled — it owned the shares before the open', () => {
-    // 60-bar time exit: decision at 261 fills the exit at open 262.
-    buyAt(W)
-    const exitDayDiv = run(fixture(280, { 262: 2 }))
-    buyAt(W)
-    const control = run(fixture(280))
-    const shares = control.closedTrades[0].shares
-    expect(exitDayDiv.totalReturn - control.totalReturn).toBeCloseTo((shares * 2) / INITIAL_CAPITAL, 10)
+    const credit = (control.closedTrades[0].shares * 2) / INITIAL_CAPITAL
+    const days = Array.from({ length: 70 }, (_, k) => W - 2 + k)
+    const gains = days.map((day) => run(fixture(280, { [day]: 2 })).totalReturn - control.totalReturn)
+    gains.forEach((gain, k) => expect(gain, `ex-date on bar ${days[k]}`).toBeCloseTo(days[k] > W + 1 && days[k] <= 262 ? credit : 0, 10))
   })
 
   it('CONTROL: no position means no credit', () => {

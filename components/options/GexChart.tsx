@@ -1,6 +1,8 @@
 'use client'
 
-import type { GexResult } from '@/lib/options/gex'
+import { formatPrice, formatSignedNumber } from '@/lib/format'
+import type { GexResult, ZeroGammaNullReason } from '@/lib/options/gex'
+import { MIN_COVERAGE, ZERO_GAMMA_RANGE_FRACTION } from '@/lib/options/gex'
 import { MetricTooltip } from '@/components/MetricTooltip'
 
 interface Props {
@@ -10,37 +12,71 @@ interface Props {
 
 function fmtGex(v: number): string {
   const abs = Math.abs(v)
-  if (abs >= 1e9) return `${(v / 1e9).toFixed(1)}B`
-  if (abs >= 1e6) return `${(v / 1e6).toFixed(1)}M`
-  if (abs >= 1e3) return `${(v / 1e3).toFixed(0)}K`
-  return v.toFixed(0)
+  if (abs >= 1e9) return `${formatSignedNumber(v / 1e9, 1)}B`
+  if (abs >= 1e6) return `${formatSignedNumber(v / 1e6, 1)}M`
+  if (abs >= 1e3) return `${formatSignedNumber(v / 1e3, 0)}K`
+  return formatSignedNumber(v, 0)
+}
+
+/**
+ * Q-165 (DV-3): the panel states the scope and the positioning assumption every
+ * bar depends on. Worded as the gex glossary entry words it ("net sellers …
+ * net buyers"): "net sell calls and buy puts" reads as an instruction to the
+ * shared wording decider (R3). Open interest does not say who holds which side; the sign of
+ * every number here follows from this assumption, not from the data.
+ */
+const SCOPE_NOTE = 'expiry chosen above only'
+const ASSUMPTION_NOTE =
+  "assumes customers are net sellers of calls and net buyers of puts, so dealers are long calls and short puts; open interest as of the vendor's last update"
+
+const RANGE_PCT = Math.round(ZERO_GAMMA_RANGE_FRACTION * 100)
+const COVERAGE_PCT = Math.round(MIN_COVERAGE * 100)
+
+/** Why the zero-gamma flip reads "—". */
+const NULL_REASON: Record<ZeroGammaNullReason, string> = {
+  no_crossing_in_range: `no crossing within ±${RANGE_PCT}%`,
+  range_not_covered: `no crossing where at least ${COVERAGE_PCT}% of the exposure is measured`,
+  inputs_inconsistent: 'not computed: pricing inputs do not reproduce the chain\u2019s gammas',
+  no_gamma: 'no exposure at any strike',
+  low_coverage: 'too little of the exposure is measured',
+  invalid_spot: 'spot unavailable',
 }
 
 export default function GexChart({ gex, spot }: Props) {
-  const { strikeGex, totalGex, flipPoint } = gex
-  if (strikeGex.length === 0) {
-    return <p className="text-xs text-gray-500">No GEX data available.</p>
-  }
-
-  // Phase 14 wave 40: graceful fallback when every strike has zero GEX.
-  // Pre-wave-40 the chain.ts picker selected the front-month even when it
-  // was expiring today; every contract's gamma was zero (correct at T=0)
-  // and totalGex collapsed to 0. Even after the picker fix in chain.ts,
-  // illiquid symbols (mid-cap stocks with thin options) can still produce
-  // all-zero GEX if the picked expiration has zero open interest. Surface
-  // that explicitly rather than rendering an empty chart of zero-width
-  // bars that look indistinguishable from "data is loading".
-  const nonZeroStrikes = strikeGex.filter((s) => s.gex !== 0).length
-  if (nonZeroStrikes === 0 || totalGex === 0) {
+  const { strikeGex, totalGex, coverage } = gex
+  /** What the figures cover, when that is not everything. Rounded down: 100% means all. */
+  const percent = coverage == null ? 0 : Math.floor(coverage * 100 + 1e-9)
+  const share = coverage != null && coverage < 1 ? (percent ? `about ${percent}%` : 'less than 1%') : null
+  // Defensive: a payload from an older deployment (or a malformed one) may
+  // lack the field — that is "not computed", never a number.
+  const flip = typeof gex.zeroGammaLevel === 'number' && Number.isFinite(gex.zeroGammaLevel)
+    ? gex.zeroGammaLevel
+    : null
+  const range = gex.zeroGammaRange
+  const flipReason = flip != null ? null
+    : gex.zeroGammaReason === 'range_not_covered' && range
+      ? formatPrice(range.lo, 'USD') === formatPrice(range.hi, 'USD')
+        ? `not searched: away from today's price less than ${COVERAGE_PCT}% of the exposure is measured`
+        : `no crossing between ${formatPrice(range.lo, 'USD')} and ${formatPrice(range.hi, 'USD')}, searched up to ±${RANGE_PCT}% as long as ${COVERAGE_PCT}% of the exposure is measured`
+      : (gex.zeroGammaReason != null ? NULL_REASON[gex.zeroGammaReason] : undefined) ?? 'not computed'
+  // Say why there is nothing to show, instead of an empty chart that looks like one still loading.
+  if (totalGex === null || strikeGex.every((s) => s.gex === 0)) {
     return (
       <div className="space-y-1 py-2">
         <p className="text-xs text-gray-400">
-          No gamma exposure to chart — the picked expiration has{' '}
-          {strikeGex.length > 0 ? 'no open interest with measurable gamma' : 'no contracts'}.
+          {totalGex === null ? 'Gamma exposure is not shown' : 'No gamma exposure to show'}: {
+            totalGex === null ? `${percent ? 'only ' : ''}${share} of it can be measured, and below ${COVERAGE_PCT}% the total can be far off`
+              : gex.zeroGammaReason === 'invalid_spot' ? 'the price of the underlying is missing'
+                : coverage == null ? 'the vendor reports no open interest for this expiry'
+                  : 'it is zero at every strike of this expiry'
+          }.
         </p>
-        <p className="text-[10px] text-gray-500">
-          This is common at expiration day for the front-month, or on illiquid mid-cap symbols.
-        </p>
+        {totalGex === null && (
+          <p className="text-[10px] text-gray-400">
+            A volatility counts here only when the out-of-the-money option of its strike has a bid and an
+            ask. Outside US trading hours many have neither.
+          </p>
+        )}
       </div>
     )
   }
@@ -58,6 +94,14 @@ export default function GexChart({ gex, spot }: Props) {
   )
   const BAR_HEIGHT = 18
   const BAR_MAX_WIDTH = 180
+  const WIDTH = BAR_MAX_WIDTH * 2 + 80
+  /** A place across, as a share of the width: a phone has less than `WIDTH`, and the bars still fit. */
+  const across = (px: number) => `${((px / WIDTH) * 100).toFixed(3)}%`
+  /** How long a bar must be, on a screen as wide as the chart, for its figure and what else stands in it. */
+  const roomFor = (figure: string, strike: number, isPositive: boolean) =>
+    6 + figure.length * 5.4 + (isPositive ? 0 : 6 + String(strike).length * 6.3) // The strike stands in the start of a negative bar.
+  /** From 640 px the chart has at least 418 px for its `WIDTH`, on a phone at least 254. */
+  const SHARE = { wide: 418 / WIDTH, phone: 254 / WIDTH }
   const chartHeight = strikeGex.length * (BAR_HEIGHT + 2)
 
   // Find range for strike axis annotation
@@ -68,43 +112,51 @@ export default function GexChart({ gex, spot }: Props) {
   return (
     <div className="space-y-2">
       {/* Summary row */}
-      <div className="flex items-center gap-4 text-xs">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
         <span className="text-gray-400 inline-flex items-center">
           Total GEX:<MetricTooltip metricKey="gex" compact />
         </span>
         <span className={totalGex >= 0 ? 'text-emerald-400' : 'text-red-400'}>
-          {totalGex >= 0 ? '+' : ''}{fmtGex(totalGex)}
+          {fmtGex(totalGex)}
         </span>
-        {/* Phase 14 wave 41 (UX-F4): finite-guard every .toFixed. flipPoint
-            and spot are both nominally `number` but can arrive as NaN from
-            halted symbols or degenerate compute. The prior unconditional
-            `.toFixed` crashed the chart. */}
-        {flipPoint != null && Number.isFinite(flipPoint) && (
-          <>
-            <span className="text-gray-400 inline-flex items-center">
-              Flip:<MetricTooltip metricKey="gammaFlip" compact />
-            </span>
-            <span className="text-yellow-400">${flipPoint.toFixed(2)}</span>
-          </>
+        {/* Q-165 (DV-3): the zero-gamma level — the spot at which modelled
+            dealer gamma, RE-EVALUATED at that spot, changes sign — or "—" with
+            the reason. It replaces the strike at which the running sum of
+            per-strike GEX changed sign, which is not a price level at all.
+            The gammaFlip glossary entry describes this level (Q-165). */}
+        <span className="text-gray-400 inline-flex items-center">
+          Zero-gamma flip:<MetricTooltip metricKey="gammaFlip" compact />
+        </span>
+        {flip != null ? (
+          <span className="text-yellow-400">{formatPrice(flip, 'USD')}</span>
+        ) : (
+          <span className="text-gray-400">— ({flipReason})</span>
         )}
         <span className="text-gray-400">Spot:</span>
         <span className="text-gray-300">
-          {Number.isFinite(spot) && spot > 0 ? `$${spot.toFixed(2)}` : '—'}
+          {Number.isFinite(spot) && spot > 0 ? formatPrice(spot, 'USD') : '—'}
         </span>
       </div>
+      {share && (
+        <p className="text-[10px] text-gray-400">
+          {share.replace(/^./, (c) => c.toUpperCase())} of the exposure is measured at today&apos;s price. Contracts without a usable volatility are left out; their share is estimated.
+        </p>
+      )}
 
       {/* Bar chart — F6.2 (Phase 13 S2): chart text alternative for screen readers (WCAG 1.1.1). */}
-      <div className="overflow-y-auto max-h-96">
+      <div role="region" aria-label="Gamma exposure by strike" tabIndex={0} className="overflow-y-auto max-h-96">
         <svg
-          width={BAR_MAX_WIDTH * 2 + 80}
+          width="100%"
+          style={{ maxWidth: WIDTH }}
           height={chartHeight}
           className="font-mono"
           role="img"
           aria-label={
             `Gamma exposure by strike — ${strikeGex.length} strikes from ${minStrike} to ${maxStrike}, ` +
             `total GEX ${fmtGex(totalGex)}` +
-            (flipPoint != null && Number.isFinite(flipPoint) ? `, gamma flip at ${flipPoint.toFixed(2)}` : '') +
-            (Number.isFinite(spot) && spot > 0 ? `. Spot ${spot.toFixed(2)}.` : '.')
+            (flip != null ? `, zero-gamma flip at ${formatPrice(flip, 'USD')}` : `, zero-gamma flip: ${flipReason}`) +
+            (share ? `, with ${share} of the exposure measured` : '') +
+            (Number.isFinite(spot) && spot > 0 ? `. Spot ${formatPrice(spot, 'USD')}.` : '.')
           }
         >
           {strikeGex.map((item, i) => {
@@ -112,38 +164,45 @@ export default function GexChart({ gex, spot }: Props) {
             const barWidth = (Math.abs(item.gex) / maxAbs) * BAR_MAX_WIDTH
             const isPositive = item.gex >= 0
             const x = isPositive ? BAR_MAX_WIDTH : BAR_MAX_WIDTH - barWidth
+            const room = roomFor(fmtGex(item.gex), item.strike, isPositive)
 
             // Spot marker line
             const isNearSpot = Math.abs(item.strike - spot) < (maxStrike - minStrike) / strikeGex.length / 2
 
             return (
               <g key={item.strike}>
-                {/* Strike label */}
-                <text
-                  x={BAR_MAX_WIDTH - 4}
-                  y={y + BAR_HEIGHT * 0.75}
-                  textAnchor="end"
-                  fontSize={10}
-                  fill={isNearSpot ? '#a78bfa' : '#6b7280'}
-                >
-                  {item.strike}
-                </text>
-
                 {/* GEX bar */}
                 <rect
-                  x={x}
+                  x={across(x)}
                   y={y}
-                  width={barWidth}
+                  width={across(barWidth)}
                   height={BAR_HEIGHT}
                   fill={isPositive ? '#10b981' : '#ef4444'}
                   opacity={0.8}
                   rx={2}
                 />
 
-                {/* GEX value */}
-                {barWidth > 20 && (
+                {/* Strike label, over a negative bar: its dark edge keeps it readable there */}
+                <text
+                  x={across(BAR_MAX_WIDTH)}
+                  dx={-4}
+                  y={y + BAR_HEIGHT * 0.75}
+                  textAnchor="end"
+                  fontSize={10}
+                  stroke="#0f172a"
+                  strokeWidth={3}
+                  paintOrder="stroke"
+                  fill={isNearSpot ? '#a78bfa' : '#9ca3af'}
+                >
+                  {item.strike}
+                </text>
+
+                {/* GEX value, where the bar has room for it: over the strike neither can be read */}
+                {barWidth * SHARE.wide >= room && (
                   <text
-                    x={isPositive ? x + barWidth - 3 : x + 3}
+                    className={barWidth * SHARE.phone >= room ? undefined : 'hidden sm:block'}
+                    x={across(isPositive ? x + barWidth : x)}
+                    dx={isPositive ? -3 : 3}
                     y={y + BAR_HEIGHT * 0.75}
                     textAnchor={isPositive ? 'end' : 'start'}
                     fontSize={9}
@@ -159,9 +218,9 @@ export default function GexChart({ gex, spot }: Props) {
 
           {/* Center divider */}
           <line
-            x1={BAR_MAX_WIDTH}
+            x1={across(BAR_MAX_WIDTH)}
             y1={0}
-            x2={BAR_MAX_WIDTH}
+            x2={across(BAR_MAX_WIDTH)}
             y2={chartHeight}
             stroke="#374151"
             strokeWidth={1}
@@ -173,38 +232,40 @@ export default function GexChart({ gex, spot }: Props) {
               (`y = i × (BAR_HEIGHT + 2)`), and strikes are typically NON-uniformly spaced
               (e.g. $5 below $100, $10 to $500, $25 above). Result: the flip-point line
               pointed at a completely different bar from the one it should annotate.
-              Fix: locate the index brackets that contain flipPoint among the sorted strikes,
+              Fix: locate the index brackets that contain the level among the sorted strikes,
               interpolate the within-bracket fraction, and convert THAT to a y-pixel. */}
-          {flipPoint != null && (() => {
-            // Find the index brackets that contain flipPoint in the sorted strikes.
+          {flip != null && flip >= minStrike && flip <= maxStrike && (() => {
+            // Find the index brackets that contain the level in the sorted strikes.
+            // A level outside the charted strikes is not drawn: clamping it to
+            // the first or last bar would point at a strike it is not near.
             // strikeGex is in ascending strike order (sorted in computeGex).
             const n = strikeGex.length
             let y: number
             if (n === 0) {
               y = 0
-            } else if (flipPoint <= strikeGex[0].strike) {
+            } else if (flip <= strikeGex[0].strike) {
               y = 0  // above first bar — clamp to top
-            } else if (flipPoint >= strikeGex[n - 1].strike) {
+            } else if (flip >= strikeGex[n - 1].strike) {
               y = (n - 1) * (BAR_HEIGHT + 2)  // below last bar — clamp to bottom
             } else {
               // Binary search for upper bound to keep the lookup O(log n) for large chains.
               let lo = 0, hi = n - 1
               while (lo + 1 < hi) {
                 const mid = (lo + hi) >> 1
-                if (strikeGex[mid].strike <= flipPoint) lo = mid
+                if (strikeGex[mid].strike <= flip) lo = mid
                 else hi = mid
               }
-              // Now strikes[lo] <= flipPoint < strikes[hi]; lo + 1 === hi.
+              // Now strikes[lo] <= flip < strikes[hi]; lo + 1 === hi.
               const sLo = strikeGex[lo].strike
               const sHi = strikeGex[hi].strike
-              const frac = sHi > sLo ? (flipPoint - sLo) / (sHi - sLo) : 0
+              const frac = sHi > sLo ? (flip - sLo) / (sHi - sLo) : 0
               y = (lo + frac) * (BAR_HEIGHT + 2)
             }
             return (
               <line
-                x1={0}
+                x1="0%"
                 y1={y}
-                x2={BAR_MAX_WIDTH * 2 + 80}
+                x2="100%"
                 y2={y}
                 stroke="#fbbf24"
                 strokeWidth={1}
@@ -216,11 +277,22 @@ export default function GexChart({ gex, spot }: Props) {
         </svg>
       </div>
 
-      <div className="flex gap-4 text-xs text-gray-500">
-        <span className="flex items-center gap-1"><span className="w-3 h-2 bg-emerald-500 inline-block rounded" /> Long gamma (stabilising)</span>
-        <span className="flex items-center gap-1"><span className="w-3 h-2 bg-red-500 inline-block rounded" /> Short gamma (amplifying)</span>
-        {flipPoint != null && <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-yellow-400 inline-block" /> Flip point</span>}
+      <div className="flex gap-4 text-xs text-gray-400">
+        <span className="flex items-center gap-1"><span className="w-3 h-2 bg-emerald-500 inline-block rounded" /> Positive: modelled dealer long gamma</span>
+        <span className="flex items-center gap-1"><span className="w-3 h-2 bg-red-500 inline-block rounded" /> Negative: modelled dealer short gamma</span>
+        {flip != null && <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-yellow-400 inline-block" /> Zero-gamma flip</span>}
       </div>
+
+      {/* Q-165 (DV-3): scope, assumption, units and definition — on the panel,
+          not only in a tooltip. */}
+      <p className="text-[11px] leading-snug text-gray-400">
+        GEX for the {SCOPE_NOTE}. It {ASSUMPTION_NOTE}. Values are dollars of
+        underlying delta per 1% move. The zero-gamma flip is the spot, within
+        ±{RANGE_PCT}% of today&apos;s and where at least {COVERAGE_PCT}% of the exposure
+        is measured, at which this modelled gamma, recomputed at
+        that spot with each contract&apos;s implied volatility and open interest
+        held fixed, changes sign; where there are several, the nearest is shown.
+      </p>
     </div>
   )
 }

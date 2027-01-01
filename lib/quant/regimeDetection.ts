@@ -74,6 +74,31 @@ function realizedVol(closes: number[], period: number): number | null {
  *   - otherwise -> neutral
  */
 export function detectRegime(closes: number[], bars: OhlcBar[]): RegimeState {
+  const adx = regimeAdxSeries(bars)
+  return detectRegimeFromAdx(closes, adx[adx.length - 1])
+}
+
+/** ADX period of the trend regime below (Wilder 1978). */
+const REGIME_ADX_PERIOD = 14
+
+/**
+ * The ADX(14) series detectRegime reads its trend from — exported so a caller
+ * evaluating many prefixes of one series can compute it once (Q-180). Wilder's
+ * recursion is prefix-stable: index i equals the last value of this function on
+ * `bars.slice(0, i + 1)` (`__tests__/quant/q180-causalIndicators.test.ts`).
+ */
+export function regimeAdxSeries(bars: OhlcBar[]): number[] {
+  return adxArray(bars, REGIME_ADX_PERIOD).adx
+}
+
+/**
+ * {@link detectRegime} with the history's latest ADX supplied (Q-180):
+ * `lastAdx` must be the last value of `regimeAdxSeries` on the same history.
+ * The backtest passes bar i of a once-per-series ADX instead of rerunning the
+ * Wilder recursion over the whole history at every bar. The volatility half
+ * reads only the last 61 closes, so it is computed here as before.
+ */
+export function detectRegimeFromAdx(closes: number[], lastAdx: number): RegimeState {
   // Volatility regime — `volKnown` distinguishes "measured normal" from
   // "default normal" (the same fail-open pattern as trendRegime below).
   // Without the flag, an insufficient-data input got a +10 confidence
@@ -94,9 +119,7 @@ export function detectRegime(closes: number[], bars: OhlcBar[]): RegimeState {
     else volatilityRegime = 'normal'
   }
 
-  // Trend regime via ADX
-  const adx = adxArray(bars, 14)
-  const lastAdx = adx.adx[adx.adx.length - 1]
+  // Trend regime via ADX (`lastAdx`, see regimeAdxSeries)
   let adxValue: number | null = null
   // When ADX is unavailable (insufficient bars), trendRegime stays UNKNOWN
   // (encoded by adxValue === null below). Previously this defaulted to

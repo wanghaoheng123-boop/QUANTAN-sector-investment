@@ -19,7 +19,9 @@ import {
   UNPRICED_REASON,
   bootQuoteFrom,
   mergeLandingTick,
+  mergeSectorBoot,
   mergeSectorTick,
+  mergeStockBoot,
   mergeStockTick,
   tickChange,
   type LiveTick,
@@ -33,7 +35,9 @@ import { QuoteChangeLine, QuoteUnavailable } from '@/components/QuoteHeadline'
 import { SECTORS } from '@/lib/sectors'
 
 const T = '2026-10-19T14:00:00.000Z'
-const noChangeTick: LiveTick = { price: 105, change: null, changePct: null, quoteTime: T }
+const US = { marketOpen: true, calendar: 'us-equity', timeZone: 'America/New_York' } as const
+const TOKYO = { marketOpen: false, calendar: 'unknown', timeZone: 'Asia/Tokyo' } as const
+const noChangeTick: LiveTick = { price: 105, change: null, changePct: null, quoteTime: T, currency: 'USD', ...US }
 
 describe('producers say null', () => {
   it('normalizedChangePercent: neither a percent nor a change → null', () => {
@@ -83,22 +87,40 @@ describe('tickChange', () => {
 })
 
 describe('the page transitions never reuse a previous change (red-team Q145-R1)', () => {
-  const stockPrev: StockQuoteState = { price: 102, change: 2, changePct: 2, marketCap: '3.1T', quoteTime: T }
-  const sectorPrev: SectorQuoteState = { price: 102, change: 2, changePct: 2, volume: 9, high52w: 120, low52w: 80, pe: 25, quoteTime: T }
+  const stockPrev: StockQuoteState = { price: 102, change: 2, changePct: 2, marketCap: '3.1T', quoteTime: T, currency: 'USD', ...TOKYO }
+  const sectorPrev: SectorQuoteState = { price: 102, change: 2, changePct: 2, volume: 9, high52w: 120, low52w: 80, pe: 25, quoteTime: T, ...TOKYO }
 
   it('stock: a tick with no change renders "—", keeps market cap, takes the tick stamp', () => {
     const next = mergeStockTick(stockPrev, { ...noChangeTick, quoteTime: '2026-10-19T15:00:00.000Z' })
-    expect(next).toEqual({ price: 105, change: null, changePct: null, marketCap: '3.1T', quoteTime: '2026-10-19T15:00:00.000Z' })
+    expect(next).toEqual({ price: 105, change: null, changePct: null, marketCap: '3.1T', quoteTime: '2026-10-19T15:00:00.000Z', currency: 'USD', ...US })
     expect(mergeStockTick(null, noChangeTick).marketCap).toBe('—')
-    expect(mergeStockTick(stockPrev, { price: 103, change: 3, changePct: 3, quoteTime: null })).toMatchObject({ change: 3, changePct: 3, quoteTime: null })
+    expect(mergeStockTick(stockPrev, { ...noChangeTick, price: 103, change: 3, changePct: 3, quoteTime: null })).toMatchObject({ change: 3, changePct: 3, quoteTime: null })
+  })
+
+  it('stock: the tick\'s currency describes the tick\'s price, never the previous one (Q-195)', () => {
+    expect(mergeStockTick(stockPrev, { ...noChangeTick, currency: 'GBp' }).currency).toBe('GBp')
+    expect(mergeStockTick(stockPrev, { ...noChangeTick, currency: null }).currency).toBeNull()
+    expect(mergeStockTick(null, { ...noChangeTick, currency: 'JPY' }).currency).toBe('JPY')
+  })
+
+  it('a REST answer behind a tick adds only what a tick never carries (Q-198)', () => {
+    const stock = mergeStockTick(null, { ...noChangeTick, marketOpen: false })
+    expect(mergeStockBoot(stock, { ...stockPrev, marketOpen: true, marketCap: '2.0T' })).toEqual({ ...stock, marketCap: '2.0T' })
+    expect(mergeStockBoot(null, stockPrev)).toBe(stockPrev)
+
+    const boot = { ...sectorPrev, marketOpen: true, volume: 7, high52w: 300, low52w: 100, pe: 25 }
+    const sector = mergeSectorTick(null, { ...noChangeTick, marketOpen: false, volume: 9 })
+    expect(mergeSectorBoot(sector, boot)).toEqual({ ...sector, high52w: 300, low52w: 100, pe: 25 })
+    expect(mergeSectorBoot({ ...sector, volume: null }, boot).volume).toBe(7)
+    expect(mergeSectorBoot(null, boot)).toBe(boot)
   })
 
   it('sector: a tick with no change renders "—"; REST-only fields are kept or null, never 0', () => {
     expect(mergeSectorTick(sectorPrev, noChangeTick)).toEqual({
-      price: 105, change: null, changePct: null, volume: 9, high52w: 120, low52w: 80, pe: 25, quoteTime: T,
+      price: 105, change: null, changePct: null, volume: 9, high52w: 120, low52w: 80, pe: 25, quoteTime: T, ...US,
     })
     expect(mergeSectorTick(null, noChangeTick)).toEqual({
-      price: 105, change: null, changePct: null, volume: null, high52w: null, low52w: null, pe: null, quoteTime: T,
+      price: 105, change: null, changePct: null, volume: null, high52w: null, low52w: null, pe: null, quoteTime: T, ...US,
     })
     expect(mergeSectorTick(sectorPrev, { ...noChangeTick, volume: 12 }).volume).toBe(12)
   })
@@ -119,6 +141,12 @@ describe('bootQuoteFrom — an unpriced ticker is MISSING, not loading (red-team
     expect(bootQuoteFrom({ quotes: [], unpriced: ['XLK'] }, 'XLK')).toEqual({ kind: 'missing', reason: UNPRICED_REASON })
   })
 
+  it('BRK.B is answered as BRK-B, priced or not (Q-186)', () => {
+    const q = { ticker: 'BRK-B', price: 100, change: 1, changePct: 1.01 }
+    expect(bootQuoteFrom({ quotes: [q], unpriced: [] }, 'BRK.B')).toEqual({ kind: 'priced', quote: q })
+    expect(bootQuoteFrom({ quotes: [], unpriced: ['BRK-B'] }, 'BRK.B')).toEqual({ kind: 'missing', reason: UNPRICED_REASON })
+  })
+
   it('a ticker the response left out, or a malformed response', () => {
     expect(bootQuoteFrom({ quotes: [{ ticker: 'SPY', price: 1 }] }, 'XLK')).toEqual({ kind: 'missing', reason: ABSENT_REASON })
     expect(bootQuoteFrom(null, 'XLK')).toEqual({ kind: 'missing', reason: ABSENT_REASON })
@@ -133,10 +161,22 @@ describe('what the shared components render', () => {
       expect(html).toContain('— (no change data)')
       expect(html).not.toContain('%')
     }
-    expect(renderToStaticMarkup(<QuoteChangeLine change={1.23} changePct={0.5} />)).toMatch(/▲<\/span> \+1\.23 \(0\.50%\)/)
-    expect(renderToStaticMarkup(<QuoteChangeLine change={-2} changePct={-1.25} />)).toMatch(/▼<\/span> -2\.00 \(1\.25%\)/)
+    expect(renderToStaticMarkup(<QuoteChangeLine change={1.23} changePct={0.5} />)).toMatch(/▲<\/span> \+1\.23 \(\+0\.50%\)/)
+    expect(renderToStaticMarkup(<QuoteChangeLine change={-2} changePct={-1.25} />)).toMatch(/▼<\/span> −2\.00 \(−1\.25%\)/)
+    // Never fewer decimals than the price beside it.
+    expect(renderToStaticMarkup(<QuoteChangeLine change={0.000001} changePct={0.5} digits={8} />)).toMatch(/ \+0\.00000100 /)
     // A percent without an absolute change shows the percent and "—" for the change.
-    expect(renderToStaticMarkup(<QuoteChangeLine change={null} changePct={0.5} />)).toContain('— (0.50%)')
+    expect(renderToStaticMarkup(<QuoteChangeLine change={null} changePct={0.5} />)).toContain('— (+0.50%)')
+    // A currency pair moves by less than a cent; the arrow never stands beside a plain zero.
+    expect(renderToStaticMarkup(<QuoteChangeLine change={-0.0021} changePct={-0.18} />)).toMatch(/▼<\/span> −0\.0021 \(−0\.18%\)/)
+    expect(renderToStaticMarkup(<QuoteChangeLine change={-0.00000004} changePct={-1.02} />)).toContain('−0.000000040 (−1.02%)')
+    expect(renderToStaticMarkup(<QuoteChangeLine change={0} changePct={0} />)).toMatch(/ 0\.00 \(0\.00%\)/)
+  })
+
+  it('SectorCard: a move too small to show carries no sign', () => {
+    for (const changePct of [-0.001, 0]) {
+      expect(renderToStaticMarkup(<SectorCard sector={SECTORS[0]} quote={{ price: 250, change: 0, changePct }} />)).toMatch(/> ?0\.00%</)
+    }
   })
 
   it('QuoteUnavailable states the reason in a status region', () => {

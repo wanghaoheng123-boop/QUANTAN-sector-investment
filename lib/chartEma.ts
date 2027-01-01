@@ -128,24 +128,3 @@ export function buildVisFromIndicatorPreset(preset: string): Record<ChartVisKey,
   }
   return { ...allEmaOff(), vwap: false, bollingerBands: false, fibonacci: true, volSma: true }
 }
-
-/** Merge preset baseline with per-line vis toggles (D3-9). */
-export function buildIndicatorConfig(
-  activeIndicator: string,
-  emaSelection: Record<ChartEmaKey, boolean>,
-  vis: Record<ChartVisKey, boolean>,
-): Record<string, boolean> {
-  let base: Record<string, boolean>
-  if (activeIndicator === 'all') {
-    base = { ...allEmaOn(), vwap: true, bollingerBands: true, fibonacci: true }
-  } else if (activeIndicator === 'ema') {
-    base = { ...emaSelection, vwap: false, bollingerBands: false, fibonacci: false }
-  } else if (activeIndicator === 'vwap') {
-    base = { ...allEmaOff(), vwap: true, bollingerBands: false, fibonacci: false }
-  } else if (activeIndicator === 'bb') {
-    base = { ...allEmaOff(), vwap: false, bollingerBands: true, fibonacci: false }
-  } else {
-    base = { ...allEmaOff(), vwap: false, bollingerBands: false, fibonacci: true }
-  }
-  return { ...base, ...vis }
-}

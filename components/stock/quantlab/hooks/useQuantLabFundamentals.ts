@@ -7,6 +7,7 @@ import { QUANT_LAB_DEFAULT_QUERY } from '@/components/stock/quantlab/constants'
 export type QuantLabAdvMetrics = {
   winRate252d: number | null
   betaVsSpyLogReturns: number | null
+  betaStandardError: number | null
   correlationVsSpy1y: number | null
   dividendYield: number | null
   avgVolume3m: number | null
@@ -46,8 +47,12 @@ export function useQuantLabFundamentals(ticker: string, sub: QuantLabSubTab) {
       setErr(null)
       try {
         const r = await fetch(`/api/fundamentals/${encodeURIComponent(ticker)}?${queryString}`)
-        const j = await r.json()
-        if (!r.ok) throw new Error(j.error || r.statusText)
+        const j = await r.json().catch(() => null)
+        if (!r.ok || !j) {
+          // Rate limit: { error: code, message }. Outage: { error: { code, message } }. Bad request: { error }.
+          const reason = [j?.message, j?.error?.message, j?.error, !r.ok && r.statusText].find((s) => s && typeof s === 'string')
+          throw new Error(reason || 'Load failed')
+        }
         setData(j)
       } catch (e) {
         setErr(e instanceof Error ? e.message : 'Load failed')
@@ -88,6 +93,7 @@ export function useQuantLabFundamentals(ticker: string, sub: QuantLabSubTab) {
           setAdv({
             winRate252d: j.winRate252d ?? null,
             betaVsSpyLogReturns: j.betaVsSpyLogReturns ?? null,
+            betaStandardError: j.betaStandardError ?? null,
             correlationVsSpy1y: j.correlationVsSpy1y ?? null,
             dividendYield: j.dividendYield ?? null,
             avgVolume3m: j.avgVolume3m ?? null,

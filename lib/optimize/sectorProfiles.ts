@@ -291,10 +291,3 @@ export function getProfileForTicker(ticker: string): SectorProfile {
     optimizationNotes: 'No profile defined for this ticker.',
   }
 }
-
-/**
- * Get sector profile by sector name.
- */
-export function getProfileForSector(sector: string): SectorProfile | null {
-  return SECTOR_PROFILES[sector] ?? null
-}

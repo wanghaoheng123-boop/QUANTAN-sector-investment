@@ -22,28 +22,24 @@
  * ADDITIVE — /api/stream/[ticker] is untouched and still serves the singular
  * consumers (app/sector/[slug], app/stock/[ticker] via hooks/useLiveQuote).
  *
- * Emits Server-Sent Events (same wire format as the singular route; the
- * `quote` payload already carries `ticker`, which is what lets a client
- * demultiplex):
+ * Emits Server-Sent Events. The `quote` payload carries `ticker`, which lets a
+ * client demultiplex. Open needs both New York's clock and Yahoo's word here, in the
+ * quotes and in `market_state`; the singular route goes by each security's own market:
  *   - "quote"        one event PER TICKER per poll tick
  *   - "market_state" ONE aggregated open/closed state (initial + transitions)
  *   - "heartbeat"    every 30 s (keep-alive)
  *   - "closing_soon" / "close" — timed from lib/api/streamBudget.ts
- *   - "degraded"     when a whole batch fetch fails
+ *   - "degraded"     when the first batch, or two in a row, brought no price
  *
  * Vercel compatible: uses ReadableStream (Web Streams API), no Node streams.
  */
 
 import { isMarketOpen } from '@/lib/api/marketHours'
 import { applyRateLimit } from '@/lib/api/rateLimit'
-import YahooFinance from 'yahoo-finance2'
-import { normalizedChangePercent } from '@/lib/yahooQuoteFields'
+import { fetchYahooQuotes } from '@/lib/data/yahooQuotes'
 import { withRetry } from '@/lib/api/reliability'
-import { parseQuoteTime } from '@/lib/format'
 import { STREAM_AUTO_CLOSE_MS, STREAM_CLOSE_WARN_LEAD_MS } from '@/lib/api/streamBudget'
 import { parseTickerParam } from '@/lib/api/streamTickers'
-
-const yahooFinance = new YahooFinance()
 
 /**
  * Vercel function timeout for this route, in SECONDS (Next.js route segment
@@ -71,11 +67,13 @@ const HEARTBEAT_INTERVAL_MS = 30_000 // 30 s
 interface QuoteEvent {
   ticker: string
   price: number
+  currency: string | null
   /** Q-145: null when Yahoo supplied none — never a measured 0. */
   change: number | null
   changePct: number | null
   volume?: number
-  marketOpen: boolean
+  /** Yahoo's word on this symbol's market; null when it says nothing. */
+  marketOpen: boolean | null
   timestamp: string
   /**
    * The VENDOR's last-trade time, not ours (Q-101, 2026-09-13).
@@ -94,80 +92,33 @@ interface QuoteEvent {
   quoteTime: string | null
 }
 
-/** Minimal structural view of a yahoo-finance2 quote row (validateResult: false). */
-interface RawQuoteRow {
-  symbol?: unknown
-  regularMarketPrice?: unknown
-  regularMarketChange?: unknown
-  regularMarketChangePercent?: unknown
-  regularMarketVolume?: unknown
-  regularMarketTime?: unknown
-}
-
-function finite(v: unknown): number | null {
-  return typeof v === 'number' && Number.isFinite(v) ? v : null
-}
-
 /**
  * ONE batched upstream call for the whole subscription.
  *
- * yahoo-finance2's `quote()` accepts an array and returns an array (a single
- * object when one symbol is requested — see app/api/prices/route.ts for the
- * same shape guard). Results are matched back BY SYMBOL, never by index:
- * Yahoo does not guarantee one row per requested symbol nor stable ordering,
- * so index-matching would silently mislabel prices.
- *
- * `validateResult: false` matches the singular route — without it a schema
- * mismatch on ONE symbol throws and blanks the entire batch.
- *
  * Never throws: a rejected promise inside the setInterval callback below
  * would surface as an unhandled rejection (the interval callback is async and
- * nothing awaits it), so failures are logged and reported as an empty batch.
+ * nothing awaits it), so a failure is logged and is an empty batch, like an
+ * answer without a price.
  */
 async function fetchQuotes(symbols: readonly string[]): Promise<QuoteEvent[]> {
   try {
-    const raw = await withRetry(
-      () => yahooFinance.quote([...symbols], undefined, { validateResult: false }),
+    const quotes = await withRetry(
+      () => fetchYahooQuotes(symbols),
       { attempts: 2, timeoutMs: 7000, retryLabel: 'stream quote batch' },
     )
-    const rows: RawQuoteRow[] = Array.isArray(raw) ? raw : raw ? [raw] : []
-    const marketOpen = isMarketOpen()
     const timestamp = new Date().toISOString()
-    const out: QuoteEvent[] = []
-    for (const row of rows) {
-      if (!row) continue
-      const symbol = typeof row.symbol === 'string' && row.symbol.length > 0 ? row.symbol : null
-      const price = finite(row.regularMarketPrice)
-      // Red-team Q145-R8: a price of 0 or below is not a quote — the same rule
-      // as /api/prices and the single-ticker stream.
-      if (!symbol || price == null || price <= 0) continue
-      out.push({
-        ticker: symbol,
-        price,
-        change: finite(row.regularMarketChange),
-        // SAME derivation as /api/prices (route.ts:146-150) — both surfaces
-        // render this number on the same dashboard, so it must be the same
-        // number. Yahoo occasionally serves the percent change in DECIMAL form
-        // (0.016 meaning 1.6%); normalizedChangePercent disambiguates against
-        // an independently implied (change/price)*100. Taking the field raw
-        // here made the streamed tile read +0.016% while the polled tile read
-        // +1.6% for the same symbol — a 100× understatement, directionally
-        // correct and therefore invisible to eyeballing (DQ-5/DQ-2). The
-        // normalizer is remediation the platform already paid for once; the
-        // multiplex route reintroduced the unguarded path on 2026-08-14.
-        // Cross-route parity is pinned by __tests__/api/changePctParity.test.ts.
-        changePct: normalizedChangePercent(
-          row.regularMarketChangePercent as number | null,
-          row.regularMarketChange as number | null,
-          price,
-        ),
-        volume: finite(row.regularMarketVolume) ?? undefined,
-        marketOpen,
-        timestamp,
-        quoteTime: parseQuoteTime(row.regularMarketTime),
-      })
-    }
-    return out
+    return [...quotes.values()].map((q) => ({
+      ticker: q.ticker,
+      price: q.price,
+      currency: q.currency,
+      change: q.change,
+      changePct: q.changePct,
+      volume: q.volume ?? undefined,
+      // Yahoo can still say open just after the bell, and then no later batch would correct it.
+      marketOpen: q.marketOpen && isMarketOpen(),
+      timestamp,
+      quoteTime: q.quoteTime,
+    }))
   } catch (err) {
     // Mirrors the singular route's diagnostic: a silent catch left operators
     // with no signal when stream quotes started failing (Phase 13 S2).
@@ -247,41 +198,63 @@ export async function GET(req: Request): Promise<Response> {
       // render, and the poll below is what's gated on market hours.
       const initial = await fetchQuotes(symbols)
       if (closed) return
-      if (initial.length > 0) {
-        for (const q of initial) {
-          if (!emit('quote', q)) return
-        }
-      } else {
-        if (!emit('degraded', {
-          code: 'initial_quote_unavailable',
-          message: 'Initial quote fetch failed, continuing heartbeat stream.',
-          timestamp: new Date().toISOString(),
-        })) return
+      let misses = initial.length ? 0 : 2 // a first batch without a price is reported at once
+      let rest = 1
+      let yahooOpen: boolean | null = null
+      /** The quotes, and what they say about the market. False when the client is gone. */
+      function emitQuotes(batch: readonly QuoteEvent[]): boolean {
+        const said = batch.flatMap((q) => q.marketOpen ?? [])
+        if (said.length) yahooOpen = said.some(Boolean)
+        return batch.every((q) => emit('quote', q))
       }
+      if (!emitQuotes(initial)) return
+      if (misses && !emit('degraded', {
+        code: 'initial_quote_unavailable',
+        message: 'The latest price update failed.',
+        timestamp: new Date().toISOString(),
+      })) return
 
-      // ONE aggregated market_state for the whole subscription (the singular
-      // route emits per-connection state; multiplexed, it is emitted once up
-      // front and then only on transition).
-      let lastMarketOpen = isMarketOpen()
-      if (!emit('market_state', { open: lastMarketOpen, timestamp: new Date().toISOString() })) return
+      // ONE aggregated market_state for the whole subscription, emitted once up
+      // front and then only on transition. Open needs both: the clock, because no batch comes
+      // after the close, and Yahoo, for a halt or a closure our calendar does not list.
+      let reported: boolean | null = null
+      function emitState(): boolean {
+        const open = isMarketOpen() && yahooOpen !== false
+        if (open === reported) return true
+        reported = open
+        return emit('market_state', { open, timestamp: new Date().toISOString() })
+      }
+      if (!emitState()) return
 
       // The quote timer is ALWAYS armed and the market-hours check lives
       // INSIDE it — a client connecting pre-market (09:25 ET) must start
       // receiving quotes when the bell rings, not stay dead for the whole
       // connection (Phase 13 S2 regression on the singular route).
+      let wasOpen = isMarketOpen()
       quoteTimer = setInterval(async () => {
         if (closed) return
         const open = isMarketOpen()
-        if (open !== lastMarketOpen) {
-          lastMarketOpen = open
-          if (!emit('market_state', { open, timestamp: new Date().toISOString() })) return
+        if (open !== wasOpen) {
+          // Misses from before the closing bell must not delay the last price of the day.
+          wasOpen = open
+          misses = Math.min(misses, 2)
+          rest = 1
         }
-        if (!open) return  // skip the upstream fetch outside market hours
+        if (!emitState()) return
+        // Outside market hours one price is enough, but it has to come. Each miss adds one
+        // tick to the wait: about 5 batches in the life of a connection, not 18.
+        if (!open && (misses === 0 || --rest > 0)) return
         const batch = await fetchQuotes(symbols)
         if (closed) return
-        for (const q of batch) {
-          if (!emit('quote', q)) return
-        }
+        misses = batch.length ? 0 : misses + 1
+        rest = misses
+        if (!emitQuotes(batch) || !emitState()) return
+        // One miss is a blip. After two, the prices on screen no longer follow the market.
+        if (misses === 2) emit('degraded', {
+          code: 'quote_unavailable',
+          message: 'The last two price updates failed.',
+          timestamp: new Date().toISOString(),
+        })
       }, QUOTE_INTERVAL_MS)
 
       heartbeatTimer = setInterval(() => {

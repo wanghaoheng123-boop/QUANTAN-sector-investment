@@ -347,9 +347,8 @@ describe('3. the "no stops" claim is true of the engine\'s declared exit policy'
 
 describe('Q-139: the backtest surfaces describe the window and universe they measure', () => {
   // Red-team F1: the first version scanned four hand-picked files, while the
-  // global nav (components/SiteNav.tsx) and public/launcher.html still said
-  // "5Y walk-forward". The set is now EVERY user-facing source file, and the
-  // test asserts it visited the two that were missed.
+  // global nav (components/SiteNav.tsx) still said "5Y walk-forward". The set is
+  // now EVERY user-facing source file, and the test asserts it visited the nav.
   const walk = (dir: string, ext: RegExp, out: string[] = []): string[] => {
     for (const e of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
       const rel = `${dir}/${e.name}`
@@ -361,23 +360,18 @@ describe('Q-139: the backtest surfaces describe the window and universe they mea
   const SURFACES = [
     ...walk('app', /\.tsx$/),
     ...walk('components', /\.tsx$/),
-    ...walk('public', /\.html$/),
     'lib/metricGlossary.ts',
     'lib/backtest/strategyDescription.ts',
   ]
-  const text = (rel: string) => rel.endsWith('.html')
-    ? readFileSync(join(ROOT, rel), 'utf8').replace(/<!--[\s\S]*?-->/g, ' ').replace(/\s+/g, ' ')
-    : flatCode(rel)
 
-  it('visits every user-facing surface, including the two the first version missed', () => {
+  it('visits every user-facing surface, including the nav that the first version missed', () => {
     expect(SURFACES).toContain('components/SiteNav.tsx')
-    expect(SURFACES).toContain('public/launcher.html')
     expect(SURFACES.length).toBeGreaterThan(80)
   })
 
   it('no surface calls a single unfitted pass "walk-forward", offers an in-sample figure, or calls it a 5-year backtest', () => {
     for (const rel of SURFACES) {
-      const t = text(rel)
+      const t = flatCode(rel)
       expect(t, rel).not.toMatch(/walk[- ]?forward/i)
       expect(t, rel).not.toMatch(/In-Sample Ann|in-sample \(train\)|Rolling Quarterly/i)
       expect(t, rel).not.toMatch(/\b(?:5Y|5-year|~5-year)\b[^.<]{0,30}(?:backtest|walk)/i)
@@ -386,7 +380,7 @@ describe('Q-139: the backtest surfaces describe the window and universe they mea
 
   it('no surface hand-writes the instrument count', () => {
     for (const rel of SURFACES) {
-      expect(text(rel), rel).not.toMatch(/\b5[56] (instruments|currently-listed)/i)
+      expect(flatCode(rel), rel).not.toMatch(/\b5[56] (instruments|currently-listed)/i)
     }
   })
 

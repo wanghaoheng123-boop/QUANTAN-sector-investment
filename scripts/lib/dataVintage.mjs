@@ -47,8 +47,36 @@ export const keyDate = (key) => {
   return Number.isFinite(n) && String(key).trim() !== '' ? new Date(n * 1000).toISOString().slice(0, 10) : String(key)
 }
 
+/** Prices are above zero, and the range holds the open and the close (Q-287). */
+const isSoundBar = ({ open, high, low, close }) => low > 0 && low <= Math.min(open, close) && high >= Math.max(open, close)
+
 /** Seconds in a daily bar's period. */
 export const DAY_SECONDS = 86_400
+
+/** Days from one bar of a share to the next, at most: a weekend with holidays on both sides. */
+const MAX_GAP_DAYS = 5
+
+/** Crypto trades every day, also in an hour without volume; a share does not. */
+export const isCryptoSeries = (ticker, sector) => String(sector ?? '').toLowerCase() === 'crypto' || ticker.startsWith('BTC')
+
+/**
+ * Every fault in the shape of a daily series, oldest first (Q-287). The refresh refuses an
+ * instrument for the first one and `verify-data-integrity.mjs` fails on each: one list, so a
+ * fault the refresh lets through cannot stop all the other instruments later.
+ * @returns {{ time: number, what: string }[]}
+ */
+export function seriesFaults(candles, isCrypto) {
+  const dayOf = (c) => Math.floor(c.time / DAY_SECONDS)
+  return candles.flatMap((c, i) => {
+    const days = i === 0 ? 1 : dayOf(c) - dayOf(candles[i - 1])
+    return [
+      !isSoundBar(c) && 'has a price of zero or less, or a range without its own open or close',
+      days <= 0 && 'is not later than the bar before it',
+      !isCrypto && days > MAX_GAP_DAYS && `comes ${days} days after the bar before it`,
+      !isCrypto && c.volume === 0 && 'has no volume',
+    ].filter(Boolean).map((what) => ({ time: c.time, what }))
+  })
+}
 
 /**
  * How long after a daily bar's day has ENDED before it is stored.
@@ -191,8 +219,15 @@ const drift = (was, now) => {
   return Math.abs(now - was) / Math.abs(was)
 }
 
+/** Signed fractional change, NaN where it is undefined (a zero or non-numeric value). */
+const signedChange = (was, now) =>
+  typeof was === 'number' && typeof now === 'number' && Number.isFinite(was) && Number.isFinite(now) && was !== 0
+    ? (now - was) / Math.abs(was)
+    : Number.NaN
+
 /**
- * Every moved field of a bar and the largest relative move among them.
+ * Every moved field of a bar, the largest relative move among them, and each
+ * field's signed relative change (what a recorded acceptance is matched on).
  * Q144-D3: the guard used to stop at the FIRST moved price field, so a bar whose
  * open moved 1.9e-5 was reported as that, while the same bar's low had moved
  * 2.4e-3 and its volume 5.2e-2.
@@ -200,7 +235,8 @@ const drift = (was, now) => {
 function movedFields(was, now) {
   const fields = ['open', 'high', 'low', 'close', 'volume'].filter((f) => !near(now[f], was[f]))
   const maxRelativeChange = fields.reduce((m, f) => Math.max(m, drift(was[f], now[f])), 0)
-  return { fields, maxRelativeChange }
+  const signedChanges = Object.fromEntries(fields.map((f) => [f, signedChange(was[f], now[f])]))
+  return { fields, maxRelativeChange, signedChanges }
 }
 
 export function diffSeries(existing, incoming, { provisional = new Set() } = {}) {
@@ -300,6 +336,9 @@ export function assessRefresh(existing, incoming, { existingFetchedAt } = {}) {
     finalized: d.finalized.length,
     superseded: d.superseded.length,
     supersededBars: d.superseded,
+    // Key, moved fields and relative sizes only: the raw `was`/`now` values
+    // stay inside diffSeries, so no caller can print them (I8; exit-path E-6).
+    restatedBars: d.restated.map(({ key, fields, maxRelativeChange, signedChanges }) => ({ key, fields, maxRelativeChange, signedChanges })),
     reasons,
   }
 }

@@ -10,7 +10,7 @@
  *
  * Top 3 sectors → OVERWEIGHT, bottom 3 → UNDERWEIGHT, rest → NEUTRAL.
  *
- * Reuses `rsiLatest` from indicators.ts; SECTORS/SECTOR_ETFS from sectors.ts.
+ * Reuses `rsiLatest` from indicators.ts; SECTORS from sectors.ts.
  */
 
 import { rsiLatest } from './indicators'

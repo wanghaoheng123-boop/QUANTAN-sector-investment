@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import YahooFinance from 'yahoo-finance2'
+import { yahooOptions } from '@/lib/data/yahooOptions'
 import { buildFundamentalsPayload, type FundamentalsQuery } from '@/lib/quant/buildFundamentalsPayload'
 import { fetchBloombergQuotesViaBridge, isBloombergBridgeConfigured } from '@/lib/data/bloomberg/bridgeClient'
-import { hasPositiveClose } from '@/lib/quant/chartQuoteFilter'
+import { dailyCandles, dayTiming } from '@/lib/data/yahooBars'
+import { annualTables, fetchAnnualStatements } from '@/lib/data/yahooStatements'
 import { errorResponse, withRetry } from '@/lib/api/reliability'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
 import { applyRateLimit } from '@/lib/api/rateLimit'
 
-const yahooFinance = new YahooFinance()
+const yahooFinance = new YahooFinance(yahooOptions)
 
 // D4-3 (inspection 2026-05-30): fundamentals fans out many Yahoo modules + an
 // optional Bloomberg bridge call per request with no in-process cache. Cap
@@ -19,7 +21,6 @@ const MODULES = [
   'assetProfile',
   'financialData',
   'defaultKeyStatistics',
-  'balanceSheetHistory',
   'incomeStatementHistory',
   'cashflowStatementHistory',
   'recommendationTrend',
@@ -27,6 +28,9 @@ const MODULES = [
   'calendarEvents',
   'earningsHistory',
 ] as const
+
+/** Yahoo's answer for futures, currency pairs and money market funds. An unknown symbol gets another one. */
+const NO_FUNDAMENTALS = /^No fundamentals data found/
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ ticker: string }> }) {
   const { ticker: tickerParam } = await params
@@ -63,9 +67,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
   period1.setDate(period1.getDate() - 800)
 
   try {
-    const [summary, chart, spyChart, quoteRow] = await Promise.all([
+    const [summary, chart, spyChart, quoteRow, statements] = await Promise.all([
       withRetry(
-        () => yahooFinance.quoteSummary(symbol, { modules: [...MODULES] }) as Promise<Record<string, unknown>>,
+        // validateResult:false: one new word from Yahoo in one row would cost the whole answer (Q-215).
+        () => (yahooFinance.quoteSummary(symbol, { modules: [...MODULES] }, { validateResult: false }) as Promise<Record<string, unknown>>)
+          .catch((err: unknown) => {
+            if (err instanceof Error && NO_FUNDAMENTALS.test(err.message)) return null
+            throw err
+          }),
         { attempts: 2, timeoutMs: 10_000, retryLabel: 'fundamentals summary' }
       ),
       // Phase 14 wave 8: replace silent .catch(() => null) with diagnostic logging.
@@ -89,30 +98,22 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
           console.warn(JSON.stringify({ event: 'fundamentals.quote_fetch_failed', ticker: symbol, message: (err as Error)?.message }))
           return null
         }),
+      withRetry(() => fetchAnnualStatements(symbol), { attempts: 2, timeoutMs: 6000, retryLabel: 'fundamentals statements' })
+        .catch((err) => {
+          console.warn(JSON.stringify({ event: 'fundamentals.statements_fetch_failed', ticker: symbol, message: (err as Error)?.message }))
+          return null
+        }),
     ])
 
-    const quotes = chart?.quotes?.filter(hasPositiveClose) ?? []
-    const closes = quotes.map((c) => c.close!)
-    const dates = quotes.map((c) => {
-      const d = c.date
-      return d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10)
-    })
-    const ohlc = quotes.map((c) => {
-      const cl = c.close!
-      return {
-        open: c.open ?? cl,
-        high: c.high ?? cl,
-        low: c.low ?? cl,
-        close: cl,
-      }
-    })
+    const candles = dailyCandles(chart?.quotes ?? [], chart?.meta).candles.filter((c) => c.close > 0)
+    // No company figures and no prices: there is nothing to show.
+    if (!summary && candles.length === 0) throw new Error('no fundamentals and no price history')
+    const closes = candles.map((c) => c.close)
+    const dates = candles.map((c) => c.time)
 
-    const spyQ = spyChart?.quotes?.filter(hasPositiveClose) ?? []
-    const spyCloses = spyQ.map((c) => c.close!)
-    const spyDates = spyQ.map((c) => {
-      const d = c.date
-      return d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10)
-    })
+    const spy = dailyCandles(spyChart?.quotes ?? [], spyChart?.meta).candles.filter((c) => c.close > 0)
+    const spyCloses = spy.map((c) => c.close)
+    const spyDates = spy.map((c) => c.time)
 
     const qAny = quoteRow as { regularMarketPrice?: number } | null
     const livePrice =
@@ -133,10 +134,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
 
     const payload = buildFundamentalsPayload(
       symbol,
-      summary,
+      summary ?? {},
       closes,
       dates,
-      ohlc,
+      candles,
       spyCloses,
       spyDates,
       displayPrice,
@@ -151,11 +152,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
         : typeof (chart as { meta?: { currency?: unknown } } | null)?.meta?.currency === 'string'
           ? ((chart as { meta: { currency: string } }).meta.currency)
           : null,
+      dayTiming(dates.at(-1), chart?.meta),
+      quoteRow,
     )
 
     return NextResponse.json(
       {
         ...payload,
+        ...annualTables(statements, summary?.incomeStatementHistory),
+        noFundamentals: summary === null,
         priceSources: {
           display: displayPrice,
           yahoo: livePrice,

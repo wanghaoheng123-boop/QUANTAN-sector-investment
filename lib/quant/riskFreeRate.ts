@@ -109,6 +109,26 @@ export function getRiskFreeRateSync(tenorDays = 365): number {
   return route.fallback
 }
 
+/** Where a backtest's risk-free rate came from (Q-143). */
+export type RiskFreeRateSource = 'static-constant'
+
+/**
+ * The risk-free rate every BACKTEST Sharpe/Sortino uses — Q-143 red-team R1.
+ *
+ * Always the static `BACKTEST_RFR_ANNUAL` (4.5% unless the deployment sets the
+ * `BACKTEST_RFR_ANNUAL` environment variable), never the FRED cache. The first
+ * Q-143 version read `getRiskFreeRateSync()`, so an instance started with
+ * `QUANTAN_FRED_PREWARM=1` would apply TODAY's DGS1 yield to every day of a
+ * 2022–2026 window, and the 1-hour `/api/backtest` cache would keep whichever
+ * rate the first request saw. The buy-and-hold comparator bears all of rf
+ * (w = 1), so z moves with it (measured: 0% → z 0.064, 4.5% → z 0.272). One
+ * constant is still not point-in-time — a dated T-bill series is the real fix
+ * (DV-8) — but it is the same rate on every run and it says what it is.
+ */
+export function backtestRiskFreeRate(): { annual: number; source: RiskFreeRateSource } {
+  return { annual: BACKTEST_RFR_ANNUAL, source: 'static-constant' }
+}
+
 /**
  * Async accessor — checks the cache, otherwise fetches FRED and updates the
  * cache. Returns the static fallback on FRED error (never throws).

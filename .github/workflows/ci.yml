@@ -21,7 +21,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: '20'
+          node-version-file: 'package.json'
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
@@ -38,7 +38,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: '20'
+          node-version-file: 'package.json'
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
@@ -52,7 +52,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: '20'
+          node-version-file: 'package.json'
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
@@ -75,12 +75,16 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: '20'
+          node-version-file: 'package.json'
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
       - name: Production build
         run: npm run build
+      # Q-269: a row that cannot wrap makes the whole page wider than a phone, and no
+      # unit test can see that. It happened three times. The vendors' figures are invented.
+      - name: Every page fits 320 px
+        run: npm run test:width
 
   coverage:
     runs-on: ubuntu-latest
@@ -89,7 +93,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: '20'
+          node-version-file: 'package.json'
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
@@ -106,7 +110,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: '20'
+          node-version-file: 'package.json'
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
@@ -149,7 +153,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: '20'
+          node-version-file: 'package.json'
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
@@ -169,8 +173,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      # Q-282: downloaded at every run, the linter made a pull request red whenever GitHub answered 503.
+      - uses: actions/cache@v5
+        with:
+          path: ~/.cache/actionlint
+          key: actionlint-${{ hashFiles('scripts/ci/lint-workflows.sh') }}
       - name: Lint workflows with actionlint
-        run: npm run lint:workflows
+        run: ACTIONLINT_BIN_DIR="$HOME/.cache/actionlint" bash scripts/ci/lint-workflows.sh
 
   # Q110-T7 (2026-09-05) — the Python suite had NEVER run in CI.
   # `tests/` and `quant_framework/` hold 8 files and 132 cases, `requirements.txt`

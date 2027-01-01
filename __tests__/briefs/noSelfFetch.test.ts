@@ -92,14 +92,16 @@ describe('THE CLASS: no server component resolves its own origin to fetch itself
   })
 })
 
-describe('the moved Yahoo search() call site keeps its schema-drift guard', () => {
-  it('every search() call under lib/ passes validateResult:false', () => {
+describe('Yahoo answers whose shape drifts are not thrown away whole', () => {
+  it('every search() and quoteSummary() call passes validateResult:false', () => {
     const offenders: string[] = []
-    for (const file of sourceFiles(join(ROOT, 'lib'))) {
+    let calls = 0
+    for (const file of ['app', 'lib'].flatMap((dir) => sourceFiles(join(ROOT, dir)))) {
       const src = stripComments(readFileSync(file, 'utf8'))
-      const re = /\b(?:yahooFinance|yf)\.search\s*\(/g
+      const re = /\b(?:yahooFinance|yf)\.(?:search|quoteSummary)\s*\(/g
       let m: RegExpExecArray | null
       while ((m = re.exec(src)) !== null) {
+        calls++
         // Balanced slice of the argument list starting at the '('.
         const open = m.index + m[0].length - 1
         let depth = 0
@@ -116,11 +118,8 @@ describe('the moved Yahoo search() call site keeps its schema-drift guard', () =
         }
       }
     }
-    expect(offenders).toEqual([])
-  })
-
-  it('finds the brief builder call site (guards against a vacuous pass)', () => {
-    const src = stripComments(readFileSync(join(ROOT, 'lib/briefs/sectorBrief.ts'), 'utf8'))
-    expect(src).toMatch(/\byf\.search\s*\(/)
+    expect(offenders, 'pass { validateResult: false } as the third argument').toEqual([])
+    // search: briefs, sector news, ticker news, search page, sector brief. quoteSummary: fundamentals, dark pool, sector brief.
+    expect(calls).toBeGreaterThanOrEqual(8)
   })
 })

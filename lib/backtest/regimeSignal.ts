@@ -6,11 +6,24 @@
 import { smaLatest as sma } from '@/lib/quant/indicators'
 import type { RegimeState as VolRegimeState } from '@/lib/quant/regimeDetection'
 import type { PriceZone } from '@/lib/quant/volumeProfile'
-import { sma200DeviationPct, sma200Slope, priceWasNearSmaRecently } from './signalHelpers'
+import { sma200DeviationPct, sma200Slope, priceWasNearSmaRecently, priceWasNearSmaWithin } from './signalHelpers'
 import type { DipSignal, RegimeSignal } from './signalTypes'
 import { FIRST_DIP_FLOOR_PCT, MIN_SMA200_SLOPE, NEAR_SMA200_PCT } from './strategyConstants'
 
 export type { DipSignal, RegimeSignal }
+
+/**
+ * Q-180 — the SMA-200 inputs of {@link regimeSignal}, computed once per series
+ * and indexed by bar: index k holds what the per-bar code computes from
+ * `closes.slice(0, k + 1)`. Built by `precomputeSignalSeries`
+ * (lib/backtest/signalSeries.ts), which is the only producer.
+ */
+export interface RegimeSeriesInputs {
+  /** `smaLatest(closes.slice(0, k + 1), 200)` — `smaLatestArray(closes, 200)`. */
+  readonly sma200: readonly (number | null)[]
+  /** `sma200Slope(closes.slice(0, k + 1))` — `sma200SlopeArray(closes)`. */
+  readonly sma200Slope: readonly (number | null)[]
+}
 
 // ─── Enhanced weighted confluence signal internal helpers ─────────────────────
 
@@ -87,8 +100,17 @@ export function volRegimeScore(regime: VolRegimeState): number {
  *   -20 to -10% DEEP_DIP  → BUY if slope positive AND near SMA (else SELL — falling knife)
  *   -30 to -20% BEAR_ALERT → BUY only with positive slope + near SMA (else SELL)
  *   <-30%  CRASH_ZONE    → BUY only if slope positive + near SMA (else SELL — never buy crash in downtrend)
+ *
+ * @param pre Q-180: once-per-series SMA-200 inputs covering at least
+ *            `closes.length` bars. Same result as without, bit for bit; only
+ *            where the SMA values come from changes.
  */
-export function regimeSignal(price: number, closes: number[], rsi14?: number): RegimeSignal {
+export function regimeSignal(
+  price: number,
+  closes: number[],
+  rsi14?: number,
+  pre?: RegimeSeriesInputs,
+): RegimeSignal {
   if (closes.length < 200) {
     return {
       zone: 'INSUFFICIENT_DATA', dipSignal: 'INSUFFICIENT_DATA',
@@ -97,12 +119,20 @@ export function regimeSignal(price: number, closes: number[], rsi14?: number): R
     }
   }
 
-  const dev = sma200DeviationPct(price, sma(closes, 200)!)
-  const slope = sma200Slope(closes)
+  // Q-180: with `pre`, the SMA-200 reads come from the once-per-series arrays
+  // at this history's last bar instead of re-summing windows of `closes`.
+  const end = closes.length - 1
+  if (pre && (pre.sma200.length <= end || pre.sma200Slope.length <= end)) {
+    throw new RangeError(`regimeSignal: precomputed inputs cover ${pre.sma200.length} bars; the history has ${closes.length}`)
+  }
+  const dev = sma200DeviationPct(price, (pre ? pre.sma200[end] : sma(closes, 200))!)
+  const slope = pre ? pre.sma200Slope[end] : sma200Slope(closes)
   // FIX A: Require meaningful slope > 0.005 (0.5%)
   const slopePos = slope != null ? slope > MIN_SMA200_SLOPE : null
   // FIX D: Was price recently within +5% of SMA?
-  const nearSma = priceWasNearSmaRecently(closes, NEAR_SMA200_PCT)
+  const nearSma = pre
+    ? priceWasNearSmaWithin(closes, end, (k) => pre.sma200[k], NEAR_SMA200_PCT)
+    : priceWasNearSmaRecently(closes, NEAR_SMA200_PCT)
 
   // Fail-closed when deviation can't be computed (non-finite price, broken
   // SMA). Previously the function fell through every `if (dev != null ...)`

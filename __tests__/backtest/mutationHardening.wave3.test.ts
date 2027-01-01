@@ -120,7 +120,8 @@ function dipFixture() {
 
 describe('enhancedCombinedSignal — weightedConfirms field pins (dip bar)', () => {
   const { closes, bars, ohlcv, price } = dipFixture()
-  const s = enhancedCombinedSignal('T', '2026-01-01', price, closes, bars, ohlcv)
+  let s: ReturnType<typeof enhancedCombinedSignal>
+  beforeEach(() => { s = enhancedCombinedSignal('T', '2026-01-01', price, closes, bars, ohlcv) })
 
   it('names, regime-profile weights, and bullish flags are exact', () => {
     expect(s.weightedConfirms.map((c) => c.name)).toEqual([

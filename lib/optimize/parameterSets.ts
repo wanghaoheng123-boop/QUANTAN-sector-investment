@@ -38,24 +38,6 @@ export const LOOP2_GRID: ParamGrid = {
 }
 
 /**
- * Loop 3: Portfolio-level exit rule optimization.
- * Focus on profit-taking and dynamic stops.
- */
-export interface ExitParamGrid {
-  maxHoldDays: number[]
-  profitTakePct: number[]        // exit 50% at this gain level
-  trailingStopPct: number[]      // trailing stop after profit-take
-  panicExitAtrMultiple: number[] // exit if ATR% spikes > this × entry ATR%
-}
-
-export const LOOP3_EXIT_GRID: ExitParamGrid = {
-  maxHoldDays:          [15, 20, 25, 30],
-  profitTakePct:        [0.06, 0.08, 0.10, 0.12],
-  trailingStopPct:      [0.04, 0.06, 0.08],
-  panicExitAtrMultiple: [2.5, 3.0, 4.0],
-}
-
-/**
  * Known best parameters from existing benchmark analysis.
  * Used as starting point for Loop 1 grid search.
  */
@@ -84,51 +66,11 @@ export const OPTIMIZATION_TARGETS = {
     maxSectorOSISGap: 0.08,
   },
   loop3: {
-    minPortfolioSharpe: 1.0,       // portfolio-level Sharpe ≥ 1.0
+    // Q-143: superseded — scripts/portfolio-backtest.ts now checks the excess
+    // Sharpe against buy-and-hold of the same names (z ≥ 2), not a bare level.
+    minPortfolioSharpe: 1.0,       // portfolio-level Sharpe ≥ 1.0 (legacy hurdle construction)
     maxPortfolioDrawdown: 0.20,    // max drawdown ≤ 20%
     minOOSWinRate: 0.62,           // OOS win rate ≥ 62%
     maxVaR99_10d: 0.08,            // VaR 99% 10-day ≤ 8%
-  },
-}
-
-/**
- * Parameter interpretation guide (for AI agents).
- *
- * slopeThreshold:
- *   0.003 = very sensitive to trend, fires early in dip recoveries
- *   0.005 = current default, balanced
- *   0.008 = requires strong established uptrend (good for tech/momentum)
- *   0.010 = only fires in confirmed bull markets
- *
- * buyWScoreThreshold:
- *   0.20 = many signals, some noise (good for defensive sectors)
- *   0.25 = current default
- *   0.30 = selective, fewer but higher-quality signals
- *   0.35 = very selective, may miss good entries
- *
- * sellWScoreThreshold:
- *   -0.25 = aggressive exits, limits losses but may exit prematurely
- *   -0.30 = current default
- *   -0.35 = patient exits, holds through normal volatility
- *   -0.40 = very patient, risk of large losses in trending down markets
- *
- * atrStopMultiplier:
- *   1.2 = tight stops, many stop-outs but limits losses
- *   1.5 = current default
- *   2.0 = wider stops, appropriate for volatile tech/energy
- *   2.5 = very wide, only for high-conviction positions
- */
-export const PARAM_INTERPRETATION: Record<string, Record<number, string>> = {
-  slopeThreshold: {
-    0.003: 'Very sensitive — fires in shallow recoveries',
-    0.005: 'Default — balanced trend filter',
-    0.008: 'Momentum-grade — requires strong uptrend',
-    0.010: 'Bull-market only — very selective',
-  },
-  buyWScoreThreshold: {
-    0.20: 'Permissive — defensive sector grade',
-    0.25: 'Default — multi-sector baseline',
-    0.30: 'Selective — high conviction requirement',
-    0.35: 'Very selective — institutional grade',
   },
 }

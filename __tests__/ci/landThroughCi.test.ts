@@ -233,7 +233,7 @@ describe('no workflow pushes on its own', () => {
     const detail = /^\s*detail: .*$/m.exec(refresh)![0]
     expect(detail.indexOf("landing == 'failure'")).toBeGreaterThan(-1)
     expect(detail.indexOf("landing == 'failure'")).toBeLessThan(detail.indexOf("quarantine == '2'"))
-    // "every OTHER ticker refreshed" is only true when the data landed.
-    expect(detail).toMatch(/quarantine == '2' && needs\.refresh\.outputs\.landing == 'success'/)
+    // "every OTHER ticker refreshed" is only true when data landed; a run without new data succeeds too.
+    expect(detail).toMatch(/quarantine == '2' && needs\.refresh\.outputs\.pushed == 'true'/)
   })
 })

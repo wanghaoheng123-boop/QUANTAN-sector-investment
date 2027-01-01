@@ -86,7 +86,7 @@ import type { EgressPoint, SourceFile } from './vendorEgress'
  * redundant register entries and is not even wrong: a component that reaches a
  * vendor is part of the exposure path.
  *
- * Breadth is the point elsewhere too. `hooks/useBtcCandles.ts` reaches CoinGecko
+ * Breadth is the point elsewhere too. `hooks/useBtcPriceWs.ts` reaches CoinGecko
  * **browser-direct** and is in no API route at all; it is imported by a component
  * imported by a page, so the page is the surface. Restricting this to
  * `app/api/**` would have been blind to every client-side vendor call, which is

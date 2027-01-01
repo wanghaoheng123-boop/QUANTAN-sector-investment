@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { beforeEach, describe, it, expect } from 'vitest'
 import {
   blackScholesPrice,
   impliedVolatility,
@@ -77,8 +77,12 @@ describe('blackScholesPrice', () => {
 })
 
 describe('greeks', () => {
-  const g = greeks(REF.S, REF.K, REF.T, REF.r, REF.sigma, 'call')
-  const gPut = greeks(REF.S, REF.K, REF.T, REF.r, REF.sigma, 'put')
+  let g: ReturnType<typeof greeks>
+  let gPut: ReturnType<typeof greeks>
+  beforeEach(() => {
+    g = greeks(REF.S, REF.K, REF.T, REF.r, REF.sigma, 'call')
+    gPut = greeks(REF.S, REF.K, REF.T, REF.r, REF.sigma, 'put')
+  })
 
   it('call delta is between 0 and 1', () => {
     expect(g.delta).toBeGreaterThan(0)
@@ -219,8 +223,27 @@ describe('Merton dividend yield (F3.1)', () => {
 
 // ─── IV solver hardening (F3.2 partial) ─────────────────────────────────────
 
-describe('IV solver Brenner-Subrahmanyam seed + sigma clamp (F3.2)', () => {
-  it('converges fast for ATM options (BS seed close to truth)', () => {
+describe('impliedVolatility away from the money (F3.2, Q-227)', () => {
+  /** Newton's method, which stood here before, said 0.5%, 0.5% and 20.5%. */
+  it.each([
+    ['six hours left', 6 / 24 / 365, 103, 0.3, 'call'],
+    ['six hours left', 6 / 24 / 365, 97, 0.3, 'put'],
+    ['a week left', 7 / 365, 110, 0.2, 'call'],
+  ] as const)('finds it with %s (%s, strike %s, %s, %s)', (_, T, K, sigma, side) => {
+    expect(impliedVolatility(blackScholesPrice(100, K, T, 0.04, sigma, side), 100, K, T, 0.04, side)).toBeCloseTo(sigma, 9)
+  })
+
+  it('takes the dividend yield into the value without any volatility', () => {
+    expect(impliedVolatility(blackScholesPrice(100, 90, 1, 0.04, 0.1, 'call', 0.06), 100, 90, 1, 0.04, 'call', 0.06)).toBeCloseTo(0.1, 9)
+  })
+
+  it('gives none for a price that no volatility explains: the value without any, and one above 500%', () => {
+    expect(impliedVolatility(100 - 90 * Math.exp(-0.04), 100, 90, 1, 0.04, 'call')).toBeNull()
+    expect(impliedVolatility(blackScholesPrice(100, 100, 1, 0.04, 5.01, 'call'), 100, 100, 1, 0.04, 'call')).toBeNull()
+    expect(impliedVolatility(blackScholesPrice(100, 100, 1, 0.04, 4.99, 'call'), 100, 100, 1, 0.04, 'call')).toBeCloseTo(4.99, 6)
+  })
+
+  it('finds it at the money', () => {
     const sigma = 0.20
     const price = blackScholesPrice(100, 100, 0.5, 0.04, sigma, 'call')
     const iv = impliedVolatility(price, 100, 100, 0.5, 0.04, 'call')
@@ -228,7 +251,7 @@ describe('IV solver Brenner-Subrahmanyam seed + sigma clamp (F3.2)', () => {
     expect(iv!).toBeCloseTo(sigma, 4)
   })
 
-  it('converges for deep-OTM options (sigma clamp prevents divergence)', () => {
+  it('finds a volatility of 150% far from the money', () => {
     const sigma = 1.50
     const price = blackScholesPrice(100, 150, 1, 0.04, sigma, 'call')  // OTM
     const iv = impliedVolatility(price, 100, 150, 1, 0.04, 'call')

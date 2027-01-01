@@ -35,28 +35,60 @@ describe('putCallRatio', () => {
     expect(oiRatio).toBeCloseTo(0.5, 4)
   })
 
-  // Phase 14 wave 41 (F1): the prior contract returned null whenever calls
-  // had zero volume — silently dropping a strongly bearish signal when
-  // puts had real activity. New contract returns PCR_MAX (= 99) when only
-  // one side has activity. Pure-null is reserved for the BOTH-empty case.
-  it('returns PCR_MAX (99) volumeRatio when no call volume but puts have volume', () => {
+  // Q-165 (DV-4): zero call volume used to return the sentinel PCR_MAX = 99,
+  // which passed the page's Number.isFinite guard and rendered as
+  // "P/C Vol Ratio: 99.00" — a placeholder displayed as a measurement. A ratio
+  // with a zero denominator is undefined: null, with the reason named.
+  it('returns null + reason "no_call_volume" when calls have no volume but puts do (was 99)', () => {
     const calls = [makeContract(100, 0, 1000, 'call')]
     const puts  = [makeContract(95, 500, 1000, 'put')]
-    expect(putCallRatio(calls, puts).volumeRatio).toBe(99)
+    const r = putCallRatio(calls, puts)
+    expect(r.volumeRatio).toBeNull()
+    expect(r.volumeRatioReason).toBe('no_call_volume')
+    expect(r.oiRatio).toBeCloseTo(1, 12)
+    expect(r.oiRatioReason).toBeNull()
   })
 
-  it('returns null for empty arrays (both sides truly empty)', () => {
-    const { volumeRatio, oiRatio } = putCallRatio([], [])
-    expect(volumeRatio).toBeNull()
-    expect(oiRatio).toBeNull()
+  it('returns null + reason "no_call_oi" when calls have no open interest but puts do (was 99)', () => {
+    const calls = [makeContract(100, 10, 0, 'call')]
+    const puts  = [makeContract(95, 5, 700, 'put')]
+    const r = putCallRatio(calls, puts)
+    expect(r.oiRatio).toBeNull()
+    expect(r.oiRatioReason).toBe('no_call_oi')
+    expect(r.volumeRatio).toBeCloseTo(0.5, 12)
+    expect(r.volumeRatioReason).toBeNull()
+  })
+
+  it('never returns 99 or any non-finite number', () => {
+    for (const [cv, pv] of [[0, 1], [0, 1e9], [0, 0]]) {
+      const r = putCallRatio([makeContract(100, cv, cv, 'call')], [makeContract(95, pv, pv, 'put')])
+      expect(r.volumeRatio === null || Number.isFinite(r.volumeRatio)).toBe(true)
+      expect(r.volumeRatio).not.toBe(99)
+      expect(r.oiRatio).not.toBe(99)
+    }
+  })
+
+  it('returns null for empty arrays (both sides truly empty), with reason', () => {
+    const r = putCallRatio([], [])
+    expect(r.volumeRatio).toBeNull()
+    expect(r.oiRatio).toBeNull()
+    expect(r.volumeRatioReason).toBe('no_volume')
+    expect(r.oiRatioReason).toBe('no_open_interest')
   })
 
   it('returns null for two-sided chain with zero activity on both sides', () => {
     const calls = [makeContract(100, 0, 0, 'call')]
     const puts  = [makeContract(95, 0, 0, 'put')]
-    const { volumeRatio, oiRatio } = putCallRatio(calls, puts)
-    expect(volumeRatio).toBeNull()
-    expect(oiRatio).toBeNull()
+    const r = putCallRatio(calls, puts)
+    expect(r.volumeRatio).toBeNull()
+    expect(r.oiRatio).toBeNull()
+    expect(r.volumeRatioReason).toBe('no_volume')
+    expect(r.oiRatioReason).toBe('no_open_interest')
+  })
+
+  it('a defined ratio carries no reason', () => {
+    const r = putCallRatio([makeContract(100, 4, 8, 'call')], [])
+    expect(r).toEqual({ volumeRatio: 0, volumeRatioReason: null, oiRatio: 0, oiRatioReason: null })
   })
 
   it('rejects NaN volume / OI in the fold (F7 defensive guard)', () => {

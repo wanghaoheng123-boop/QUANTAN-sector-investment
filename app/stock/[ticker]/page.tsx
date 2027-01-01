@@ -5,14 +5,14 @@
 // (QuantLabPanel below), so it always has a ticker context. Do not add a
 // bare /quant-lab page; link to /stock/<ticker> with the quant tab instead.
 
-import { bootQuoteFrom, FAILED_REASON, mergeStockTick, type StockQuoteState } from '@/lib/liveQuoteState'
+import { bootQuoteFrom, FAILED_REASON, mergeStockBoot, mergeStockTick, type StockQuoteState } from '@/lib/liveQuoteState'
 import { QuoteChangeLine, QuoteUnavailable, StreamStatusPill } from '@/components/QuoteHeadline'
-import { useState, useEffect, useCallback, useMemo, use } from 'react'
+import { useState, useEffect, useCallback, use } from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 const DarkPoolPanel = dynamic(() => import('@/components/DarkPoolPanel'), {
   ssr: false,
-  loading: () => <PanelSpinner label="dark pool" />,
+  loading: () => <PanelSpinner label="short interest" />,
 })
 import WatchlistButton from '@/components/WatchlistButton'
 const QuantLabPanel = dynamic(() => import('@/components/stock/QuantLabPanel'), {
@@ -41,39 +41,32 @@ const FlowScanner = dynamic(() => import('@/components/options/FlowScanner'), {
   ssr: false,
   loading: () => <PanelSpinner label="options flow" />,
 })
-import { generateDarkPoolPrints } from '@/lib/mockData'
-import { markSynthetic, unwrapSynthetic, assertNotSynthetic, type Synthetic } from '@/lib/synthetic'
-import { DarkPoolPrint, SECTORS } from '@/lib/sectors'
+import { SECTORS } from '@/lib/sectors'
+import { OPTIONS_RENEW_MS, useOptionsChain } from '@/hooks/useOptionsChain'
 import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
+import { LocalTime } from '@/components/LocalTime'
 import { parseDelayedMinutes } from '@/lib/data/freshness'
 import type { DarkPoolAnalysis } from '@/lib/darkpool'
 import { buildVisFromIndicatorPreset, type ChartEmaKey } from '@/lib/chartEma'
-import { STOCK_CHART_RANGES, isStockIntradayPollRange, chartBarKindLabel } from '@/lib/chartYahoo'
+import { STOCK_CHART_RANGES } from '@/lib/chartYahoo'
 import { ChartErrorBoundary } from '@/components/ChartErrorBoundary'
+import { TickerChart, useChartBars } from '@/components/TickerChart'
+import { TabList, tabPanelProps } from '@/components/ui/Tabs'
 import { PanelSpinner } from '@/components/PanelSpinner'
-import type { EnrichedChain } from '@/lib/options/chain'
-import type { GexResult } from '@/lib/options/gex'
-import type { UnusualFlowItem, FlowSentimentLabel } from '@/lib/options/flow'
-import { formatCompactNumber, formatCurrency, formatFreshness } from '@/lib/format'
+import { formatPrice, formatQuoteAge, formatSignedPoints, priceDigits } from '@/lib/format'
+import { displayTicker } from '@/lib/tickerNormalize'
 
 type VisKey = ChartEmaKey | 'vwap' | 'bollingerBands' | 'fibonacci' | 'volSma'
 
-const KLineChart = dynamic(() => import('@/components/KLineChart'), { ssr: false })
-
-interface Candle {
-  time: string; open: number; high: number; low: number; close: number; volume: number;
-}
-
-const CHART_POLL_MS = (range: string) =>
-  ['1m', '3m', '5m'].includes(range) ? 30_000 : 60_000
-
 const STOCK_MAIN_TABS = [
-  ['chart', 'Chart'],
-  ['quant', 'Quant Lab'],
-  ['options', 'Options'],
-  ['darkpool', 'Dark Pool'],
-  ['news', 'News'],
+  { id: 'chart', label: 'Chart' },
+  { id: 'quant', label: 'Quant Lab' },
+  { id: 'options', label: 'Options' },
+  { id: 'darkpool', label: 'Short Interest' },
+  { id: 'news', label: 'News' },
 ] as const
+/** The panel of a tab. */
+const panel = (id: (typeof STOCK_MAIN_TABS)[number]['id']) => tabPanelProps('page', STOCK_MAIN_TABS, id)
 
 const STOCK_INDICATOR_PRESETS = [
   ['ema', 'EMA'],
@@ -85,97 +78,28 @@ const STOCK_INDICATOR_PRESETS = [
 
 export default function StockPage({ params }: { params: Promise<{ ticker: string }> }) {
   const { ticker: tickerRaw } = use(params)
-  const ticker = tickerRaw.toUpperCase()
+  const ticker = displayTicker(tickerRaw)
 
-  const [candles, setCandles]           = useState<Candle[]>([])
   // Q-145: change fields are nullable and render "—", never a measured 0.
   const [quote, setQuote]               = useState<StockQuoteState | null>(null)
   const [quoteError, setQuoteError] = useState<string | null>(null)
   // Q-145 (red-team R2): why there is no price, when the boot fetch says so.
   const [quoteMissing, setQuoteMissing] = useState<string | null>(null)
-  const [darkPoolPrints, setDarkPoolPrints] = useState<Synthetic<DarkPoolPrint[]>>(() => markSynthetic([]))
   const [darkPoolApiData, setDarkPoolApiData] = useState<DarkPoolAnalysis | null>(null)
   const [darkPoolApiLoading, setDarkPoolApiLoading] = useState(false)
   const [darkPoolApiError, setDarkPoolApiError] = useState<string | null>(null)
-  const [optionsChain, setOptionsChain] = useState<EnrichedChain | null>(null)
-  const [optionsGex, setOptionsGex] = useState<GexResult | null>(null)
-  const [optionsFlow, setOptionsFlow] = useState<UnusualFlowItem[]>([])
-  const [optionsSentiment, setOptionsSentiment] = useState<{ flowLabel: FlowSentimentLabel; maxPain: number | null; putCallVolumeRatio: number | null; putCallOiRatio: number | null } | null>(null)
-  const [optionsLoading, setOptionsLoading] = useState(false)
-  /** Q-140 red-team B2: an outage is not "no options data". */
-  const [optionsError, setOptionsError] = useState<string | null>(null)
-  // I1/I2 (Q-101): the options route has declared a 15-minute vendor delay
-  // since Phase 13 and no component read it. This is that read.
-  const [optionsDelayedMinutes, setOptionsDelayedMinutes] = useState<number | null>(null)
   const [activeTab, setActiveTab]       = useState<'chart' | 'quant' | 'options' | 'darkpool' | 'news'>('chart')
+  const {
+    figures: options, none: noOptions, error: optionsError, renewError, moved, wantedExpiry, pickExpiry,
+  } = useOptionsChain(ticker, activeTab === 'options')
+  const optionsDelayedMinutes = parseDelayedMinutes(options?.dataProvenance)
   const [activeRange, setActiveRange]   = useState('1Y')
   const [activeIndicator, setActiveIndicator] = useState('ema')
-  const [loading, setLoading]           = useState(true)
-  const [chartError, setChartError]     = useState<string | null>(null)
-  const [chartCached, setChartCached]   = useState(false)
-  // Indicator visibility state. The page owns this; the sidebar IndicatorPanel
-  // and the preset row write it, and it flows down into `indicatorConfig`.
-  // Both activeIndicator (preset) and vis (individual toggles) feed into indicatorConfig.
+  const chart = useChartBars(ticker, activeRange, activeTab === 'chart')
+  // The lines of the chart. The buttons and the switches in the sidebar write it.
   const [vis, setVis] = useState<Record<VisKey, boolean>>(() => buildVisFromIndicatorPreset('ema'))
 
-  const indicatorConfig = useMemo(() => {
-    const base = buildVisFromIndicatorPreset(activeIndicator)
-    return { ...base, ...vis }
-  }, [activeIndicator, vis])
-
-  const tickerSector = useMemo(() => {
-    for (const s of SECTORS) {
-      if (s.topHoldings.some(h => h.toUpperCase() === ticker || h.replace('.', '-').toUpperCase() === ticker)) {
-        return s
-      }
-    }
-    return null
-  }, [ticker])
-
-  const color = tickerSector?.color ?? '#3b82f6'
-
-  // Stable callbacks — defined with useCallback to avoid stale closures
-  const fetchChartData = useCallback((range: string, signal?: AbortSignal) => {
-    setLoading(true)
-    setChartError(null)
-    fetch(`/api/chart/${encodeURIComponent(ticker)}?range=${encodeURIComponent(range)}`, { signal })
-      .then((r) => {
-        if (!r.ok) return Promise.reject(new Error(`HTTP ${r.status}`))
-        return r.json()
-      })
-      .then((data) => {
-        if (signal?.aborted) return
-        // I3 — the FIRABLE boundary. `r.json()` is `any`, so the type system
-        // has stopped protecting us here: a payload carrying `__SYNTHETIC__`
-        // would flow straight into the chart. The assertions deeper in
-        // (KLineChart, backtestInstrument) sit behind typed parameters and
-        // therefore cannot fire in practice — red-team RT-3. This one can.
-        assertNotSynthetic(data, 'chart API response')
-        assertNotSynthetic(data?.candles, 'chart API candles')
-        // I2 — the cache flag finally has a consumer. Three API routes set
-        // `_cached: true` and NOTHING read it, so a stored copy was served in
-        // place of a live fetch with no visible flag. That is the clause the
-        // Q-079 audit rated I2 VIOLATED on.
-        setChartCached(data._cached === true)
-        if (data.error) {
-          throw new Error(typeof data.error === 'string' ? data.error : 'Chart data unavailable')
-        }
-        if (data.candles?.length) {
-          setCandles(data.candles)
-        } else {
-          setCandles([])
-          setChartError('No historical data returned for this range')
-        }
-      })
-      .catch((e) => {
-        if (signal?.aborted || (e instanceof DOMException && e.name === 'AbortError')) return
-        const msg = e instanceof Error ? e.message : 'Chart fetch failed'
-        console.error('[Chart] Error:', e)
-        setChartError(msg)
-        setCandles([])
-      })
-      .finally(() => { if (!signal?.aborted) setLoading(false) })
-  }, [ticker])
+  const color = SECTORS.find((s) => s.topHoldings.includes(ticker))?.color ?? '#3b82f6'
 
   // Phase 14 wave 36 (real-time platform initiative):
   //   Initial REST fetch — wakes the page with a current quote while the
@@ -195,7 +119,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
         if (signal?.aborted) return
         const boot = bootQuoteFrom<StockQuoteState & { ticker: string }>(data, ticker)
         if (boot.kind === 'priced') {
-          setQuote(boot.quote)
+          setQuote((prev) => mergeStockBoot(prev, boot.quote))
           setQuoteError(null)
           setQuoteMissing(null)
         } else {
@@ -208,32 +132,6 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
         setQuoteMissing(FAILED_REASON)
       })
   }, [ticker])
-
-  // Chart data: fetch on mount and whenever timeframe changes
-  useEffect(() => {
-    if (activeTab !== 'chart') return
-    const controller = new AbortController()
-    fetchChartData(activeRange, controller.signal)
-    return () => controller.abort()
-  }, [activeTab, activeRange, fetchChartData])
-
-  // Chart polling — short intervals for 1m/3m/5m so bars stay near live quote
-  useEffect(() => {
-    if (activeTab !== 'chart') return
-    if (!isStockIntradayPollRange(activeRange)) return
-
-    const ms = CHART_POLL_MS(activeRange)
-    let activeController = new AbortController()
-    const poll = setInterval(() => {
-      activeController.abort()
-      activeController = new AbortController()
-      fetchChartData(activeRange, activeController.signal)
-    }, ms)
-    return () => {
-      clearInterval(poll)
-      activeController.abort()
-    }
-  }, [activeTab, activeRange, fetchChartData])
 
   // Phase 14 wave 36 — REAL-TIME QUOTE STREAM (replaces 15 s polling).
   //
@@ -266,11 +164,6 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
     setQuoteMissing(null)
   }, [live.quote])
 
-  // Dark pool prints generation
-  useEffect(() => {
-    setDarkPoolPrints(generateDarkPoolPrints(ticker))
-  }, [ticker])
-
   // Dark pool API (only when tab is active).
   // Phase 14 wave 8: log the error so a silent fetch failure leaves a trace
   // (prior `.catch(() => setLoading(false))` made debugging impossible).
@@ -292,52 +185,11 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
       .catch((err: unknown) => {
         if (cancelled) return
         console.warn('[stock/darkpool] fetch failed', ticker, err)
-        setDarkPoolApiError('Dark-pool data failed to load; try again shortly.')
+        setDarkPoolApiError('Short-interest data failed to load; try again shortly.')
         setDarkPoolApiLoading(false)
       })
     return () => { cancelled = true }
   }, [ticker, activeTab])
-
-  // Options chain (lazy — only when options tab is first activated).
-  // Phase 14 wave 8: cancellation flag prevents a late response from a
-  // previous ticker from overwriting state after the user navigates.
-  useEffect(() => {
-    if (activeTab !== 'options') return
-    if (optionsChain) return  // already loaded
-    let cancelled = false
-    setOptionsLoading(true)
-    setOptionsError(null)
-    fetch(`/api/options/${encodeURIComponent(ticker)}`)
-      .then(r => {
-        if (!r.ok) throw new Error(r.status === 429 ? 'too many requests — try again shortly' : `server error ${r.status}`)
-        return r.json()
-      })
-      .then(data => {
-        if (cancelled) return
-        if (data.calls) {
-          setOptionsChain({
-            ticker: data.symbol,
-            underlyingPrice: data.underlyingPrice,
-            expirationDates: data.expirationDates.map((d: string) => new Date(d)),
-            currentExpiry: data.currentExpiry ? new Date(data.currentExpiry) : null,
-            calls: data.calls,
-            puts: data.puts,
-          })
-          setOptionsGex(data.gex)
-          setOptionsFlow(data.unusualFlow ?? [])
-          setOptionsSentiment(data.sentiment ?? null)
-          setOptionsDelayedMinutes(parseDelayedMinutes(data.dataProvenance))
-        }
-        setOptionsLoading(false)
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return
-        console.warn('[stock/options] fetch failed', ticker, err)
-        setOptionsError(err instanceof Error ? err.message : 'network error')
-        setOptionsLoading(false)
-      })
-    return () => { cancelled = true }
-  }, [ticker, activeTab, optionsChain])
 
   // Q-088 (design invariant I3): `getNewsForSector()` returned fabricated
   // headlines about real, named issuers attributed to real publishers, and
@@ -346,14 +198,6 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
   // about when anything happened. Both are removed; <NewsFeed ticker> below
   // renders live Yahoo items from /api/news/ticker/[ticker] instead.
 
-
-  // The aggregate tiles below read the synthetic prints directly, so they
-  // unwrap explicitly and name themselves. Q-089 tracks whether this
-  // surface should exist; while it does, the tiles carry NO disclosure
-  // today (unlike the table and gauge) — see that ticket.
-  const darkPoolPrintRows = unwrapSynthetic(darkPoolPrints, 'StockPage.darkPoolAggregateTiles')
-
-
   return (
     <div className="min-h-screen">
       {/* Header */}
@@ -361,7 +205,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
         <div className="max-w-7xl mx-auto px-4">
           <div className="flex items-start justify-between flex-wrap gap-4">
             <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl flex items-center justify-center text-xl shadow-lg font-bold font-mono text-white"
+              <div className="hidden sm:flex shrink-0 min-w-12 h-12 px-2 rounded-xl items-center justify-center text-xl shadow-lg font-bold font-mono text-white"
                 style={{ backgroundColor: `${color}20`, border: `1px solid ${color}40` }}>
                 {ticker}
               </div>
@@ -373,7 +217,7 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                 </div>
                 <h1 className="text-2xl font-bold text-white tracking-wide">{ticker}</h1>
                 <p className="text-sm text-slate-400 mt-0.5">
-                  Live prices & charts + Quant Lab (fundamentals, DCF scenarios, Codex frameworks).
+                  Live prices & charts + Quant Lab (fundamentals, DCF scenarios, investing-framework checklists).
                 </p>
               </div>
             </div>
@@ -382,13 +226,13 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
               <WatchlistButton ticker={ticker} className="shrink-0 self-start" />
               {quote ? (
                 <div className="text-right">
-                  <div className="text-2xl font-bold text-white font-mono">{formatCurrency(quote.price)}</div>
-                  <QuoteChangeLine change={quote.change} changePct={quote.changePct} />
+                  <div className="text-2xl font-bold text-white font-mono">{formatPrice(quote.price, quote.currency, priceDigits(quote.price, ticker))}</div>
+                  <QuoteChangeLine change={quote.change} changePct={quote.changePct} digits={priceDigits(quote.price, ticker)} />
                   <div className="text-xs text-slate-400 mt-1 font-mono">Market Cap: {quote.marketCap}</div>
                   {/* Phase 14 wave 36: real-time stream status pill. */}
                   <div className="flex items-center justify-end gap-2 mt-1">
-                    <StreamStatusPill connected={live.connected} marketOpen={live.marketOpen} supported={live.supported} error={live.error} />
-                    <span className="text-[10px] text-slate-400">{formatFreshness(quote.quoteTime, { stamp: 'vendor', calendar: 'us-equity' })}</span>
+                    <StreamStatusPill quote={quote} connected={live.connected} supported={live.supported} error={live.error} />
+                    <span className="text-[10px] text-slate-400">{formatQuoteAge(quote)}</span>
                   </div>
                 </div>
               ) : quoteMissing ? (
@@ -407,32 +251,15 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div
-            role="tablist"
-            className="flex flex-wrap gap-1 bg-slate-900 rounded-lg p-1 border border-slate-800"
-            onKeyDown={(e) => {
-              const tabs = STOCK_MAIN_TABS.map(([t]) => t)
-              const idx = tabs.indexOf(activeTab)
-              if (e.key === 'ArrowRight') { e.preventDefault(); setActiveTab(tabs[(idx + 1) % tabs.length]) }
-              if (e.key === 'ArrowLeft')  { e.preventDefault(); setActiveTab(tabs[(idx - 1 + tabs.length) % tabs.length]) }
-            }}
-          >
-            {STOCK_MAIN_TABS.map(([tab, label]) => (
-              <button
-                key={tab}
-                id={`tab-${tab}`}
-                type="button"
-                role="tab"
-                aria-selected={activeTab === tab}
-                aria-controls={`panel-${tab}`}
-                tabIndex={activeTab === tab ? 0 : -1}
-                onClick={() => setActiveTab(tab)}
-                className={`px-3 sm:px-4 py-1.5 text-xs font-medium rounded-md transition-all ${activeTab === tab ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-300'}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <TabList
+            aria-label="Page sections"
+            base="page"
+            items={STOCK_MAIN_TABS}
+            value={activeTab}
+            onValueChange={setActiveTab}
+            listClassName="flex flex-wrap gap-1 bg-slate-900 rounded-lg p-1 border border-slate-800"
+            tabClassName={(isSelected) => `px-3 sm:px-4 py-1.5 text-xs font-medium rounded-md transition-all ${isSelected ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-300'}`}
+          />
 
           {activeTab === 'chart' && (
             <div className="flex flex-wrap items-center gap-2">
@@ -459,78 +286,23 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
         </div>
 
         {activeTab === 'quant' ? (
-          <div role="tabpanel" id="panel-quant" aria-labelledby="tab-quant">
+          <div {...panel('quant')}>
             <QuantLabPanel ticker={ticker} />
           </div>
         ) : (
           <div className="grid grid-cols-1 xl:grid-cols-4 gap-8">
             <div className="xl:col-span-3 space-y-6">
               {activeTab === 'chart' && (
-                <div role="tabpanel" id="panel-chart" aria-labelledby="tab-chart" className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4 shadow-xl">
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-sm font-semibold text-white">{ticker} · Advanced Technicals</span>
-                    <div className="flex items-center gap-3 text-xs text-slate-400 font-mono">
-                      {isStockIntradayPollRange(activeRange) && (
-                        <span className="text-green-400/60">
-                          ● REFRESHES EVERY {CHART_POLL_MS(activeRange) / 1000}s
-                        </span>
-                      )}
-                      {/* F6.8: announce quote degradation to screen readers.
-                          Deliberately NOT applied to the live price itself —
-                          announcing every SSE tick is an aria-live anti-pattern. */}
-                      {quoteError && <span role="status" aria-live="polite" className="text-amber-400/70">QUOTE DEGRADED</span>}
-                      <span>{chartBarKindLabel(activeRange)} BARS</span>
-                      {chartCached && <DataFreshnessIndicator cached label="chart" />}
-                    </div>
-                  </div>
-                  {loading && candles.length === 0 ? (
-                    <div className="h-[480px] bg-slate-800/20 rounded-xl animate-pulse flex flex-col items-center justify-center border border-slate-800/50">
-                      <span className="text-slate-400 text-sm font-mono mb-2">Connecting to Data Feed...</span>
-                    </div>
-                  ) : chartError ? (
-                    <div className="h-[480px] bg-slate-800/10 rounded-xl flex flex-col items-center justify-center gap-3 border border-dashed border-amber-500/30">
-                      <span className="text-amber-400/90 text-sm font-medium">Chart unavailable</span>
-                      <p className="text-slate-400 text-xs font-mono max-w-md text-center px-4">{chartError}</p>
-                      <button
-                        type="button"
-                        onClick={() => fetchChartData(activeRange)}
-                        className="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-xs hover:border-cyan-500/40 hover:text-cyan-400"
-                      >
-                        Retry chart
-                      </button>
-                    </div>
-                  ) : candles.length > 0 ? (
-                    <ChartErrorBoundary label={ticker} fallbackHeight={480}>
-                      <KLineChart
-                        candles={candles}
-                        color={color}
-                        ticker={ticker}
-                        range={activeRange}
-                        hideTimeframeSelector
-                        showRSI
-                        indicators={indicatorConfig}
-                      />
-                    </ChartErrorBoundary>
-                  ) : (
-                    <div className="h-[480px] bg-slate-800/10 rounded-xl flex flex-col items-center justify-center gap-3 border border-dashed border-slate-800">
-                      <span className="text-slate-400 text-sm">No historical data available for {ticker}</span>
-                      <button
-                        type="button"
-                        onClick={() => fetchChartData(activeRange)}
-                        className="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-xs hover:border-cyan-500/40 hover:text-cyan-400"
-                      >
-                        Retry chart
-                      </button>
-                    </div>
-                  )}
+                <div {...panel('chart')}>
+                  <TickerChart chart={chart} title="Advanced Technicals" color={color} indicators={vis} quoteDegraded={quoteError !== null} />
                 </div>
               )}
 
               {activeTab === 'options' && (
-                <div role="tabpanel" id="panel-options" aria-labelledby="tab-options" className="space-y-6">
+                <div {...panel('options')} className="space-y-6">
                   {/* Phase 14 wave 41 UX-F6: distinguishable loading state with a spinner
                       so users see "still working" vs the gray "no data" empty state. */}
-                  {optionsLoading && (
+                  {!options && !optionsError && !noOptions && (
                     <div className="flex items-center justify-center gap-3 py-12 text-gray-400 text-sm">
                       <span
                         className="inline-block w-4 h-4 border-2 border-slate-500 border-t-cyan-400 rounded-full animate-spin"
@@ -539,17 +311,17 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                       Loading options chain…
                     </div>
                   )}
-                  {!optionsLoading && !optionsChain && optionsError && (
+                  {!options && optionsError && (
                     <div className="text-center py-12 text-amber-400 text-sm" role="status" data-testid="options-error">
                       Options data failed to load ({optionsError}).
                     </div>
                   )}
-                  {!optionsLoading && !optionsChain && !optionsError && (
-                    <div className="text-center py-12 text-gray-500 text-sm" role="status">
-                      No options data available for {ticker}.
+                  {noOptions && (
+                    <div className="text-center py-12 text-gray-400 text-sm" role="status">
+                      {ticker.startsWith('^') ? 'This page does not show options for an index.' : `No options data available for ${ticker}.`}
                     </div>
                   )}
-                  {optionsChain && (
+                  {options && (
                     <>
                       {/*
                         I1 — the vendor delay, disclosed BEFORE any number below it.
@@ -561,14 +333,29 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                         the market with no indication. One badge covers the whole
                         panel because one fetch feeds all of it.
                       */}
-                      {optionsDelayedMinutes != null && (
-                        <div className="flex items-center gap-2 rounded-lg border border-sky-500/25 bg-sky-950/20 px-3 py-2">
-                          <DataFreshnessIndicator delayedMinutes={optionsDelayedMinutes} />
-                          <span className="text-[11px] text-slate-400">
-                            Options quotes, Greeks, GEX and max pain on this panel are vendor-delayed. Not for execution timing.
-                          </span>
+                      <div className="space-y-1 rounded-lg border border-sky-500/25 bg-sky-950/20 px-3 py-2 text-[11px] text-slate-400">
+                        {optionsDelayedMinutes != null && (
+                          <div className="flex items-center gap-2">
+                            <DataFreshnessIndicator delayedMinutes={optionsDelayedMinutes} />
+                            <span>
+                              Options quotes, Greeks, GEX and max pain on this panel are vendor-delayed. Not for execution timing.
+                            </span>
+                          </div>
+                        )}
+                        {/* The badge says how far the vendor is behind. This says how old the answer itself is (Q-263). */}
+                        <p>
+                          Fetched <LocalTime value={options.fetchedAt} withDate />. The panel asks again every {Math.floor(OPTIONS_RENEW_MS / 60_000)} minutes while this tab is open. In the last hour before an expiry closes it moves on to the next one when the vendor sends that, unless you switched the expiry yourself.
+                        </p>
+                        <div role="status" data-testid="options-notice" className="text-amber-400">
+                          {renewError && <p>Newer figures failed to load ({renewError}). These are the last ones that arrived.</p>}
+                          {moved && (
+                            <p>
+                              {moved.isGone && `The vendor's list did not hold the expiry ${moved.from} any more. `}
+                              The panel moved from the expiry {moved.from} to {moved.to}.
+                            </p>
+                          )}
                         </div>
-                      )}
+                      </div>
                       {/* Chain table */}
                       {/* Phase 14 wave 41 (UX-F1): every options panel is now wrapped
                           in ChartErrorBoundary individually so one panel's crash
@@ -577,24 +364,24 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                           appropriate for the panel size. */}
                       <ChartErrorBoundary label="Options Chain" fallbackHeight={360}>
                         <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
-                          <h3 className="text-sm font-semibold text-white mb-4">Options Chain</h3>
-                          <OptionsChainTable chain={optionsChain} />
+                          <h2 className="text-sm font-semibold text-white mb-4">Options Chain</h2>
+                          <OptionsChainTable chain={options.chain} onExpiry={pickExpiry} loading={wantedExpiry} error={optionsError} />
                         </div>
                       </ChartErrorBoundary>
 
                       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         {/* GEX chart */}
-                        {optionsGex && (
+                        {options.gex && (
                           <ChartErrorBoundary label="Gamma Exposure (GEX)" fallbackHeight={320}>
                             <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
-                              <h3 className="text-sm font-semibold text-white mb-4">Gamma Exposure (GEX)</h3>
+                              <h2 className="text-sm font-semibold text-white mb-4">Gamma Exposure (GEX)</h2>
                               <GexChart
-                                gex={optionsGex}
+                                gex={options.gex}
                                 // Phase 14 wave 41 (UX-F4): defensive spot guard at call site.
                                 // GexChart's internal .toFixed call assumed finite spot; a halted
                                 // symbol returning NaN/0 would crash the panel.
-                                spot={Number.isFinite(optionsChain.underlyingPrice) && optionsChain.underlyingPrice > 0
-                                  ? optionsChain.underlyingPrice
+                                spot={Number.isFinite(options.chain.underlyingPrice) && options.chain.underlyingPrice > 0
+                                  ? options.chain.underlyingPrice
                                   : 0}
                               />
                             </div>
@@ -608,34 +395,35 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                             P/C ratios whenever max pain was degraded. The
                             MaxPainGauge component has its own null-guard for the
                             gauge subtree. */}
-                        {optionsSentiment && (
+                        {options.sentiment && (
                           <ChartErrorBoundary label="Max Pain & Sentiment" fallbackHeight={320}>
                             <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
-                              <h3 className="text-sm font-semibold text-white mb-4">Max Pain</h3>
+                              <h2 className="text-sm font-semibold text-white mb-4">Max Pain</h2>
                               <MaxPainGauge
-                                maxPain={optionsSentiment.maxPain}
-                                spot={Number.isFinite(optionsChain.underlyingPrice) && optionsChain.underlyingPrice > 0
-                                  ? optionsChain.underlyingPrice
+                                maxPain={options.sentiment.maxPain}
+                                spot={Number.isFinite(options.chain.underlyingPrice) && options.chain.underlyingPrice > 0
+                                  ? options.chain.underlyingPrice
                                   : 0}
                               />
                               <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
                                 <div>
-                                  <span className="text-gray-500">P/C Vol Ratio: </span>
+                                  <span className="text-gray-400">P/C Vol Ratio: </span>
                                   <span className="text-gray-300 font-mono">
-                                    {/* Phase 14 wave 41 (UX-F2): explicit Number.isFinite guard.
-                                        The prior `?.toFixed(2) ?? '—'` did NOT catch NaN or
-                                        Infinity (PCR_MAX = 99 from the sentiment.ts F1 fix,
-                                        plus pre-fix Infinity slip-through). */}
-                                    {Number.isFinite(optionsSentiment.putCallVolumeRatio)
-                                      ? (optionsSentiment.putCallVolumeRatio as number).toFixed(2)
+                                    {/* Phase 14 wave 41 (UX-F2): explicit Number.isFinite guard
+                                        for NaN / Infinity. Q-165 correction: this guard never
+                                        caught the old PCR_MAX = 99 sentinel (99 is finite, so the
+                                        page printed "99.00"); putCallRatio now returns null on a
+                                        zero call denominator, which this guard renders as "—". */}
+                                    {Number.isFinite(options.sentiment.putCallVolumeRatio)
+                                      ? (options.sentiment.putCallVolumeRatio as number).toFixed(2)
                                       : '—'}
                                   </span>
                                 </div>
                                 <div>
-                                  <span className="text-gray-500">P/C OI Ratio: </span>
+                                  <span className="text-gray-400">P/C OI Ratio: </span>
                                   <span className="text-gray-300 font-mono">
-                                    {Number.isFinite(optionsSentiment.putCallOiRatio)
-                                      ? (optionsSentiment.putCallOiRatio as number).toFixed(2)
+                                    {Number.isFinite(options.sentiment.putCallOiRatio)
+                                      ? (options.sentiment.putCallOiRatio as number).toFixed(2)
                                       : '—'}
                                   </span>
                                 </div>
@@ -648,11 +436,8 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
                       {/* Unusual Flow */}
                       <ChartErrorBoundary label="Unusual Flow Scanner" fallbackHeight={280}>
                         <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
-                          <h3 className="text-sm font-semibold text-white mb-4">Unusual Flow Scanner</h3>
-                          <FlowScanner
-                            items={optionsFlow}
-                            sentiment={optionsSentiment?.flowLabel ?? 'NEUTRAL'}
-                          />
+                          <h2 className="text-sm font-semibold text-white mb-4">Unusual Flow Scanner</h2>
+                          <FlowScanner items={options.flow} delayedMinutes={optionsDelayedMinutes} />
                         </div>
                       </ChartErrorBoundary>
                     </>
@@ -661,14 +446,15 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
               )}
 
               {activeTab === 'darkpool' && (
-                <div role="tabpanel" id="panel-darkpool" aria-labelledby="tab-darkpool">
-                  <DarkPoolPanel prints={darkPoolPrints} ticker={ticker} color={color}
+                <div {...panel('darkpool')}>
+                  <DarkPoolPanel ticker={ticker}
                     apiData={darkPoolApiData} apiLoading={darkPoolApiLoading} apiError={darkPoolApiError} />
                 </div>
               )}
 
               {activeTab === 'news' && (
-                <div role="tabpanel" id="panel-news" aria-labelledby="tab-news">
+                <div {...panel('news')}>
+                  <h2 className="sr-only">News</h2>
                   <NewsFeed ticker={ticker} color={color} />
                 </div>
               )}
@@ -679,54 +465,36 @@ export default function StockPage({ params }: { params: Promise<{ ticker: string
               {activeTab === 'chart' && (
                 <IndicatorPanel
                   vis={vis}
-                  onToggle={(key) => setVis((prev) => ({ ...prev, [key]: !prev[key] }))}
+                  onToggle={(key) => {
+                    setActiveIndicator('') // these are no longer the lines of one button
+                    setVis((prev) => ({ ...prev, [key]: !prev[key] }))
+                  }}
                   title="Chart Indicators"
                 />
               )}
 
               <div className="bg-slate-900/40 rounded-2xl border border-slate-800 p-6">
-                <h3 className="text-xs font-medium text-slate-400 uppercase tracking-widest mb-4">Session snapshot</h3>
+                <h2 className="text-xs font-medium text-slate-400 uppercase tracking-widest mb-4">Session snapshot</h2>
                 <div className="space-y-4">
                   <div className="flex justify-between items-center border-b border-slate-800/50 pb-2">
                     <span className="text-sm text-slate-400">1d change</span>
                     {quote && quote.changePct != null ? (
                       <span className={`text-sm font-mono font-medium ${quote.changePct >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                        {quote.changePct >= 0 ? '+' : ''}{quote.changePct.toFixed(2)}%
+                        {formatSignedPoints(quote.changePct)}
                       </span>
                     ) : <span className="text-sm text-slate-400">—</span>}
                   </div>
                   <p className="text-xs text-slate-400 leading-relaxed">
-                    Open <strong className="text-slate-400">Quant Lab</strong> for live fundamentals, DCF bear/base/bull, volatility-aware buy/sell bands, and Codex-style allocator checklists (not trade advice).
+                    Open <strong className="text-slate-400">Quant Lab</strong> for live fundamentals, DCF bear/base/bull, volatility-aware buy/sell bands, and investing-framework checklists (not trade advice).
                   </p>
                 </div>
               </div>
 
-              {darkPoolPrintRows.length > 0 && (
-                <div>
-                  <h3 className="text-xs font-medium text-slate-400 uppercase tracking-widest mb-3">Dark Pool Summary</h3>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="bg-slate-900/60 rounded-xl p-3.5 border border-slate-800">
-                      <div className="text-xs text-slate-400 mb-1">Total Block Vol</div>
-                      <div className="text-lg font-bold text-white font-mono">
-                        {formatCompactNumber(darkPoolPrintRows.reduce((s, p) => s + p.size, 0))}
-                      </div>
-                    </div>
-                    <div className="bg-slate-900/60 rounded-xl p-3.5 border border-slate-800">
-                      <div className="text-xs text-slate-400 mb-1">Bullish Prints</div>
-                      <div className="text-lg font-bold text-green-400 font-mono">
-                        {darkPoolPrintRows.filter(p => p.sentiment === 'BULLISH').length}
-                        <span className="text-slate-400 text-sm font-normal">/{darkPoolPrintRows.length}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
               <div className="bg-blue-500/10 border border-blue-500/20 rounded-2xl p-5 relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none" />
-                <h3 className="text-sm font-bold text-white mb-2 relative z-10">Real-Time Data Feed Status</h3>
+                <h2 className="text-sm font-bold text-white mb-2 relative z-10">How often this page updates</h2>
                 <p className="text-xs text-slate-400 leading-relaxed relative z-10">
-                  Intraday charts auto-refresh every 60s. Quotes update every 15s. All data from Yahoo Finance.
+                  While the market is open, the price refreshes every 15 seconds. Charts up to 1W reload every 30 to 60 seconds. The options tab asks for its figures again every {Math.floor(OPTIONS_RENEW_MS / 60_000)} minutes while it is open. Prices, charts, fundamentals, options and news come from Yahoo Finance.
                 </p>
               </div>
             </div>

@@ -2,14 +2,14 @@
 
 Use this when debugging “errors / no data / chart blank” reports.
 
-**Stack (no Binance):** OHLC REST = CoinGecko → Kraken → Coinbase; live candles = Kraken WS v2; spot header = Coinbase ticker + `/api/crypto/btc/quote`; derivatives = Bybit + OKX.
+**Stack (no Binance):** OHLC REST = Kraken → Coinbase (`lib/btcBars.ts`, which refuses bars of another length than asked); live candles = Kraken WS v2; spot header = Coinbase ticker + `/api/crypto/btc/quote`; derivatives = OKX.
 
 ## Roles (specialized team)
 
 | Track | Owns | Verifies |
 |--------|------|----------|
 | **Client** | `app/crypto/btc/page.tsx`, WebSockets, `fetch` | Network tab: `/api/crypto/btc`, status, JSON `candles.length` |
-| **API** | `app/api/crypto/btc/**/route.ts` | Server can reach CoinGecko / Kraken / Coinbase; no Edge-only limits |
+| **API** | `app/api/crypto/btc/**/route.ts` | Server can reach Kraken / Coinbase; no Edge-only limits |
 | **Chart** | `components/KLineChart.tsx` | No duplicate bar times; `fitContent` after `setData` |
 | **Ops** | `next.config.js` PWA | `/api/*` is **NetworkOnly** (not cached by SW) |
 | **QA** | `npm run diagnose:crypto` | Core REST sources or document geo-block |
@@ -21,7 +21,7 @@ Use this when debugging “errors / no data / chart blank” reports.
    If **404**: wrong `basePath` → set `NEXT_PUBLIC_BASE_PATH` to match `next.config.js` `basePath`.
 
 2. **API → exchanges**  
-   Run `npm run diagnose:crypto`. If CoinGecko fails, Kraken/Coinbase should still allow **200** for candles.
+   Run `npm run diagnose:crypto`. If Kraken fails, Coinbase should still allow **200** for candles.
 
 3. **PWA**  
    After deploy, hard-refresh or clear site data so old cached API responses are gone.
@@ -50,14 +50,14 @@ npm run diagnose:crypto
 
 Use this when debugging “errors / no data / chart blank” reports.
 
-**Stack (no Binance):** OHLC REST = CoinGecko → Kraken → Coinbase; live candles = Kraken WS v2; spot header = Coinbase ticker + `/api/crypto/btc/quote`; derivatives = Bybit + OKX.
+**Stack (no Binance):** OHLC REST = Kraken → Coinbase (`lib/btcBars.ts`, which refuses bars of another length than asked); live candles = Kraken WS v2; spot header = Coinbase ticker + `/api/crypto/btc/quote`; derivatives = OKX.
 
 ## Roles (specialized team)
 
 | Track | Owns | Verifies |
 |--------|------|----------|
 | **Client** | `app/crypto/btc/page.tsx`, WebSockets, `fetch` | Network tab: `/api/crypto/btc`, status, JSON `candles.length` |
-| **API** | `app/api/crypto/btc/**/route.ts` | Server can reach CoinGecko / Kraken / Coinbase; no Edge-only limits |
+| **API** | `app/api/crypto/btc/**/route.ts` | Server can reach Kraken / Coinbase; no Edge-only limits |
 | **Chart** | `components/KLineChart.tsx` | No duplicate bar times; `fitContent` after `setData` |
 | **Ops** | `next.config.js` PWA | `/api/*` is **NetworkOnly** (not cached by SW) |
 | **QA** | `npm run diagnose:crypto` | Core REST sources or document geo-block |
@@ -69,7 +69,7 @@ Use this when debugging “errors / no data / chart blank” reports.
    If **404**: wrong `basePath` → set `NEXT_PUBLIC_BASE_PATH` to match `next.config.js` `basePath`.
 
 2. **API → exchanges**  
-   Run `npm run diagnose:crypto`. If CoinGecko fails, Kraken/Coinbase should still allow **200** for candles.
+   Run `npm run diagnose:crypto`. If Kraken fails, Coinbase should still allow **200** for candles.
 
 3. **PWA**  
    After deploy, hard-refresh or clear site data so old cached API responses are gone.

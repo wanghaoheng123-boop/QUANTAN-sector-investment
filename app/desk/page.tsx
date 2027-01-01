@@ -12,7 +12,7 @@ import { SECTORS } from '@/lib/sectors'
 import { COMMODITY_INSTRUMENTS } from '@/lib/commodities'
 import { useWatchlist } from '@/hooks/useWatchlist'
 import { useLivePrices } from '@/hooks/useLivePrices'
-import { formatCompactNumber, formatCurrency, formatSignedNumber } from '@/lib/format'
+import { formatCompactNumber, formatCurrency, formatSignedNumber, formatSignedPoints } from '@/lib/format'
 import { DashboardGuide } from '@/components/DashboardGuide'
 import { DataFreshnessIndicator } from '@/components/DataFreshnessIndicator'
 
@@ -252,7 +252,7 @@ export default function DeskPage() {
                           className={`px-2 py-1 text-right hidden sm:table-cell ${pct != null ? (up ? 'text-emerald-400' : 'text-red-400') : 'text-slate-400'}`}
                           aria-label={pct != null ? `${up ? 'up' : 'down'} ${Math.abs(pct).toFixed(2)} percent` : 'no change data'}
                         >
-                          {pct != null ? `${up ? '+' : '−'}${Math.abs(pct).toFixed(2)}%` : '—'}
+                          {formatSignedPoints(pct)}
                         </td>
                         <td className="px-2 py-1 text-right text-slate-400 hidden md:table-cell">
                           {q && q.volume ? formatCompactNumber(q.volume) : '—'}
