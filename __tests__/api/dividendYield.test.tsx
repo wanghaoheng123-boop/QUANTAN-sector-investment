@@ -20,7 +20,8 @@ const noop = () => {}
 
 it.each([
   [{ dividendYield: 2.5 }, 'Div. yield: 2.50%'], [{ dividendYield: 0 }, 'Div. yield: 0.00%'], [{}, 'Div. yield: —'],
-  [{ averageDailyVolume3Month: 2_500_000 }, 'Avg vol 3m: 2.50M'], [{ averageDailyVolume3Month: 0 }, 'Avg vol 3m: —'], [{}, 'Avg vol 3m: —'],
+  [{ averageDailyVolume3Month: 2_500_000 }, 'Avg vol 3m: 2.50M'], [{ averageDailyVolume3Month: 0 }, 'Avg vol 3m: —'],
+  [{ averageDailyVolume3Month: 2_500_000, quoteType: 'CRYPTOCURRENCY', currency: 'EUR' }, 'Avg vol 3m: 2.50M EUR'], [{}, 'Avg vol 3m: —'],
 ])('Yahoo\'s %j is printed as %s', async (quote, printed) => {
   quoteMock.mockResolvedValue({ symbol: 'X', ...quote })
   const { GET } = await import('@/app/api/analytics/[ticker]/route')

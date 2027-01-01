@@ -75,6 +75,11 @@ describe('buildDarkPoolMetrics', () => {
     expect(build({}, { averageDailyVolume10Day: 7e6, averageDailyVolume3Month: 8e6 }).avgDailyVolume).toBe(7e6)
   })
 
+  it('says what the volume counts (Q-307)', () => {
+    expect(build({}, { averageDailyVolume10Day: 7e6, quoteType: 'CRYPTOCURRENCY', currency: 'EUR' }).volumeUnit).toBe('EUR')
+    expect(build({}, { averageDailyVolume10Day: 7e6, quoteType: 'EQUITY', currency: 'EUR' }).volumeUnit).toBe('shares')
+  })
+
   it('does not read the untyped fields the route used to read', () => {
     const m = build(
       { ordinarySharesNumber: 1e9, offExchangeShares: 5e8, marketStore: 5e8, averageDailyVolume10Day: 7 },

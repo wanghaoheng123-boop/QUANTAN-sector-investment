@@ -25,7 +25,7 @@ export function parseEarningsSnapshot(summary: Rec, now: Date): EarningsSnapshot
 
   const history = (summary.earningsHistory as Rec | null | undefined)?.history
   const last = (Array.isArray(history) ? history : [])
-    .map((row: Rec | null) => ({ end: day(row?.quarter), actual: num(row?.epsActual), estimate: num(row?.epsEstimate), currency: typeof row?.currency === 'string' && row.currency !== '' ? row.currency : null }))
+    .map((row: Rec | null) => ({ end: day(row?.quarter), actual: num(row?.epsActual), estimate: num(row?.epsEstimate), currency: typeof row?.currency === 'string' ? row.currency : null }))
     .filter((q) => q.end !== null && q.actual !== null)
     .reduce<{ end: string | null; actual: number | null; estimate: number | null; currency: string | null }>(
       (a, b) => (a.end === null || b.end! > a.end ? b : a),
