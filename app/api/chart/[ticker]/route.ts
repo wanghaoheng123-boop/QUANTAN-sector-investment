@@ -227,8 +227,10 @@ export async function GET(
       period1.setUTCHours(0, 0, 0, 0)
     }
 
+    // Yahoo sends no month of a future that begins on a Sunday: 47 of 317 (2027-01-01). Its days are all there.
+    const asked = interval === '1mo' && ticker.endsWith('=F') ? '1d' : interval
     const result = await withRetry(
-      () => yahooFinance.chart(ticker, { period1, interval }),
+      () => yahooFinance.chart(ticker, { period1, interval: asked }),
       { attempts: 2, timeoutMs: 7000, retryLabel: `chart ${ticker}` },
     )
 

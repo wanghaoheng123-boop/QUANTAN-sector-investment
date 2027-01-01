@@ -35,6 +35,7 @@ interface ChartMeta {
   instrumentType?: unknown
   regularMarketPrice?: unknown
   regularMarketTime?: unknown
+  dataGranularity?: unknown
   currentTradingPeriod?: { regular?: { start?: unknown; end?: unknown } }
 }
 
@@ -125,7 +126,7 @@ export interface PeriodCandle extends DailyCandle {
 }
 
 /**
- * Yahoo's weekly or monthly rows as one candle per period, named by its first day.
+ * Yahoo's weekly or monthly rows, or daily ones, as one candle per period, named by its first day.
  *
  * Measured on 29 symbols, 2026-12-23: the newest day comes as a row of its own, stamped
  * with the last trade, and the row of its week or month stops at the session before. Once
@@ -145,7 +146,8 @@ export function periodCandles(
   now = Date.now(),
 ): PeriodCandle[] {
   const lastTrade = parseQuoteTime(meta?.regularMarketTime)
-  const canBeSettled = lastTrade !== null && now - Date.parse(lastTrade) >= SETTLED_AFTER_MS
+  // Among daily rows each day stands once.
+  const canBeSettled = lastTrade !== null && meta?.dataGranularity !== '1d' && now - Date.parse(lastTrade) >= SETTLED_AFTER_MS
   const periods = new Map<string, PeriodCandle>()
   for (const { row, day: ownDay } of withDays(rows, dayNamer(meta))) {
     const day = ROUND_THE_CLOCK.has(meta?.instrumentType) ? mondayForSunday(ownDay) : ownDay
