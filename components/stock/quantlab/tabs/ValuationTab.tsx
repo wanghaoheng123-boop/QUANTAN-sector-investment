@@ -149,19 +149,19 @@ export function ValuationTab({
                   FCFE model, which needs no debt bridge, and now says so. */}
               {/* Accountant B4: the vendor's definition of the field is not verified, so
                   the text says what the model ASSUMES rather than what the field is. */}
-              <p>
+              {data.dcf.inputs.fcf0Source && <p>
                 FCFE model: the cash flow is{' '}
                 {data.dcf.inputs.fcf0Source === 'statement.ocfLessCapex'
-                  ? <>the latest annual statement&apos;s operating cash flow less capex (Yahoo&apos;s <code>freeCashflow</code> field was absent)</>
+                  ? <>the latest annual statement&apos;s operating cash flow less capex (Yahoo&apos;s <code>freeCashflow</code> field was absent or not usable)</>
                   : data.dcf.inputs.fcf0Source === 'statement.freeCashflow'
-                    ? <>the latest annual statement&apos;s free cash flow (Yahoo&apos;s <code>freeCashflow</code> field was absent)</>
+                    ? <>the latest annual statement&apos;s free cash flow (Yahoo&apos;s <code>freeCashflow</code> field was absent or not usable)</>
                     : <>Yahoo&apos;s <code>freeCashflow</code> field (often lower than the figure of the annual statement)</>}
                 , treated here as cash available to equity holders with no net borrowing. The vendor&apos;s exact definition is
                 not verified by this platform. It is grown and discounted at the rate you set, with no net-debt bridge; the
                 bear case also caps terminal growth at {rates ? pct1(rates.bearTerminalGrowth) : '2.0%'}. The defaults
                 for growth and discount rate are placeholders, the same for every company, not estimates for this one. Shares are those of
                 all classes, counted in units of the quoted one (Yahoo&apos;s <code>impliedSharesOutstanding</code>), not diluted.
-              </p>
+              </p>}
             </div>
     </div>
   )
