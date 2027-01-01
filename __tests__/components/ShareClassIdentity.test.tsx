@@ -197,6 +197,7 @@ describe('the search box names the security as its page does', () => {
     for (let i = 1; i <= presses; i++) {
       expect(push).not.toHaveBeenCalled()
       fireEvent.keyDown(box, { key: 'Enter' })
+      if (i < presses) await new Promise((r) => setTimeout(r, 550))
     }
     expect(push).toHaveBeenLastCalledWith(`/stock/${opened}`)
   })

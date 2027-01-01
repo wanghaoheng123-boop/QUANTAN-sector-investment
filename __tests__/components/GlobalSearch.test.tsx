@@ -62,10 +62,15 @@ const opened = () => nav.push.mock.calls.map((c) => c[0])
 const spinner = () => document.querySelector('.animate-spin')
 const options = () => screen.queryAllByRole('option')
 const selected = () => options().filter((o) => o.getAttribute('aria-selected') === 'true').map((o) => o.textContent)
-/** Enter marked the first row and opened nothing; the next Enter opens it. */
-const marksThenOpens = (symbol: string) => {
+/** Enter marked the first row and said so; the next Enter opens it, once there was time to see that. */
+const marksThenOpens = async (symbol: string) => {
   expect(opened()).toEqual([])
   expect(selected()).toEqual([options()[0].textContent])
+  expect(screen.getByRole('status')).toHaveTextContent(`Enter opens ${symbol}`)
+  await wait(499)
+  press('Enter')
+  expect(opened()).toEqual([])
+  await wait(1)
   press('Enter')
   expect(opened()).toEqual([`/stock/${symbol}`])
 }
@@ -77,7 +82,7 @@ describe('Enter', () => {
     render(<GlobalSearch />)
     await search('apple', APPLE)
     press('Enter')
-    marksThenOpens('AAPL')
+    await marksThenOpens('AAPL')
   })
 
   // SQ, X and WBA are no longer listed; Yahoo lists funds with such letters in their symbol or name.
@@ -86,7 +91,37 @@ describe('Enter', () => {
     type(typed)
     press('Enter')
     await calls[0].answer({ quotes: [row('SQQQ', 'SQ Short Fund'), row('ZZZ')] })
-    marksThenOpens('SQQQ')
+    await marksThenOpens('SQQQ')
+  })
+
+  it('a row chosen with an arrow key opens without a pause, and the hint goes', async () => {
+    render(<GlobalSearch />)
+    await search('apple', APPLE)
+    press('Enter')
+    press('ArrowDown')
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    press('Enter')
+    expect(opened()).toEqual(['/stock/APLE'])
+  })
+
+  it.each([['another text', () => type('appl')], ['Escape', () => press('Escape')]])('the hint ends with %s', async (_, end) => {
+    render(<GlobalSearch />)
+    await search('apple', APPLE)
+    press('Enter')
+    end()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('a second search goes on when the page of the first one appears', async () => {
+    const view = render(<GlobalSearch />)
+    await search('aapl', APPLE)
+    press('Enter')
+    type('msft')
+    press('Enter')
+    nav.path = '/stock/AAPL'
+    view.rerender(<GlobalSearch />)
+    await calls.at(-1)!.answer({ quotes: [row('MSFT')] })
+    expect(opened()).toEqual(['/stock/AAPL', '/stock/MSFT'])
   })
 
   it('a key held down is one Enter', async () => {
@@ -94,7 +129,7 @@ describe('Enter', () => {
     await search('apple', APPLE)
     press('Enter')
     fireEvent.keyDown(box(), { key: 'Enter', repeat: true })
-    marksThenOpens('AAPL')
+    await marksThenOpens('AAPL')
   })
 
   it('marks the first row also after Escape closed the list', async () => {
@@ -103,7 +138,7 @@ describe('Enter', () => {
     press('Escape')
     expect(options()).toHaveLength(0)
     press('Enter')
-    marksThenOpens('AAPL')
+    await marksThenOpens('AAPL')
   })
 
   it('waits two and a half seconds for the answer, then opens the text as a symbol', async () => {
@@ -124,14 +159,14 @@ describe('Enter', () => {
     press('Enter')
     await wait(9_000)
     await calls[0].answer({ quotes: [row('HD', 'Home Depot'), row('ZZZ')] })
-    marksThenOpens('HD')
+    await marksThenOpens('HD')
   })
 
   it('capitals do not skip a list that has arrived', async () => {
     render(<GlobalSearch />)
     await search('APPLE', APPLE)
     press('Enter')
-    marksThenOpens('AAPL')
+    await marksThenOpens('AAPL')
   })
 
   it('results of another text are neither shown nor opened (fault B)', async () => {
@@ -143,7 +178,7 @@ describe('Enter', () => {
     expect(opened()).toEqual([])
     await wait()
     await calls.at(-1)!.answer({ quotes: [row('GE')] })
-    marksThenOpens('GE')
+    await marksThenOpens('GE')
   })
 
   it('a late answer to an older text is dropped', async () => {
@@ -166,7 +201,7 @@ describe('Enter', () => {
     await wait()
     expect(selected()).toEqual([])
     await calls[0].answer(APPLE)
-    marksThenOpens('AAPL')
+    await marksThenOpens('AAPL')
   })
 
   it.each([
@@ -201,7 +236,7 @@ describe('Enter', () => {
     type('apple ')
     await wait()
     await calls.at(-1)!.answer(APPLE)
-    marksThenOpens('AAPL')
+    await marksThenOpens('AAPL')
   })
 
   it.each([['3M', 'MMM'], ['COCA-COLA', 'KO'], ['APPLE', 'AAPL'], ['Amazon.com', 'AMZN']])(
@@ -211,7 +246,7 @@ describe('Enter', () => {
       press('Enter')
       expect(opened()).toEqual([])
       await calls[0].answer({ quotes: [row(first), row('ZZZ')] })
-      marksThenOpens(first)
+      await marksThenOpens(first)
     })
 
   it('Enter sends the search without the typing pause, and only once', async () => {
@@ -477,7 +512,7 @@ describe('what the box says', () => {
     await search('apple', { ...APPLE, degraded: true, error: { message: 'Partial.' } })
     expect(screen.getByRole('status')).toHaveTextContent('Partial.')
     press('Enter')
-    marksThenOpens('AAPL')
+    await marksThenOpens('AAPL')
   })
 })
 

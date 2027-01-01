@@ -10,6 +10,8 @@ const RECENT_SEARCHES_KEY = 'quantan_recent_searches'
 const MAX_RECENT = 5
 /** As long as Enter waits for the answer; then a text in the form of a symbol opens as one. */
 const ENTER_WAIT_MS = 2_500
+/** A row that Enter marked opens with an Enter after this time, so that a double Enter opens nothing unseen. */
+const SEE_MARK_MS = 500
 
 interface Quote {
   symbol: string
@@ -93,6 +95,10 @@ export default function GlobalSearch({ onNavigate }: {
   const [isOpen, setIsOpen] = useState(false)
   const [recentSearches, setRecentSearches] = useState<Quote[]>([])
   const [active, setActive] = useState(-1)
+  /** When Enter marked a row; 0: an arrow key did. */
+  const [markedAt, setMarkedAt] = useState(0)
+  /** The page this box opened last, until it appears. */
+  const ownPage = useRef('')
   /** The time limit of an Enter that came before the answer for this text; undefined: none waits. */
   const enterWaits = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const askNow = useRef(() => {})
@@ -108,6 +114,7 @@ export default function GlobalSearch({ onNavigate }: {
   const loading = text !== '' && !current
   const rows = !isOpen ? [] : text ? current?.quotes ?? [] : recentSearches
   const error = isOpen ? current?.error : null
+  const hint = markedAt && rows[active] ? `Enter opens ${rows[active].symbol} · ${rows[active].shortname}` : null
   const noMatches = isOpen && current !== null && !current.error && current.quotes.length === 0
   const showRecent = !text && rows.length > 0
   const activeId = rows[active] ? `${id}-${active}` : undefined
@@ -141,7 +148,8 @@ export default function GlobalSearch({ onNavigate }: {
   const goToStock = (symbol: string) => {
     closeList()
     setQuery('')
-    router.push(`/stock/${encodeURIComponent(symbol)}`)
+    ownPage.current = `/stock/${encodeURIComponent(symbol)}`
+    router.push(ownPage.current)
     onNavigate?.()
   }
 
@@ -163,6 +171,7 @@ export default function GlobalSearch({ onNavigate }: {
     else if (quotes.length > 0) {
       openList()
       setActive(0)
+      setMarkedAt(Date.now())
     } else if (symbol) goToStock(symbol)
   }
 
@@ -186,7 +195,9 @@ export default function GlobalSearch({ onNavigate }: {
   }, [text])
 
   useEffect(() => {
-    stopWaiting()
+    // The next search may have begun before the page of the last one appeared.
+    if (pathname !== ownPage.current) stopWaiting()
+    ownPage.current = ''
     // Somebody still in the box is typing the next search.
     if (document.activeElement !== inputRef.current) setQuery('')
   }, [pathname])
@@ -231,6 +242,7 @@ export default function GlobalSearch({ onNavigate }: {
       if (!isOpen) openList()
       else if (rows.length > 0) {
         const last = rows.length - 1
+        setMarkedAt(0)
         if (e.key === 'ArrowDown') setActive(active >= last ? 0 : active + 1)
         else setActive(active <= 0 ? last : active - 1)
       }
@@ -238,7 +250,10 @@ export default function GlobalSearch({ onNavigate }: {
       e.preventDefault()
       // A key held down is one Enter.
       if (e.repeat) return
-      if (rows[active]) return select(rows[active])
+      if (rows[active]) {
+        if (Date.now() - markedAt >= SEE_MARK_MS) select(rows[active])
+        return
+      }
       if (!text) return
       if (current) return openAnswer(current)
       // Only symbols carry these marks. Any other text can be a name ("3M", "COCA-COLA"): ask first.
@@ -269,7 +284,7 @@ export default function GlobalSearch({ onNavigate }: {
   }
 
   // Keep the dropdown clear of the absolutely-positioned error banner (F-UI-1).
-  const dropdownOffset = error ? 'mt-7' : 'mt-1'
+  const dropdownOffset = error || hint ? 'mt-7' : 'mt-1'
 
   return (
     <div className="relative w-full max-w-md" onKeyDown={onEscape} onBlur={onBlur}>
@@ -324,9 +339,11 @@ export default function GlobalSearch({ onNavigate }: {
       )}
       {/* Always there: a screen reader only says what changes inside. */}
       <div role="status" onMouseDown={(e) => e.preventDefault()}>
-        {error && (
-          <p className="absolute top-full left-0 right-0 mt-1 z-[101] truncate rounded-md border border-amber-500/30 bg-slate-900 px-3 py-1 text-[10px] text-amber-400 shadow-xl">
-            {error}
+        {(hint || error) && (
+          <p className={`absolute top-full left-0 right-0 mt-1 z-[101] truncate rounded-md border bg-slate-900 px-3 py-1 text-[10px] shadow-xl ${
+            hint ? 'border-blue-400/60 text-slate-200' : 'border-amber-500/30 text-amber-400'
+          }`}>
+            {hint || error}
           </p>
         )}
         {noMatches && (
@@ -366,7 +383,7 @@ export default function GlobalSearch({ onNavigate }: {
                     onClick={() => select(quote)}
                     className={`cursor-pointer px-4 flex items-center justify-between transition-colors hover:bg-slate-800 ${
                       showRecent ? 'h-14' : 'py-3 border-b border-slate-800/50 last:border-0'
-                    } ${i === active ? 'bg-slate-800' : ''}`}
+                    } ${i === active ? 'bg-slate-800 ring-2 ring-inset ring-blue-400' : ''}`}
                   >
                     <div className="flex items-center gap-3 min-w-0 pr-2">
                       {showRecent && (
