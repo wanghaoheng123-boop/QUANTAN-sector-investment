@@ -123,7 +123,8 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
                   key={col.key}
                   label={col.label}
                   sort={ariaSort(col.key)}
-                  firstDirection={STRING_KEYS.has(col.key) ? 'ascending' : 'descending'}
+                  // The worst drawdown, like the best of the other figures, comes with the first click.
+                  firstDirection={STRING_KEYS.has(col.key) || col.key === 'maxDrawdown' ? 'ascending' : 'descending'}
                   onSortChange={(next) => {
                     setSortKey(col.key)
                     setSortDir(next === 'descending' ? 'desc' : 'asc')

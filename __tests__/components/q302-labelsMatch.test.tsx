@@ -102,20 +102,19 @@ describe('InstrumentTable: sorting follows the figures shown', () => {
   const header = (name: string) => screen.getByRole('button', { name }).closest('th')!
   const press = (name: string) => fireEvent.click(within(header(name)).getByRole('button', { name }))
 
-  function check(rows: unknown[], column: string, descending: string[], ascending: string[]) {
+  function check(rows: unknown[], column: string, descending: string[], ascending: string[], first: 'descending' | 'ascending' = 'descending') {
     const { container } = render(<InstrumentTable results={rows as Rows} sectorColors={{}} />)
-    press(column)
-    expect(header(column).getAttribute('aria-sort')).toBe('descending')
-    expect(order(container)).toEqual(descending)
-    press(column)
-    expect(header(column).getAttribute('aria-sort')).toBe('ascending')
-    expect(order(container)).toEqual(ascending)
+    for (const direction of first === 'descending' ? ['descending', 'ascending'] : ['ascending', 'descending']) {
+      press(column)
+      expect(header(column).getAttribute('aria-sort')).toBe(direction)
+      expect(order(container)).toEqual(direction === 'descending' ? descending : ascending)
+    }
   }
 
-  it('Max DD: -1% is above -40%, and a row without a figure is last both ways', () => {
+  it('Max DD: the worst first, -1% above -40%, and a row without a figure is last both ways', () => {
     check(
       [row('BIG', { maxDrawdown: 0.4 }), row('NON', { maxDrawdown: 0 }), row('LOW', { maxDrawdown: 0.01 })],
-      'Max DD', ['LOW', 'BIG', 'NON'], ['BIG', 'LOW', 'NON'],
+      'Max DD', ['LOW', 'BIG', 'NON'], ['BIG', 'LOW', 'NON'], 'ascending',
     )
   })
 
