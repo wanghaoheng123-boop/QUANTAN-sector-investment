@@ -61,6 +61,13 @@ describe('Quant Lab prices', () => {
   it.each(PRICES)('%s, %s: a currency pair near 1.63 shows four decimals', (tab, words) => {
     expect(after(words, text(tab, payload('USD', 0.01, 'AAABBB=X')))).toMatch(/^\$\d\.\d{4}$/)
   })
+  // Q-301: it showed the histogram, which is the line less the signal, so a line above its signal could read as below it.
+  it('MACD is the line that its signal belongs to', () => {
+    const data = payload('USD')
+    const { line, signal, histogram } = data.technicals!.macd
+    expect(new Set([line, signal, histogram].map((v) => v!.toFixed(3))).size).toBe(3)
+    expect(text('Technicals', data)).toContain(` MACD ${line!.toFixed(3)} MACD sig ${signal!.toFixed(3)} `)
+  })
   it('MACD and ATR of a currency pair show five', () => {
     const t = text('Technicals', payload('USD', 0.01, 'AAABBB=X'))
     for (const name of ['MACD', 'MACD sig', 'ATR(14)']) expect(t).toMatch(new RegExp(`${name.replace(/[()]/g, '\\$&')} -?\\d\\.\\d{5} `))

@@ -51,7 +51,7 @@ export function TechnicalsTab({
                 ['SMA50', money(data.technicals.sma50)],
                 ['SMA200', money(data.technicals.sma200)],
                 ['RSI(14)', data.technicals.rsi14?.toFixed(1) ?? '—'],
-                ['MACD', data.technicals.macd.histogram?.toFixed(fine) ?? '—'],
+                ['MACD', data.technicals.macd.line?.toFixed(fine) ?? '—'],
                 ['MACD sig', data.technicals.macd.signal?.toFixed(fine) ?? '—'],
                 ['Boll %B', data.technicals.bollinger.pctB?.toFixed(2) ?? '—'],
                 ['ATR(14)', data.technicals.atr14?.toFixed(fine) ?? '—'],
@@ -180,7 +180,7 @@ export function TechnicalsTab({
             )}
 
             <div className="rounded-xl border border-slate-700 p-4 space-y-3">
-              <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Extended analytics (5y history)</h3>
+              <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Extended analytics (up to 5 years)</h3>
               {advLoading && <p className="text-xs text-slate-400">Loading up-day share & beta proxy…</p>}
               {!advLoading && advError && (
                 <p role="status" data-testid="adv-error" className="text-xs text-amber-400">Extended analytics failed to load ({advError}).</p>
