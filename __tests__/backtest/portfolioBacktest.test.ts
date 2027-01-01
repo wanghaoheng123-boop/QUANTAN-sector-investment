@@ -108,9 +108,10 @@ describe('runPortfolioBacktest — F1.7 (correlation-adjusted Kelly)', () => {
     return Object.fromEntries(trades.map((t) => [t.ticker, t.shares]))
   }
 
-  it('an instrument that moves exactly like one in the portfolio is not bought, whatever the limit', () => {
+  it('an instrument that moves exactly like one in the portfolio is not bought, unless the limit is 1', () => {
     const twins = { A: dipSeries(), B: dipSeries() }
     for (const gate of [undefined, 0, 0.99]) expect(Object.keys(bought(twins, gate))).toEqual(['A'])
+    expect(Object.keys(bought(twins, 1))).toEqual(['A', 'B']) // 1 switches the rule off
     expect(Object.keys(bought({ A: dipSeries(), B: dipSeries(305) }))).toEqual(['A', 'B'])
   })
 

@@ -189,7 +189,7 @@ describe('Q107-O2 — every scheduled workflow that can fail raises an alert', (
 })
 
 /**
- * Top-level `permissions:` scopes, if the workflow declares a block at all.
+ * Top-level permissions as `scope: level`, if the workflow declares a block at all.
  *
  * Returns `null` when there is no block — which is NOT the same as an empty one.
  * No block means the job inherits the repository default and may request what it
@@ -202,18 +202,24 @@ function workflowPermissions(f: string): Set<string> | null {
   const out = new Set<string>()
   for (const line of lines.slice(at + 1)) {
     if (/^\S/.test(line) && line.trim() !== '') break
-    const m = /^\s+([a-z-]+):\s*\S+/.exec(line)
+    const m = /^\s+([a-z-]+: (?:read|write))\b/.exec(line)
     if (m) out.add(m[1])
   }
   return out
 }
 
-/** Scopes the alert job asks for in a caller. */
+/** What the alert job asks for in a caller, as `scope: level`. */
 function alertPermissions(f: string): string[] {
   const block = jobBlocks(f)['alert'] ?? ''
   const at = block.indexOf('permissions:')
   if (at === -1) return []
-  return [...block.slice(at).matchAll(/^\s+([a-z-]+):\s*(read|write)\s*$/gm)].map((m) => m[1])
+  return [...block.slice(at).matchAll(/^\s+([a-z-]+: (?:read|write))\s*$/gm)].map((m) => m[1])
+}
+
+/** What is asked for and not granted; write includes read. */
+const notGranted = (asked: string[], granted: Iterable<string>) => {
+  const has = new Set(granted)
+  return asked.filter((p) => !has.has(p) && !has.has(p.replace('read', 'write')))
 }
 
 describe('Q107-O2 — a workflow-level permissions block is a CEILING', () => {
@@ -231,9 +237,10 @@ describe('Q107-O2 — a workflow-level permissions block is a CEILING', () => {
     // Without a block the jobs inherit the repo default, and there is nothing to compare.
     const limited = all.filter((f) => wired(f) && workflowPermissions(f) !== null)
     expect(limited).toContain('refresh-data.yml')
+    // `permissions: read-all` on one line would look like no block here.
+    for (const f of all) expect(read(f), f).not.toMatch(/^permissions:[ \t]*[^\s#]/m)
     for (const f of limited) {
-      const missing = alertPermissions(f).filter((p) => !workflowPermissions(f)!.has(p))
-      expect(missing, `${f}: alert requests scopes outside the workflow ceiling`).toEqual([])
+      expect(notGranted(alertPermissions(f), workflowPermissions(f)!), `${f}: alert requests scopes outside the workflow ceiling`).toEqual([])
     }
   })
 
@@ -253,7 +260,7 @@ describe('Q107-O2 — a workflow-level permissions block is a CEILING', () => {
     for (const f of all.filter(wired)) {
       const grants = alertPermissions(f)
       expect(grants.length, `${f}: caller grants nothing`).toBeGreaterThan(0)
-      expect(asks.filter((a) => !grants.includes(a)), `${f}: called workflow asks for scopes the caller did not grant`).toEqual([])
+      expect(notGranted(asks, grants), `${f}: called workflow asks for scopes the caller did not grant`).toEqual([])
     }
   })
 
@@ -261,8 +268,8 @@ describe('Q107-O2 — a workflow-level permissions block is a CEILING', () => {
     // Reachability: if either extractor returned nothing the assertion above is
     // empty-minus-empty and can never fail.
     expect(workflowPermissions('refresh-data.yml')).not.toBeNull()
-    expect(workflowPermissions('refresh-data.yml')?.has('contents')).toBe(true)
-    expect(alertPermissions('refresh-data.yml')).toContain('issues')
+    expect(workflowPermissions('refresh-data.yml')?.has('contents: write')).toBe(true)
+    expect(alertPermissions('refresh-data.yml')).toContain('issues: write')
   })
 })
 

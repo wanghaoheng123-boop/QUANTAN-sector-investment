@@ -145,18 +145,38 @@ describe('Backtest Engine', () => {
     }
   })
 
-  it('no look-ahead: nothing after the close of the signal day changes the decision, and it buys at the next open', () => {
-    const first = (data: OhlcvRow[]) => backtestInstrument('TEST', 'Technology', data).closedTrades[0]
-    const traded = [1, 2, 3, 4, 5, 6].map((seed) => generateRows(600, 100, 0.0004, 0.03, seed)).filter((rows) => first(rows))
-    expect(traded.length).toBeGreaterThan(1)
-    for (const rows of traded) {
-      const trade = first(rows)
-      const signalDay = rows.findIndex((r) => new Date(r.time * 1000).toISOString().startsWith(trade.date))
-      for (const factor of [1, 0.7, 1.4]) {
-        const changed = rows.map((r, i) => (i <= signalDay ? r : { ...r, open: r.open * factor, high: r.high * factor, low: r.low * factor, close: r.close * factor }))
-        expect(first(changed)).toMatchObject({ date: trade.date, entryPrice: changed[signalDay + 1].open })
-      }
+  it('no look-ahead: what comes after a day changes nothing up to that day', () => {
+    const run = (rows: OhlcvRow[]) => backtestInstrument('TEST', 'Technology', rows)
+    const atEntry = ({ date, entryPrice, shares, value, regime, dipSignal, confidence, reason, atrAtrPctAtEntry }: ReturnType<typeof run>['closedTrades'][number]) =>
+      ({ date, entryPrice, shares, value, regime, dipSignal, confidence, reason, atrAtrPctAtEntry })
+    let trades = 0
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const rows = generateRows(600, 100, 0.0004, 0.03, seed)
+      const days = rows.map((r) => new Date(r.time * 1000).toISOString().slice(0, 10))
+      const real = run(rows)
+      // A trade still open at the end is closed at the last close, which has no next open.
+      real.closedTrades.filter((t) => t.exitReason !== 'end_of_data').forEach((trade, n) => {
+        trades++
+        const [entry, exit] = [days.indexOf(trade.date), days.indexOf(trade.exitDate!) - 1]
+        expect([trade.entryPrice, trade.exitPrice]).toEqual([rows[entry + 1].open, rows[exit + 1].open])
+        for (const today of [entry, entry + 1, exit - 1, exit]) {
+          for (const factor of [0.5, 0.95, 1.05, 2]) {
+            // Every later bar moves by an amount of its own. Only the next open stays: today's order is filled there.
+            const other = run(rows.map((r, i) => {
+              if (i <= today) return r
+              const f = factor * (1 + 0.04 * Math.sin(i))
+              const [open, close] = [i === today + 1 ? r.open : r.open * f, r.close * f]
+              return { ...r, open, close, high: Math.max(open, close) * 1.01, low: Math.min(open, close) * 0.99, volume: r.volume * f }
+            }))
+            const marks = real.equityDates.filter((d) => d <= days[today]).length
+            expect(other.equityCurve.slice(0, marks)).toEqual(real.equityCurve.slice(0, marks))
+            expect(atEntry(other.closedTrades[n])).toEqual(atEntry(trade))
+            if (today === exit) expect(other.closedTrades[n]).toEqual(trade)
+          }
+        }
+      })
     }
+    expect(trades).toBeGreaterThan(1);
   })
 
   it('respects custom config', () => {
