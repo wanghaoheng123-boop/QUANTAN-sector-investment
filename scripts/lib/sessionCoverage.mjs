@@ -18,6 +18,8 @@
  * failure the PRIME DIRECTIVE calls worse than saying "I don't know".
  */
 
+import { DAY_SECONDS, isCryptoSeries, keyDate } from './dataVintage.mjs'
+
 /** A session counts as real when this share of the universe traded it. */
 export const DEFAULT_QUORUM = 0.9
 
@@ -56,4 +58,31 @@ export function findSessionHoles(byTicker, quorum = DEFAULT_QUORUM) {
   }
 
   return { sessions, holes }
+}
+
+/** Days the newest bar may be old after a refresh, as in the freshness step of refresh-data.yml. */
+export const MAX_STALE_DAYS = 5
+
+/**
+ * The refreshed series that must wait because their days differ from the others': a session
+ * is missing, or everything since a halt or a delisting, or there is a bar on a day without
+ * one, as a holiday. Stored, each of them would fail a later check and keep back all the
+ * other instruments too (Q-287).
+ * @param {{ ticker: string, sector: string, candles: { time: number }[] }[]} docs
+ * @returns {{ ticker: string, why: string }[]}
+ */
+export function incompleteSeries(docs, nowMs) {
+  const shares = docs.filter((d) => !isCryptoSeries(d.ticker, d.sector))
+  const days = new Map(shares.map((d) => [d.ticker, new Set(d.candles.map((c) => keyDate(c.time)))]))
+  const missing = new Map(findSessionHoles(days).holes.map((h) => [h.ticker, h.missing]))
+  const sharesWith = (day) => [...days.values()].filter((own) => own.has(day)).length
+  const isStray = (day) => sharesWith(day) < shares.length * (1 - DEFAULT_QUORUM)
+  return docs.flatMap(({ ticker, candles }) => {
+    const stray = [...(days.get(ticker) ?? [])].filter(isStray)
+    if (stray.length > 0) return [{ ticker, why: `a bar on ${stray.join(', ')}, a day on which the other shares have none` }]
+    const last = candles[candles.length - 1].time
+    if (missing.has(ticker)) return [{ ticker, why: `no bar on ${missing.get(ticker).join(', ')}, a session of the other shares` }]
+    if (nowMs / 1000 - last > MAX_STALE_DAYS * DAY_SECONDS) return [{ ticker, why: `the newest bar, ${keyDate(last)}, is more than ${MAX_STALE_DAYS} days old` }]
+    return []
+  })
 }

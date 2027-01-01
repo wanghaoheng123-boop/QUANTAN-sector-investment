@@ -475,6 +475,44 @@ describe('Q144-R2-5 — planSave: what the refresh writes for one instrument', (
     expect(again.reason).toMatch(/^REFUSED to save BTC: VENDOR RESTATEMENT: 1 existing bar\(s\)/)
   })
 
+  it.each([
+    ['a close of zero', { low: 0, close: 0 }], ['a negative low', { low: -1 }],
+    ['a close above its high', { close: 102 }], ['a close below its low', { close: 98 }],
+    ['an open above its high', { open: 105 }], ['an open below its low', { open: 95 }],
+  ])('Q-287: refuses a bar with %s, and names its day', (_name, over) => {
+    const good = daily(302)
+    for (const at of [0, 150, 300]) {
+      const plan = planSave({ ...base, prev: undefined, candles: good.map((c, i) => (i === at ? { ...c, ...over } : c)), nowMs: NOW_MS })
+      expect(plan).toMatchObject({ ok: false, reason: expect.stringContaining(`the bar of ${keyDate(String(good[at].time))}`) })
+    }
+  })
+
+  it.each([
+    ['a second bar for one day', (s: ReturnType<typeof daily>) => [...s.slice(0, 151), { ...s[150], time: s[150].time + 3600 }, ...s.slice(151)], 'Technology', 150, 'not later than'],
+    ['a wrong order', (s: ReturnType<typeof daily>) => [...s.slice(0, 149), s[150], s[149], ...s.slice(151)], 'Technology', 149, 'not later than'],
+    ['a gap of six days', (s: ReturnType<typeof daily>) => [...s.slice(0, 150), ...s.slice(155)], 'Technology', 155, 'comes 6 days after'],
+    ['a day without volume', (s: ReturnType<typeof daily>) => s.map((c, i) => (i === 150 ? { ...c, volume: 0 } : c)), 'Technology', 150, 'has no volume'],
+    ['a second bar for one day in crypto', (s: ReturnType<typeof daily>) => [...s.slice(0, 151), s[150], ...s.slice(151)], 'Crypto', 150, 'not later than'],
+  ])('Q-287: refuses a series with %s for that instrument alone', (_name, spoil, sector, at, says) => {
+    const good = daily(302)
+    const plan = planSave({ ticker: 'AAA', sector, prev: undefined, candles: spoil(good), nowMs: NOW_MS })
+    expect(plan).toMatchObject({ ok: false, reason: expect.stringContaining(says) })
+    expect(plan).toMatchObject({ reason: expect.stringContaining(`the bar of ${keyDate(String(good[at].time))}`) })
+  })
+
+  it('Q-287: a gap of five days is a long weekend, and crypto may have a gap or a day without volume', () => {
+    const good = daily(302)
+    const save = (sector: string, candles: ReturnType<typeof daily>) => planSave({ ticker: 'AAA', sector, prev: undefined, candles, nowMs: NOW_MS }).ok
+    expect(save('Technology', [...good.slice(0, 150), ...good.slice(154)])).toBe(true)
+    expect(save('Crypto', [...good.slice(0, 150), ...good.slice(170)])).toBe(true)
+    expect(save('Crypto', good.map((c, i) => (i === 150 ? { ...c, volume: 0 } : c)))).toBe(true)
+  })
+
+  it('Q-287: a bar that is held back is not judged', () => {
+    const plan = planSave({ ...base, prev: undefined, candles: daily(302).map((c, i) => (i === 301 ? { ...c, close: 0 } : c)), nowMs: NOW_MS })
+    expect(plan).toMatchObject({ ok: true, doc: { rows: 301 } })
+  })
+
   it('refuses a short fetch, a shrunken fetch and a fixture with no candles', () => {
     expect(planSave({ ...base, prev: undefined, candles: daily(MIN_ABSOLUTE_ROWS), nowMs: NOW_MS }).ok).toBe(true)
     const short = planSave({ ...base, prev: undefined, candles: daily(MIN_ABSOLUTE_ROWS - 1), nowMs: NOW_MS })
@@ -504,11 +542,9 @@ describe('Q-144 — the fetch script delegates every decision to planSave', () =
       .replace(/(^|[^:])\/\/.*$/gm, '$1')
   }
 
-  it('saveResult passes the raw bars and Date.now() to planSave and writes its doc', async () => {
+  it('the script passes the raw bars and Date.now() to planSave (what it writes: refreshScript.test.ts)', async () => {
     const s = await src()
     expect(s.match(/planSave\(\{ ticker, sector, prev, candles, nowMs: Date\.now\(\), acceptances: ACCEPTED_REVISIONS \}\)/g)).toHaveLength(1)
-    expect(s).toMatch(/writeFileSync\(filePath, JSON\.stringify\(plan\.doc, null, 2\), 'utf8'\)/)
-    expect(s.match(/const rows = saveResult\((?:ticker|'BTC'), sector, candles\)/g)).toHaveLength(2)
     expect(s).not.toMatch(/assessRefresh|dropUnfinishedBars|clampPartialFinalBar|fetchedAt:/)
     // I8: the refusal path prints relative sizes, never raw vendor values.
     expect(s).not.toMatch(/\$\{r\.was\}|\$\{b\.was\}/)

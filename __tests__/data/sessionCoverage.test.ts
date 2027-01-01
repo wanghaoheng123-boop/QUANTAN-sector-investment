@@ -13,7 +13,7 @@
 import { describe, it, expect } from 'vitest'
 import { readdirSync, readFileSync } from 'fs'
 import { join } from 'path'
-import { findSessionHoles, DEFAULT_QUORUM } from '../../scripts/lib/sessionCoverage.mjs'
+import { findSessionHoles, incompleteSeries, DEFAULT_QUORUM } from '../../scripts/lib/sessionCoverage.mjs'
 
 type Holes = { sessions: string[]; holes: Array<{ ticker: string; missing: string[] }> }
 const universe = (spec: Record<string, string[]>) =>
@@ -88,6 +88,20 @@ describe('findSessionHoles — the EQIX shape', () => {
   })
 })
 
+describe('incompleteSeries — a day that not every one of 55 shares has (Q-287)', () => {
+  const time = (day: string) => Date.parse(`${day}T14:30Z`) / 1000
+  const held = (withIt: number) => incompleteSeries(Array.from({ length: 55 }, (_, i) => ({
+    ticker: `S${i}`, sector: 'Energy', candles: FULL.filter((d) => d !== '2026-07-31' || i < withIt).map((d) => ({ time: time(d) })),
+  })), Date.parse('2026-08-05')).map((h: { ticker: string }) => Number(h.ticker.slice(1)))
+
+  it.each([
+    ['five have it: those five wait', 5, [0, 1, 2, 3, 4]],
+    ['six have it: nobody can say who is right', 6, []],
+    ['49 have it: too few to call it a session', 49, []],
+    ['50 have it: the other five wait', 50, [50, 51, 52, 53, 54]],
+  ])('%s', (_what, withIt, waiting) => expect(held(withIt)).toEqual(waiting))
+})
+
 describe('findSessionHoles — the live fixture directory', () => {
   it('finds EQIX 2026-07-31 when it is removed again — the founding instance, now permanent', () => {
     // Q110-D1 UPDATE (2026-09-06). This used to assert the hole was PRESENT in
@@ -111,15 +125,17 @@ describe('findSessionHoles — the live fixture directory', () => {
       byTicker.set(
         ticker,
         new Set(
-          (d.candles ?? []).map((r: { time: number }) =>
-            new Date(r.time * 1000).toISOString().slice(0, 10),
-          ),
+          (d.candles ?? [])
+            .map((r: { time: number }) => new Date(r.time * 1000).toISOString().slice(0, 10))
+            // Later ones are the refresh's work: an instrument that waits for a missing
+            // session may not stop the others (Q-287).
+            .filter((day: string) => day < '2027-01-01'),
         ),
       )
     }
     expect(byTicker.size).toBeGreaterThan(50) // reachability
 
-    // The live state: the real fixtures have no holes.
+    // The real fixtures have no holes.
     const live = findSessionHoles(byTicker) as Holes
     expect(live.sessions.length).toBeGreaterThan(1000) // reachability, not vacuous
     expect(live.holes).toEqual([])

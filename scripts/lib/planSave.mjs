@@ -12,7 +12,7 @@
  * writes or throws; the hold-back and the `fetchedAt` stamp come from the SAME
  * clock value, so they cannot disagree.
  */
-import { WINDOW_START, assessRefresh, dropUnfinishedBars, keyDate, seriesFingerprint } from './dataVintage.mjs'
+import { WINDOW_START, assessRefresh, dropUnfinishedBars, isCryptoSeries, keyDate, seriesFaults, seriesFingerprint } from './dataVintage.mjs'
 import { isAdoptedRevisionRecord, matchRecordedRevisions, unmatchedRowNote } from './recordedRevisions.mjs'
 
 /**
@@ -69,6 +69,9 @@ export function planSave({ ticker, sector, prev, candles, nowMs, acceptances = [
   if (kept.length < MIN_ABSOLUTE_ROWS) {
     return refuse(ticker, `${kept.length} rows < absolute floor ${MIN_ABSOLUTE_ROWS} (degraded fetch — keeping existing fixture)`)
   }
+
+  const [fault] = seriesFaults(kept, isCryptoSeries(ticker, sector))
+  if (fault) return refuse(ticker, `the bar of ${keyDate(String(fault.time))} ${fault.what}`)
 
   let vintage = { appended: kept.length, restated: 0, missing: 0, finalized: 0, superseded: 0, accepted: 0 }
   /** @type {AdoptedRevision[]} */

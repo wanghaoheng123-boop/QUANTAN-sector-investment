@@ -47,8 +47,36 @@ export const keyDate = (key) => {
   return Number.isFinite(n) && String(key).trim() !== '' ? new Date(n * 1000).toISOString().slice(0, 10) : String(key)
 }
 
+/** Prices are above zero, and the range holds the open and the close (Q-287). */
+const isSoundBar = ({ open, high, low, close }) => low > 0 && low <= Math.min(open, close) && high >= Math.max(open, close)
+
 /** Seconds in a daily bar's period. */
 export const DAY_SECONDS = 86_400
+
+/** Days from one bar of a share to the next, at most: a weekend with holidays on both sides. */
+const MAX_GAP_DAYS = 5
+
+/** Crypto trades every day, also in an hour without volume; a share does not. */
+export const isCryptoSeries = (ticker, sector) => String(sector ?? '').toLowerCase() === 'crypto' || ticker.startsWith('BTC')
+
+/**
+ * Every fault in the shape of a daily series, oldest first (Q-287). The refresh refuses an
+ * instrument for the first one and `verify-data-integrity.mjs` fails on each: one list, so a
+ * fault the refresh lets through cannot stop all the other instruments later.
+ * @returns {{ time: number, what: string }[]}
+ */
+export function seriesFaults(candles, isCrypto) {
+  const dayOf = (c) => Math.floor(c.time / DAY_SECONDS)
+  return candles.flatMap((c, i) => {
+    const days = i === 0 ? 1 : dayOf(c) - dayOf(candles[i - 1])
+    return [
+      !isSoundBar(c) && 'has a price of zero or less, or a range without its own open or close',
+      days <= 0 && 'is not later than the bar before it',
+      !isCrypto && days > MAX_GAP_DAYS && `comes ${days} days after the bar before it`,
+      !isCrypto && c.volume === 0 && 'has no volume',
+    ].filter(Boolean).map((what) => ({ time: c.time, what }))
+  })
+}
 
 /**
  * How long after a daily bar's day has ENDED before it is stored.

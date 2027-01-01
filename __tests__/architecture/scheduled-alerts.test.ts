@@ -310,6 +310,48 @@ describe('Q107-A23 — quarantine is understood by EVERY gate between fetch and 
     expect(script).toMatch(/quarantined=\$\{quarantined\.join\(','\)\}/)
   })
 
+  it('Q-287: the new data is tested after the fetch and before the push, and nothing excuses a failure', () => {
+    const steps = rd().replace(/^ *#.*\n/gm, '').split(/^ {6}- /m)
+    const only = (text: string) => {
+      const found = steps.flatMap((s, i) => (s.includes(text) ? [i] : []))
+      expect(found, text).toHaveLength(1)
+      return found[0]
+    }
+    const [fetched, tested, pushed] = [only('node scripts/fetchBacktestData.mjs'), only('npm test'), only('git push')]
+    expect(fetched).toBeLessThan(tested)
+    expect(tested).toBeLessThan(pushed)
+    // The whole step, so that no `set +e`, `if:`, `shell:` or `continue-on-error` slips in.
+    expect(steps[tested].trim().split(/\n\s*/)).toEqual(['name: Test the new data', 'run: |', 'npm run verify:integrity', 'npm test'])
+    expect(steps[pushed].trim().split(/\n\s*/)).toEqual([
+      'name: Commit & push if changed', 'id: push', 'if: success()', 'run: |',
+      'if git diff --quiet -- scripts/backtestData/; then',
+      'echo "No data changes — skipping commit (fixtures verified fresh above)."', 'exit 0', 'fi',
+      'git add scripts/backtestData/', `git commit -m "chore(data): weekly backtest data refresh ($(date -u +'%Y-%m-%d'))"`,
+      'git push origin HEAD:main', 'echo "pushed=true" >> "$GITHUB_OUTPUT"',
+    ])
+    expect(steps[fetched].trim().split(/\n\s*/)).toEqual([
+      'name: Refresh backtest data from Yahoo Finance', 'id: refresh', 'run: |', 'set +e', 'node scripts/fetchBacktestData.mjs', 'code=$?', 'set -e',
+      'echo "code=$code" >> "$GITHUB_OUTPUT"', 'if [ "$code" -eq 0 ] || [ "$code" -eq 2 ]; then exit 0; fi', 'exit $code',
+    ])
+    const red = only('Fail the run if anything was quarantined')
+    expect(red).toBeGreaterThan(pushed)
+    expect(steps[red]).toMatch(/^ *if: steps\.refresh\.outputs\.code == '2'$[\s\S]*^ *exit 1$/m)
+    expect(rd()).not.toMatch(/^\s*(defaults|shell|continue-on-error):/m)
+  })
+
+  it.each([
+    ['2', 'true', /every OTHER ticker refreshed/],
+    ['2', '', /nothing was saved/],
+    ['0', '', /nothing was saved/],
+    ['1', '', /nothing was saved/],
+  ])('Q-287: after a fetch that ended with %s and the output pushed="%s", the alert says what happened', (quarantine, pushed, says) => {
+    expect(rd()).toMatch(/^ {6}pushed: \$\{\{ steps\.push\.outputs\.pushed \}\}$/m)
+    // GitHub's `==`, `&&` and `||` on strings read the same in JavaScript.
+    const text = /^ {6}detail: \$\{\{ (.*) \}\}$/m.exec(rd())?.[1] ?? ''
+    const detail = new Function('needs', `return ${text}`)({ refresh: { outputs: { quarantine, pushed } } })
+    expect(detail).toMatch(says)
+  })
+
   it('the freshness gate RECEIVES it', () => {
     const step = rd().slice(rd().indexOf('- name: Assert fixture freshness'))
     expect(step).toMatch(/QUARANTINED:\s*\$\{\{\s*steps\.refresh\.outputs\.quarantined\s*\}\}/)
