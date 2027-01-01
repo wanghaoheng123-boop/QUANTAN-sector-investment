@@ -49,14 +49,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
     // nearest current price instead of the (often deep-OTM) lowest strike.
     const mp = maxPain(chain.calls, chain.puts, chain.underlyingPrice)
     // Q-165 (DV-3): the zero-gamma level re-evaluates each contract's gamma
-    // at hypothetical spots, so it needs the T, r and q the chain priced with.
-    // The as-of instant is taken right after the chain resolves (the chain
-    // stamps its own just after the vendor responds); the yield is the chain's
-    // own, and the rate comes from the same function.
+    // at hypothetical spots, so it needs the T, r and q the chain priced with:
+    // the clock and the yield are the chain's own, and the rate comes from the
+    // same function.
     // gex.ts checks the re-evaluation reproduces the chain's gammas and
     // refuses the level ('inputs_inconsistent') when it does not.
     const gex = computeGex(chain.calls, chain.puts, chain.underlyingPrice, {
-      asOfMs: Date.now(),
+      asOfMs: chain.asOf,
       dividendYield: chain.dividendYield,
       riskFreeRate: getRiskFreeRateSync,
     })

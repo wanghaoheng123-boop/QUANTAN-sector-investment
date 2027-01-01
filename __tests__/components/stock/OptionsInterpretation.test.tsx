@@ -199,7 +199,7 @@ describe('stock page options tab — choosing an expiry (Q-237)', () => {
   const vendor = (_symbol: string, { date }: { date?: Date } = {}) => {
     const expiration = date ?? EXPIRIES[0]
     const i = EXPIRIES.findIndex((d) => d.getTime() === expiration.getTime())
-    const row = { contractSymbol: `C${i}`, strike: 200 + i, lastPrice: 1, volume: 500, openInterest: 50, bid: 40, ask: 41, expiration }
+    const row = { contractSymbol: `C${i}`, strike: 200 + i, lastPrice: 1, volume: 500, openInterest: 50, bid: 40, ask: 41, expiration, lastTradeDate: new Date() }
     return Promise.resolve({
       underlyingSymbol: 'TEST', quote: { regularMarketPrice: 190 }, expirationDates: EXPIRIES,
       options: [{ expirationDate: expiration, calls: i < 0 ? [] : [row], puts: i < 0 ? [] : [{ ...row, contractSymbol: `P${i}`, openInterest: 20 }] }],

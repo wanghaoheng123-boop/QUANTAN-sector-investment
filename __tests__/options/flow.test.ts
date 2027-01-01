@@ -20,7 +20,7 @@ function makeContract(
     change: 0,
     contractSize: 'REGULAR',
     expiration: expiry,
-    lastTradeDate: new Date(Date.UTC(2026, 11, 1)),
+    idle: false, lastTradeDate: new Date(Date.UTC(2026, 11, 1)),
     impliedVolatility: 0.30,
     roughVolatility: false,
     inTheMoney: false,

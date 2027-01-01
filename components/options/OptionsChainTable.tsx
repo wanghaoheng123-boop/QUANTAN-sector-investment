@@ -61,7 +61,15 @@ const ContractCell = memo(function ContractCell({
       <td className={cellCls}>{fmtNum(contract.delta)}</td>
       <td className={cellCls}>{fmtVol(contract.openInterest)}</td>
       <td className={cellCls}>{fmtVol(contract.volume)}</td>
-      <td className={cellCls}>{formatCurrency(contract.lastPrice)}</td>
+      <td className={cellCls}>
+        {formatCurrency(contract.lastPrice)}
+        {contract.idle && (
+          <span className="relative block whitespace-nowrap text-[10px] text-gray-400">
+            <span className="sr-only">last traded{contract.lastTradeDate ? ' ' : ': '}</span>
+            {toIsoDate(contract.lastTradeDate, 'no date')}
+          </span>
+        )}
+      </td>
     </>
   )
 })
@@ -220,6 +228,11 @@ function OptionsChainTableImpl({ chain, onExpiry, loading, error }: Props) {
       <p className="text-xs text-gray-400">
         Spot: {formatCurrency(spot)} · {calls.length} calls · {puts.length} puts · ITM highlighted
       </p>
+      {contracts.some((c) => c.idle) && (
+        <p className="text-xs text-gray-400">
+          A date under a last price is the day of that trade, when it was before the latest session. Vol counts the latest session only.
+        </p>
+      )}
       <RoughVolatilityNote contracts={contracts}> The delta beside it rests on it too.</RoughVolatilityNote>
       {withoutIv > 0 && (
         <p className="text-xs text-gray-400">

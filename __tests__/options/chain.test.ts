@@ -271,7 +271,7 @@ describe('fetchOptionsChain', () => {
             change: 0,
             // contractSize omitted → defaults 'REGULAR'
             expiration: new Date(expiry),
-            // lastTradeDate omitted → falls back to expiration
+            // lastTradeDate omitted → not known to belong to the latest session
             impliedVolatility: 0.20,
             // inTheMoney omitted → false
             // bid/ask/volume/openInterest/percentChange/currency omitted
@@ -283,7 +283,7 @@ describe('fetchOptionsChain', () => {
     const c = chain.calls[0]
     expect(c.contractSize).toBe('REGULAR')
     expect(c.inTheMoney).toBe(false)
-    expect(c.lastTradeDate).toEqual(new Date(expiry))
+    expect(c).toMatchObject({ lastTradeDate: null, idle: true })
     expect(c.bid).toBeUndefined()
     expect(c.ask).toBeUndefined()
     expect(c.volume).toBeUndefined()
@@ -346,7 +346,7 @@ describe('fetchOptionsChain', () => {
   describe('dividend yield', () => {
     const NOW = new Date('2026-12-21T15:00:00Z')
     const expiration = new Date('2027-12-17T00:00:00Z')
-    const T = (Date.parse('2027-12-17T21:00:00Z') - NOW.getTime()) / oneYearMs
+    const T = (Date.parse('2027-12-17T21:00:00Z') - (NOW.getTime() - 15 * 60_000)) / oneYearMs // the quotes are 15 minutes old
     beforeEach(() => { vi.useFakeTimers({ now: NOW, toFake: ['Date'] }) })
     afterEach(() => { vi.useRealTimers() })
 
