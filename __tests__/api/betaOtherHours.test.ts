@@ -24,10 +24,10 @@ function bars(returns: number[], hour: number) {
   })
 }
 
-async function analytics(instrumentType: string, exchangeTimezoneName: string, hour: number, days = DAYS, spyDays = DAYS) {
+async function analytics(instrumentType: string, exchangeTimezoneName: string, hour: number, days = DAYS, spyDays = DAYS, own = share) {
   chartMock.mockImplementation(async (symbol: string) => symbol === 'SPY'
     ? { quotes: spyDays ? bars(spy, 14) : [], meta: { exchangeTimezoneName: 'America/New_York' } }
-    : { quotes: bars(share, hour).slice(-days), meta: { instrumentType, exchangeTimezoneName, currency: 'JPY' } })
+    : { quotes: bars(own, hour).slice(-days), meta: { instrumentType, exchangeTimezoneName, currency: 'JPY' } })
   const { GET } = await import('@/app/api/analytics/[ticker]/route')
   const res = await GET(new Request('http://localhost/api/analytics/X'), { params: Promise.resolve({ ticker: 'X' }) })
   return res.json()
@@ -76,6 +76,13 @@ describe('/api/analytics', () => {
     expect(adv.betaStandardError).toBeNull()
     expect(adv.correlationVsSpy1y).not.toBeNull()
     expect(adv.note).toMatch(/^Beta is a quick OLS slope/)
+  })
+
+  it('a price that never moves, or no time zone: no beta, and the reason', async () => {
+    const flat = await analytics('EQUITY', 'Asia/Tokyo', 1, 200, DAYS, spy.map(() => 0))
+    expect(flat).toMatchObject({ betaVsSpyLogReturns: null, betaStandardError: null, note: `No beta to SPY: the price did not change in the last 198 sessions. ${SPY_DAY_MISMATCH}` })
+    expect((await analytics('EQUITY', 'Asia/Tokyo', 1, DAYS, DAYS, spy.map(() => 0))).note).toMatch(/in the last 252 sessions/)
+    expect(await analytics('EQUITY', '', 1)).toMatchObject({ betaVsSpyLogReturns: null, note: `${NO_BETA_ABROAD} ${SPY_DAY_MISMATCH}` })
   })
 
   it('too few days, or no SPY: no beta, and the reason', async () => {

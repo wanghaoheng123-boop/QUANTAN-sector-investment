@@ -65,7 +65,7 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
                 [`EV (raw${data.market.enterpriseValue != null && data.reportingCurrency ? `, ${data.reportingCurrency}` : ''})`, fmtB(data.market.enterpriseValue as number | null)],
                 ['Analyst target', money(data.market.targetMeanPrice)],
                 ['Vol (ann.)', fmtPct(data.volatility.annualized)],
-                ['Beta', data.market.beta != null ? data.market.beta.toFixed(2) : '—'],
+                ['Beta (Yahoo)', data.market.beta != null ? data.market.beta.toFixed(2) : '—'],
               ].map(([k, v]) => (
                 <div key={k} className="rounded-xl border border-slate-800 bg-slate-900/40 p-3">
                   <div className="text-[10px] uppercase tracking-wider text-slate-400">{k}</div>

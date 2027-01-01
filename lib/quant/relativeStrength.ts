@@ -5,18 +5,18 @@ import { pearsonCorrelation } from './correlation'
 export const SPY_DAY_MISMATCH =
   "No correlation to SPY: it needs daily closes from about New York's closing time. We show it only for exchanges in the Americas and for crypto."
 
-/** How the beta of a share is made whose exchange closes before New York (Q-205). */
+/** How the beta of a share outside the Americas is made (Q-205). */
 export const BETA_WITH_DAY_BEFORE =
-  'This exchange closes before New York, so beta adds up what the price does with SPY on the same day and with SPY the day before (Dimson 1979), over about one year. After ± stands one standard error.'
+  'Most exchanges outside the Americas close before New York, so beta adds up what the price does with SPY on the same day and with SPY the day before (Dimson 1979), over up to one year. After ± stands one standard error: the true value lies within two of them about 95% of the time.'
 
 /** Outside the Americas the method is tested on shares only. */
-export const NO_BETA_ABROAD = 'No beta to SPY: outside the Americas we show one only for shares.'
+export const NO_BETA_ABROAD = 'No beta to SPY: outside the Americas we show one only for what Yahoo lists as a share.'
 
 /** Returns that two series must share before a correlation is shown. */
 const MIN_SHARED_RETURNS = 30
 
-/** Why a price that did not move over these returns has no correlation. */
-export const flatPrice = (returns: number) => `No correlation to SPY: the price did not change in the last ${returns} sessions.`
+/** Why a price that did not move over these returns has no correlation, or no beta outside the Americas. */
+export const flatPrice = (returns: number, figure = 'correlation') => `No ${figure} to SPY: the price did not change in the last ${returns} sessions.`
 
 /** Why a stock has neither beta nor correlation to SPY; null when it can have them. What a reload cannot cure comes before what it can. */
 export function whyNoSpyFigures(days: { own: number; spy: number }, sharedReturns: number, endsWithNewYork: boolean): string | null {
@@ -114,7 +114,7 @@ function residuals(y: number[], x: number[]): number[] {
 }
 
 /**
- * Beta of a share whose day ends before New York's: the sum of its slopes on SPY's return of the same day and of the
+ * Beta of a share whose day ends before New York's, null for a price that never moves: the sum of its slopes on SPY's return of the same day and of the
  * trading day before (Dimson 1979, one lag), with the standard error of that sum (White 1980, HC1). Why this method,
  * and how it was tested: reviews/q205-beta-other-hours-2027-01-01.md.
  *
@@ -130,7 +130,7 @@ export function betaWithDayBefore(stock: number[], spy: number[]): { beta: numbe
   const beta = own.reduce((sum, v, i) => sum + v * rest[i], 0) / spread
   const noise = own.reduce((sum, v, i) => sum + (v * (rest[i] - beta * v)) ** 2, 0)
   const standardError = Math.sqrt((own.length / (own.length - 3)) * noise) / spread
-  return Number.isFinite(beta) && Number.isFinite(standardError) ? { beta, standardError } : null
+  return Number.isFinite(beta) && standardError > 0 ? { beta, standardError } : null
 }
 
 /**

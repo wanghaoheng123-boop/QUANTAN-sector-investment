@@ -79,11 +79,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
     const lrB = logReturns(aligned.b)
     const n = Math.min(lrA.length, lrB.length)
     const { endsWithNewYork } = dayTiming(dates.at(-1), chart?.meta)
-    const closesEarlier = !endsWithNewYork && chart?.meta?.instrumentType === 'EQUITY'
-    const refusal = whyNoSpyFigures({ own: closes.length, spy: spyCloses.length }, n, endsWithNewYork || closesEarlier)
+    const abroad = !endsWithNewYork && !!chart?.meta?.exchangeTimezoneName && chart.meta.instrumentType === 'EQUITY'
+    const refusal = whyNoSpyFigures({ own: closes.length, spy: spyCloses.length }, n, endsWithNewYork || abroad)
     let betaProxy: number | null = null
     let betaStandardError: number | null = null
-    if (!refusal && closesEarlier && n >= MIN_BETA_RETURNS) {
+    if (!refusal && abroad && n >= MIN_BETA_RETURNS) {
       const fit = betaWithDayBefore(lrA.slice(-253), lrB.slice(-253))
       betaProxy = fit?.beta ?? null
       betaStandardError = fit?.standardError ?? null
@@ -106,7 +106,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
       betaProxy = varB > 0 ? cov / varB : null
     }
 
-    const corr1y = refusal || closesEarlier ? null : correlation(lrA.slice(-252), lrB.slice(-252))
+    const corr1y = refusal || abroad ? null : correlation(lrA.slice(-252), lrB.slice(-252))
 
     const q = quote as { dividendYield?: number; averageDailyVolume3Month?: number } | null
 
@@ -122,7 +122,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
         winRate252d: finiteOrNull(winRate252),
         avgDailyReturn: finiteOrNull(avgDailyRet),
         betaVsSpyLogReturns: finiteOrNull(betaProxy),
-        /** Only where the exchange closes before New York. */
+        /** Only for shares outside the Americas. */
         betaStandardError: finiteOrNull(betaStandardError),
         correlationVsSpy1y: finiteOrNull(corr1y),
         // Yahoo's quote has it in percent (2.5); every rate we send is a fraction (0.025).
@@ -131,8 +131,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
         avgVolume3m: finiteOrNull(q?.averageDailyVolume3Month) || null,
         note: (refusal === SPY_DAY_MISMATCH ? `${NO_BETA_ABROAD} ${refusal}` : refusal) ?? [[
           n < MIN_BETA_RETURNS && `No beta to SPY: it needs at least ${MIN_BETA_RETURNS} shared daily returns, and there are ${n}.`,
-          betaStandardError !== null && BETA_WITH_DAY_BEFORE,
-          corr1y === null && (closesEarlier ? SPY_DAY_MISMATCH : flatPrice(Math.min(252, n))),
+          abroad && n >= MIN_BETA_RETURNS && (betaProxy === null ? flatPrice(Math.min(252, n - 1), 'beta') : BETA_WITH_DAY_BEFORE),
+          corr1y === null && (abroad ? SPY_DAY_MISMATCH : flatPrice(Math.min(252, n))),
         ].filter(Boolean).join(' ')
           || 'Beta is a quick OLS slope on overlapping log returns vs SPY (~1y window when available), not Bloomberg-adjusted beta.',
           (betaProxy !== null || corr1y !== null) && currencyGap(chart?.meta?.currency),
