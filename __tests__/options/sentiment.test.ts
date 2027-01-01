@@ -13,6 +13,7 @@ function makeContract(strike: number, volume: number, openInterest: number, type
     expiration: expiry,
     lastTradeDate: new Date(),
     impliedVolatility: 0.25,
+    roughVolatility: false,
     inTheMoney: false,
     volume,
     openInterest,

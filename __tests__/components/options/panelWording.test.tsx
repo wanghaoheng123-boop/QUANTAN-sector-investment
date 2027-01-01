@@ -30,7 +30,7 @@ import { OI_C, OI_CALLS_ONLY, PRICING, SPOT, chain } from '../../options/gexScen
 const mk = (sym: string, vol: number, oi: number | undefined): CallOrPut => ({
   contractSymbol: sym, strike: 100, lastPrice: 1.05, change: 0, volume: vol, openInterest: oi, bid: 1, ask: 1.1,
   contractSize: 'REGULAR', expiration: new Date(Date.UTC(2026, 10, 20)), lastTradeDate: new Date(Date.UTC(2026, 10, 13)),
-  impliedVolatility: 0.3, inTheMoney: false,
+  impliedVolatility: 0.3, roughVolatility: false, inTheMoney: false,
 })
 
 function gex(oi: Parameters<typeof chain>[0], pricing = PRICING) {

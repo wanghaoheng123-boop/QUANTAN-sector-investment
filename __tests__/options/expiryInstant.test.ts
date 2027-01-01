@@ -214,6 +214,56 @@ describe('the volatility of a strike comes from the quotes (Q-227)', () => {
     expect(chain.calls.slice(-2).map((c) => c.impliedVolatility)).toEqual([near(204), near(204)])
   })
 
+  describe('rough when the quotes also fit a volatility a tenth lower (Q-290)', () => {
+    const IN_A_YEAR = '2027-12-17'
+    /** A quote whose bid and ask are the prices at these shares of the volatility of its strike. */
+    const wide = (strike: number, side: 'call' | 'put', low: number, high: number) => {
+      const years = (Date.parse(`${IN_A_YEAR}T21:00:00Z`) - NOW.getTime()) / (365 * 86_400_000)
+      const rate = getRiskFreeRateSync(years * 365)
+      const at = (share: number) => blackScholesPrice(201 * Math.exp(-rate * years), strike, years, rate, smile(strike) * share, side)
+      return contract(IN_A_YEAR, { strike, bid: at(low), ask: at(high) })
+    }
+    const tight = (strike: number, side: 'call' | 'put') => quote(strike, side, IN_A_YEAR)
+    const roughOf = async (put196: unknown, call204: unknown) => {
+      const { calls, puts } = await chainOf(201, [tight(196, 'call'), tight(200, 'call'), call204], [put196, tight(200, 'put'), tight(204, 'put')], IN_A_YEAR)
+      expect(puts.map((p) => p.roughVolatility)).toEqual(calls.map((c) => c.roughVolatility)) // one for the call and the put of a strike
+      return calls.map((c) => c.roughVolatility)
+    }
+
+    it.each([
+      ['a bid and an ask 9.5% around it', 0.905, 1.095, false],
+      ['10.5% around it', 0.895, 1.105, true],
+      ['almost no bid', 0.3, 1, true],
+    ])('%s', async (_name, low, high, rough) => {
+      expect(await roughOf(wide(196, 'put', low, high), tight(204, 'call'))).toEqual([rough, false, false])
+      expect(await roughOf(tight(196, 'put'), wide(204, 'call', low, high))).toEqual([false, false, rough])
+    })
+
+    it('a wide pair at the strike that sets the forward makes its neighbours rough, each in its own direction, and itself last', async () => {
+      const [call, put] = [tight(200, 'call'), tight(200, 'put')]
+      const around = (q: ReturnType<typeof contract>, by: number) => ({ ...q, bid: Number(q.bid) - by, ask: Number(q.ask) + by })
+      // 196 and 204 lack the quotes of the other side. 100 has them, exact ones, but lies too far away to set the forward.
+      const withPair = async (callBy: number, putBy = callBy) => {
+        const { calls, puts } = await chainOf(201, [around(call, callBy), wide(204, 'call', 0.92, 1.08), tight(100, 'call')], [wide(196, 'put', 0.92, 1.08), around(put, putBy), tight(100, 'put')], IN_A_YEAR)
+        return [puts[0], calls[0], calls[1]].map((c) => c.roughVolatility)
+      }
+      // The same quotes at 196 and 204 each time.
+      expect(await withPair(0.4)).toEqual([false, false, false])
+      // At 200 a call at its bid and a put at its bid belong together: no volatility a tenth lower fits both.
+      expect(await withPair(1.5)).toEqual([true, false, true])
+      expect(await withPair(3)).toEqual([true, true, true])
+      // One of the two is enough.
+      expect(await withPair(3, 0)).toEqual([true, false, true])
+      expect(await withPair(0, 3)).toEqual([true, false, true])
+      expect(await withPair(7, 0)).toEqual([true, true, true])
+    })
+
+    it('a strike without a volatility is not a rough one', async () => {
+      const { calls } = await chainOf(201, [tight(200, 'call'), { ...tight(204, 'call'), bid: 0 }], [tight(200, 'put')], IN_A_YEAR)
+      expect(calls[1]).toMatchObject({ impliedVolatility: null, roughVolatility: false })
+    })
+  })
+
   it('without a strike that has all four quotes there is no forward, and no volatility', async () => {
     const chain = await chainOf(201, [quote(202, 'call'), quote(204, 'call')], [quote(198, 'put'), quote(200, 'put')])
     expect([...chain.calls, ...chain.puts].map((c) => c.impliedVolatility)).toEqual([null, null, null, null])

@@ -22,6 +22,7 @@ function makeContract(
     expiration: expiry,
     lastTradeDate: new Date(Date.UTC(2026, 11, 1)),
     impliedVolatility: 0.30,
+    roughVolatility: false,
     inTheMoney: false,
     volume,
     openInterest,
@@ -136,6 +137,11 @@ describe('unusualFlow — the screen (volume ≥ 3× open interest and ≥ 500 c
  * supported on this data, so it is removed and these quotes must produce no
  * direction at all.
  */
+it('a rough volatility stays marked as one (Q-290)', () => {
+  const [contract, other] = [1000, 900].map((volume) => makeContract(100, volume, 100, 1, 0.9, 1.1, 'call'))
+  expect(unusualFlow([{ ...contract, roughVolatility: true }, other], []).map((i) => i.roughVolatility)).toEqual([true, false])
+})
+
 describe('unusualFlow — no direction is inferred from the quote', () => {
   const cases: [string, CallOrPut[], CallOrPut[]][] = [
     ['call at the ask (was BULLISH)',   [makeContract(100, 5000, 1000, 2.09, 1.90, 2.10, 'call')], []],

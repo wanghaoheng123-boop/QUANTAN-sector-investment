@@ -25,6 +25,7 @@ function makeEnriched(
     expiration: expiry,
     lastTradeDate: new Date(),
     impliedVolatility: 0.25,
+    roughVolatility: false,
     inTheMoney: false,
     openInterest,
     volume: 0,

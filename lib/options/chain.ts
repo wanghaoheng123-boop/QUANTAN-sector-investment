@@ -5,7 +5,7 @@
 
 import YahooFinance from 'yahoo-finance2'
 import { yahooOptions } from '@/lib/data/yahooOptions'
-import { greeks, impliedVolatility } from './greeks'
+import { blackScholesPrice, greeks, impliedVolatility } from './greeks'
 import type { Greeks } from './greeks'
 import { withRetry } from '@/lib/api/reliability'
 import { sessionEndInstant } from '@/lib/api/marketHours'
@@ -31,6 +31,8 @@ export interface CallOrPut {
   lastTradeDate: Date
   /** One for the call and the put of a strike, for the time left: see volatilityByStrike. */
   impliedVolatility: number | null
+  /** Its quotes also fit a volatility a tenth lower: see volatilityByStrike. */
+  roughVolatility: boolean
   inTheMoney: boolean
 }
 
@@ -92,6 +94,9 @@ function dividendYieldOf(quote: Record<string, unknown> | undefined): number {
 const bothQuoted = (c?: Quote): c is Quote => c !== undefined && c.bid > 0 && c.ask >= c.bid
 const middle = (c: Quote) => (c.bid + c.ask) / 2
 
+/** A volatility is rough when the quotes it comes from also fit one this much lower. */
+const ROUGH_BELOW = 0.1
+
 /**
  * The volatility of each strike of one expiry, from the quotes alone.
  *
@@ -108,34 +113,52 @@ const middle = (c: Quote) => (c.bid + c.ask) / 2
  * did, it lay between the volatility of the bid and that of the ask for 213 of 566 strikes within half
  * a standard deviation of the forward (14 securities, one fetch, 2026-12-31).
  *
- * Limits. One pair of quotes sets the forward of the expiry: where they are wide, so is the doubt about
- * it. And American options are priced like European ones. The right to exercise early makes the put of
+ * It is rough when the quotes also fit a volatility a tenth lower: at that volatility the contract would
+ * still cost more than its bid, with the forward as far off as the bids and asks of the pair allow. One
+ * pair sets the forward of the whole expiry, so a wide pair makes the strikes near the forward rough
+ * first. Measured before the limit was set (18 securities, 87 expiries, one fetch, 2026-12-31): 388 of
+ * 4,624 strikes. Within a standard deviation of the forward 63 of 1,470: none of SPY, QQQ, IWM, TSLA,
+ * AAPL, NVDA, JPM, TLT and GLD, all 18 of SPYI, 21 of 60 of XLE. No strike fitted a volatility a tenth
+ * higher and not one a tenth lower, so the ask is not asked.
+ *
+ * Limit: American options are priced like European ones. The right to exercise early makes the put of
  * the pair dearer, which lowers the forward: without a dividend a volatility is up to 0.3 points off at
  * 90 days, 1.0 at a year and 1.7 at two (compared with an 800-step tree), and 10 points at 30 days
  * where borrowing the share costs 150% a year.
  */
-export function volatilityByStrike(calls: Quote[], puts: Quote[], years: number, rate: number): Map<number, number> {
+export function volatilityByStrike(
+  calls: Quote[], puts: Quote[], years: number, rate: number,
+): Map<number, Pick<CallOrPut, 'impliedVolatility' | 'roughVolatility'>> {
   const callAt = new Map(calls.filter(bothQuoted).map((c) => [c.strike, c]))
   const putAt = new Map(puts.filter(bothQuoted).map((p) => [p.strike, p]))
   const discount = Math.exp(-rate * years)
+  const result = new Map<number, { impliedVolatility: number; roughVolatility: boolean }>()
   let least = Infinity
-  let forward = NaN
+  let pair: { call: Quote; put: Quote } | undefined
   for (const [strike, call] of callAt) {
     const put = putAt.get(strike)
     if (!put) continue
-    const difference = middle(call) - middle(put)
-    const doubt = Math.abs(difference) + (call.ask - call.bid + put.ask - put.bid) / 2
+    const doubt = Math.abs(middle(call) - middle(put)) + (call.ask - call.bid + put.ask - put.bid) / 2
     if (doubt < least) {
       least = doubt
-      forward = strike + difference / discount
+      pair = { call, put }
     }
   }
-  const result = new Map<number, number>()
+  if (!pair) return result
+  const { call, put } = pair
+  const forwardAt = (callPrice: number, putPrice: number) => call.strike + (callPrice - putPrice) / discount
+  const forward = forwardAt(middle(call), middle(put))
+  const highest = forwardAt(call.ask, put.bid)
+  const lowest = forwardAt(call.bid, put.ask)
   for (const [side, quotes] of [['call', callAt], ['put', putAt]] as const) {
     for (const [strike, quote] of quotes) {
       if (side === 'call' ? strike < forward : strike >= forward) continue
       const volatility = impliedVolatility(middle(quote), forward * discount, strike, years, rate, side)
-      if (volatility !== null) result.set(strike, volatility)
+      if (volatility === null) continue
+      // The pair's own contract cannot be at its bid here and at its ask in the forward.
+      const dearestAt = strike === call.strike ? forwardAt(call.bid, put.bid) : side === 'call' ? highest : lowest
+      const atLower = blackScholesPrice(dearestAt * discount, strike, years, rate, volatility * (1 - ROUGH_BELOW), side)
+      result.set(strike, { impliedVolatility: volatility, roughVolatility: atLower > quote.bid })
     }
   }
   return result
@@ -159,6 +182,7 @@ function normaliseContract(raw: Record<string, unknown>): CallOrPut {
     expiration: sessionEndInstant(toDate(raw.expiration)),
     lastTradeDate: toDate(raw.lastTradeDate ?? raw.expiration),
     impliedVolatility: null, // set for the whole expiry at once
+    roughVolatility: false,
     inTheMoney: Boolean(raw.inTheMoney),
   }
 }
@@ -183,6 +207,13 @@ const yearsTo = (expiry: Date, now: number) => Math.max(0, (expiry.getTime() - n
  * ──────────────────────────────────────────────────────
  *   Without the yield `q`, BS-1973 prices puts too low and calls too high
  *   for any dividend-paying underlying.
+ *
+ * Why not the forward that the volatility rests on (Q-290): it belongs to the time of the quotes, the
+ * share price is up to 15 minutes newer, and the Greeks are for the price shown. Measured on the 87
+ * expiries named at volatilityByStrike, for deltas between 0.1 and 0.9: with that forward the delta
+ * differs by 0.01 or less in the middle from one day on, and for nine in ten by at most 0.022; on the
+ * expiry day by 0.03 in the middle and 0.10 at most. One fund differs by up to 0.2 at 78 days and 0.25 at
+ * 386, SPYI, mostly because Yahoo's yield for it is far too low (see dividendYieldOf).
  */
 function enrichContract(
   contract: CallOrPut,
@@ -275,7 +306,7 @@ export async function fetchOptionsChain(
   const puts = (block.puts ?? []).map(normaliseContract)
   const years = yearsTo(sessionEndInstant(toDate(block.expirationDate)), today)
   const volatility = volatilityByStrike(calls.map(quoteOf), puts.map(quoteOf), years, getRiskFreeRateSync(years * 365))
-  const shared = (c: CallOrPut): CallOrPut => ({ ...c, impliedVolatility: volatility.get(c.strike) ?? null })
+  const shared = (c: CallOrPut): CallOrPut => ({ ...c, ...volatility.get(c.strike) })
 
   return {
     ticker: String(raw.underlyingSymbol ?? symbol),
