@@ -7193,5 +7193,99 @@
       "npm run test"
     ],
     "notes_2027_01_02": "Q195-R4. Tried on 106 live symbols. Draft #382."
+  },
+  {
+    "id": "Q-305",
+    "title": "Option figures belong to the latest session",
+    "domain": "Options/Volume",
+    "priority": "P1",
+    "status": "in_progress",
+    "owner_role": "Options",
+    "files": [
+      "lib/options/chain.ts",
+      "lib/api/marketHours.ts"
+    ],
+    "acceptance_criteria": [
+      "A contract that did not trade in the latest session has a volume of 0",
+      "A volatility does not move while the quotes stand still"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_02": "HUNT3-11 to HUNT3-13. Draft #383. Contains #372. Measure the delay of the option quotes when the market is open."
+  },
+  {
+    "id": "Q-306",
+    "title": "Risk figures count dividends and payouts, and the days that an instrument trades",
+    "domain": "Quant/Risk",
+    "priority": "P1",
+    "status": "in_progress",
+    "owner_role": "Quant",
+    "files": [
+      "lib/quant/totalReturn.ts",
+      "lib/quant/buildFundamentalsPayload.ts",
+      "app/api/analytics/[ticker]/route.ts"
+    ],
+    "acceptance_criteria": [
+      "Volatility, drawdown, Sharpe, Sortino, excess, beta and correlation rest on returns with payouts",
+      "Coins are annualised with 365 days",
+      "No Sharpe ratio from less than 120 returns"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_02": "HUNT3-1, -2, -3, -10."
+  },
+  {
+    "id": "Q-307",
+    "title": "Labels of the Quant Lab and the charts that do not say what the figure is",
+    "domain": "UI/Copy",
+    "priority": "P2",
+    "status": "open",
+    "owner_role": "UI",
+    "files": [
+      "components/stock/quantlab/tabs/SummaryTab.tsx",
+      "components/stock/quantlab/tabs/TechnicalsTab.tsx",
+      "components/DarkPoolPanel.tsx",
+      "app/ma-deviation/page.tsx"
+    ],
+    "acceptance_criteria": [
+      "EPS has the currency of its own row",
+      "Growth is named as one quarter against a year before",
+      "The 4H button names its bars",
+      "Rows without figures come last in both directions"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_02": "HUNT3-4, -5, -7, -9, -16, -18, -20."
+  },
+  {
+    "id": "Q-308",
+    "title": "Chart indicators do not depend on the range button",
+    "domain": "Charts/Indicators",
+    "priority": "P2",
+    "status": "open",
+    "owner_role": "Charts",
+    "files": [
+      "app/api/chart/[ticker]/route.ts",
+      "hooks/useKLineChart.ts"
+    ],
+    "acceptance_criteria": [
+      "RSI(14) of a day is the same on 1M and 1Y",
+      "The December candle of a coin ends on 31 December"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_02": "HUNT3-14, -17."
   }
 ]

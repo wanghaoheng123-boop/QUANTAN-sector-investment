@@ -840,3 +840,8 @@ An independent review of #373 to #376 found one serious fault, two medium ones a
 - All ten drafts #372 to #381 merged on a throwaway commit: 5,850 tests, the build and 45 page views pass. Waiting for the owner.
 - Draft #382 (Q-304): index, bond and rate futures show points. The list of codes lies in `lib/format.ts`, beside the rule for decimals, so
   that it does not collide with #375.
+- Third bug hunt: two agents recomputed the risk, option and chart figures, two others repeated each finding in their own way. 20 findings,
+  none refuted, three of them HIGH. They are HUNT3-1 to HUNT3-20, in the packages Q-305 to Q-308, Q-293 and Q-152.
+- Draft #383 (Q-305): option figures belong to the latest session.
+- For Q-306, measured on 38 instruments: Yahoo states a dividend in the unit of the price, also for pence, cents and agorot, and its day
+  always has a bar. `adjclose` takes off only a hundredth there, so it cannot be used.
