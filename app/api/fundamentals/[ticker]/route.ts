@@ -69,6 +69,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
   const period1 = new Date()
   period1.setDate(period1.getDate() - 800)
 
+  /** Yahoo's answer for a symbol that it does not know. */
+  let unknown: unknown
   try {
     const [summary, chart, spyChart, quoteRow, statements] = await Promise.all([
       withRetry(
@@ -79,7 +81,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
             throw err
           }),
         { attempts: 2, timeoutMs: 10_000, retryLabel: 'fundamentals summary' }
-      ),
+      ).catch((err: unknown) => {
+        if (!String(err).includes('Quote not found for symbol')) throw err
+        unknown = err
+        return null
+      }),
       // Phase 14 wave 8: replace silent .catch(() => null) with diagnostic logging.
       // Previously, three of the four Yahoo calls swallowed errors without ANY signal,
       // so operators couldn't distinguish "Yahoo returned no chart for this ticker"
@@ -109,6 +115,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
     ])
 
     const candles = dailyCandles(chart?.quotes ?? [], chart?.meta).candles.filter((c) => c.close > 0)
+    if (unknown && candles.length === 0) return NextResponse.json({ error: `No security found for ${symbol}` }, { status: 404 })
+    // It has prices, so it is a security, and the company figures are missing for another reason.
+    if (unknown) throw unknown
     // No company figures and no prices: there is nothing to show.
     if (!summary && candles.length === 0) throw new Error('no fundamentals and no price history')
     const closes = candles.map((c) => c.close)
@@ -180,8 +189,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
       }
     )
   } catch (e) {
-    // Yahoo's answer for a symbol that it does not know.
-    if (String(e).includes('Quote not found for symbol')) return NextResponse.json({ error: `No security found for ${symbol}` }, { status: 404 })
     console.error('[Fundamentals API]', symbol, e)
     // Phase 13 S2 fix (F4.8): sanitize error for client (no stack/paths in prod).
     return errorResponse(
