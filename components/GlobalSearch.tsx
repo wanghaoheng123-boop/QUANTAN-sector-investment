@@ -326,6 +326,8 @@ export default function GlobalSearch({ onNavigate }: {
               <ul
                 id={listId}
                 role="listbox"
+                // Chrome puts a box that scrolls into the Tab order; here Tab must leave.
+                tabIndex={-1}
                 aria-label={showRecent ? 'Recent searches' : 'Search results'}
                 className="flex-1 min-w-0 max-h-96 overflow-y-auto"
               >

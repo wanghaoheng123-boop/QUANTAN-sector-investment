@@ -287,6 +287,12 @@ describe('keyboard and list', () => {
     expect(options()).toEqual([])
   })
 
+  it('the list is not a Tab stop, though it scrolls', async () => {
+    render(<GlobalSearch />)
+    await search('apple', APPLE)
+    expect(screen.getByRole('listbox')).toHaveAttribute('tabindex', '-1')
+  })
+
   it('a press on the list does not take the focus', async () => {
     render(<GlobalSearch />)
     await search('apple', APPLE)
