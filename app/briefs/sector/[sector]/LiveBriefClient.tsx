@@ -191,7 +191,7 @@ export default function LiveBriefClient({ slug, initialBrief }: { slug: string; 
               <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-1">
                 Selected holdings · Avg {formatSignedPoints(brief.holdingsAvgChange)}
               </h2>
-              <p className="text-[11px] text-slate-400 mb-4">Five companies of the fund, picked by hand; not always its largest.</p>
+              <p className="text-[11px] text-slate-400 mb-4">Companies of the fund, picked by hand; not always its largest.</p>
               <div className="space-y-2">
                 {brief.holdings.map(h => (
                   <div key={h.ticker} className="flex items-center justify-between">

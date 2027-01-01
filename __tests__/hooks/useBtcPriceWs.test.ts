@@ -99,6 +99,18 @@ describe('useBtcPriceWs', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it.each([['slow', 1_000], ['fast', -35_000]])('a %s clock of the visitor does not let the fallback replace live trades within two minutes', async (_, ahead) => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ price: 99 }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const { result } = renderHook(() => useBtcPriceWs())
+    for (let second = 0; second < 119; second++) {
+      act(() => { FakeSocket.last!.emit({ type: 'ticker', product_id: 'BTC-USD', price: '110', time: new Date(Date.now() + ahead).toISOString() }) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(1_000) })
+      expect([second, result.current.btcPrice?.price]).toEqual([second, 110])
+    }
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('leaving within five seconds asks for nothing', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)

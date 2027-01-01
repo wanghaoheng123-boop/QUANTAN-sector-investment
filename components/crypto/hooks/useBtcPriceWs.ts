@@ -22,7 +22,7 @@ export function useBtcPriceWs() {
   const priceWsRef = useRef<WebSocket | null>(null)
   const priceReconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const parseWarnedRef = useRef(false)
-  /** 0: none yet. */
+  /** The last fresh price of the socket; its first price counts too, since a visitor's clock can be wrong. 0: none yet. */
   const lastFreshWsPriceRef = useRef(0)
 
   const connectPriceWs = useCallback(() => {
@@ -54,7 +54,7 @@ export function useBtcPriceWs() {
           const nextFeed: BtcPriceFeed = { source: 'coinbase', receivedAt, quoteTime: snapshot.quoteTime }
           // Transport activity is not a fresh quote: replayed or undated ticks
           // must not suppress the fallback forever while the badge says STALE.
-          if (hasFreshVendorPrice(nextFeed, receivedAt)) lastFreshWsPriceRef.current = receivedAt
+          if (lastFreshWsPriceRef.current === 0 || hasFreshVendorPrice(nextFeed, receivedAt)) lastFreshWsPriceRef.current = receivedAt
           setBtcPrice(snapshot)
           setFeed(nextFeed)
         }
