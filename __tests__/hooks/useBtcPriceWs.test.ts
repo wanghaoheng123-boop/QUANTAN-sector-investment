@@ -68,8 +68,8 @@ describe('useBtcPriceWs', () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
     const { result } = renderHook(() => useBtcPriceWs())
-    for (let i = 0; i < 3; i++) {
-      await act(async () => { await vi.advanceTimersByTimeAsync(59_000) })
+    for (const wait of [1_000, 59_000, 59_000, 59_000]) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(wait) })
       act(() => { FakeSocket.last!.emit({ type: 'ticker', product_id: 'BTC-USD', price: '110', time: new Date().toISOString() }) })
     }
     await act(async () => { await vi.advanceTimersByTimeAsync(4_000) })
@@ -84,12 +84,56 @@ describe('useBtcPriceWs', () => {
     expect(result.current.feed).toEqual({ source: 'coinbase', receivedAt: Date.now(), quoteTime: null })
   })
 
+  it('without the socket there is a price after five seconds, and a new one each minute', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ price: 100 + fetchMock.mock.calls.length }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const { result, unmount } = renderHook(() => useBtcPriceWs())
+    await act(async () => { await vi.advanceTimersByTimeAsync(4_900) })
+    expect(result.current.btcPrice).toBeNull()
+    await act(async () => { await vi.advanceTimersByTimeAsync(200) })
+    expect(result.current.btcPrice?.price).toBe(101)
+    await act(async () => { await vi.advanceTimersByTimeAsync(56_000) })
+    expect(result.current.btcPrice?.price).toBe(102)
+    unmount()
+    await vi.advanceTimersByTimeAsync(300_000)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([['slow', 1_000], ['fast', -35_000]])('a %s clock of the visitor does not let the fallback replace live trades within two minutes', async (_, ahead) => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ price: 99 }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const { result } = renderHook(() => useBtcPriceWs())
+    for (let second = 0; second < 119; second++) {
+      act(() => { FakeSocket.last!.emit({ type: 'ticker', product_id: 'BTC-USD', price: '110', time: new Date(Date.now() + ahead).toISOString() }) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(1_000) })
+      expect([second, result.current.btcPrice?.price]).toEqual([second, 110])
+    }
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('leaving within five seconds asks for nothing', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    renderHook(() => useBtcPriceWs()).unmount()
+    await vi.advanceTimersByTimeAsync(300_000)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it.each(['quote-route', 'coingecko'])('a fallback answer (%s) that arrives after the first live trade does not replace it', async (source) => {
+    let answer = (_: Response) => {}
+    vi.stubGlobal('fetch', vi.fn((url: string) => source === 'coingecko' && !String(url).includes('coingecko')
+      ? Promise.resolve(new Response('{}', { status: 502 })) : new Promise<Response>((resolve) => { answer = resolve })))
+    const { result } = renderHook(() => useBtcPriceWs())
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_100) })
+    act(() => { FakeSocket.last!.emit({ type: 'ticker', product_id: 'BTC-USD', price: '110', time: new Date().toISOString() }) })
+    await act(async () => { answer(new Response(JSON.stringify(source === 'coingecko' ? { bitcoin: { usd: 99 } } : { price: 99 }), { status: 200 })); await vi.advanceTimersByTimeAsync(100) })
+    expect([result.current.btcPrice?.price, result.current.feed?.source]).toEqual([110, 'coinbase'])
+  })
+
   it('the REST fallback is parsed, not cast: a contradictory pair is refused', async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ price: 110, change24h: 5, changePct24h: -3, volume24h: null }), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
     const { result } = renderHook(() => useBtcPriceWs())
-    // The fallback runs once the socket has been silent for more than 120 s
-    // (never having ticked counts as silent): first at the 60 s poll at 180 s.
     await act(async () => { await vi.advanceTimersByTimeAsync(181_000) })
     expect(fetchMock).toHaveBeenCalled()
     expect(result.current.btcPrice).toEqual({ price: 110, quoteTime: null, change24h: null, changePct24h: null, high24h: null, low24h: null, volume24h: null })

@@ -25,7 +25,7 @@
  *
  * The data itself is sourced entirely from Yahoo Finance:
  *   • Last price, session change, 52-week range position
- *   • Top holdings performance
+ *   • Performance of the selected holdings (lib/sectors.ts, typed by hand)
  *   • Sector ETF key statistics
  *   • News headlines
  *   • Embedded signals (derived from real price/metric data)
@@ -397,7 +397,7 @@ export async function buildSectorBrief(
       ? `${sectorMeta.name} sector (${etf}) at ${formatCurrency(price)}; session change not reported. `
       : `${sectorMeta.name} sector (${etf}): price unavailable. `) +
     (versusHigh !== null ? `Trading ${versusHigh}. ` : '') +
-    `${holdings.length} of ${holdingsData.length} top holdings loaded. ` +
+    `${holdings.length} of ${holdingsData.length} selected holdings loaded. ` +
     `${news.length} headlines sourced from Yahoo Finance.`
 
   return {

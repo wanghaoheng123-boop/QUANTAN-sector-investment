@@ -160,12 +160,8 @@ export default function NewsFeed({ sector, ticker, color }: NewsFeedProps) {
       {/* Source / timestamp bar */}
       {fetchedAt && (
         <div className="flex items-center gap-2 text-[10px] text-slate-400 pb-1">
-          {/* Q-140: not "Live" with a green pulse when the route said the feed is degraded. */}
-          {degradedMessage
-            ? <span className="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block" />
-            : <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse inline-block" />}
-          {degradedMessage ? 'Partial' : 'Live'} · Yahoo Finance
-          <span>· Fetched <LocalTime value={fetchedAt} /></span>
+          {degradedMessage && <span className="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block" />}
+          <span>{degradedMessage && 'Partial · '}Yahoo Finance · Fetched <LocalTime value={fetchedAt} /></span>
         </div>
       )}
 

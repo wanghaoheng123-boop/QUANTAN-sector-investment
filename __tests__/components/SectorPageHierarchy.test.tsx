@@ -148,6 +148,12 @@ describe('/sector/[slug] tooltips are the guarded glossary definitions (Q-171)',
     const { offenders, visited } = wordingOffenders(document.body)
     expect(visited).toBeGreaterThan(60)
     expect(offenders).toEqual([])
+    // Q-298: on a holiday or before the open the last move is not of today.
+    expect(document.body.textContent).toMatch(/the session move/)
+    expect(document.body.textContent).not.toMatch(/today[’']s (session )?move|moved today|describes today/)
+    // The list is typed by hand; five of eleven sectors hold larger names that it leaves out.
+    expect(document.body.textContent).toContain('Selected holdings:')
+    expect(document.body.textContent).not.toMatch(/top holdings/i)
   })
 
   it('the walk catches a phrase SPLIT by inline markup and one in an attribute (plants)', () => {
