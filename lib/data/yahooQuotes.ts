@@ -229,6 +229,7 @@ const Periods = z.array(z.array(z.object({ start: z.date(), end: z.date() }))).o
 const Meta = z.object({
   currency: z.string().nullish().catch(null),
   exchangeTimezoneName: z.unknown(),
+  gmtoffset: z.number().min(-43_200).max(50_400).optional().catch(undefined),
   instrumentType: z.unknown(),
   regularMarketPrice: z.unknown(),
   regularMarketTime: z.unknown(),
@@ -236,9 +237,15 @@ const Meta = z.object({
   tradingPeriods: z.union([z.array(z.unknown()), z.object({ pre: Periods, regular: Periods, post: Periods })]).optional().catch(undefined),
 }).partial().optional().catch(undefined)
 
+const NO_DATA = 'No data found'
+
+/** Yahoo has no bars, or does not know the symbol. Once in a while it says so of a good symbol too. */
+export const isNoChartData = (err: unknown): boolean => err instanceof Error && err.message.includes(NO_DATA)
+
 /**
- * The bars of one symbol from a moment on, and what Yahoo says beside them. No bars: Yahoo has none, or
- * does not know the symbol. The caller owns retry and timeout.
+ * The bars of one symbol from a moment on, and what Yahoo says beside them. The caller owns retry and
+ * timeout. Without bars and without a last price it throws, so that no caller takes a failed load for an
+ * empty chart and stores it.
  *
  * With its check on, the library throws the whole chart away when one of 15 fields beside the prices is
  * missing. On 2027-01-01 the server in Singapore got the Euro Stoxx 50 that way, so its chart failed
@@ -247,13 +254,9 @@ const Meta = z.object({
 export async function fetchYahooChart(
   symbol: string, from: Date, interval: YahooInterval,
 ): Promise<{ quotes: YahooChartRow[]; meta: ChartMeta | undefined }> {
-  try {
-    const answer = z.object({ quotes: z.array(z.unknown()).catch([]), meta: Meta })
-      .parse(await yahoo.chart(symbol, { period1: from, interval }, { validateResult: false }))
-    const rows = answer.quotes.map((row) => ChartRow.safeParse(row))
-    return { quotes: rows.flatMap((row) => (row.success ? [row.data] : [])), meta: answer.meta }
-  } catch (err) {
-    if (err instanceof Error && err.message.startsWith('No data found')) return { quotes: [], meta: undefined }
-    throw err
-  }
+  const answer = z.object({ quotes: z.array(z.unknown()).catch([]), meta: Meta })
+    .parse(await yahoo.chart(symbol, { period1: from, interval }, { validateResult: false }))
+  const quotes = answer.quotes.map((row) => ChartRow.safeParse(row)).flatMap((row) => (row.success ? [row.data] : []))
+  if (quotes.length === 0 && typeof answer.meta?.regularMarketPrice !== 'number') throw new Error(`${NO_DATA}: neither bars nor a price`)
+  return { quotes, meta: answer.meta }
 }

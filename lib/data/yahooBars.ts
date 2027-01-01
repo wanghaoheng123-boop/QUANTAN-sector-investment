@@ -33,6 +33,8 @@ export interface DailyCandle {
 export interface ChartMeta {
   currency?: string | null
   exchangeTimezoneName?: unknown
+  /** Seconds from UTC, now. */
+  gmtoffset?: number
   instrumentType?: unknown
   regularMarketPrice?: unknown
   regularMarketTime?: unknown
@@ -61,21 +63,23 @@ const PRICED_ONCE: ReadonlySet<unknown> = new Set(['MUTUALFUND', 'MONEYMARKET'])
 
 /**
  * Names the day at the exchange: in summer Sydney opens on the UTC day before. A future
- * keeps the UTC day, because at its exchange two of Yahoo's bars share one date. So does
- * an exchange whose time zone is missing or unknown here.
+ * keeps the UTC day, because at its exchange two of Yahoo's bars share one date. Where the
+ * time zone is missing or unknown here, its distance from UTC names the day (an hour off in
+ * the other half of the year, which moves no session to another day), and without that UTC.
  */
 function dayNamer(meta: ChartMeta | undefined): (date: YahooChartRow['date']) => string {
   const zone = meta?.exchangeTimezoneName
-  let timeZone = 'UTC'
-  if (typeof zone === 'string' && zone !== '' && meta?.instrumentType !== 'FUTURE') {
+  const local = meta?.instrumentType !== 'FUTURE'
+  if (local && typeof zone === 'string' && zone !== '') {
     try {
-      timeZone = new Intl.DateTimeFormat('en-CA', { timeZone: zone }).resolvedOptions().timeZone
+      const format = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' })
+      return (date) => format.format(new Date(date))
     } catch {
-      // A name this runtime does not know: keep UTC.
+      // A name this runtime does not know.
     }
   }
-  const format = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
-  return (date) => format.format(new Date(date))
+  const offset = local ? meta?.gmtoffset ?? 0 : 0
+  return (date) => new Date(new Date(date).getTime() + offset * 1000).toISOString().slice(0, 10)
 }
 
 /** Without a date a row has no place on the chart. */
