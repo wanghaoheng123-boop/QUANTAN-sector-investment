@@ -45,6 +45,7 @@ describe('PutCallRatio', () => {
   it.each([
     [0.5, null, 'P/C Vol Ratio: 0.50'],
     [0, null, 'P/C Vol Ratio: 0.00'],
+    [0.5, 'no_volume', 'P/C Vol Ratio: 0.50'],
     [null, 'no_call_volume', 'P/C Vol Ratio: — (no call traded in the latest session)'],
     [null, 'no_volume', 'P/C Vol Ratio: — (nothing traded in the latest session)'],
     [null, 'no_call_oi', 'P/C Vol Ratio: — (no open calls)'],

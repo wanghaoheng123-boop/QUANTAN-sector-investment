@@ -74,6 +74,9 @@ describe('the clock of an option is the time of its quotes', () => {
     const level = (asOfMs: number) => computeGex(chain.calls, chain.puts, chain.underlyingPrice, { ...pricing, asOfMs })
     expect(JSON.stringify(level(chain.asOf))).not.toContain('inputs_inconsistent')
     expect(JSON.stringify(level(Date.now()))).toContain('inputs_inconsistent')
+    const { GET } = await import('@/app/api/options/[ticker]/route')
+    const { gex } = await (await GET(new Request('http://localhost/api/options/X'), { params: Promise.resolve({ ticker: 'X' }) })).json()
+    expect(gex).toMatchObject(JSON.parse(JSON.stringify(level(chain.asOf))))
   })
 })
 
@@ -90,6 +93,7 @@ describe('the volume of a contract is that of the latest session', () => {
     ['traded the day before', '2027-01-03T20:00:00Z', '2026-12-30T20:59:00Z', 0, true],
     ['traded weeks before', '2027-01-03T20:00:00Z', '2026-12-02T20:59:00Z', 0, true],
     ['traded on Thursday, seen before Monday opens', '2027-01-04T14:25:00Z', '2026-12-31T15:00:00Z', 700, false],
+    ['traded on Thursday, seen while the first quotes of Monday are on their way', '2027-01-04T14:40:00Z', '2026-12-31T15:00:00Z', 700, false],
     ['traded on Thursday, seen on Monday morning', '2027-01-04T16:00:00Z', '2026-12-31T15:00:00Z', 0, true],
     ['the day is not known', '2027-01-03T20:00:00Z', undefined, undefined, true],
     ['the day is null', '2027-01-03T20:00:00Z', null, undefined, true],
