@@ -204,7 +204,7 @@ function flags(overrides: Flags = {}): Flags {
 }
 
 /** Renders the chart and resolves once the async init + first data effect ran. */
-async function mountChart(indicators: Flags, candles: typeof CANDLES = CANDLES, currency: string | null = 'USD', showRSI = false) {
+async function mountChart(indicators: Flags, candles: React.ComponentProps<typeof KLineChart>['candles'] = CANDLES, currency: string | null = 'USD', showRSI = false) {
   const utils = render(
     <KLineChart
       currency={currency}
