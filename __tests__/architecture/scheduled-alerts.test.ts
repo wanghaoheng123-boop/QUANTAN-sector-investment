@@ -315,19 +315,23 @@ describe('Q107-A23 — quarantine is understood by EVERY gate between fetch and 
     expect(tested).toBeLessThan(pushed)
     // The whole step, so that no `set +e`, `if:`, `shell:` or `continue-on-error` slips in.
     expect(steps[tested].trim().split(/\n\s*/)).toEqual(['name: Test the new data', 'run: |', 'npm run verify:integrity', 'npm test'])
-    expect(steps[pushed]).toMatch(/^ {8}if: success\(\)$/m)
-    expect(rd()).not.toMatch(/^\s*(defaults|shell):/m)
+    expect(steps[pushed].trim().split(/\n\s*/)).toEqual([
+      'name: Commit & push if changed', 'id: push', 'if: success()', 'run: |',
+      'if git diff --quiet -- scripts/backtestData/; then',
+      'echo "No data changes — skipping commit (fixtures verified fresh above)."', 'exit 0', 'fi',
+      'git add scripts/backtestData/', `git commit -m "chore(data): weekly backtest data refresh ($(date -u +'%Y-%m-%d'))"`,
+      'git push origin HEAD:main', 'echo "pushed=true" >> "$GITHUB_OUTPUT"',
+    ])
+    expect(rd()).not.toMatch(/^\s*(defaults|shell|continue-on-error):/m)
   })
 
   it.each([
-    ['2', 'success', /every OTHER ticker refreshed/],
-    ['2', 'skipped', /nothing was saved/],
-    ['2', 'failure', /nothing was saved/],
-    ['0', 'skipped', /nothing was saved/],
-    ['1', 'skipped', /nothing was saved/],
-  ])('Q-287: after a fetch that ended with %s and a push that was "%s", the alert says what happened', (quarantine, pushed, says) => {
-    expect(rd()).toMatch(/^ {6}pushed: \$\{\{ steps\.push\.outcome \}\}$/m)
-    expect(rd()).toMatch(/- name: Commit & push if changed\n {8}id: push\n/)
+    ['2', 'true', /every OTHER ticker refreshed/],
+    ['2', '', /nothing was saved/],
+    ['0', '', /nothing was saved/],
+    ['1', '', /nothing was saved/],
+  ])('Q-287: after a fetch that ended with %s and the output pushed="%s", the alert says what happened', (quarantine, pushed, says) => {
+    expect(rd()).toMatch(/^ {6}pushed: \$\{\{ steps\.push\.outputs\.pushed \}\}$/m)
     // GitHub's `==`, `&&` and `||` on strings read the same in JavaScript.
     const text = /^ {6}detail: \$\{\{ (.*) \}\}$/m.exec(rd())?.[1] ?? ''
     const detail = new Function('needs', `return ${text}`)({ refresh: { outputs: { quarantine, pushed } } })

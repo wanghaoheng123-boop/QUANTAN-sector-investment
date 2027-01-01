@@ -542,11 +542,9 @@ describe('Q-144 — the fetch script delegates every decision to planSave', () =
       .replace(/(^|[^:])\/\/.*$/gm, '$1')
   }
 
-  it('saveResult passes the raw bars and Date.now() to planSave and writes its doc', async () => {
+  it('the script passes the raw bars and Date.now() to planSave (what it writes: refreshScript.test.ts)', async () => {
     const s = await src()
     expect(s.match(/planSave\(\{ ticker, sector, prev, candles, nowMs: Date\.now\(\), acceptances: ACCEPTED_REVISIONS \}\)/g)).toHaveLength(1)
-    expect(s).toMatch(/writeFileSync\(filePath, JSON\.stringify\(plan\.doc, null, 2\), 'utf8'\)/)
-    expect(s.match(/const rows = saveResult\((?:ticker|'BTC'), sector, candles\)/g)).toHaveLength(2)
     expect(s).not.toMatch(/assessRefresh|dropUnfinishedBars|clampPartialFinalBar|fetchedAt:/)
     // I8: the refusal path prints relative sizes, never raw vendor values.
     expect(s).not.toMatch(/\$\{r\.was\}|\$\{b\.was\}/)

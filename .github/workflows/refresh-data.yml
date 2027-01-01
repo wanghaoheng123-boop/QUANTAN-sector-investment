@@ -23,7 +23,7 @@ jobs:
       # with the other instruments pushed (deliberate), or a run that saved nothing.
       # A quarantine alone does not tell: the tests can still stop the push (Q-287).
       quarantine: ${{ steps.refresh.outputs.code }}
-      pushed: ${{ steps.push.outcome }}
+      pushed: ${{ steps.push.outputs.pushed }}
     steps:
       - uses: actions/checkout@v4
 
@@ -193,6 +193,7 @@ jobs:
           git add scripts/backtestData/
           git commit -m "chore(data): weekly backtest data refresh ($(date -u +'%Y-%m-%d'))"
           git push origin HEAD:main
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
 
       # Placed LAST, on purpose: the quarantined data has already been committed
       # by the step above, and this turns the run red so the event is visible.
@@ -226,4 +227,4 @@ jobs:
     with:
       workflow: refresh-data.yml
       conclusion: ${{ needs.refresh.result }}
-      detail: ${{ needs.refresh.outputs.quarantine == '2' && needs.refresh.outputs.pushed == 'success' && 'Instruments were QUARANTINED by the vintage guard and their previous fixtures kept; every OTHER ticker refreshed. This red is deliberate. Investigate the named bars.' || 'The data refresh did not complete, and nothing was saved. scripts/backtestData/ is now staler than it should be, and the benchmark reads it.' }}
+      detail: ${{ needs.refresh.outputs.quarantine == '2' && needs.refresh.outputs.pushed == 'true' && 'Instruments were QUARANTINED by the vintage guard and their previous fixtures kept; every OTHER ticker refreshed. This red is deliberate. Investigate the named bars.' || 'The data refresh did not complete, and nothing was saved. scripts/backtestData/ is now staler than it should be, and the benchmark reads it.' }}

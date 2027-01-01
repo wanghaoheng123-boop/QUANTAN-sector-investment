@@ -5,6 +5,7 @@ import { dirname } from 'path';
 import { WINDOW_START } from './lib/dataVintage.mjs';
 import { planSave } from './lib/planSave.mjs';
 import { loadRecordedRevisions } from './lib/recordedRevisions.mjs';
+import { incompleteSeries } from './lib/sessionCoverage.mjs';
 import { TICKERS } from './lib/universe.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -33,14 +34,17 @@ mkdirSync(OUTPUT_DIR, { recursive: true });
  */
 const ACCEPTED_REVISIONS = loadRecordedRevisions(path.resolve(__dirname, 'lib', 'acceptedRevisions.json'));
 
+/** ticker → the file to write. Written only when every instrument is here: a missing session shows beside the others. */
+const planned = new Map();
+
 /**
- * Persist a fixture, refusing to overwrite a good file with a degraded fetch, a
+ * Plan a fixture, refusing to overwrite a good file with a degraded fetch, a
  * restated history, or a fixture the vintage check cannot read. Every decision
  * is in `planSave` (scripts/lib/planSave.mjs), which is pure and tested; this
- * function only does the I/O. Throws `REFUSED …`; main() quarantines the ticker
+ * function only reads. Throws `REFUSED …`; main() quarantines the ticker
  * and the data-refresh workflow goes RED (not a silent green commit).
  */
-function saveResult(ticker, sector, candles) {
+function planResult(ticker, sector, candles) {
   const filePath = path.join(OUTPUT_DIR, `${ticker}.json`);
   let prev;
   if (existsSync(filePath)) {
@@ -59,7 +63,7 @@ function saveResult(ticker, sector, candles) {
   const plan = planSave({ ticker, sector, prev, candles, nowMs: Date.now(), acceptances: ACCEPTED_REVISIONS });
   if (!plan.ok) throw new Error(plan.reason);
   for (const line of plan.log) console.log(line);
-  writeFileSync(filePath, JSON.stringify(plan.doc, null, 2), 'utf8');
+  planned.set(ticker, { filePath, doc: plan.doc });
   return plan.doc.rows;
 }
 
@@ -118,9 +122,9 @@ async function fetchYahoo(ticker, sector) {
     };
   });
 
-  const rows = saveResult(ticker, sector, candles);
+  const rows = planResult(ticker, sector, candles);
   const dropped = rawRows.length - candles.length;
-  console.log(`[${ticker}] Saved ${rows} candles${dropped > 0 ? ` (dropped ${dropped} non-finite rows)` : ''}${divByDay.size > 0 ? ` (+${divByDay.size} dividend bars)` : ''}`);
+  console.log(`[${ticker}] ${rows} candles${dropped > 0 ? ` (dropped ${dropped} non-finite rows)` : ''}${divByDay.size > 0 ? ` (+${divByDay.size} dividend bars)` : ''}`);
 }
 
 async function fetchBTC(sector = 'Crypto') {
@@ -140,16 +144,15 @@ async function fetchBTC(sector = 'Crypto') {
     volume: q.volume,
   }));
 
-  const rows = saveResult('BTC', sector, candles);
+  const rows = planResult('BTC', sector, candles);
   const dropped = rawRows.length - candles.length;
-  console.log(`[BTC] Saved ${rows} candles${dropped > 0 ? ` (dropped ${dropped} non-finite rows)` : ''}`);
+  console.log(`[BTC] ${rows} candles${dropped > 0 ? ` (dropped ${dropped} non-finite rows)` : ''}`);
 }
 
 async function main() {
   console.log(`Fetching ${PERIOD_DAYS}-day daily OHLCV for ${TICKERS.length} stocks + BTC...\n`);
 
-  let success = 0;
-  let failed  = 0;
+  let failed = 0;
   /**
    * QUARANTINED, not failed.
    *
@@ -162,16 +165,18 @@ async function main() {
    * batch was thrown away.
    */
   const quarantined = [];
+  const quarantine = (label, msg) => {
+    console.error(`::warning title=Quarantined ${label}::${msg}`);
+    quarantined.push(label);
+  };
 
   const run = async (label, fn) => {
     try {
       await fn();
-      success++;
     } catch (err) {
       const msg = err?.message ?? String(err);
       if (msg.startsWith('REFUSED')) {
-        console.error(`::warning title=Quarantined ${label}::${msg}`);
-        quarantined.push(label);
+        quarantine(label, msg);
       } else {
         console.error(`[${label}] ERROR: ${msg}`);
         failed++;
@@ -182,7 +187,13 @@ async function main() {
   for (const { ticker, sector } of TICKERS) await run(ticker, () => fetchYahoo(ticker, sector));
   await run('BTC', fetchBTC);
 
-  console.log(`\nDone. Success: ${success}  |  Quarantined: ${quarantined.length}  |  Failed: ${failed}`);
+  for (const { ticker, why } of incompleteSeries([...planned.values()].map((p) => p.doc), Date.now())) {
+    planned.delete(ticker);
+    quarantine(ticker, `REFUSED to save ${ticker}: ${why}`);
+  }
+  for (const { filePath, doc } of planned.values()) writeFileSync(filePath, JSON.stringify(doc, null, 2), 'utf8');
+
+  console.log(`\nDone. Success: ${planned.size}  |  Quarantined: ${quarantined.length}  |  Failed: ${failed}`);
 
   // THREE outcomes, because two were not enough.
   //
@@ -212,7 +223,7 @@ async function main() {
 
   if (quarantined.length > 0) {
     console.error(
-      `\nQUARANTINED: ${quarantined.join(', ')} — existing fixture(s) kept, ${success} other instrument(s) refreshed cleanly ` +
+      `\nQUARANTINED: ${quarantined.join(', ')} — existing fixture(s) kept, ${planned.size} other instrument(s) refreshed cleanly ` +
         'and ARE safe to commit. Investigate the named bars; this run is red on purpose.',
     );
     process.exit(2);

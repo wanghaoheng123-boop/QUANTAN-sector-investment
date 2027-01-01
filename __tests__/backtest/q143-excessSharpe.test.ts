@@ -31,6 +31,12 @@ import { expectPaired, type Paired } from './expectPaired'
 
 vi.mock('@/lib/api/rateLimit', () => ({ applyRateLimit: () => null }))
 vi.mock('@/lib/api/csrf', () => ({ validateCsrf: () => true }))
+// A fixed sample: what the market does next must not fail these ranges, or it stops the weekly data refresh (Q-287).
+vi.mock('@/lib/backtest/dataLoader', async (original) => {
+  const real = await original<typeof import('@/lib/backtest/dataLoader')>()
+  const loadStockHistory = (ticker: string) => real.loadStockHistory(ticker).filter((bar) => bar.time < Date.UTC(2026, 6, 1) / 1000)
+  return { ...real, loadStockHistory, loadBtcHistory: () => loadStockHistory('BTC') }
+})
 
 beforeAll(() => vi.stubEnv('QUANTAN_USE_ENHANCED_SIGNAL', '0'))
 afterAll(() => vi.unstubAllEnvs())

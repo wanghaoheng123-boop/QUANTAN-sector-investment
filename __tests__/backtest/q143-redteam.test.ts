@@ -91,7 +91,7 @@ describe('R1(b) — backtests use the static rf constant, not a warm FRED value'
   })
 
   it('portfolio simulator (portfolioBacktest.ts)', () => {
-    const res = runPortfolioBacktest({ AAPL: loadStockHistory('AAPL').slice(-500) }, { AAPL: 'X' })
+    const res = runPortfolioBacktest({ AAPL: loadStockHistory('AAPL').slice(0, 500) }, { AAPL: 'X' })
     expect(res.sharpeBasis).not.toBeNull()
     expect(res.sharpeBasis!.rfAnnual).toBe(BACKTEST_RFR_ANNUAL)
     expect(res.sharpeBasis!.rfSource).toBe('static-constant')
