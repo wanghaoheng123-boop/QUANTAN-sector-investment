@@ -19,6 +19,9 @@ export default defineConfig({
     testTimeout: 30_000,
     // Q-286: a loop over no trades checks nothing and looks like a pass. Such a test fails here.
     expect: { requireAssertions: true },
+    // Q-309: a console line goes straight to the terminal. Sent through the test runner, one that came after
+    // the last test of its file failed the whole run although every test had passed (2026-12-25).
+    disableConsoleIntercept: true,
     include: ['__tests__/**/*.test.ts', '__tests__/**/*.test.tsx'],
     // Q-027 / Phase 16: jest-dom matchers (toBeInTheDocument, toHaveAttribute,
     // etc.) registered globally for component specs.
@@ -27,16 +30,16 @@ export default defineConfig({
       provider: 'v8',
       // Q-022: expanded beyond lib/quant|backtest|qa|options; see exclude for Q-051-NEW gap.
       include: [
-        'lib/quant/**',
-        'lib/backtest/**',
-        'lib/qa/**',
-        'lib/options/**',
-        'lib/api/**',
-        'lib/data/**',
-        'lib/portfolio/**',
-        'lib/optimize/**',
-        'lib/ml/**',
-        'hooks/**',
+        'lib/quant/**/*.{ts,tsx}',
+        'lib/backtest/**/*.{ts,tsx}',
+        'lib/qa/**/*.{ts,tsx}',
+        'lib/options/**/*.{ts,tsx}',
+        'lib/api/**/*.{ts,tsx}',
+        'lib/data/**/*.{ts,tsx}',
+        'lib/portfolio/**/*.{ts,tsx}',
+        'lib/optimize/**/*.{ts,tsx}',
+        'lib/ml/**/*.{ts,tsx}',
+        'hooks/**/*.{ts,tsx}',
       ],
       // Q-051-NEW staged backfill. Each entry here is a file (or dir) whose
       // dedicated unit tests haven't landed yet. As tests land in Phase 16,

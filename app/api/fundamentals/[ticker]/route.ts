@@ -180,6 +180,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
       }
     )
   } catch (e) {
+    // Yahoo's answer for a symbol that it does not know.
+    if (String(e).includes('Quote not found for symbol')) return NextResponse.json({ error: `No security found for ${symbol}` }, { status: 404 })
     console.error('[Fundamentals API]', symbol, e)
     // Phase 13 S2 fix (F4.8): sanitize error for client (no stack/paths in prod).
     return errorResponse(

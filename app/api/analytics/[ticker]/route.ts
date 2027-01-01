@@ -8,7 +8,7 @@ import {
 } from '@/lib/quant/relativeStrength'
 import { dailyCandles, dayTiming, payoutsByDay } from '@/lib/data/yahooBars'
 import { withPayouts } from '@/lib/quant/totalReturn'
-import { fetchYahooChart } from '@/lib/data/yahooQuotes'
+import { fetchYahooChart, isNoChartData } from '@/lib/data/yahooQuotes'
 import { volumeUnit } from '@/lib/format'
 import { errorResponse, withRetry } from '@/lib/api/reliability'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
@@ -52,7 +52,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
 
   try {
     const [chart, spyChart, quote] = await Promise.all([
-      withRetry(() => fetchYahooChart(symbol, period1, '1d'), { attempts: 2, timeoutMs: 9000, retryLabel: 'analytics chart' }),
+      withRetry(() => fetchYahooChart(symbol, period1, '1d'), { attempts: 2, timeoutMs: 9000, retryLabel: 'analytics chart' })
+        .catch((err) => { if (isNoChartData(err)) return null; throw err }),
       withRetry(() => fetchYahooChart('SPY', period1, '1d'), { attempts: 2, timeoutMs: 9000, retryLabel: 'spy chart' }),
       withRetry(() => yahooFinance.quote(symbol), { attempts: 2, timeoutMs: 6000, retryLabel: 'analytics quote' })
         .catch((err) => {
@@ -63,7 +64,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
         }),
     ])
 
-    const candles = dailyCandles(chart?.quotes ?? [], chart?.meta).candles.filter((c) => c.close > 0)
+    if (!chart) return NextResponse.json({ error: `No price history found for ${symbol}` }, { status: 404 })
+    const candles = dailyCandles(chart.quotes, chart.meta).candles.filter((c) => c.close > 0)
     const dates = candles.map((c) => c.time)
     /** With every payout put back: each figure below is about returns. */
     const closes = withPayouts(candles.map((c) => c.close), dates, payoutsByDay(chart.dividends, chart.meta))

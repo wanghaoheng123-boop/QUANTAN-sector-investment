@@ -213,6 +213,21 @@ cold start while the secret is unset).
 
 ## 5. Post-merge deploy verification checklist
 
+### Several approved pull requests: one merge
+
+Vercel builds one deployment at a time and cancels a waiting one when the next commit arrives. GitHub shows a
+cancelled build as a failed check. Merged one after the other, N pull requests leave N−1 red crosses on `main`
+(27 of 40 commits on 2027-01-01, none of them a fault), and N−1 states that nobody tested. So put them on one
+branch, in the order in which they were tested:
+
+```bash
+git switch -c merge/<first>-to-<last> origin/main
+git merge --no-ff -m "Merge #<n> into the joint branch" <head of #n>   # once for each
+npm run check && git push -u origin HEAD
+```
+
+Open one pull request and merge it with a merge commit (not squash). GitHub then marks the others as merged.
+
 Run after merging to `main` and waiting for Vercel production deploy (Dashboard → `quantan` → latest **Production** = Ready).
 
 ### Automated (recommended)
