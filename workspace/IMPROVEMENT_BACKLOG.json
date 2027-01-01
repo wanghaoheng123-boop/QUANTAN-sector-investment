@@ -7238,7 +7238,7 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_02": "HUNT3-1, -2, -3, -10."
+    "notes_2027_01_02": "HUNT3-1, -2, -3, -10. Draft #384. Contains #375, #378 and #379. fetchYahooChart gives the dividends now, which Q-293 needs as well."
   },
   {
     "id": "Q-307",

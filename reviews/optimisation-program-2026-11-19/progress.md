@@ -845,3 +845,5 @@ An independent review of #373 to #376 found one serious fault, two medium ones a
 - Draft #383 (Q-305): option figures belong to the latest session.
 - For Q-306, measured on 38 instruments: Yahoo states a dividend in the unit of the price, also for pence, cents and agorot, and its day
   always has a bar. `adjclose` takes off only a hundredth there, so it cannot be used.
+- Draft #384 (Q-306): the risk figures count dividends and payouts, and a coin's year has 365 days. All drafts from #372 on merge in this
+  order without conflict: 377 374 375 376 373 372 378 379 380 381 382 383 384.
