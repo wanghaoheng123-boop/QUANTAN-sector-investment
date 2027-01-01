@@ -185,15 +185,19 @@ describe('the search box names the security as its page does', () => {
     expect(listed()).toEqual(['MKC-V', 'VOD.L'])
   })
 
-  // AT&T is a name, not a symbol: Enter opens the first result, not /stock/AT&T.
+  // AT&T is a name, not a symbol: Enter marks the first result and the next one opens it, not /stock/AT&T.
   // For a symbol the route answers with its own quote as well; Enter takes that one.
-  it.each([['AT&T', ['T'], 'T'], ['M&M.NS', ['T', 'M&M.NS'], 'M%26M.NS'], ['nvda', ['T', 'NVDA'], 'NVDA']])('%s and Enter', async (typed, listed, opened) => {
+  it.each([['AT&T', ['T'], 'T', 2], ['M&M.NS', ['T', 'M&M.NS'], 'M%26M.NS', 1], ['nvda', ['T', 'NVDA'], 'NVDA', 1]])('%s and Enter', async (typed, listed, opened, presses) => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ quotes: listed.map(row) }))))
     render(<GlobalSearch />)
     const box = screen.getByLabelText('Search stocks and ETFs')
     fireEvent.change(box, { target: { value: typed } })
     await screen.findAllByText('Example', {}, { timeout: 3000 })
-    fireEvent.keyDown(box, { key: 'Enter' })
+    push.mockClear()
+    for (let i = 1; i <= presses; i++) {
+      expect(push).not.toHaveBeenCalled()
+      fireEvent.keyDown(box, { key: 'Enter' })
+    }
     expect(push).toHaveBeenLastCalledWith(`/stock/${opened}`)
   })
 
