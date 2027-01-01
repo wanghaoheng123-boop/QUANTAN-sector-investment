@@ -71,7 +71,7 @@ const TABS_HAVE_ONE_HOME = {
 
 // Q-280: code called beside a test, not in it, belongs to no test. The weekly mutation run then tries every
 // mutant of that code against all tests, which took it past its time limit. Not seen: a call through a helper, a
-// route, a component or a dynamic import. The time limit in stryker-weekly.yml catches those, once a week.
+// route, a component, a dynamic import or `import * as`, and a function passed on by name. The time limit in stryker-weekly.yml catches those, once a week.
 const COMPUTE_INSIDE_TESTS = {
   create(context) {
     const mutated = new Set()
