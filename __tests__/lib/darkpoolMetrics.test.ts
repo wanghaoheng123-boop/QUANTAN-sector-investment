@@ -82,7 +82,7 @@ describe('buildDarkPoolMetrics', () => {
     )
     expect(m).toMatchObject({
       sharesShorted: null, shortFloatPct: null, shortInterestAsOf: null, daysToCover: null,
-      avgDailyVolume: null, sharesOutstanding: null, sharesFloat: null, floatWithheld: null,
+      avgDailyVolume: null, volumeUnit: null, sharesOutstanding: null, sharesFloat: null, floatWithheld: null,
     })
   })
 

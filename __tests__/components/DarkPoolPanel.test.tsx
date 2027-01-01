@@ -21,6 +21,7 @@ const METRICS: DarkPoolMetric = {
   shortInterestStale: false,
   daysToCover: 2.5,
   avgDailyVolume: 34_567_890,
+  volumeUnit: 'shares',
   sharesOutstanding: 9_876_543_210,
   sharesFloat: 8_765_432_100,
   floatWithheld: null,
@@ -38,6 +39,12 @@ function analysis(hasData: boolean): DarkPoolAnalysis {
     statusNote: hasData ? null : NO_SHORT_INTEREST,
   }
 }
+
+// Q-307: the volume of a coin is an amount of dollars, and the page called it shares.
+it.each([['shares', 'shares per day'], ['USD', 'USD per day'], ['contracts', 'contracts per day'], [null, 'per day']])('a volume in %s', (volumeUnit, shown) => {
+  const html = render({ ...analysis(true), metrics: { ...METRICS, volumeUnit } })
+  expect(card(html, '10-Day Avg Volume', 'Shares Outstanding').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()).toMatch(new RegExp(`34\\.57M ${shown}$`))
+})
 
 const render = (apiData: DarkPoolAnalysis | null, ticker = 'ABCD') =>
   renderToStaticMarkup(
@@ -132,7 +139,7 @@ describe('DarkPoolPanel — says what this source does not publish (Q-149)', () 
       ticker: 'XLK',
       metrics: {
         sharesShorted: null, shortFloatPct: null, shortInterestAsOf: null, shortInterestAgeDays: null, shortInterestStale: false,
-        daysToCover: null, avgDailyVolume: 6_000_000, sharesOutstanding: 300_000_000, sharesFloat: null, floatWithheld: null,
+        daysToCover: null, avgDailyVolume: 6_000_000, volumeUnit: 'shares', sharesOutstanding: 300_000_000, sharesFloat: null, floatWithheld: null,
       },
       statusNote: NO_SHORT_INTEREST,
     }

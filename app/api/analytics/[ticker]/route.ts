@@ -9,6 +9,7 @@ import {
 import { dailyCandles, dayTiming, payoutsByDay } from '@/lib/data/yahooBars'
 import { withPayouts } from '@/lib/quant/totalReturn'
 import { fetchYahooChart } from '@/lib/data/yahooQuotes'
+import { volumeUnit } from '@/lib/format'
 import { errorResponse, withRetry } from '@/lib/api/reliability'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
 import { applyRateLimit } from '@/lib/api/rateLimit'
@@ -111,7 +112,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
 
     const corr1y = refusal || abroad ? null : correlation(lrA.slice(-252), lrB.slice(-252))
 
-    const q = quote as { dividendYield?: number; averageDailyVolume3Month?: number } | null
+    const q = quote as { dividendYield?: number; averageDailyVolume3Month?: number; quoteType?: string; currency?: string } | null
 
     return NextResponse.json(
       {
@@ -132,6 +133,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
         dividendYield: finiteOrNull((q?.dividendYield ?? NaN) / 100),
         // Yahoo sends 0 for currencies and mutual funds, which have no volume.
         avgVolume3m: finiteOrNull(q?.averageDailyVolume3Month) || null,
+        volumeUnit: volumeUnit(q?.quoteType, q?.currency),
         note: (refusal === SPY_DAY_MISMATCH ? `${NO_BETA_ABROAD} ${refusal}` : refusal) ?? [[
           n < MIN_BETA_RETURNS && `No beta to SPY: it needs at least ${MIN_BETA_RETURNS} shared daily returns, and there are ${n}.`,
           abroad && n >= MIN_BETA_RETURNS && (betaProxy === null ? flatPrice(Math.min(252, n - 1), 'beta') : BETA_WITH_DAY_BEFORE),

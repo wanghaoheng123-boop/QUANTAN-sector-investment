@@ -222,23 +222,13 @@ export default function MADeviationPage() {
 
   const newestSession = data?.rows.map((r) => r.session ?? '').sort().at(-1)
   const sorted = data?.rows.slice().sort((a, b) => {
-    let av: number, bv: number
-    if (sortKey === 'deviation') {
-      av = a.regime?.deviationPct ?? 999
-      bv = b.regime?.deviationPct ?? 999
-    } else if (sortKey === 'rsi') {
-      av = a.rsi14 ?? 999
-      bv = b.rsi14 ?? 999
-    } else if (sortKey === 'price') {
-      av = a.price ?? 0
-      bv = b.price ?? 0
-    } else {
-      av = 0; bv = 0 // name: handled separately
-    }
     if (sortKey === 'name') {
       const cmp = a.name.localeCompare(b.name, UI_LOCALE)
       return sortDir === 'asc' ? cmp : -cmp
     }
+    const figure = (r: typeof a) => (sortKey === 'deviation' ? r.regime?.deviationPct : sortKey === 'rsi' ? r.rsi14 : r.price) ?? null
+    const [av, bv] = [figure(a), figure(b)]
+    if (av === null || bv === null) return Number(av === null) - Number(bv === null) // Without a figure: last, either way.
     return sortDir === 'asc' ? av - bv : bv - av
   }) ?? []
 

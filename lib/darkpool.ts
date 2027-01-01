@@ -19,6 +19,7 @@
  */
 
 import type { QuoteMarket } from '@/lib/data/freshness'
+import { volumeUnit } from '@/lib/format'
 
 /** Why a float the vendor reported is not shown as the float. */
 export type FloatWithheldReason = 'exceeds-shares-out' | 'inconsistent-with-short-interest'
@@ -40,6 +41,8 @@ export interface DarkPoolMetric {
   daysToCover: number | null
   /** 10-day average daily volume, from the quote. */
   avgDailyVolume: number | null
+  /** What that volume counts, see `volumeUnit`. */
+  volumeUnit: string | null
   sharesOutstanding: number | null
   sharesFloat: number | null
   /** Set when the vendor reported a float and it was withheld (Q149-D2). */
@@ -87,7 +90,7 @@ export const KEY_STATISTICS_FIELDS = [
 ] as const
 
 /** The quote fields the builder reads — and the only ones it can. */
-export const QUOTE_FIELDS = ['sharesOutstanding', 'averageDailyVolume10Day'] as const
+export const QUOTE_FIELDS = ['sharesOutstanding', 'averageDailyVolume10Day', 'quoteType', 'currency'] as const
 
 type KeyStatisticsField = (typeof KEY_STATISTICS_FIELDS)[number]
 type QuoteField = (typeof QUOTE_FIELDS)[number]
@@ -219,6 +222,7 @@ export function buildDarkPoolMetrics(
     shortInterestStale: ageDays != null && ageDays > SHORT_INTEREST_STALE_DAYS,
     daysToCover: nonNegative(ks('shortRatio')),
     avgDailyVolume: positive(q('averageDailyVolume10Day')),
+    volumeUnit: volumeUnit(q('quoteType'), q('currency')),
     sharesOutstanding,
     sharesFloat: float.value,
     floatWithheld: float.withheld,

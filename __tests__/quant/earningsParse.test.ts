@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { parseEarningsSnapshot } from '@/lib/quant/earningsParse'
 
 const NOW = new Date('2026-12-23T15:00:00Z')
-const NONE = { nextEarningsDate: null, nextEarningsIsEstimate: false, lastQuarterEnd: null, lastEPSActual: null, lastEPSEstimate: null, lastSurprisePct: null }
+const NONE = { nextEarningsDate: null, nextEarningsIsEstimate: false, lastQuarterEnd: null, lastEPSActual: null, lastEPSEstimate: null, epsCurrency: null, lastSurprisePct: null }
 
 /** The shape yahoo-finance2 returns, measured 2026-12-23 on 28 symbols: dates are Dates, figures are numbers, the oldest quarter is first. Invented figures. */
 const row = (period: string, day: string, epsActual: unknown, epsEstimate: unknown) => ({ period, quarter: new Date(day), epsActual, epsEstimate })

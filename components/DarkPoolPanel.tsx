@@ -126,7 +126,7 @@ export default function DarkPoolPanel({
               value={metrics?.daysToCover != null ? metrics.daysToCover.toFixed(1) : '—'}
               sub={daysToCoverSub}
             />
-            <MetricCard label="10-Day Avg Volume" value={fmtShares(metrics?.avgDailyVolume)} sub="shares per day" />
+            <MetricCard label="10-Day Avg Volume" value={fmtShares(metrics?.avgDailyVolume)} sub={metrics?.volumeUnit ? `${metrics.volumeUnit} per day` : 'per day'} />
             <MetricCard
               label="Shares Outstanding"
               value={fmtShares(metrics?.sharesOutstanding)}

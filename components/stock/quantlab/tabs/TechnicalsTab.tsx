@@ -197,7 +197,7 @@ export function TechnicalsTab({
                   <div>Beta* (vs SPY logs): {adv.betaVsSpyLogReturns?.toFixed(2) ?? '—'}{adv.betaStandardError != null && ` ± ${adv.betaStandardError.toFixed(2)}`}</div>
                   <div>ρ 1y: {adv.correlationVsSpy1y?.toFixed(2) ?? '—'}</div>
                   <div>Div. yield: {adv.dividendYield != null ? fmtPct(adv.dividendYield) : '—'}</div>
-                  <div className="md:col-span-2">Avg vol 3m: {adv.avgVolume3m != null ? fmtB(adv.avgVolume3m) : '—'}</div>
+                  <div className="md:col-span-2">Avg vol 3m: {adv.avgVolume3m != null ? [fmtB(adv.avgVolume3m), adv.volumeUnit].filter(Boolean).join(' ') : '—'}</div>
                 </div>
               )}
               {adv?.note && <p className="text-[10px] text-slate-400">{adv.note}</p>}
@@ -252,7 +252,7 @@ export function TechnicalsTab({
               <div className="text-sm font-mono text-blue-200">
                 Half-Kelly fraction:{' '}
                 {halfKelly(kellyP, kellyWin, kellyLoss) != null
-                  ? `${(halfKelly(kellyP, kellyWin, kellyLoss)! * 100).toFixed(2)}% of bankroll`
+                  ? `${(halfKelly(kellyP, kellyWin, kellyLoss)! * 100).toFixed(2)}% of bankroll lost in an average loss`
                   : '—'}
               </div>
             </div>
