@@ -2850,3 +2850,15 @@ Two independent reviewers looked at the option panel and the charts. Both accept
 - I called the wording of a page done before the full suite had run; the wording check refused it. The full suite comes before the push.
 - A colon in an alert sentence made a workflow file invalid. Every local check was green; only the workflow linter in CI saw it. That
   linter now runs in my local gates too: `bash scripts/ci/lint-workflows.sh`.
+
+## 2027-01-01 (afternoon) — a bug hunt on the live site, and six drafts (#372 to #377)
+
+What changed and why: `reviews/optimisation-program-2026-11-19/progress.md`. Lessons:
+- "Measured: the strict check loses no chart" was true from here and false on the server in Singapore. A measurement holds for the place it
+  was made in. Ask the log of the live site first when it behaves differently.
+- Turning an exception into an empty answer looked kinder and was the worst fault of the day: two routes store empty answers. Before
+  changing what a shared function does when it fails, read what each caller does with the new result.
+- My test had written the wrong day down as expected. The reviewer saw it, because a day in Sydney has a right answer.
+- A value "0: none yet" switched a fallback on for everybody whose clock is a second slow. Try clocks that are wrong, both ways.
+- Using the site like a visitor found four serious faults in an hour that 5,600 tests did not: the tests ask about one button, one box,
+  one page at a time.

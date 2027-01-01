@@ -4289,7 +4289,9 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2026_12_23": "Owner-approved audit item 2. Step 1 is draft PR #281 (prices and both stream routes). 13 files remain; several are in open PRs (#249, #251, #253, #255, #265, #268, #276)."
+    "notes_2026_12_23": "Owner-approved audit item 2. Step 1 is draft PR #281 (prices and both stream routes). 13 files remain; several are in open PRs (#249, #251, #253, #255, #265, #268, #276).",
+    "notes_2027_01_01": "Step 2 (one reader for price bars) looked into. The strict check of the library loses no chart: 62 symbols at three intervals, the same answers with it and without, except a rounding of adjclose, which nothing uses, and the form of one time field. So moving the six readers changes nothing for a user; it is tidying, and needed before yahoo-finance2 version 4 (Q-216).",
+    "notes_2027_01_01_b": "Step 2 is draft #375 after all: on the live site, in Singapore, the strict check did lose a chart (^STOXX50E, Q-299), which could not be seen from another place. All five routes that read charts use fetchYahooChart; the library is still called directly in the files listed in eslint.config.mjs."
   },
   {
     "id": "Q-186",
@@ -6846,7 +6848,7 @@
     "title": "Option volatility: mark what rests on wide quotes, and use one forward price for volatility and Greeks",
     "domain": "Options/Quant",
     "priority": "P3",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Quant",
     "files": [
       "lib/options/chain.ts",
@@ -6862,7 +6864,8 @@
     "verify_commands": [
       "npm run test"
     ],
-    "notes_2027_01_01": "After #366. Q227-R1 to R3."
+    "notes_2027_01_01": "After #366. Q227-R1 to R3.",
+    "notes_2027_01_01_b": "Draft #372. Measured before the limit was set; quant check approved with changes, all made. Gamma exposure needs no mark: at most 9.3% of the gross with all quotes moved together, no change of sign."
   },
   {
     "id": "Q-291",
@@ -6904,5 +6907,166 @@
     ],
     "notes_2027_01_01": "Draft #371.",
     "notes_2027_01_01_merged": "#371 merged on 2027-01-01."
+  },
+  {
+    "id": "Q-293",
+    "title": "Deltas of option-income funds rest on a dividend yield that is far too low",
+    "domain": "Options/Quant",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "Quant",
+    "files": [
+      "lib/options/chain.ts"
+    ],
+    "acceptance_criteria": [
+      "With the market open: the yield that the options imply, against the yield of Yahoo and against the dividends paid in a year, for income funds and for ordinary shares",
+      "The delta of SPYI and QQQI lies within 0.05 of the one that the options imply",
+      "No ordinary share or fund gets worse",
+      "quant-validator review"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_01": "Yahoo: 0 for XDTE, QDTE and RDTE, 0.1 to 1% for QQQI, SPYI, IWMI, GPIQ and GPIX, 6 to 7% for QYLD, XYLD, RYLD and PBP; paid in a year: 9 to 45%. Shares and ordinary funds agree, except uneven payers. After the close of 31 December the quotes were too wide to decide (55 expiries). To be measured on Monday 4 January 2027 after 15:00 UTC."
+  },
+  {
+    "id": "Q-294",
+    "title": "The legend of the equity chart prints two names in each place",
+    "domain": "UI/Backtest",
+    "priority": "P2",
+    "status": "in_progress",
+    "owner_role": "UI",
+    "files": [
+      "components/backtest/EquityCurveChart.tsx",
+      "app/api/backtest/route.ts"
+    ],
+    "acceptance_criteria": [
+      "Each of the eight curves is named once, also on a phone",
+      "No amount is printed over another, and no two read the same",
+      "The years are readable, and a curve stands at its own days"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_01": "Found while checking Q260-R8 on the live page. Draft #373. 21 of 21 planted faults noticed."
+  },
+  {
+    "id": "Q-295",
+    "title": "The watchlist loses stars",
+    "domain": "UI/Watchlist",
+    "priority": "P1",
+    "status": "in_progress",
+    "owner_role": "UI",
+    "files": [
+      "hooks/useWatchlist.ts"
+    ],
+    "acceptance_criteria": [
+      "Three stars set on one page are all there after a reload",
+      "A change in another tab shows at once and is not overwritten"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_01": "Draft #374."
+  },
+  {
+    "id": "Q-296",
+    "title": "The search box opens the wrong page and is missing on phones",
+    "domain": "UI/Search",
+    "priority": "P1",
+    "status": "in_progress",
+    "owner_role": "UI",
+    "files": [
+      "components/GlobalSearch.tsx",
+      "components/SiteNav.tsx"
+    ],
+    "acceptance_criteria": [
+      "\"apple\" and Enter opens AAPL",
+      "A result of another text is never opened",
+      "Arrow keys, Escape and Tab work",
+      "A phone has the box in its menu"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_01": "Draft #377. Enter waits for the answer of the search, 0.1 to 0.7 seconds; a text with = or ^ opens directly. Touches SiteNav.tsx, which #254 redesigns."
+  },
+  {
+    "id": "Q-297",
+    "title": "A change of 0.00% or of another basis that nothing explains: ^VIX on a holiday, shares on the ex-dividend day",
+    "domain": "Data/Quotes",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "Data",
+    "files": [
+      "lib/data/yahooQuotes.ts",
+      "components/KLineChart.tsx"
+    ],
+    "acceptance_criteria": [
+      "^VIX never shows 0.00% when it has not traded since the session began",
+      "On an ex-dividend day the page says why the two changes differ"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_01": "1 of 81 symbols on 1 January. Measured first: how Yahoo marks ^VIX at night, on a weekend and on Monday (log every two hours). The ex-dividend label needs the chart reader of #375."
+  },
+  {
+    "id": "Q-298",
+    "title": "Figures that do not say what they are: 24 hours, latest session, a list picked by hand, news fetched once",
+    "domain": "UI/Wording",
+    "priority": "P2",
+    "status": "in_progress",
+    "owner_role": "UI",
+    "files": [
+      "components/crypto/BtcHeader.tsx",
+      "components/SessionMoveCard.tsx",
+      "components/NewsFeed.tsx",
+      "app/briefs/page.tsx",
+      "components/crypto/hooks/useBtcPriceWs.ts"
+    ],
+    "acceptance_criteria": [
+      "Each of the places names its span, its source or its time",
+      "Bitcoin has a price within seconds without the socket"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_01": "Draft #376."
+  },
+  {
+    "id": "Q-299",
+    "title": "A chart fails as a whole when Yahoo leaves out one field beside the prices",
+    "domain": "Data/Charts",
+    "priority": "P1",
+    "status": "in_progress",
+    "owner_role": "Data",
+    "files": [
+      "lib/data/yahooQuotes.ts",
+      "app/api/chart/[ticker]/route.ts"
+    ],
+    "acceptance_criteria": [
+      "Without any one of the 15 fields the chart keeps its prices",
+      "A symbol without prices answers 404",
+      "Old and new agree on live symbols"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_01": "Draft #375. 186 series of 34 symbols are the same with the old and the new reader."
   }
 ]

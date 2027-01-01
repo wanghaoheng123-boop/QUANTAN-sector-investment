@@ -1419,6 +1419,22 @@
         "Owner: #283 and #276 (Q-083); Q-191; Q-271; Q287-N2; branch protection (Q-097)"
       ],
       "next_free_id": "Q-293"
+    },
+    "update_2027_01_01_afternoon": {
+      "done": [
+        "Drafts opened: #372 Q-290, #373 Q-294, #374 Q-295, #375 Q-299, #376 Q-298, #377 Q-296",
+        "Bug hunt on the live site: 12 findings, 10 repaired in these drafts",
+        "Independent review of #373 to #376; its findings are repaired or in the ledger",
+        "All six drafts merged on a throwaway commit: every check passes"
+      ],
+      "open": [
+        "Owner: merge #372 to #377; does new weekly data wait for benchmark (#280)",
+        "Q-297: ^VIX on weekends and at night (log), ex-dividend label after #375",
+        "Q-293: Monday 4 January after 15:00 UTC",
+        "Sunday 3 January: the mutation run (08:00 UTC), the data refresh (22:00 UTC), Q-225 (23:00 UTC)",
+        "After a merge of #375: /api/chart/^STOXX50E on the live site"
+      ],
+      "next_free_id": "Q-300"
     }
   }
 }

@@ -786,3 +786,31 @@ The run tested 30e50b7d, `main` before the ten merges of the same day.
   data also waits for `benchmark`, which #364 avoids on purpose.
 
 **Next:** watch the mutation run (Sunday 3 January, 08:00 UTC) and the data refresh (22:00 UTC), both in their new form.
+
+## 1 January 2027, afternoon: option quotes, the equity chart, and a bug hunt on the live site
+
+An agent used the live site like a visitor and found 12 faults, four of them serious. Ten are repaired.
+
+| Draft | What changes |
+|---|---|
+| #372 Q-290 | a "~" before an implied volatility whose bids and asks leave room for a figure a tenth lower |
+| #373 Q-294 | the eight curves of /backtest are each named once, with years on the axis |
+| #374 Q-295 | the watchlist keeps every star, across buttons and tabs |
+| #375 Q-299 | a chart survives an answer of Yahoo with a field missing; the Euro Stoxx 50 had none on the live site |
+| #376 Q-298 | 24-hour figures, the latest session, a hand-picked list and fetched news say what they are; Bitcoin has a price without the socket |
+| #377 Q-296 | the search box opens the right page, works from the keyboard, and is on phones |
+
+**Decisions**
+- Q-299: all charts come through one checked reader now (step 2 of Q-185). This morning that step looked useless, because the library's
+  strict check lost no chart from here. On the live server in Singapore it lost one. The log of the live site said so in one line.
+- Q-299: "No data found" stays a failure for every page but the chart itself, so that no page stores a failed load as an empty answer.
+- Q-296: Enter waits for the answer of the search. Guessing from the spelling opened dead pages ("3M", "COCA-COLA", "APPLE"). All 41
+  symbols tried are listed by the search, so the wait of 0.1 to 0.7 seconds costs no right page.
+- Q-297 is measured before it is repaired: only ^VIX of 81 symbols read 0.00% after a day of about +5%, and only a holiday has been seen.
+
+**Evidence:** the six drafts merged on a throwaway commit pass types, lint, 5,778 tests, the build, the workflow linter and 45 page views.
+An independent review of #373 to #376 found one serious fault, two medium ones and some small ones in the first versions. Those are repaired, or listed as open in the ledger.
+
+**Not verified:** the Euro Stoxx 50 on the live server (only after a merge).
+
+**Next:** the log of ^VIX over the weekend and on Monday, then Q-297. Monday after 15:00 UTC: Q-293 (dividend yields of option-income funds).
