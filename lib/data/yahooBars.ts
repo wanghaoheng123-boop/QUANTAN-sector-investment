@@ -164,14 +164,31 @@ export function periodCandles(
     })
     else if (bar) periods.set(time, isNewestDay ? { ...bar, high: Math.max(bar.open, bar.high), low: Math.min(bar.open, bar.low), day } : bar)
   }
-  return sortChartCandles([...periods.values()])
+  const candles = sortChartCandles([...periods.values()])
+  return meta?.instrumentType === 'CURRENCY' && interval === '1mo' ? monthsClosedByTheNextOpen(candles) : candles
+}
+
+/** A last day that moves a currency further is rarer than a wrong price at Yahoo: 43 of 7,429 months are beyond it, among them rows in another unit. */
+const LAST_DAY_MOVE = 0.05
+
+/**
+ * Yahoo closes the month of a currency, like its day (see `closedByTheNextOpen`), at the price its last day
+ * STARTED with. Against the last hourly price of 592 months (26 pairs, 2027-01-01) its median error is 17 basis
+ * points, and 90% are below 77. With the open of the next month it is 4, and 90% are below 27.
+ */
+function monthsClosedByTheNextOpen(months: PeriodCandle[]): PeriodCandle[] {
+  return months.map((month, i) => {
+    const next = months[i + 1]?.open ?? month.close
+    const close = Math.abs(next / month.close - 1) <= LAST_DAY_MOVE ? next : month.close
+    return { ...month, close, high: Math.max(month.high, close), low: Math.min(month.low, close) }
+  })
 }
 
 /**
  * Yahoo closes the daily row of a currency at the price its day STARTED with: over 494 days
  * of five pairs 1 to 3 basis points from its first hour and 13 to 27 from its last. The open
  * of the next row is the price the day ended with (1 to 3). Open, high and low are the day's
- * own, and weekly and monthly rows are right.
+ * own, and weekly rows are right: 2 to 11 in the median against the last hourly price of 103 weeks.
  *
  * Limit: a Friday gets Monday's open, so the move of the weekend lands in its candle. Its median error is
  * 7 to 11 basis points, on other days 1 to 3; with Yahoo's close it is 18 to 26 (five pairs, 99 Fridays,
