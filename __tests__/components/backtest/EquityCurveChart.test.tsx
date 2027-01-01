@@ -34,6 +34,8 @@ const __SYNTHETIC__run = (ticker: string, equityCurve: number[], equityFrom: str
 const chart = (...instruments: BacktestResult[]) => render(<EquityCurveChart instruments={instruments} initialCapital={100_000} />)
 /** The curves, without the grid and the dashed line, which have two points too. */
 const curves = () => lines.filter((l) => /^#[0-9a-f]{8}$/.test(l.color)).map((l) => l.points)
+/** From the amounts on the left to the margin on the right. */
+const WIDTH = [60, 584]
 const EIGHT = ['AA', 'BB', 'CC', 'DD', 'EE', 'FF', 'GG', 'HH'].map((t, i) => __SYNTHETIC__run(t, [100_000, 104_000, 110_000 + i * 1_000]))
 
 it('names each of eight curves once, as text beside the picture, in the colour of its curve', () => {
@@ -71,16 +73,18 @@ it('puts the years where they begin', () => {
   expect((years[1].x - left) / (right - left)).toBeCloseTo(548 / 730, 3)
 })
 
-it('a curve that begins later begins further right, and both end on their last day', () => {
-  chart(__SYNTHETIC__run('AA', [100_000, 101_000, 104_000], '2023-01-01', '2024-12-31'), __SYNTHETIC__run('BB', [100_000, 103_000], '2024-01-01', '2024-12-31'))
-  const [a, b] = curves()
-  expect((b[0].x - a[0].x) / (a[2].x - a[0].x)).toBeCloseTo(365 / 730, 3)
-  expect(b[1].x).toBeCloseTo(a[2].x, 6)
+it('each curve stands at its own days, and together they fill the width', () => {
+  chart(
+    __SYNTHETIC__run('AA', [100_000, 101_000, 104_000], '2023-01-01', '2024-01-01'),
+    __SYNTHETIC__run('BB', [100_000, 103_000], '2023-07-02', '2024-12-31'),
+  )
+  const at = (days: number) => expect.closeTo(WIDTH[0] + (days / 730) * (WIDTH[1] - WIDTH[0]), 3)
+  expect(curves().map((points) => points.map((p) => p.x))).toEqual([[at(0), at(182.5), at(365)], [at(182), at(730)]])
 })
 
 it('without a first day the curves fill the width, and no year is claimed', () => {
   chart(__SYNTHETIC__run('AA', [100_000, 101_000, 104_000], null), __SYNTHETIC__run('BB', [100_000, 103_000]))
   const [a, b] = curves()
-  expect([a[0].x, a[2].x]).toEqual([b[0].x, b[1].x])
+  expect([a[0].x, a[2].x, b[0].x, b[1].x]).toEqual([...WIDTH, ...WIDTH])
   expect(texts.filter((t) => /^\d{4}$/.test(t.text))).toEqual([])
 })
