@@ -14,7 +14,8 @@ const PUBLISHER = 'Invented Business Journal and Market Report'
 /** As the pages write them, without commas. */
 export const FIGURES = {
   quote: ['765432.1', '76.54%'],
-  bars: ['654321.9'],
+  /** The last close, or the highest price of the year. */
+  bars: ['654321.9', '655221.9'],
   news: [PUBLISHER],
   options: ['765000'],
   shortInterest: ['876.54M'],
