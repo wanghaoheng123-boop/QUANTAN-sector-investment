@@ -41,10 +41,15 @@ describe('the last trade', () => {
     expect(candles[1]).toEqual({ time: at('21:00').getTime() / 1000, open: 500, high, low, close: price, volume: 7 })
   })
 
-  it.each([['1m', '15:01'], ['5m', '15:05'], ['15m', '15:15'], ['1H', '16:00'], ['4H', '16:00']])('%s: until the bar is over', async (range, end) => {
+  it.each([['1m', '15:01'], ['5m', '15:05'], ['15m', '15:15'], ['1H', '16:00']])('%s: until the bar is over', async (range, end) => {
     const last = new Date(at(end).getTime() - 1000).toISOString().slice(11, 19)
     expect(await times(range, [bar('14:00'), bar('15:00'), trade(last)], US)).toEqual(['14:00:00', '15:00:00'])
     expect(await times(range, [bar('14:00'), bar('15:00'), trade(end)], US)).toEqual(['14:00:00', '15:00:00', `${end}:00`])
+  })
+
+  it('closes the bar of four hours that it was made in', async () => {
+    const { candles } = await served('4H', [bar('15:30'), bar('16:30'), trade('16:59:51', 507)], US)
+    expect(candles.map((c) => [c.time, c.close])).toEqual([[at('15:30').getTime() / 1000, 507]])
   })
 
   it.each([['09:00', '09:20'], ['14:30', '15:10'], ['21:00', '21:40']])('in every part of a US day: %s, %s', async (start, last) => {

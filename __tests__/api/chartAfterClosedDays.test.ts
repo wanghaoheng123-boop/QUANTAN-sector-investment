@@ -70,28 +70,23 @@ it.each([
   expect([got.times[0], got.times.at(-1)]).toEqual([first, '2026-12-28T08:00'])
 })
 
-it.each([['1m', 7], ['5m', 14], ['15m', 14], ['1H', 14], ['4H', 15]])('%s asks Yahoo for %d days', async (range, back) => {
+it.each([['1m', 7], ['3m', 7], ['5m', 14], ['15m', 28], ['1H', 70], ['4H', 200]])('%s asks Yahoo for %d days', async (range, back) => {
   vi.setSystemTime(new Date('2026-12-26T12:00Z'))
   yahoo(() => true, true)
   await times(range)
   expect((Date.now() - chartMock.mock.lastCall![1].period1.getTime()) / DAY).toBe(back)
 })
 
-it('4H shows everything it asks for', async () => {
-  vi.setSystemTime(new Date('2026-12-26T12:00Z'))
-  yahoo(() => true, true)
-  expect((await times('4H')).times[0]).toBe('2026-12-11T12:00')
-})
-
-it.each([['1m', 2], ['5m', 2], ['15m', 3], ['1H', 5]])('%s of a market that never closes reaches %d days back, as before', async (range, back) => {
+it.each([['1m', 2], ['5m', 2], ['15m', 3], ['1H', 5], ['4H', 15]])('%s of a market that never closes reaches %d days back, as before', async (range, back) => {
   vi.setSystemTime(new Date('2026-12-26T12:00Z'))
   yahoo(() => true, true)
   const got = await times(range)
   expect(got.times.at(-1)).toBe('2026-12-26T12:00')
+  const step = range === '4H' ? 240 : MINUTES[range === '1H' ? '1h' : range]
   // The bar that is exactly so old is left out: for a share it would be the last minute of one more session.
   const reach = Date.now() - Date.parse(`${got.times[0]}Z`)
   expect(reach).toBeLessThan(back * DAY)
-  expect(reach).toBe(back * DAY - MINUTES[range === '1H' ? '1h' : range] * 60_000)
+  expect(reach).toBe(back * DAY - step * 60_000)
 })
 
 it('a symbol without any bars is still said to have none', async () => {

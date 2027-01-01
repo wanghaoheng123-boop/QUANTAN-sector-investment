@@ -26,7 +26,7 @@ const ROUTE_INTERVAL: Record<string, string> = {
   '5m': '5m',
   '15m': '15m',
   '1H': '1h',
-  '4H': '1h',
+  '4H': '4h', // joined from 1h
   '1D': '1d',
   '1W': '1d',
   '1M': '1d',

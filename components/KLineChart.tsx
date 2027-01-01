@@ -75,6 +75,7 @@ export const BAR_NAME: Record<string, (time: string | number) => string> = {
   '5m': barTime,
   '15m': barTime,
   '1h': barTime,
+  '4h (from 1h)': barTime,
   '1d': barDay,
   '1wk': (time) => `week of ${barDay(time)}`,
   '1mo': (time) => BAR_MONTH.format(chartTimeKey(time) * 1000),

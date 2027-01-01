@@ -49,6 +49,9 @@ export type SecurityId = string
 /** `BRK-B` / `BRK.B` → share class; `BTC-USD` → not a share class. */
 const SHARE_CLASS = /^([A-Z0-9]+)[.-]([A-Z])$/
 
+/** `BTC-USD`, `ETH-EUR`. Warrants and preferred shares have one or two letters there (`ACHR-WT`, `BAC-PL`). */
+export const isCoinPair = (symbol: string) => /-[A-Z]{3,5}$/.test(symbol)
+
 /** `HG=F`, or one contract of it: month letter, year, and Yahoo's code of a US futures exchange. */
 const FUTURE = /^([A-Z0-9]+?)(?:=F|[FGHJKMNQUVXZ]\d\d\.(?:CBT|CME|CMX|NYB|NYM))$/
 
