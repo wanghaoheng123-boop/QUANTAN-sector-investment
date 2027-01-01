@@ -7,25 +7,22 @@ import { FlatCompat } from '@eslint/eslintrc'
 
 const compat = new FlatCompat({ baseDirectory: dirname(fileURLToPath(import.meta.url)) })
 
-// Q-185: Yahoo rows are read in lib/data/yahooQuotes.ts. These files still call
+// Q-185: Yahoo rows and charts are read in lib/data/yahooQuotes.ts. These files still call
 // yahoo-finance2 themselves. When one moves, delete its line; do not add any.
 // __tests__/architecture/yahoo-entry-point.test.ts keeps this list exact.
 const YAHOO_NOT_MOVED_YET = [
   'app/api/analytics/[ticker]/route.ts',
   'app/api/briefs/route.ts',
-  'app/api/chart/[ticker]/route.ts',
   'app/api/darkpool/[ticker]/route.ts',
   'app/api/fundamentals/[ticker]/route.ts',
-  'app/api/ma-deviation/route.ts',
   'app/api/news/[sector]/route.ts',
   'app/api/news/ticker/[ticker]/route.ts',
   'app/api/options/[ticker]/route.ts',
   'app/api/search/route.ts',
-  'app/api/sector-rotation/route.ts',
   'lib/briefs/sectorBrief.ts',
   'lib/options/chain.ts',
 ]
-const USE_YAHOO_ENTRY_POINT = 'Yahoo data is unchecked here. Call fetchYahooQuotes from @/lib/data/yahooQuotes, or add a checked reader in that file.'
+const USE_YAHOO_ENTRY_POINT = 'Yahoo data is unchecked here. Call fetchYahooQuotes or fetchYahooChart from @/lib/data/yahooQuotes, or add a checked reader in that file.'
 
 // Q-210: a client without these options has no time limit, and four silent requests then block all others.
 const YAHOO_CLIENT_NEEDS_LIMIT = {

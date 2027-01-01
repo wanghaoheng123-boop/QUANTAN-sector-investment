@@ -27,7 +27,7 @@ function bars(returns: number[], hour: number) {
 
 async function analytics(instrumentType: string, exchangeTimezoneName: string, hour: number, days = DAYS, spyDays = DAYS, own = share) {
   chartMock.mockImplementation(async (symbol: string) => symbol === 'SPY'
-    ? { quotes: spyDays ? bars(spy, 14) : [], meta: { exchangeTimezoneName: 'America/New_York' } }
+    ? { quotes: spyDays ? bars(spy, 14) : [], meta: { exchangeTimezoneName: 'America/New_York', regularMarketPrice: 1 } }
     : { quotes: bars(own, hour).slice(-days), meta: { instrumentType, exchangeTimezoneName, currency: 'JPY' } })
   const { GET } = await import('@/app/api/analytics/[ticker]/route')
   const res = await GET(new Request('http://localhost/api/analytics/X'), { params: Promise.resolve({ ticker: 'X' }) })

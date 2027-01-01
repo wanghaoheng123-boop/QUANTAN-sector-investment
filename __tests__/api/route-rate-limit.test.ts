@@ -5,7 +5,7 @@ import { NextRequest } from 'next/server'
 // network calls happen. vi.hoisted keeps the mock fns available inside the
 // hoisted vi.mock factory (avoids the TDZ "cannot access before init" error).
 const { chartMock, quoteMock, quoteSummaryMock } = vi.hoisted(() => ({
-  chartMock: vi.fn(async () => ({ quotes: [] })),
+  chartMock: vi.fn(async () => ({ quotes: [], meta: { regularMarketPrice: 1 } })),
   quoteMock: vi.fn(async () => ({})),
   quoteSummaryMock: vi.fn(async () => ({})),
 }))

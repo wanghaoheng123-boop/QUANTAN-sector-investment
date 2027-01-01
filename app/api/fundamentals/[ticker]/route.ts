@@ -4,6 +4,7 @@ import { yahooOptions } from '@/lib/data/yahooOptions'
 import { buildFundamentalsPayload, type FundamentalsQuery } from '@/lib/quant/buildFundamentalsPayload'
 import { fetchBloombergQuotesViaBridge, isBloombergBridgeConfigured } from '@/lib/data/bloomberg/bridgeClient'
 import { dailyCandles, dayTiming } from '@/lib/data/yahooBars'
+import { fetchYahooChart } from '@/lib/data/yahooQuotes'
 import { annualTables, fetchAnnualStatements } from '@/lib/data/yahooStatements'
 import { errorResponse, withRetry } from '@/lib/api/reliability'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
@@ -83,12 +84,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
       // from "Yahoo's chart endpoint is down" or "auth/quota error from yahoo-finance2".
       // We still return null on failure (fail-open is the right call here — the route
       // can still respond with summary-only data), but the failure is now visible.
-      withRetry(() => yahooFinance.chart(symbol, { period1, interval: '1d' }), { attempts: 2, timeoutMs: 9000, retryLabel: 'fundamentals chart' })
+      withRetry(() => fetchYahooChart(symbol, period1, '1d'), { attempts: 2, timeoutMs: 9000, retryLabel: 'fundamentals chart' })
         .catch((err) => {
           console.warn(JSON.stringify({ event: 'fundamentals.chart_fetch_failed', ticker: symbol, message: (err as Error)?.message }))
           return null
         }),
-      withRetry(() => yahooFinance.chart('SPY', { period1, interval: '1d' }), { attempts: 2, timeoutMs: 9000, retryLabel: 'fundamentals spy chart' })
+      withRetry(() => fetchYahooChart('SPY', period1, '1d'), { attempts: 2, timeoutMs: 9000, retryLabel: 'fundamentals spy chart' })
         .catch((err) => {
           console.warn(JSON.stringify({ event: 'fundamentals.spy_chart_fetch_failed', message: (err as Error)?.message }))
           return null
