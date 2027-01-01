@@ -68,10 +68,14 @@ export function TechnicalsTab({
               <p className="text-sm text-slate-300">{data.technicals.trendLabel}</p>
               <div className="grid grid-cols-2 gap-2 text-xs font-mono text-slate-400">
                 <span>Max DD (sample): {data.technicals.maxDrawdownPct != null ? fmtPct(data.technicals.maxDrawdownPct) : '—'}</span>
-                <span>Sharpe (ann.): {data.technicals.sharpe?.toFixed(2) ?? '—'}</span>
+                <span>Sharpe (ann.): {data.technicals.sharpe?.toFixed(2) ?? '—'}{data.technicals.sharpeStandardError != null && ` ± ${data.technicals.sharpeStandardError.toFixed(2)}`}</span>
                 <span>Sortino (ann.): {data.technicals.sortino?.toFixed(2) ?? '—'}</span>
                 <span>Vol 20d/60d: {data.technicals.volRegime20over60?.toFixed(2) ?? '—'}</span>
               </div>
+              {data.technicals.ratiosUnavailable && <p className="text-[10px] text-slate-400">{data.technicals.ratiosUnavailable}</p>}
+              <p className="text-[10px] text-slate-400">
+                From {data.technicals.returnDays} daily returns. Dividends and fund payouts are counted. ± is one standard error.
+              </p>
             </div>
 
             {/* 200-day MA deviation regime: distance and slope, described (Q-153).
@@ -174,6 +178,7 @@ export function TechnicalsTab({
                   <div>Excess 60d: {data.relative.excessReturn60dVsSpy != null ? fmtPct(data.relative.excessReturn60dVsSpy) : '—'}</div>
                   <div>Aligned days: {data.relative.alignedSessions}</div>
                 </div>
+                <p className="mt-2 text-[10px] text-slate-400">Dividends and fund payouts of both sides are counted.</p>
                 {data.relative.correlationUnavailable && <p className="mt-2 text-[10px] text-slate-400">{data.relative.correlationUnavailable}</p>}
                 {data.relative.currencyNote && <p className="mt-2 text-[10px] text-slate-400">{data.relative.currencyNote}</p>}
               </div>

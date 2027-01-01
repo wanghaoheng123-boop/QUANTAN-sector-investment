@@ -82,6 +82,14 @@ function dayNamer(meta: ChartMeta | undefined): (date: YahooChartRow['date']) =>
   return (date) => new Date(new Date(date).getTime() + offset * 1000).toISOString().slice(0, 10)
 }
 
+/** What was paid per share on each day, named like the days of `dailyCandles`. */
+export function payoutsByDay(dividends: ReadonlyArray<{ date: Date; amount: number }>, meta: ChartMeta | undefined): Map<string, number> {
+  const dayOf = dayNamer(meta)
+  const paid = new Map<string, number>()
+  for (const { date, amount } of dividends) paid.set(dayOf(date), (paid.get(dayOf(date)) ?? 0) + amount)
+  return paid
+}
+
 /** Without a date a row has no place on the chart. */
 const withDays = (rows: ReadonlyArray<YahooChartRow>, dayOf: (date: YahooChartRow['date']) => string) =>
   rows.filter((r) => Number.isFinite(new Date(r.date).getTime())).map((row) => ({ row, day: dayOf(row.date) }))
