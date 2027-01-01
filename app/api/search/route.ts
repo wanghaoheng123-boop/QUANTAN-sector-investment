@@ -65,8 +65,10 @@ async function resolveDirectQuote(raw: string) {
       quoteType?: string
       exchange?: string
       fullExchangeName?: string
+      regularMarketPrice?: number
     }
-    if (!q) return null
+    // Yahoo answers some symbols that are no longer traded (FORD, SOL) without a name and a price.
+    if (!q || q.regularMarketPrice == null) return null
     const sym = q.symbol || symbol
     if (!sym) return null
     return mapQuoteRow({
