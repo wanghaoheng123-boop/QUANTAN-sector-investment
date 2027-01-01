@@ -227,7 +227,13 @@ function MobileDrawer({
     if (!open) return
     const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
+    // From `lg` up the menu is hidden, and would keep the page from scrolling.
+    const wide = window.matchMedia?.('(min-width: 1024px)')
+    wide?.addEventListener('change', onClose)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      wide?.removeEventListener('change', onClose)
+    }
   }, [open, onClose])
 
   if (!open || typeof document === 'undefined') return null

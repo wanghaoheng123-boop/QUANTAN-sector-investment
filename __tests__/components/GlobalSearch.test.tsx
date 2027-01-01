@@ -62,22 +62,76 @@ const opened = () => nav.push.mock.calls.map((c) => c[0])
 const spinner = () => document.querySelector('.animate-spin')
 const options = () => screen.queryAllByRole('option')
 const selected = () => options().filter((o) => o.getAttribute('aria-selected') === 'true').map((o) => o.textContent)
+/** Enter marked the first row and opened nothing; the next Enter opens it. */
+const marksThenOpens = (symbol: string) => {
+  expect(opened()).toEqual([])
+  expect(selected()).toEqual([options()[0].textContent])
+  press('Enter')
+  expect(opened()).toEqual([`/stock/${symbol}`])
+}
 const leave = () => act(() => { box().blur() })
 const NO_MATCHES = /No Yahoo matches/
 
 describe('Enter', () => {
-  it('a name opens the first result, not a page named after the name (fault A)', async () => {
+  it('a name marks the first result and the next Enter opens it, not a page named after the name (fault A)', async () => {
     render(<GlobalSearch />)
     await search('apple', APPLE)
     press('Enter')
-    expect(opened()).toEqual(['/stock/AAPL'])
+    marksThenOpens('AAPL')
+  })
+
+  // SQ, X and WBA are no longer listed; Yahoo lists funds with such letters in their symbol or name.
+  it.each(['SQ', 'sq'])('a symbol Yahoo does not list never opens another security unseen: %s', async (typed) => {
+    render(<GlobalSearch />)
+    type(typed)
+    press('Enter')
+    await calls[0].answer({ quotes: [row('SQQQ', 'SQ Short Fund'), row('ZZZ')] })
+    marksThenOpens('SQQQ')
+  })
+
+  it('a key held down is one Enter', async () => {
+    render(<GlobalSearch />)
+    await search('apple', APPLE)
+    press('Enter')
+    fireEvent.keyDown(box(), { key: 'Enter', repeat: true })
+    marksThenOpens('AAPL')
+  })
+
+  it('marks the first row also after Escape closed the list', async () => {
+    render(<GlobalSearch />)
+    await search('apple', APPLE)
+    press('Escape')
+    expect(options()).toHaveLength(0)
+    press('Enter')
+    marksThenOpens('AAPL')
+  })
+
+  it('waits two and a half seconds for the answer, then opens the text as a symbol', async () => {
+    render(<GlobalSearch />)
+    type('msft')
+    press('Enter')
+    await wait(1_000)
+    press('Enter')
+    await wait(1_499)
+    expect(opened()).toEqual([])
+    await wait(1)
+    expect(opened()).toEqual(['/stock/MSFT'])
+  })
+
+  it('a name cannot open as a symbol, so its Enter waits on', async () => {
+    render(<GlobalSearch />)
+    type('home depot')
+    press('Enter')
+    await wait(9_000)
+    await calls[0].answer({ quotes: [row('HD', 'Home Depot'), row('ZZZ')] })
+    marksThenOpens('HD')
   })
 
   it('capitals do not skip a list that has arrived', async () => {
     render(<GlobalSearch />)
     await search('APPLE', APPLE)
     press('Enter')
-    expect(opened()).toEqual(['/stock/AAPL'])
+    marksThenOpens('AAPL')
   })
 
   it('results of another text are neither shown nor opened (fault B)', async () => {
@@ -89,7 +143,7 @@ describe('Enter', () => {
     expect(opened()).toEqual([])
     await wait()
     await calls.at(-1)!.answer({ quotes: [row('GE')] })
-    expect(opened()).toEqual(['/stock/GE'])
+    marksThenOpens('GE')
   })
 
   it('a late answer to an older text is dropped', async () => {
@@ -105,14 +159,14 @@ describe('Enter', () => {
     expect(spinner()).toBeNull()
   })
 
-  it('pressed once before the answer, it opens when the answer comes', async () => {
+  it('pressed once before the answer, it marks the first row when the answer comes', async () => {
     render(<GlobalSearch />)
     type('apple')
     press('Enter')
     await wait()
-    expect(opened()).toEqual([])
+    expect(selected()).toEqual([])
     await calls[0].answer(APPLE)
-    expect(opened()).toEqual(['/stock/AAPL'])
+    marksThenOpens('AAPL')
   })
 
   it.each([
@@ -125,8 +179,18 @@ describe('Enter', () => {
     type('apple')
     press('Enter')
     cancel(() => view.rerender(<GlobalSearch />))
-    await wait()
+    await wait(3_000)
     await calls.at(-1)!.answer(APPLE)
+    expect(opened()).toEqual([])
+    expect(selected()).toEqual([])
+  })
+
+  it('a waiting Enter ends with the box', async () => {
+    const view = render(<GlobalSearch />)
+    type('apple')
+    press('Enter')
+    view.unmount()
+    await wait(3_000)
     expect(opened()).toEqual([])
   })
 
@@ -137,7 +201,7 @@ describe('Enter', () => {
     type('apple ')
     await wait()
     await calls.at(-1)!.answer(APPLE)
-    expect(opened()).toEqual(['/stock/AAPL'])
+    marksThenOpens('AAPL')
   })
 
   it.each([['3M', 'MMM'], ['COCA-COLA', 'KO'], ['APPLE', 'AAPL'], ['Amazon.com', 'AMZN']])(
@@ -147,7 +211,7 @@ describe('Enter', () => {
       press('Enter')
       expect(opened()).toEqual([])
       await calls[0].answer({ quotes: [row(first), row('ZZZ')] })
-      expect(opened()).toEqual([`/stock/${first}`])
+      marksThenOpens(first)
     })
 
   it('Enter sends the search without the typing pause, and only once', async () => {
@@ -200,11 +264,12 @@ describe('Enter', () => {
     expect(opened()).toEqual([])
   })
 
-  it('an Enter that ends the composition of a character is left alone', async () => {
+  it.each(['Enter', 'ArrowDown', 'ArrowUp'])('%s that picks a character in an input method is left alone', async (key) => {
     render(<GlobalSearch />)
     await search('apple', APPLE)
-    fireEvent.keyDown(box(), { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(box(), { key, isComposing: true })
     expect(opened()).toEqual([])
+    expect(selected()).toEqual([])
   })
 })
 
@@ -350,9 +415,9 @@ describe('what the box says', () => {
     await search('bank', { error: 'rate_limited' }, 429)
     expect(screen.getByRole('status')).toHaveTextContent('Too many searches')
     type('')
-    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
     type('bank')
-    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
     expect(spinner()).not.toBeNull()
     await wait()
     type('')
@@ -372,11 +437,11 @@ describe('what the box says', () => {
     const view = render(<GlobalSearch />)
     await search('bank', { error: 'rate_limited' }, 429)
     leave()
-    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
     act(() => { nav.path = '/desk'; view.rerender(<GlobalSearch />) })
     act(() => { box().focus() })
     expect(box()).toHaveValue('')
-    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
   it('a new page does not wipe what is being typed', () => {
@@ -388,13 +453,15 @@ describe('what the box says', () => {
 
   it('says "no matches" only once the answer is empty (fault E)', async () => {
     render(<GlobalSearch />)
+    const said = screen.getByRole('status')
     type('zzzq')
     expect(screen.queryByText(NO_MATCHES)).toBeNull()
     expect(spinner()).not.toBeNull()
     await wait()
     expect(screen.queryByText(NO_MATCHES)).toBeNull()
     await calls[0].answer({ quotes: [] })
-    expect(screen.getByText(NO_MATCHES)).toBeInTheDocument()
+    // A screen reader says what changes in this place, which is there from the start.
+    expect(said).toContainElement(screen.getByText(NO_MATCHES))
     expect(spinner()).toBeNull()
   })
 
@@ -410,7 +477,7 @@ describe('what the box says', () => {
     await search('apple', { ...APPLE, degraded: true, error: { message: 'Partial.' } })
     expect(screen.getByRole('status')).toHaveTextContent('Partial.')
     press('Enter')
-    expect(opened()).toEqual(['/stock/AAPL'])
+    marksThenOpens('AAPL')
   })
 })
 

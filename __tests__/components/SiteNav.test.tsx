@@ -167,6 +167,20 @@ describe('Q-296 — on a phone the search box is in the menu', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  // A tablet turned to its side: the menu was hidden there, and the page under it could not be scrolled.
+  it('closes when the window gets as wide as the menu is hidden at', () => {
+    let widen = () => {}
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      addEventListener: (_: string, tell: () => void) => { if (query === '(min-width: 1024px)') widen = tell },
+      removeEventListener: (_: string, tell: () => void) => { if (widen === tell) widen = () => {} },
+    }))
+    openMenu()
+    expect(document.body.style.overflow).toBe('hidden')
+    act(() => widen())
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.body.style.overflow).toBe('')
+  })
+
   it('Escape closes the list first and then the menu', () => {
     const box = within(openMenu()).getByRole('combobox')
     act(() => { box.focus() })

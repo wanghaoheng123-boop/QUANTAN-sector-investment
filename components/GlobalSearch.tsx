@@ -8,6 +8,8 @@ import { displayTicker } from '@/lib/tickerNormalize'
 const SEARCH_LIMIT = 40
 const RECENT_SEARCHES_KEY = 'quantan_recent_searches'
 const MAX_RECENT = 5
+/** As long as Enter waits for the answer; then a text in the form of a symbol opens as one. */
+const ENTER_WAIT_MS = 2_500
 
 interface Quote {
   symbol: string
@@ -91,8 +93,8 @@ export default function GlobalSearch({ onNavigate }: {
   const [isOpen, setIsOpen] = useState(false)
   const [recentSearches, setRecentSearches] = useState<Quote[]>([])
   const [active, setActive] = useState(-1)
-  /** Enter was pressed before the answer for this text had come. */
-  const enterWaits = useRef(false)
+  /** The time limit of an Enter that came before the answer for this text; undefined: none waits. */
+  const enterWaits = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const askNow = useRef(() => {})
   const inputRef = useRef<HTMLInputElement>(null)
   const router = useRouter()
@@ -116,15 +118,21 @@ export default function GlobalSearch({ onNavigate }: {
     setIsOpen(true)
   }, [])
 
+  const stopWaiting = () => {
+    clearTimeout(enterWaits.current)
+    enterWaits.current = undefined
+  }
+  useEffect(() => stopWaiting, [])
+
   const closeList = () => {
-    enterWaits.current = false
+    stopWaiting()
     setIsOpen(false)
     setActive(-1)
   }
 
   const changeText = (value: string) => {
     if (value.trim() !== text) {
-      enterWaits.current = false
+      stopWaiting()
       setActive(-1)
     }
     setQuery(value)
@@ -142,13 +150,20 @@ export default function GlobalSearch({ onNavigate }: {
     goToStock(quote.symbol)
   }
 
-  /** The row with the typed symbol, else the first; with no rows, the text as a symbol. */
+  /**
+   * The row with the typed symbol opens. Any other first row is only marked, and the next Enter opens it:
+   * "SQ" is no longer listed, and its first row is a fund that bets against an index.
+   * With no rows, the text opens as a symbol.
+   */
   const openAnswer = ({ query: asked, quotes }: Answer) => {
     const symbol = yahooSymbolFromParam(asked)
     const wanted = displayTicker(symbol ?? asked)
-    const row = quotes.find((q) => q.symbol === wanted) ?? quotes[0]
+    const row = quotes.find((q) => q.symbol === wanted)
     if (row) select(row)
-    else if (symbol) goToStock(symbol)
+    else if (quotes.length > 0) {
+      openList()
+      setActive(0)
+    } else if (symbol) goToStock(symbol)
   }
 
   useEffect(() => {
@@ -171,14 +186,14 @@ export default function GlobalSearch({ onNavigate }: {
   }, [text])
 
   useEffect(() => {
-    enterWaits.current = false
+    stopWaiting()
     // Somebody still in the box is typing the next search.
     if (document.activeElement !== inputRef.current) setQuery('')
   }, [pathname])
 
   useEffect(() => {
     if (!current || !enterWaits.current) return
-    enterWaits.current = false
+    stopWaiting()
     openAnswer(current)
   })
 
@@ -209,6 +224,8 @@ export default function GlobalSearch({ onNavigate }: {
   }
 
   const onInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // These keys only pick a character in an input method.
+    if (e.nativeEvent.isComposing) return
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       if (!isOpen) openList()
@@ -219,15 +236,15 @@ export default function GlobalSearch({ onNavigate }: {
       }
     } else if (e.key === 'Enter') {
       e.preventDefault()
-      // This Enter only picks a character in an input method.
-      if (e.nativeEvent.isComposing) return
+      // A key held down is one Enter.
+      if (e.repeat) return
       if (rows[active]) return select(rows[active])
       if (!text) return
       if (current) return openAnswer(current)
       // Only symbols carry these marks. Any other text can be a name ("3M", "COCA-COLA"): ask first.
-      const symbol = /[=^]/.test(text) && yahooSymbolFromParam(text)
-      if (symbol) return goToStock(symbol)
-      enterWaits.current = true
+      const symbol = yahooSymbolFromParam(text)
+      if (symbol && /[=^]/.test(text)) return goToStock(symbol)
+      enterWaits.current ??= setTimeout(() => { if (symbol) goToStock(symbol) }, ENTER_WAIT_MS)
       askNow.current()
       openList()
     }
@@ -285,7 +302,7 @@ export default function GlobalSearch({ onNavigate }: {
         />
         <div className="absolute right-2 flex items-center gap-1">
           {loading ? (
-            <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+            <div aria-hidden="true" className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
           ) : (
             <kbd className="hidden sm:flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-mono text-slate-400 bg-slate-800 border border-slate-700 rounded">
               <span className="text-xs">⌘</span>K
@@ -305,16 +322,21 @@ export default function GlobalSearch({ onNavigate }: {
           Up to {SEARCH_LIMIT} Yahoo results · symbol + Enter opens the stock page even if the list is empty
         </p>
       )}
-      {error && (
-        <p
-          role="status"
-          className="absolute top-full left-0 right-0 mt-1 z-[101] truncate rounded-md border border-amber-500/30 bg-slate-900 px-3 py-1 text-[10px] text-amber-400 shadow-xl"
-        >
-          {error}
-        </p>
-      )}
+      {/* Always there: a screen reader only says what changes inside. */}
+      <div role="status" onMouseDown={(e) => e.preventDefault()}>
+        {error && (
+          <p className="absolute top-full left-0 right-0 mt-1 z-[101] truncate rounded-md border border-amber-500/30 bg-slate-900 px-3 py-1 text-[10px] text-amber-400 shadow-xl">
+            {error}
+          </p>
+        )}
+        {noMatches && (
+          <p className="absolute top-full left-0 right-0 mt-1 z-[100] rounded-md border border-slate-800 bg-slate-900 px-4 py-3 text-sm text-slate-400 text-center shadow-xl">
+            No Yahoo matches. Try a symbol (e.g. MSFT) and press Enter.
+          </p>
+        )}
+      </div>
 
-      {(rows.length > 0 || noMatches) && (
+      {rows.length > 0 && (
         <div
           className={`absolute top-full left-0 right-0 ${dropdownOffset} bg-slate-900 border border-slate-800 rounded-md shadow-xl overflow-hidden z-[100]`}
           // A press on the list leaves the focus in the box.
@@ -385,11 +407,6 @@ export default function GlobalSearch({ onNavigate }: {
                 </div>
               )}
             </div>
-          )}
-          {noMatches && (
-            <p className="px-4 py-3 text-sm text-slate-400 text-center">
-              No Yahoo matches. Try a symbol (e.g. MSFT) and press Enter.
-            </p>
           )}
         </div>
       )}
