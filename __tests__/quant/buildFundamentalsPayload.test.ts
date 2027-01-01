@@ -631,6 +631,35 @@ describe('Q-086 accountant S1/S2/S4/S7: scenarios say what they computed', () =>
     expect(p.dcf.unavailable).toMatch(/no positive free cash flow/)
   })
 
+  // Q-300: Equinor had 32 of free cash flow and 24 from operations, and a value of six times its price.
+  describe('a free cash flow above the cash from operations it is a part of', () => {
+    const { financialData, ...rest } = richQuoteSummary as Record<string, unknown>
+    const from = (freeCashflow: unknown, operatingCashflow: unknown, more = {}) => buildFundamentalsPayload('X', {
+      ...rest, cashflowStatementHistory: undefined, financialData: { ...(financialData as object), freeCashflow, operatingCashflow }, ...more,
+    }, closes, dates, ohlc, spy.closes, spy.dates, 150, Q, undefined, undefined, QUOTE_ROW)
+
+    it.each([[3.2e9, 2.4e9], [1.01e9, 1e9], [1e9, -2e9]])('%d of %d gives no value, and the reason', (free, operating) => {
+      const p = from(free, operating)
+      expect(p.dcf.inputs.fcf0).toBeNull()
+      expect(p.dcf.scenarios).toEqual({ bear: null, base: null, bull: null })
+      expect(p.anchors.dcfBase).toBeNull()
+      expect(p.dcf.unavailable).toBe("Yahoo's free cash flow is higher than its cash from operations. Cash from operations less capital expenditure cannot be, so the figure is not used.")
+    })
+
+    it.each([[2.4e9, 2.4e9], [0.6e9, 1e9], [1e9, undefined], [1e9, null]])('%d of %s is used', (free, operating) => {
+      expect(from(free, operating).dcf).toMatchObject({ unavailable: null, inputs: { fcf0: free, fcf0Source: 'financialData.freeCashflow' } })
+    })
+
+    it('the annual statement takes its place where there is one', () => {
+      const p = from(3.2e9, 2.4e9, { cashflowStatementHistory: { cashflowStatements: [{ totalCashFromOperatingActivities: 2e9, capitalExpenditures: -1.4e9 }] } })
+      expect(p.dcf).toMatchObject({ unavailable: null, inputs: { fcf0: 0.6e9, fcf0Source: 'statement.ocfLessCapex' } })
+    })
+
+    it('a negative one still has its own reason', () => {
+      expect(from(-1e9, -2e9).dcf.unavailable).toMatch(/no positive free cash flow/)
+    })
+  })
+
   it('records which cash-flow field fired, and the discount rate under its own name', () => {
     const p = build({})
     expect(p.dcf.inputs.fcf0Source).toBe('financialData.freeCashflow')

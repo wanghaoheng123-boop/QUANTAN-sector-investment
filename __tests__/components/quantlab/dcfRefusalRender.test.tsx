@@ -28,11 +28,11 @@ function series(n: number) {
   return { closes, dates, ohlc: closes.map((c) => ({ open: c, high: c + 0.4, low: c - 0.4, close: c })) }
 }
 
-function payload(sector: string, industry: string, q = Q): QuantLabPayload {
+function payload(sector: string, industry: string, q = Q, cash = {}): QuantLabPayload {
   const { closes, dates, ohlc } = series(320)
   return buildFundamentalsPayload('X', {
     summaryProfile: { longName: 'X Corp', sector, industry },
-    financialData: { freeCashflow: 8e9, targetMeanPrice: 180 },
+    financialData: { freeCashflow: 8e9, targetMeanPrice: 180, ...cash },
     defaultKeyStatistics: { sharesOutstanding: 1e9, impliedSharesOutstanding: 1e9, forwardEps: 8, forwardPE: 20 },
   }, closes, dates, ohlc, closes, dates, 150, q, undefined, undefined, { quoteType: 'EQUITY', marketCap: 1e11, forwardPE: 20 }) as unknown as QuantLabPayload
 }
@@ -96,6 +96,15 @@ describe('DCF refusal reaches the screen', () => {
     expect(html).toMatch(/No DCF: An FCF DCF does not apply to Banks - Regional: the balance sheet is the product/)
     expect(html).not.toMatch(/\$\d+\.\d{2}<\/td>/) // no implied value per share in the table
   })
+
+  // Q-300: the page went on to describe the cash flow it had just refused.
+  it.each([['above the cash from operations', { operatingCashflow: 6e9 }], ['missing', { freeCashflow: undefined }]])(
+    'a cash flow that is %s is not described as the one of the model', (_, cash) => {
+      const html = valuation(payload('Technology', 'Software', Q, cash))
+      expect(html).toContain('data-testid="dcf-not-applicable"')
+      expect(html).not.toContain('the cash flow is')
+      expect(valuation(payload('Technology', 'Software'))).toContain('the cash flow is')
+    })
 
   it('Summary draws no buy/sell zone for a refused name, and says why (B5)', () => {
     const html = summary(payload('Financial Services', 'Banks - Regional'))
