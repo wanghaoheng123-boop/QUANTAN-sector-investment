@@ -225,8 +225,9 @@ function OptionsChainTableImpl({ chain, onExpiry, loading, error }: Props) {
       </p>
       {withoutIv > 0 && (
         <p className="text-xs text-gray-400">
-          IV is blank for {withoutIv} of {calls.length + puts.length} contracts: the option of that strike that is
-          out of the money has no bid and ask to take it from, or Yahoo&apos;s figure cannot be right. Outside US trading hours many contracts have no quote.
+          IV is blank for {withoutIv} of {calls.length + puts.length} contracts. A strike has one only when its
+          out-of-the-money option has a usable bid and ask, at least one strike of this expiry has them for both the call and the put,
+          the expiry is not over, and a volatility of up to 500% gives the price. Outside US trading hours many contracts have no quote.
         </p>
       )}
     </div>

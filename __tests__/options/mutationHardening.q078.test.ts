@@ -134,13 +134,13 @@ describe('greeks — ATM reference pins + structural identities', () => {
 
 // ─── Implied volatility ──────────────────────────────────────────────────────
 
-describe('impliedVolatility — Newton-Raphson round trips', () => {
+describe('impliedVolatility — round trips', () => {
   const [S, T, r] = [100, 0.5, 0.05]
 
-  it('recovers the input vol from a BSM price (ATM Brenner seed + OTM fallback seed)', () => {
+  it('recovers the input vol from a BSM price (at the money and far from it)', () => {
     for (const [K, sigma, type] of [
-      [100, 0.3, 'call'], // ATM — Brenner-Subrahmanyam seed branch
-      [150, 0.45, 'call'], // deep OTM — moneyness fallback seed
+      [100, 0.3, 'call'], // at the money
+      [150, 0.45, 'call'], // far out of the money
       [70, 0.25, 'put'], // deep OTM put
     ] as const) {
       const price = blackScholesPrice(S, K, T, r, sigma, type)

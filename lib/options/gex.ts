@@ -30,8 +30,8 @@
  *   trade for a 1% move in the underlying, under the assumption above.
  *
  * Per-side gamma (F3.3 — Phase 13 S2): call and put gamma are tracked
- * separately per strike — under skew, call IV ≠ put IV at the same strike, so
- * an averaged gamma under-weights the dominant side.
+ * separately per strike. They are equal, because a strike has one volatility
+ * (chain.ts), unless one of the two contracts lacks an input.
  *
  * Gamma itself is Black–Scholes–Merton gamma, e^{−qT}·φ(d1)/(S·σ·√T)
  * (Merton 1973; Hull 2017, Options, Futures, and Other Derivatives, 10e),
@@ -335,8 +335,7 @@ export function computeGex(
   const dollarPer1Pct = CONTRACT_MULTIPLIER * spot * spot * ONE_PERCENT
   const byStrike = new Map<number, number>()
   let hasOpenInterest = false
-  // F3.3: each contract with its own gamma, because skew gives calls and puts of one strike
-  // different ones. Dealers long calls (+), short puts (−).
+  // F3.3: each contract with its own gamma. Dealers long calls (+), short puts (−).
   const add = (c: EnrichedContract, sign: 1 | -1) => {
     const oi = c.openInterest ?? 0
     if (!Number.isFinite(c.strike) || !Number.isFinite(oi)) return

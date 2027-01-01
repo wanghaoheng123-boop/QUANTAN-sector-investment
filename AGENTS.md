@@ -98,7 +98,7 @@ Goal: >80% selective signal accuracy across all market conditions. Bloomberg-lik
 - 187 tests passing
 
 ### Phase 3 (current branch)
-- `lib/options/greeks.ts` — Black-Scholes, Greeks, Newton-Raphson IV
+- `lib/options/greeks.ts` — Black-Scholes, Greeks, IV by halving
 - `lib/options/chain.ts` — Yahoo `options()` wrapper + greeks enrichment (r = 5.25%)
 - `lib/options/sentiment.ts` — P/C ratios, max pain
 - `lib/options/gex.ts` — GEX per strike, dealer flip point
