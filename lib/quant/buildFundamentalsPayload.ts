@@ -531,9 +531,11 @@ export function buildFundamentalsPayload(
 
   const earnings = parseEarningsSnapshot(quoteSummary as Record<string, unknown>, new Date())
 
-  const slice52 = closes.length >= 60 ? closes.slice(-Math.min(252, closes.length)) : closes
-  const high52w = slice52.length ? Math.max(...slice52) : null
-  const low52w = slice52.length ? Math.min(...slice52) : null
+  const last = dates.at(-1) ?? ''
+  const yearBefore = `${Number(last.slice(0, 4)) - 1}${last.slice(4)}`
+  const pastYear = ohlc.filter((_, i) => dates[i] > yearBefore)
+  const high52w = pastYear.length ? Math.max(...pastYear.map((b) => b.high)) : null
+  const low52w = pastYear.length ? Math.min(...pastYear.map((b) => b.low)) : null
   // Phase 13 S2 audit (cross-cutting Pattern 1 — comment-vs-code drift):
   // posIn52w previously used `lastClose` (yesterday's daily-bar close) but
   // should use `price` (the LIVE intraday value) so the 52w-range position
