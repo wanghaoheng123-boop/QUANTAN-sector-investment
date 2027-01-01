@@ -10,10 +10,10 @@ export const formatVolatility = ({ impliedVolatility, roughVolatility }: WithVol
 export function RoughVolatilityNote({ contracts }: { contracts: WithVolatility[] }) {
   const rough = contracts.filter((c) => c.roughVolatility).length
   if (rough === 0) return null
+  const withIv = contracts.filter((c) => c.impliedVolatility !== null).length
   return (
     <p className="text-xs text-gray-400">
-      ~ before an IV ({rough} of {contracts.length} contracts here): the quotes are so far apart that they also fit a
-      figure a tenth lower.
+      ~ before an IV ({rough} of {withIv} here): the quotes are so far apart that they also fit a figure a tenth lower.
     </p>
   )
 }
