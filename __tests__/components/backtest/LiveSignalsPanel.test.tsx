@@ -228,9 +228,8 @@ describe('LiveSignalsPanel — data freshness disclosure (AL-2/DQ-7)', () => {
     expect(disclosure?.textContent).toContain('2026-08-07')
   })
 
-  it('reports the NEWEST bar across instruments as the as-of date', async () => {
-    // Mixed staleness (equities lag BTC on a weekend) must not be summarised
-    // by whichever instrument happens to sort first.
+  it('takes the newer date when two are equally common', async () => {
+    // Q-302: the line shows the date most instruments end on; here each has one.
     const { container } = renderWithDates(['2026-08-07', '2026-08-09', null])
     await waitFor(() => expect(screen.getByText('T0')).toBeInTheDocument())
 

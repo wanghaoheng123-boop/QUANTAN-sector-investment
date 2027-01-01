@@ -11,9 +11,8 @@ import { evaluateTailRisk, type TailRiskInput } from '@/lib/portfolio/tailRiskAl
  * four concrete options trades to it. There is no portfolio input anywhere in
  * the product, so the alerts were fabricated, unlabelled, and phrased as advice.
  *
- * `/risk/scenarios` already ships the right pattern for the same Phase-16
- * placeholder data ("Demo portfolio — wire live positions in Phase 16.",
- * rendered, not commented). That disclosure is ported here, the inputs are
+ * `/risk/scenarios` already disclosed the same Phase-16 placeholder data on
+ * screen, not in a comment. A disclosure is rendered here too, the inputs are
  * hoisted into a named DEMO_ constant like that page's DEMO_POSITIONS, and the
  * "Suggestions:" line is reframed so it reads as what the alert TYPE would
  * suggest rather than as instructions for a book the user never entered.
@@ -39,7 +38,7 @@ export function TailRiskBanner() {
         <span className="mr-2 rounded border border-amber-500/30 bg-amber-900/30 px-2 py-0.5 text-[10px] font-semibold text-amber-400">
           ILLUSTRATIVE
         </span>
-        Demo portfolio — wire live positions in Phase 16. The alerts below are computed from
+        Example portfolio, not a real one. The alerts below are computed from
         fixed example inputs (skew {DEMO_INPUTS.realizedSkew.toFixed(2)}, realized vol{' '}
         {(DEMO_INPUTS.realizedVol * 100).toFixed(0)}% vs {(DEMO_INPUTS.volMean * 100).toFixed(0)}%
         mean, vega {DEMO_INPUTS.portfolioVegaUsd.toLocaleString(UI_LOCALE)} USD), not from your positions.

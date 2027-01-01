@@ -84,7 +84,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
   const daily = isDailyInterval(interval)
   const [metrics, setMetrics] = useState<MetricsData | null>(null)
   const [activeMetricTab, setActiveMetricTab] = useState<'funding' | 'liquidations' | 'signals'>('funding')
-  const [derivativesError, setDerivativesError] = useState<string | null>(null)
+  const [derivativesFailed, setDerivativesFailed] = useState(false)
   const [metricsLoading, setMetricsLoading] = useState(false)
   // I2 — these routes serve a stored copy when the upstream exchange call fails
   // or is rate-limited, and both set `_cached: true`. Nothing read it, so a
@@ -106,18 +106,16 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
 
   const fetchMetrics = useCallback(async () => {
     setMetricsLoading(true)
-    setDerivativesError((prev) => prev && !prev.includes('metrics') ? prev : null)
     try {
       const mr = await fetchJsonSafe('/api/crypto/btc/metrics')
       if (!mountedRef.current) return
       if (mr.ok) {
+        setDerivativesFailed(false)
         setMetrics(mr.data as MetricsData)
         setMetricsCached((mr.data as { _cached?: boolean })?._cached === true)
       } else {
-        setDerivativesError((prev) => {
-          const base = prev ? `${prev} · ` : ''
-          return `${base}metrics: ${mr.message}`
-        })
+        console.warn('[BtcQuantLab] metrics', mr.message)
+        setDerivativesFailed(true)
       }
     } catch (e) {
       console.error('[BtcQuantLab] metrics', e)
@@ -210,7 +208,7 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
     {
       label: 'EMA 20 vs 50',
       value: !emaOk ? '—' : latestEMA20 > latestEMA50 ? 'E20>E50 ↑' : 'E20<E50 ↓',
-      signal: !emaOk ? 'INSUFFICIENT DATA' : latestEMA20 > latestEMA50 ? 'BULLISH CROSS' : 'BEARISH CROSS',
+      signal: !emaOk ? 'INSUFFICIENT DATA' : latestEMA20 > latestEMA50 ? 'ABOVE EMA50' : 'BELOW EMA50',
       color: !emaOk ? 'text-slate-400' : latestEMA20 > latestEMA50 ? 'text-green-400' : 'text-red-400',
     },
     {
@@ -289,11 +287,15 @@ export default function BtcQuantLab({ candles, interval = '1d' }: Props) {
       <p className="text-[11px] text-slate-400 border border-slate-800 rounded-lg px-3 py-2 bg-slate-900/40">
         <span className="text-emerald-400/90 font-semibold">Live quant</span> — RSI, MACD, EMA, Bollinger, VWAP, ATR(14), Stochastic(14,3,3), 200MA regime recalculated in your browser from the loaded candle series ({candles.length} bars). Derivatives (funding, OI) refresh every 30s; liquidations every 60s while their tab is open. Exchange APIs may be empty when geo-blocked.
       </p>
-      {derivativesError && (
+      {derivativesFailed && (
         <div className="rounded-lg border border-amber-500/30 bg-amber-950/20 px-3 py-2 text-[11px] text-amber-200/90">
-          <span className="font-medium text-amber-100">Derivatives / liquidity API</span>
-          <p className="text-amber-200/80 mt-0.5">{derivativesError}</p>
-          <p className="text-slate-400 mt-1">Price-action indicators above still work; perp metrics load from OKX&apos;s public API (no Binance).</p>
+          <span className="font-medium text-amber-100">Derivatives data</span>
+          <p className="text-amber-200/80 mt-0.5">
+            {(metrics?.fundingRate ?? metrics?.openInterest ?? metrics?.longShortRatio) != null
+              ? 'The funding, open-interest and long/short figures could not be refreshed. The ones shown are from the last answer.'
+              : 'The funding, open-interest and long/short figures could not be loaded.'}
+          </p>
+          <p className="text-slate-400 mt-1">The page asks again every 30 seconds.</p>
         </div>
       )}
       {/* Top signals grid */}

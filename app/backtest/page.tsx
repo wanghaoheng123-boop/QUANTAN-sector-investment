@@ -430,9 +430,18 @@ export default function BacktestPage() {
           ≈22&nbsp;bps (11&nbsp;bps/side). <span className="text-slate-400">Win&nbsp;Rate</span>{' '}
           is the share of closed trades that ended net-profitable after those costs.{' '}
           <span className="font-medium text-slate-400">Universe note:</span>{' '}
-          results are computed over {UNIVERSE_STOCK_COUNT} currently-listed S&amp;P large-caps, plus BTC when it can trade at this capital — a
-          survivor set with no delisted names, which flatters absolute win-rate and
-          return levels versus a point-in-time universe.{' '}
+          {selectedTickers.length === 0 ? (
+            <>
+              results are computed over {UNIVERSE_STOCK_COUNT} currently-listed S&amp;P large-caps, plus BTC when it can trade at this capital — a
+              survivor set with no delisted names, which flatters absolute win-rate and
+              return levels versus a point-in-time universe.
+            </>
+          ) : (
+            <>
+              your filter picks from currently-listed S&amp;P large-caps and BTC — a list with no delisted names, which flatters absolute
+              win-rate and return levels versus a point-in-time universe.
+            </>
+          )}{' '}
           <span className="font-medium text-slate-400">Window:</span>{' '}
           one pass over each instrument&apos;s daily history; the first {BACKTEST_WARMUP_BARS} bars
           only warm up the 200-day average, so trading starts after them
