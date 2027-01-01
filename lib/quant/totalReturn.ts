@@ -7,6 +7,9 @@
  * "drawdown" of 35% instead of 23% (Q-306). Yahoo's own `adjclose` is no help: for prices in hundredths
  * (pence, cents of South Africa, agorot) it takes off a hundredth of each payout.
  *
+ * Limit: a payout that Yahoo does not list is still a loss. VFIAX lacked that of December 2026, which VOO,
+ * another class of the same fund, had.
+ *
  * `payouts` are per share, in the unit of the closes, by day (YYYY-MM-DD). That of a day without a bar
  * counts on the next one.
  */

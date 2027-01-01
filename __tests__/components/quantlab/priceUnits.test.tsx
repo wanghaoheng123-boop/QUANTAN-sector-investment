@@ -68,6 +68,18 @@ describe('Quant Lab prices', () => {
     expect(new Set([line, signal, histogram].map((v) => v!.toFixed(3))).size).toBe(3)
     expect(text('Technicals', data)).toContain(` MACD ${line!.toFixed(3)} MACD sig ${signal!.toFixed(3)} `)
   })
+  // Q-306: 4.04 stood there from 28 returns, as sure as any other figure.
+  it('a Sharpe ratio has its standard error and its number of returns; without a sample there is the reason', () => {
+    const data = payload('USD')
+    const t = (technicals: Partial<QuantLabPayload['technicals']>) => text('Technicals', { ...data, technicals: { ...data.technicals, ...technicals } as QuantLabPayload['technicals'] })
+    const shown = t({ sharpe: 0.62, sharpeStandardError: 0.68, sortino: 1.13, returnDays: 548 })
+    expect(shown).toContain(' Sharpe (ann.): 0.62 ± 0.68 Sortino (ann.): 1.13 ')
+    expect(shown).toContain(' From 548 daily returns. Dividends and fund payouts are counted as far as Yahoo lists them. ± is one standard error.')
+    const none = t({ sharpe: null, sharpeStandardError: null, sortino: null, ratiosUnavailable: 'No Sharpe or Sortino ratio: too few.', returnDays: 28 })
+    expect(none).toContain(' Sharpe (ann.): — Sortino (ann.): — ')
+    expect(none).toContain(' No Sharpe or Sortino ratio: too few. From 28 daily returns.')
+    expect(shown).not.toContain('No Sharpe')
+  })
   it('MACD and ATR of a currency pair show five', () => {
     const t = text('Technicals', payload('USD', 0.01, 'AAABBB=X'))
     for (const name of ['MACD', 'MACD sig', 'ATR(14)']) expect(t).toMatch(new RegExp(`${name.replace(/[()]/g, '\\$&')} -?\\d\\.\\d{5} `))

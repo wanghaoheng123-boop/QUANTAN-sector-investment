@@ -74,7 +74,7 @@ export function TechnicalsTab({
               </div>
               {data.technicals.ratiosUnavailable && <p className="text-[10px] text-slate-400">{data.technicals.ratiosUnavailable}</p>}
               <p className="text-[10px] text-slate-400">
-                From {data.technicals.returnDays} daily returns. Dividends and fund payouts are counted. ± is one standard error.
+                From {data.technicals.returnDays} daily returns. Dividends and fund payouts are counted as far as Yahoo lists them. ± is one standard error.
               </p>
             </div>
 
@@ -178,7 +178,7 @@ export function TechnicalsTab({
                   <div>Excess 60d: {data.relative.excessReturn60dVsSpy != null ? fmtPct(data.relative.excessReturn60dVsSpy) : '—'}</div>
                   <div>Aligned days: {data.relative.alignedSessions}</div>
                 </div>
-                <p className="mt-2 text-[10px] text-slate-400">Dividends and fund payouts of both sides are counted.</p>
+                <p className="mt-2 text-[10px] text-slate-400">Dividends and fund payouts of both sides are counted as far as Yahoo lists them.</p>
                 {data.relative.correlationUnavailable && <p className="mt-2 text-[10px] text-slate-400">{data.relative.correlationUnavailable}</p>}
                 {data.relative.currencyNote && <p className="mt-2 text-[10px] text-slate-400">{data.relative.currencyNote}</p>}
               </div>
