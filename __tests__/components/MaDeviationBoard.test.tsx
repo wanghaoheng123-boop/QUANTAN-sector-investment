@@ -33,6 +33,18 @@ it('a bar ends above the mark of its own figure', () => {
   expect(endOf('−48.0%', -1)).toBeCloseTo(markAt('−35%'), 5) // Further out than the scale: at its end, with its own figure.
 })
 
+// Q-307: a sector without figures was sorted as if its deviation and RSI were 999 and its price 0.
+it.each([['Dev %', 'EEE BBB DDD AAA CCC'], ['Price', 'EEE BBB DDD AAA CCC'], ['RSI 14', 'AAA BBB CCC DDD EEE']])('sorted by %s, a row without figures is last in both directions', async (heading, upward) => {
+  cleanup()
+  const rows = [{ ...__SYNTHETIC__row('NON', 1), price: null, rsi14: null, regime: null }, ...Object.entries(DEVIATIONS).map(([ticker, pct], i) => ({ ...__SYNTHETIC__row(ticker, pct), rsi14: 40 + i }))]
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ rows, computedAt: '2026-12-23T08:00:00.000Z' }))))
+  render(<MaDeviationPage />)
+  await screen.findByText('Fund NON')
+  const order = () => [...document.querySelectorAll('button.grid')].map((e) => /Fund ([A-Z]{3})/.exec(e.textContent!)![1]).join(' ')
+  const click = () => { fireEvent.click(screen.getByRole('button', { name: new RegExp(heading) })); return order() }
+  expect([click(), click()].sort()).toEqual([upward, upward.split(' ').reverse().join(' ')].map((o) => `${o} NON`).sort())
+})
+
 it('the marks stand in proportion to what they say', () => {
   expect(['−35%', '−20%', '−10%', '0%', '+10%', '+20%', '+35%'].map((text) => Math.round((markAt(text) - 50) * 0.7 * 100) / 100)).toEqual([-35, -20, -10, 0, 10, 20, 35])
 })

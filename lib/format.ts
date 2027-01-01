@@ -388,3 +388,13 @@ export function formatLocalDateTime(v: Date | string | number | null | undefined
   const d = toDate(v)
   return d ? d.toLocaleString(UI_LOCALE, { timeZoneName: 'short' }) : '—'
 }
+
+/**
+ * What Yahoo counts in a volume. That of a coin is an amount in the currency of its pair: on BTC-USD it is
+ * a fortieth of the market value a day (2027-01-01). Null where no unit is known, as for an index.
+ */
+export function volumeUnit(quoteType: unknown, currency: unknown): string | null {
+  if (quoteType === 'EQUITY' || quoteType === 'ETF') return 'shares'
+  if (quoteType === 'FUTURE') return 'contracts'
+  return quoteType === 'CRYPTOCURRENCY' && typeof currency === 'string' ? currency : null
+}

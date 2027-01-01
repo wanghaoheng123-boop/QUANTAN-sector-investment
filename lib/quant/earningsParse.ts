@@ -12,6 +12,8 @@ export interface EarningsSnapshot {
   lastQuarterEnd: string | null
   lastEPSActual: number | null
   lastEPSEstimate: number | null
+  /** Of both figures. Yahoo states it per quarter: TSM's are in dollars although it reports in Taiwan dollars. */
+  epsCurrency: string | null
   lastSurprisePct: number | null
 }
 
@@ -23,11 +25,11 @@ export function parseEarningsSnapshot(summary: Rec, now: Date): EarningsSnapshot
 
   const history = (summary.earningsHistory as Rec | null | undefined)?.history
   const last = (Array.isArray(history) ? history : [])
-    .map((row: Rec | null) => ({ end: day(row?.quarter), actual: num(row?.epsActual), estimate: num(row?.epsEstimate) }))
+    .map((row: Rec | null) => ({ end: day(row?.quarter), actual: num(row?.epsActual), estimate: num(row?.epsEstimate), currency: typeof row?.currency === 'string' ? row.currency : null }))
     .filter((q) => q.end !== null && q.actual !== null)
-    .reduce<{ end: string | null; actual: number | null; estimate: number | null }>(
+    .reduce<{ end: string | null; actual: number | null; estimate: number | null; currency: string | null }>(
       (a, b) => (a.end === null || b.end! > a.end ? b : a),
-      { end: null, actual: null, estimate: null },
+      { end: null, actual: null, estimate: null, currency: null },
     )
 
   return {
@@ -36,6 +38,7 @@ export function parseEarningsSnapshot(summary: Rec, now: Date): EarningsSnapshot
     lastQuarterEnd: last.end,
     lastEPSActual: last.actual,
     lastEPSEstimate: last.estimate,
+    epsCurrency: last.currency,
     lastSurprisePct:
       last.actual !== null && last.estimate !== null && Math.abs(last.estimate) > 1e-9
         ? ((last.actual - last.estimate) / Math.abs(last.estimate)) * 100

@@ -11,6 +11,7 @@ export type QuantLabAdvMetrics = {
   correlationVsSpy1y: number | null
   dividendYield: number | null
   avgVolume3m: number | null
+  volumeUnit: string | null
   note?: string
 }
 
@@ -97,6 +98,7 @@ export function useQuantLabFundamentals(ticker: string, sub: QuantLabSubTab) {
             correlationVsSpy1y: j.correlationVsSpy1y ?? null,
             dividendYield: j.dividendYield ?? null,
             avgVolume3m: j.avgVolume3m ?? null,
+            volumeUnit: j.volumeUnit ?? null,
             note: j.note,
           })
       })
