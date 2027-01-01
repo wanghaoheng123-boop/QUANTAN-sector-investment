@@ -78,6 +78,7 @@ describe('Quant Lab prices', () => {
     const none = t({ sharpe: null, sharpeStandardError: null, sortino: null, ratiosUnavailable: 'No Sharpe or Sortino ratio: too few.', returnDays: 28 })
     expect(none).toContain(' Sharpe (ann.): — Sortino (ann.): — ')
     expect(none).toContain(' No Sharpe or Sortino ratio: too few. From 28 daily returns.')
+    expect(none).not.toContain('standard error')
     expect(shown).not.toContain('No Sharpe')
   })
   it('MACD and ATR of a currency pair show five', () => {
