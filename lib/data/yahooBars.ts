@@ -110,11 +110,12 @@ function pricedBar(row: YahooChartRow, time: string): DailyCandle | null {
   return { ...bar, open, high: bar.high || Math.max(open, bar.close), low: bar.low || Math.min(open, bar.close) }
 }
 
-/** The row of a week or month. Its range holds its own open and close. */
-function periodBar(row: YahooChartRow, time: string): DailyCandle | null {
-  const bar = pricedBar(row, time)
-  return bar && { ...bar, high: Math.max(bar.open, bar.close, bar.high), low: Math.min(bar.open, bar.close, bar.low) }
-}
+/**
+ * A range holds its own open and close. Yahoo's need not: in thinly traded contracts (coffee, cocoa, cotton,
+ * orange juice) the close is outside the day's few trades on 5 to 13% of the days (two years, 2026-12-31).
+ */
+const inItsRange = (bar: DailyCandle): DailyCandle =>
+  ({ ...bar, high: Math.max(bar.open, bar.close, bar.high), low: Math.min(bar.open, bar.close, bar.low) })
 
 /**
  * No fixed wait is right. Measured in the nights of 2026-12-24 and 28: a day was in the row of its week after 10 to
@@ -159,7 +160,8 @@ export function periodCandles(
     const time = PERIOD_START[interval](day)
     // A mutual fund has no row of the newest day: its last row is the period's.
     const isNewestDay = new Date(row.date).toISOString() === lastTrade
-    const bar = isNewestDay ? newestBar(row, time) : periodBar(row, time)
+    const own = isNewestDay ? newestBar(row, time) : pricedBar(row, time)
+    const bar = own && inItsRange(own)
     const sofar = periods.get(time)
     const isIn = bar && sofar && canBeSettled && sofar.close === bar.close && sofar.high >= bar.high && sofar.low <= bar.low && sofar.volume >= bar.volume * SETTLED_VOLUME
     if (bar && sofar) periods.set(time, {
@@ -169,7 +171,7 @@ export function periodCandles(
       low: Math.min(sofar.low, bar.low),
       volume: isIn ? sofar.volume : sofar.volume + bar.volume,
     })
-    else if (bar) periods.set(time, isNewestDay ? { ...bar, high: Math.max(bar.open, bar.high), low: Math.min(bar.open, bar.low), day } : bar)
+    else if (bar) periods.set(time, isNewestDay ? { ...bar, day } : bar)
   }
   return sortChartCandles([...periods.values()])
 }
@@ -187,7 +189,7 @@ export function periodCandles(
 function closedByTheNextOpen(candles: DailyCandle[], lastPrice: unknown, lastTradeDay: string | null): DailyCandle[] {
   return candles.map((bar, i) => {
     const close = candles[i + 1]?.open ?? (bar.time === lastTradeDay && isNumber(lastPrice) ? lastPrice : bar.close)
-    return { ...bar, close, high: Math.max(bar.high, close), low: Math.min(bar.low, close) }
+    return { ...bar, close }
   })
 }
 
@@ -208,7 +210,6 @@ export function dailyCandles(
 ): { candles: DailyCandle[]; lastTradeDay: string | null; missingDay: string | null } {
   const dayOf = dayNamer(meta)
   const days = withDays(rows, dayOf)
-  const candles = sortChartCandles(days.flatMap(({ row, day }) => pricedBar(row, day) ?? []))
   const hadSession = (day: string) => meta?.instrumentType === 'CRYPTOCURRENCY' || isMarketOpen(new Date(`${day}T16:00Z`))
   const answer = (shown: DailyCandle[], lastTradeDay: string | null) => {
     const before = shown.at(-2)?.time ?? ''
@@ -218,10 +219,10 @@ export function dailyCandles(
   }
   const tradedAt = parseQuoteTime(meta?.regularMarketTime)
   let lastTradeDay = tradedAt && dayOf(tradedAt)
-  if (ROUND_THE_CLOCK.has(meta?.instrumentType)) {
-    const shown = meta?.instrumentType === 'CURRENCY' ? closedByTheNextOpen(candles, meta.regularMarketPrice, lastTradeDay) : candles
-    return { candles: shown, lastTradeDay: candles.at(-1)?.time ?? null, missingDay: null }
-  }
+  const priced = sortChartCandles(days.flatMap(({ row, day }) => pricedBar(row, day) ?? []))
+  const ended = meta?.instrumentType === 'CURRENCY' ? closedByTheNextOpen(priced, meta.regularMarketPrice, lastTradeDay) : priced
+  const candles = ended.map(inItsRange)
+  if (ROUND_THE_CLOCK.has(meta?.instrumentType)) return { candles, lastTradeDay: candles.at(-1)?.time ?? null, missingDay: null }
 
   const end = parseQuoteTime(meta?.currentTradingPeriod?.regular?.end)
   if (PRICED_ONCE.has(meta?.instrumentType) && tradedAt && end && lastTradeDay === dayOf(end) && Date.parse(tradedAt) < Date.parse(end)) {
@@ -232,7 +233,7 @@ export function dailyCandles(
   const bar = unfinished && withClose(unfinished.row, meta?.regularMarketPrice, unfinished.day)
   // Outside the bar's own range it is not this session's close.
   const isItsClose = bar && bar.close >= bar.low * (1 - FLOAT32_TOLERANCE) && bar.close <= bar.high * (1 + FLOAT32_TOLERANCE)
-  return answer(isItsClose ? sortChartCandles([...candles, bar]) : candles, lastTradeDay)
+  return answer(isItsClose ? sortChartCandles([...candles, inItsRange(bar)]) : candles, lastTradeDay)
 }
 
 export interface DayTiming {

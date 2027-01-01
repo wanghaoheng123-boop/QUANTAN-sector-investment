@@ -37,6 +37,11 @@ describe('the last session after the close', () => {
     expect(answer.lastTradeDay).toBe(lastTradeDay)
   })
 
+  it('its range holds its open', () => {
+    const { candles } = dailyCandles([row('2026-12-22T14:30Z', null, { open: 480 })], meta)
+    expect(candles).toMatchObject([{ open: 480, high: 510, low: 480, close: 507 }])
+  })
+
   it('a close at the low counts as inside, although Yahoo stores bars with less precision than the price', () => {
     const low = Math.fround(490.1)
     expect(low).toBeGreaterThan(490.1)
@@ -141,11 +146,27 @@ describe('a zero is no price', () => {
     expect(candles('ETF', { close: 0 }).map((c) => c.time)).toEqual(['2026-12-22'])
   })
 
-  it('the range of a week holds its own open and close, that of a day stays as Yahoo sent it', () => {
+  it('the range of a week and of a day holds its own open and close', () => {
     const rows = [row('2026-12-14T05:00Z', 3, { open: 9, high: 7, low: 5 })]
     const meta = { instrumentType: 'ETF', exchangeTimezoneName: 'America/New_York' }
     expect(periodCandles(rows, meta, '1wk')).toMatchObject([{ open: 9, high: 9, low: 3, close: 3 }])
-    expect(dailyCandles(rows, meta).candles).toMatchObject([{ open: 9, high: 7, low: 5, close: 3 }])
+    expect(dailyCandles(rows, meta).candles).toMatchObject([{ open: 9, high: 9, low: 3, close: 3 }])
+  })
+
+  it('a week holds the range of its newest day, as the daily candle shows it', () => {
+    const at = '2026-12-15T15:00Z'
+    const rows = [row('2026-12-14T05:00Z', 6, { open: 5, high: 7, low: 4 }), row(at, 6, { open: 9, high: 7, low: 5 })]
+    const meta = { instrumentType: 'ETF', exchangeTimezoneName: 'America/New_York', regularMarketTime: new Date(at) }
+    expect(dailyCandles(rows, meta).candles.at(-1)).toMatchObject({ high: 9, low: 5 })
+    expect(periodCandles(rows, meta, '1wk')).toMatchObject([{ open: 5, high: 9, low: 4, close: 6 }])
+  })
+
+  it('a day whose high is below its low is no day', () => {
+    expect(candles('EQUITY', { high: 490, low: 510 })).toHaveLength(candles('EQUITY', {}).length - 1)
+  })
+
+  it('a zero is no price below zero either', () => {
+    expect(candles('FUTURE', { open: 0, high: 0, low: 0, close: -7 }).at(-1)).toMatchObject({ open: -7, high: -7, low: -7, close: -7 })
   })
 
   it('a future may trade below zero', () => {
@@ -161,6 +182,11 @@ describe('the daily rows of a currency', () => {
 
   it('close where the next day opens, and the newest one at the last price; the range holds the close', () => {
     expect(shown()).toEqual([{ high: 504, low: 496, close: 503 }, { high: 510, low: 499, close: 510 }, { high: 514, low: 505, close: 505 }])
+  })
+
+  it('the range does not reach for the close that was replaced', () => {
+    const { candles } = dailyCandles([open(21, 500, 480), ...rows.slice(1)], meta)
+    expect(candles[0]).toMatchObject({ high: 504, low: 496, close: 503 })
   })
 
   it.each([
