@@ -279,12 +279,12 @@ describe('buildFundamentalsPayload — RICH fixture (full payload)', () => {
     expect(payload.researchScore.pillars[3].score).toBeCloseTo(55.44471564, 6)
     expect(payload.researchScore.pillars[4].score).toBeCloseTo(66.78082192, 6)
 
-    expect(payload.range52w.high).toBeCloseTo(162.7683461, 6)
-    expect(payload.range52w.low).toBeCloseTo(111.1727783, 6)
-    expect(payload.range52w.position).toBeCloseTo(0.7525301755, 8)
-    expect(payload.fibRetracement!.fib382).toBeCloseTo(143.0588392, 6)
-    expect(payload.fibRetracement!.fib500).toBeCloseTo(136.9705622, 6)
-    expect(payload.fibRetracement!.fib618).toBeCloseTo(130.8822852, 6)
+    // 320 bars of one a day: all of them are in the past year, and the first has the low.
+    const [high, low] = [Math.max(...ohlc.map((b) => b.high)), ohlc[0].low]
+    expect(payload.range52w).toEqual({ high, low, position: (150 - low) / (high - low) })
+    expect(payload.fibRetracement!.fib382).toBeCloseTo(high - 0.382 * (high - low), 6)
+    expect(payload.fibRetracement!.fib500).toBeCloseTo((high + low) / 2, 6)
+    expect(payload.fibRetracement!.fib618).toBeCloseTo(high - 0.618 * (high - low), 6)
 
     expect(payload.relative.correlationVsSpy).toBeCloseTo(1, 8) // same sin phase
     expect(payload.relative.excessReturn20dVsSpy).toBeCloseTo(0.01432068639, 9)
@@ -843,5 +843,32 @@ describe('Q-162 accountant gate: a volatility that is not a finite positive meas
     expect(p.bands?.buyZoneHigh).toBeCloseTo(160 * (1 - m), 9)
     expect(p.bands?.sellZoneLow).toBeCloseTo(160 * (1 + 0.5 * m + 0.35 * vol), 9)
     expect(p.bands?.methodology).toContain('annualized vol (~14.6%)')
+  })
+})
+
+// Q-301: it was the highest and lowest close of 252 sessions. Those of a new listing were up to 20% off,
+// and 252 sessions are eight months of Bitcoin.
+describe('the 52-week range', () => {
+  /** One bar a day up to 2026-03-10, all alike but for the days named. */
+  const range = (days: number, odd: Record<string, Partial<OhlcBar>> = {}) => {
+    const dates = Array.from({ length: days }, (_, i) => new Date(Date.UTC(2026, 2, 10) - (days - 1 - i) * 86_400_000).toISOString().slice(0, 10))
+    const ohlc = dates.map((d) => ({ open: 100, high: 103, low: 98, close: 101, ...odd[d] }))
+    return buildFundamentalsPayload('X', {}, ohlc.map((b) => b.close), dates, ohlc, [], [], 101, Q).range52w
+  }
+
+  it('is made of the highs and lows of the days, not of their closes', () => {
+    expect(range(500, { '2025-09-01': { high: 131 }, '2025-10-01': { low: 71 } })).toEqual({ high: 131, low: 71, position: 0.5 })
+  })
+
+  it('begins a year before the last bar, by date', () => {
+    expect(range(500, { '2025-03-10': { high: 131 }, '2025-03-11': { low: 71 } })).toMatchObject({ high: 103, low: 71 })
+  })
+
+  it('a listing of a few weeks has the range since then', () => {
+    expect(range(25, { '2026-02-20': { high: 131 } })).toMatchObject({ high: 131, low: 98 })
+  })
+
+  it('is missing without bars', () => {
+    expect(range(0)).toEqual({ high: null, low: null, position: null })
   })
 })

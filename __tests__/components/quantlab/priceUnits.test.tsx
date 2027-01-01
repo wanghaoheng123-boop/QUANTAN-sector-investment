@@ -14,7 +14,7 @@ const Q = { wacc: 0.09, terminalGrowth: 0.025, gBear: 0.02, gBase: 0.06, gBull: 
 const noop = () => {}
 
 function payload(currency: string | null, scale = 1, symbol = 'X'): QuantLabPayload {
-  const closes = Array.from({ length: 320 }, (_, i) => scale * (100 + i * 0.2 + Math.sin(i * 0.7)))
+  const closes = Array.from({ length: 320 }, (_, i) => scale * (102 + i * 0.2 + Math.sin(i * 0.7)))
   const dates = closes.map((_, i) => new Date(Date.UTC(2024, 0, 1) + i * 86400_000).toISOString().slice(0, 10))
   const ohlc = closes.map((c) => ({ open: c, high: c * 1.01, low: c * 0.99, close: c }))
   return buildFundamentalsPayload(symbol, {
@@ -60,6 +60,13 @@ describe('Quant Lab prices', () => {
   })
   it.each(PRICES)('%s, %s: a currency pair near 1.63 shows four decimals', (tab, words) => {
     expect(after(words, text(tab, payload('USD', 0.01, 'AAABBB=X')))).toMatch(/^\$\d\.\d{4}$/)
+  })
+  // Q-301: it showed the histogram, which is the line less the signal, so a line above its signal could read as below it.
+  it('MACD is the line that its signal belongs to', () => {
+    const data = payload('USD')
+    const { line, signal, histogram } = data.technicals!.macd
+    expect(new Set([line, signal, histogram].map((v) => v!.toFixed(3))).size).toBe(3)
+    expect(text('Technicals', data)).toContain(` MACD ${line!.toFixed(3)} MACD sig ${signal!.toFixed(3)} `)
   })
   it('MACD and ATR of a currency pair show five', () => {
     const t = text('Technicals', payload('USD', 0.01, 'AAABBB=X'))
