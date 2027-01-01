@@ -175,6 +175,41 @@ describe('multiTimeframeSignal', () => {
    * The fix raises the gate to 735 bars and aligns the inner monthly-bar
    * count check (24 → 35) so callers see consistent threshold semantics.
    */
+  describe('the score of one timeframe', () => {
+    /** Closes from 100 on, each [days, change a day]. */
+    const path = (...legs: [number, number][]) => {
+      const closes = [100]
+      for (const [days, change] of legs) for (let d = 0; d < days; d++) closes.push(closes[closes.length - 1] * (1 + change))
+      return closes.map((close) => ({ open: close, high: close, low: close, close, volume: 1 }))
+    }
+    const calm = Array.from({ length: 60 }, (_, d): [number, number] => [1, d % 2 ? -0.004 : 0.004])
+    const daily = (bars: ReturnType<typeof path>, strategy?: string) => multiTimeframeSignal(bars, strategy).daily
+
+    // Trend counts 1, RSI and MACD half each. Only where trend and MACD disagree does the RSI decide.
+    it.each([
+      ['a fall that slows', path([50, -0.02], [6, -0.005]), { trend: 'bearish', rsiZone: 'oversold', macdDirection: 'positive' }, 0, -1],
+      ['a rise that slows', path([50, 0.02], [6, 0.005]), { trend: 'bullish', rsiZone: 'overbought', macdDirection: 'negative' }, 0, 1],
+      ['a fall that speeds up', path([50, -0.002], [6, -0.02]), { trend: 'bearish', rsiZone: 'oversold', macdDirection: 'negative' }, -1, -1],
+      ['a rise that speeds up', path([50, 0.002], [6, 0.02]), { trend: 'bullish', rsiZone: 'overbought', macdDirection: 'positive' }, 1, 1],
+      ['a small fall after a long calm', path(...calm, [3, -0.002]), { trend: 'neutral', rsiZone: 'neutral', macdDirection: 'negative' }, -1, -1],
+      ['a small rise after a long calm', path(...calm, [3, 0.002]), { trend: 'neutral', rsiZone: 'neutral', macdDirection: 'positive' }, 1, 1],
+    ])('%s', (_name, bars, seen, meanReversion, trendFollowing) => {
+      expect(daily(bars)).toEqual({ timeframe: 'daily', ...seen, score: meanReversion })
+      expect(daily(bars, 'trend_following')).toEqual({ timeframe: 'daily', ...seen, score: trendFollowing })
+    })
+
+    it('needs 35 closes', () => {
+      expect(daily(path([33, 0.02]))).toMatchObject({ trend: 'neutral', rsiZone: 'neutral', macdDirection: 'neutral', score: 0 })
+      expect(daily(path([34, 0.02]))).toMatchObject({ trend: 'bullish', rsiZone: 'overbought' })
+    })
+
+    it('has no weeks and months without dates, and weeks from 200 days on', () => {
+      expect(multiTimeframeSignal(path([800, 0.001]))).toMatchObject({ weekly: null, monthly: null })
+      const dated = (days: number) => path([days - 1, 0.001]).map((bar, i) => ({ ...bar, time: 1_600_000_000 + i * 2 * 86_400 }))
+      expect([multiTimeframeSignal(dated(199)).weekly, multiTimeframeSignal(dated(200)).weekly?.trend]).toEqual([null, 'bullish'])
+    })
+  })
+
   describe('regression — monthly-analysis threshold honesty', () => {
     it('monthly is null for 400 daily bars (was: null silently after a no-op gate)', () => {
       const bars = generateDailyBars(400, 100, 'up')

@@ -17,6 +17,8 @@ export default defineConfig({
     // after another tripping it). Passing tests are unaffected; only the
     // failure budget grows.
     testTimeout: 30_000,
+    // Q-286: a loop over no trades checks nothing and looks like a pass. Such a test fails here.
+    expect: { requireAssertions: true },
     include: ['__tests__/**/*.test.ts', '__tests__/**/*.test.tsx'],
     // Q-027 / Phase 16: jest-dom matchers (toBeInTheDocument, toHaveAttribute,
     // etc.) registered globally for component specs.

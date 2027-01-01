@@ -310,16 +310,6 @@ describe('Enhanced Combined Signal', () => {
     expect(['trend_following', 'mean_reversion', 'neutral']).toContain(signal.volRegime.strategyHint)
   })
 
-  it('SELL gets Kelly fraction of 1.0', () => {
-    const closes = generateCloses(100, 250, 0.1)
-    const bars = generateBars(closes)
-    const ohlcvBars = generateOhlcvBars(closes)
-    const signal = enhancedCombinedSignal('TEST', '2024-01-01', closes[249], closes, bars, ohlcvBars)
-    if (signal.action === 'SELL') {
-      expect(signal.KellyFraction).toBe(1.0)
-    }
-  })
-
   it('backward-compatible confirms array matches weighted confirms', () => {
     const closes = generateCloses(100, 250, 0.1)
     const bars = generateBars(closes)

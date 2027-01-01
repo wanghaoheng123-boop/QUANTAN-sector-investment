@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import {
   backtestInstrument,
   aggregatePortfolio,
@@ -7,6 +7,7 @@ import {
   BACKTEST_WARMUP_BARS,
 } from '@/lib/backtest/engine'
 import type { OhlcvRow } from '@/lib/backtest/engine'
+import { loadStockHistory } from '@/lib/backtest/dataLoader'
 
 // Deterministic LCG (same constants as engine.equity.invariant.test.ts). Fixtures
 // MUST NOT use Math.random(): a non-seeded fixture makes stryker-weekly mutation
@@ -68,6 +69,8 @@ describe('Transaction Cost Model', () => {
 })
 
 describe('Backtest Engine', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
   it('returns minimal result for insufficient data (<252 bars)', () => {
     const rows = generateRows(100, 100)
     const result = backtestInstrument('TEST', 'Technology', rows)
@@ -133,9 +136,10 @@ describe('Backtest Engine', () => {
   })
 
   it('closed trades have valid P&L percentages', () => {
-    const rows = generateRows(500, 100, 0.0003, 0.03)
-    const result = backtestInstrument('TEST', 'Technology', rows)
-    for (const trade of result.closedTrades) {
+    // One walk alone may not trade.
+    const trades = [1, 2, 3, 4, 5, 6].flatMap((seed) => backtestInstrument('TEST', 'Technology', generateRows(600, 100, 0.0004, 0.03, seed)).closedTrades)
+    expect(trades.length).toBeGreaterThan(1)
+    for (const trade of trades) {
       expect(trade.pnlPct).not.toBeNull()
       expect(Number.isFinite(trade.pnlPct)).toBe(true)
       expect(trade.entryPrice).toBeGreaterThan(0)
@@ -144,17 +148,45 @@ describe('Backtest Engine', () => {
     }
   })
 
-  it('no look-ahead bias: signals use only past data', () => {
-    // The engine uses lookbackCloses = closes.slice(0, i + 1)
-    // and executes at next-day open. We verify by checking that
-    // entry dates precede execution dates in the trade log.
-    const rows = generateRows(500, 100, 0.0003, 0.02)
-    const result = backtestInstrument('TEST', 'Technology', rows)
-    // Each trade's entryPrice should be based on next-day open
-    // which is always after the signal date
-    for (const trade of result.closedTrades) {
-      expect(trade.date).toBeTruthy()
+  // Random walks whose open lies beside the close of the day before, so that the two cannot be confused.
+  const walks = () => [1, 2, 3, 4, 5, 6].map((seed) => generateRows(600, 100, 0.0004, 0.03, seed)
+    .map((r, i) => ({ ...r, open: r.open * (1 + 0.004 * Math.cos(i)), high: r.high * 1.01, low: r.low * 0.99 })))
+  it.each([
+    ['production', '0', walks],
+    ['research', '1', () => [loadStockHistory('XOM').slice(0, 360)]], // it does not trade on the walks; one trade, as the weekly mutation run repeats this test
+  ])('no look-ahead: what comes after a day changes nothing up to that day (%s signal)', (_name, research, histories) => {
+    vi.stubEnv('QUANTAN_USE_ENHANCED_SIGNAL', research)
+    const run = (rows: OhlcvRow[]) => backtestInstrument('TEST', 'Technology', rows)
+    const atEntry = ({ date, entryPrice, shares, value, regime, dipSignal, confidence, reason, atrAtrPctAtEntry }: ReturnType<typeof run>['closedTrades'][number]) =>
+      ({ date, entryPrice, shares, value, regime, dipSignal, confidence, reason, atrAtrPctAtEntry })
+    let trades = 0
+    for (const rows of histories()) {
+      const days = rows.map((r) => new Date(r.time * 1000).toISOString().slice(0, 10))
+      const real = run(rows)
+      // A trade still open at the end is closed at the last close, which has no next open.
+      real.closedTrades.filter((t) => t.exitReason !== 'end_of_data').forEach((trade, n) => {
+        trades++
+        const [entry, exit] = [days.indexOf(trade.date), days.indexOf(trade.exitDate!) - 1]
+        expect([trade.entryPrice, trade.exitPrice]).toEqual([rows[entry + 1].open, rows[exit + 1].open])
+        for (const today of [entry, entry + 1, exit - 1, exit]) {
+          for (const factor of [0.5, 0.95, 1.05, 2]) {
+            // Every later bar moves by an amount of its own, and by ten days. Only the next open stays: today's order is filled there.
+            const other = run(rows.map((r, i) => {
+              if (i <= today) return r
+              const f = factor * (1 + 0.04 * Math.sin(i))
+              const [open, close] = [i === today + 1 ? r.open : r.open * f, r.close * f]
+              const time = i === today + 1 ? r.time : r.time + 10 * 86_400
+              return { ...r, time, open, close, high: Math.max(open, close) * 1.01, low: Math.min(open, close) * 0.99, volume: r.volume * f }
+            }))
+            const marks = real.equityDates.filter((d) => d <= days[today]).length
+            expect(other.equityCurve.slice(0, marks)).toEqual(real.equityCurve.slice(0, marks))
+            expect(atEntry(other.closedTrades[n])).toEqual(atEntry(trade))
+            if (today === exit) expect(other.closedTrades[n]).toEqual(trade)
+          }
+        }
+      })
     }
+    expect(trades).toBeGreaterThan(0)
   })
 
   it('respects custom config', () => {

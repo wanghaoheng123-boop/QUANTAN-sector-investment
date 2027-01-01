@@ -11,9 +11,8 @@
  * are legitimately inactive when their branch is not reached — but a fixture
  * that FORCES each supported boundary.
  *
- * Every test pins the signal path explicitly. Under vitest NODE_ENV is 'test',
- * which makes the enhanced path the default (`lib/featureFlags.ts`); an unpinned
- * test would exercise the path production never runs.
+ * Every test names its signal path: the threshold is read on the enhanced one only,
+ * which is off by default (`lib/featureFlags.ts`).
  *
  * Fixtures are real committed price histories, not synthetic series, so the
  * boundaries are ones the engine actually meets.
