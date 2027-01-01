@@ -73,7 +73,7 @@ describe('blackScholesPrice — textbook ATM pins (S=K=100, T=1, r=5%, σ=20%)',
     expect(blackScholesPrice(100, 100, 0, r, sigma, 'call')).toBe(0)
     expect(blackScholesPrice(100, 100, T, r, 0, 'call')).toBe(0)
     expect(blackScholesPrice(0, 100, T, r, sigma, 'put')).toBe(0)
-    expect(blackScholesPrice(100, 0, T, r, sigma, 'put')).toBe(0)
+    for (const side of ['call', 'put'] as const) expect(blackScholesPrice(100, 0, T, r, sigma, side)).toBe(0)
   })
 })
 
@@ -117,7 +117,7 @@ describe('greeks — ATM reference pins + structural identities', () => {
     expect(greeks(80, 100, 0, r, sigma, 'call').delta).toBe(0)
     expect(greeks(80, 100, 0, r, sigma, 'put').delta).toBe(-1)
     expect(greeks(120, 100, 0, r, sigma, 'put').delta).toBe(0)
-    expect(greeks(100, 100, 0, r, sigma, 'call').delta).toBe(0) // ATM at expiry
+    for (const side of ['call', 'put'] as const) expect(greeks(100, 100, 0, r, sigma, side).delta).toBeCloseTo(0, 12) // ATM at expiry
   })
 
   it('degenerate live option (σ≤0 / S≤0 / K≤0) zeroes every Greek', () => {
