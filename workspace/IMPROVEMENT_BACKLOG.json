@@ -7171,5 +7171,27 @@
       "npm run test"
     ],
     "notes_2027_01_01": "Found by the second bug hunt (HUNT-21). Draft #381."
+  },
+  {
+    "id": "Q-304",
+    "title": "Index, bond and interest-rate futures are shown in dollars although they are points",
+    "domain": "Data/Quotes",
+    "priority": "P3",
+    "status": "in_progress",
+    "owner_role": "Data",
+    "files": [
+      "lib/format.ts",
+      "lib/data/yahooQuotes.ts"
+    ],
+    "acceptance_criteria": [
+      "ES=F, ZN=F and NIY=F show a bare number on the page, the chart and the Quant Lab",
+      "Gold, oil, corn, currency and coin futures keep their currency"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_02": "Q195-R4. Tried on 106 live symbols. Draft #382."
   }
 ]

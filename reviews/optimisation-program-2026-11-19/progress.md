@@ -837,3 +837,6 @@ An independent review of #373 to #376 found one serious fault, two medium ones a
   second must pass, and the box says what the next Enter opens.
 - The tool that plants faults had used an old copy of the code for 9 of 12 faults, without a word. It stops now when it cannot make a
   new copy.
+- All ten drafts #372 to #381 merged on a throwaway commit: 5,850 tests, the build and 45 page views pass. Waiting for the owner.
+- Draft #382 (Q-304): index, bond and rate futures show points. The list of codes lies in `lib/format.ts`, beside the rule for decimals, so
+  that it does not collide with #375.
