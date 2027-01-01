@@ -206,6 +206,10 @@ export default function BacktestPage() {
     ? (stockCandles[Math.floor(stockCandles.length / 2)] - BACKTEST_WARMUP_BARS) / 252
     : null
   const INITIAL_CAPITAL = 100_000
+  // Q-302: with a filter, the universe note names what was computed.
+  const filterClause = results.length > 0
+    ? `results are computed over ${results.map(r => r.ticker).join(', ')} only, picked by your filter from`
+    : data ? 'nothing is computed for this filter, which picks from' : 'your filter picks from'
 
   // Phase 14 (R5-M-2): sector colors now sourced from the lib/sectorColors
   // SSOT (which itself derives from lib/sectors.ts) — the previous inline
@@ -430,9 +434,18 @@ export default function BacktestPage() {
           ≈22&nbsp;bps (11&nbsp;bps/side). <span className="text-slate-400">Win&nbsp;Rate</span>{' '}
           is the share of closed trades that ended net-profitable after those costs.{' '}
           <span className="font-medium text-slate-400">Universe note:</span>{' '}
-          results are computed over {UNIVERSE_STOCK_COUNT} currently-listed S&amp;P large-caps, plus BTC when it can trade at this capital — a
-          survivor set with no delisted names, which flatters absolute win-rate and
-          return levels versus a point-in-time universe.{' '}
+          {selectedTickers.length === 0 ? (
+            <>
+              results are computed over {UNIVERSE_STOCK_COUNT} currently-listed S&amp;P large-caps, plus BTC when it can trade at this capital — a
+              survivor set with no delisted names, which flatters absolute win-rate and
+              return levels versus a point-in-time universe.
+            </>
+          ) : (
+            <>
+              {filterClause} currently-listed S&amp;P large-caps and BTC — a list with no delisted names, which flatters absolute
+              win-rate and return levels versus a point-in-time universe.
+            </>
+          )}{' '}
           <span className="font-medium text-slate-400">Window:</span>{' '}
           one pass over each instrument&apos;s daily history; the first {BACKTEST_WARMUP_BARS} bars
           only warm up the 200-day average, so trading starts after them

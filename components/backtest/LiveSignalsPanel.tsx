@@ -181,7 +181,10 @@ export function LiveSignalsPanel() {
   // ── Sector + data freshness ──────────────────────────────────────────────
   const sectors = ['All', ...Array.from(new Set(rawInsts.map(i => i.sector as string))).sort()]
   const allDates = rawInsts.map(i => i.lastDate as string | null).filter(Boolean) as string[]
-  const latestDataDate = allDates.length > 0 ? allDates.sort().at(-1) : null
+  // Q-302: the date most instruments end on (the newer one on a tie), not the newest of all.
+  const onDate = new Map<string, number>()
+  for (const d of allDates) onDate.set(d, (onDate.get(d) ?? 0) + 1)
+  const [dataDate, dataCount] = [...onDate].sort(([a, m], [b, n]) => n - m || b.localeCompare(a, UI_LOCALE))[0] ?? []
 
   // ── Market regime AI summary ──────────────────────────────────────────────
   const buyCount = summary.buySignals ?? 0
@@ -337,9 +340,9 @@ export function LiveSignalsPanel() {
             same dead-flag shape one level up. Q-168: both moved to `receipt`
             above, which stays mounted while the panel loads.
           */}
-          {latestDataDate && (
+          {dataDate && (
             <div className="text-[10px] text-slate-400">
-              Data through <span className="text-slate-400 font-mono">{latestDataDate}</span> · fixture refreshed weekly (Sun 22:00 UTC)
+              Data through <span className="text-slate-400 font-mono">{dataDate}</span>{dataCount < rawInsts.length && ` (${dataCount} of ${rawInsts.length} instruments)`} · fixture refreshed weekly (Sun 22:00 UTC)
             </div>
           )}
         </div>

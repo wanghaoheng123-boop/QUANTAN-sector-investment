@@ -29,6 +29,15 @@ function fmtRatio(v: number | null | undefined): string {
 /** Columns whose values are text: they sort by locale order, ascending first. */
 const STRING_KEYS = new Set<SortKey>(['ticker', 'sector'])
 
+/** Q-302: the figure a cell shows, or null where it shows "—". Sorting reads this. */
+function shownValue(r: BacktestResult, key: Exclude<SortKey, 'ticker' | 'sector'>): number | null {
+  if ((key === 'totalReturn' || key === 'annualizedReturn' || key === 'excessReturn') && isUntradeable(r)) return null
+  if ((key === 'sharpeRatio' || key === 'comparatorSharpe' || key === 'sharpeDiff') && pairedSharpe(r) == null) return null
+  if (key === 'maxDrawdown') return r.maxDrawdown > 0 ? -r.maxDrawdown : null
+  const v = r[key]
+  return v != null && Number.isFinite(v) ? v : null
+}
+
 export default function InstrumentTable({ results, sectorColors }: Props) {
   const [sortKey, setSortKey] = useState<SortKey>('annualizedReturn')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
@@ -49,8 +58,9 @@ export default function InstrumentTable({ results, sectorColors }: Props) {
         const cmp = String(a[sortKey] ?? '').localeCompare(String(b[sortKey] ?? ''), UI_LOCALE)
         return sortDir === 'desc' ? -cmp : cmp
       }
-      const av = a[sortKey] as number
-      const bv = b[sortKey] as number
+      const key = sortKey as Exclude<SortKey, 'ticker' | 'sector'>
+      const av = shownValue(a, key)
+      const bv = shownValue(b, key)
       if (av == null && bv == null) return 0
       if (av == null) return 1
       if (bv == null) return -1
