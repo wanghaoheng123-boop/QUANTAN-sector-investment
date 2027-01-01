@@ -83,7 +83,8 @@ export default function EquityCurveChart({ instruments, initialCapital }: Props)
       ctx.lineWidth = 1
       const gridCount = 5
       const step = (globalMax - globalMin) / gridCount
-      const amount = (v: number) => (step >= 1000 ? `$${(v / 1000).toFixed(0)}K` : formatSignedCurrency(v).replace('+', ''))
+      // One decimal below $2,000 a step: a line at 100.4K beside the starting 100K.
+      const amount = (v: number) => (step >= 1000 ? `$${(v / 1000).toFixed(step < 2000 ? 1 : 0)}K` : formatSignedCurrency(v).replace('+', ''))
       const zeroY = toY(initialCapital)
       for (let g = 0; g <= gridCount; g++) {
         const v = globalMin + g * step

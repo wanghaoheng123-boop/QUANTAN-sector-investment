@@ -63,6 +63,21 @@ it.each([
   expect(amounts.map((t) => t.text)).toContain(curve[2] > 101_000 ? '$100K' : '$100,000')
 })
 
+it('no two labels read the same, whatever the range', () => {
+  const twice: number[][] = []
+  for (const range of [40, 600, 3000, 5200, 6000, 7500, 9000, 9900, 12_000, 40_000]) {
+    for (let part = 0; part <= 1; part += 0.04) {
+      const curve = [100_000, 100_000 - range * part, 100_000 + range * (1 - part)]
+      texts.length = 0
+      chart(__SYNTHETIC__run('AA', curve))
+      const amounts = texts.filter((t) => t.text.startsWith('$')).map((t) => t.text)
+      if (new Set(amounts).size < Math.max(amounts.length, 4)) twice.push([range, part])
+      cleanup()
+    }
+  }
+  expect(twice).toEqual([])
+})
+
 it('puts the years where they begin', () => {
   chart(__SYNTHETIC__run('AA', [100_000, 101_000, 104_000], '2022-07-02', '2024-07-01'))
   const years = texts.filter((t) => /^\d{4}$/.test(t.text))
