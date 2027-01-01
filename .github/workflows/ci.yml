@@ -172,7 +172,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Lint workflows with actionlint
-        run: bash scripts/ci/lint-workflows.sh
+        run: ACTIONLINT_BIN_DIR="$HOME/.cache/actionlint" bash scripts/ci/lint-workflows.sh
 
   # Q110-T7 (2026-09-05) — the Python suite had NEVER run in CI.
   # `tests/` and `quant_framework/` hold 8 files and 132 cases, `requirements.txt`
