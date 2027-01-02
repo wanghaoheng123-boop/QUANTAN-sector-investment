@@ -12,7 +12,7 @@ vi.mock('yahoo-finance2', () => ({ default: class { chart = chartMock; quote = v
 const __SYNTHETIC__answer = (meta: Record<string, unknown> | undefined) => ({
   meta,
   quotes: Array.from({ length: 6 }, (_, i) => ({
-    date: new Date(Date.UTC(2026, 7, 14, 14, i)), open: 100, high: 101, low: 99, close: 100, volume: 10,
+    date: new Date(Date.now() - (60 - i) * 60_000), open: 100, high: 101, low: 99, close: 100, volume: 10,
   })),
 })
 

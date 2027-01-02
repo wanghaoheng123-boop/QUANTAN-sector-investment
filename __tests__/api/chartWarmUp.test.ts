@@ -41,22 +41,28 @@ beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-2
 afterEach(() => { vi.useRealTimers() })
 
 describe('the lines of one day do not depend on the range', () => {
-  // An average of 250 bars starts from that of the first 250, and forgets it slowly: 250 older bars were far too few.
+  // An average depends on the bar that it begins with: after 1000 bars by 18% for UVIX, which fell to a tiny part of its price.
+  // So charts of one interval begin at one bar. The prices here fall as well.
   it.each([[['1D', '1W', '1M', '3M', '6M', '1Y']], [['2Y', '5Y']]])('%s', async (ranges) => {
+    const bars = chartMock.getMockImplementation()!
+    chartMock.mockImplementation(async (...args: unknown[]) => {
+      const answer = await bars(...args) as { quotes: Row[] }
+      const fall = (q: Row) => 1e6 * 0.5 ** ((q.date.getTime() - Date.UTC(2022, 0, 1)) / (150 * DAY))
+      return { ...answer, quotes: answer.quotes.map((q) => ({ ...q, open: fall(q), high: fall(q), low: fall(q), close: fall(q) })) }
+    })
     const lines = []
     for (const range of ranges) {
       const { closes } = await load(range)
       lines.push([rsiArray(closes, 14), ...[20, 50, 200, 250].map((n) => emaFull(closes, n))].map((line) => line.at(-1)!))
     }
-    for (const line of lines) {
-      for (const [i, value] of line.entries()) expect(Math.abs(value / lines[0][i] - 1)).toBeLessThan(0.0005)
-    }
+    for (const line of lines) expect(line).toEqual(lines[0])
   })
 
   // 3m draws all that Yahoo gives.
   it.each(['1m', '5m', '15m', '1H', '4H', '1D', '1W', '1M', '3M', '6M', '1Y', '2Y', '5Y'])('%s: enough older bars, none of them twice', async (range) => {
     const { candles, before } = await load(range)
-    expect(before).toHaveLength(1000)
+    // A year of a coin has 366 days, the most that a chart of days or weeks draws.
+    expect(before).toHaveLength(/m$|H$/.test(range) ? 1000 : 1366 - candles.length)
     const times = [...before, ...candles].map((c) => at(c.time))
     expect(new Set(times).size).toBe(times.length)
     expect([...times].sort()).toEqual(times)
@@ -76,13 +82,26 @@ it('enough older days also where weekends and holidays are closed', async () => 
     if (day.getUTCDay() % 6 !== 0 && !(day.getUTCMonth() === 9 && day.getUTCDate() <= 27)) quotes.push(row(t))
   }
   chartMock.mockImplementation(async (_s: string, { period1 }: { period1: Date }) => ({ quotes: quotes.filter((q) => q.date >= period1), meta: { currency: 'CNY', instrumentType: 'EQUITY', exchangeTimezoneName: 'UTC' } }))
-  for (const range of ['1D', '1M', '1Y']) expect((await load(range, `CLOSED${range}.SS`)).before).toHaveLength(1000)
+  for (const range of ['1D', '1M', '1Y']) expect((await load(range, `CLOSED${range}.SS`)).closes).toHaveLength(1366)
 })
 
-it('without a bar in the range there is none to draw, and the older ones do not stand in for it', async () => {
-  chartMock.mockResolvedValue({ quotes: [row(Date.UTC(2026, 6, 1)), row(Date.UTC(2026, 6, 2))], meta: { currency: 'USD', instrumentType: 'EQUITY', exchangeTimezoneName: 'UTC' } })
-  const res = await GET(new NextRequest('http://x/api/chart/HALTED?range=1M'), { params: Promise.resolve({ ticker: 'HALTED' }) })
-  expect(res.status).toBe(404)
+describe('without a new bar there is none to draw, and older ones do not stand in for it', () => {
+  const status = async (range: string, quotes: unknown[]) => {
+    chartMock.mockResolvedValue({ quotes, meta: { currency: 'USD', instrumentType: 'EQUITY', exchangeTimezoneName: 'UTC' } })
+    const ticker = `HALT${id++}`
+    return (await GET(new NextRequest(`http://x/api/chart/${ticker}?range=${range}`), { params: Promise.resolve({ ticker }) })).status
+  }
+  // SBNY has no hours since November 2025, and Yahoo still sends the old ones (2027-01-02).
+  it.each(['5m', '15m', '1H', '4H', '1D', '1W'])('%s', async (range) => {
+    const last = (days: number) => [row(Date.now() - (days + 1) * DAY), row(Date.now() - days * DAY)]
+    expect(await status(range, last(40))).toBe(404)
+    // The exchange in Shanghai rests for up to eleven days.
+    expect(await status(range, last(11))).toBe(200)
+  })
+
+  it.each(['1m', '4H', '1M', 'ALL'])('%s: nor rows without a price', async (range) => {
+    expect(await status(range, [{ date: new Date(), open: null, high: null, low: null, close: null, volume: null }])).toBe(404)
+  })
 })
 
 it('3m joins three minutes', async () => {
@@ -170,11 +189,13 @@ describe('the 4H button', () => {
   it.each([
     ['winter', '2026-12-20', 23, ['20T23', '21T03', '21T07', '21T11', '21T15', '21T19', '21T23', '22T03', '22T07', '22T11', '22T15', '22T19']],
     ['summer', '2026-07-19', 22, ['19T22', '20T02', '20T06', '20T10', '20T14', '20T18', '20T22', '21T02', '21T06', '21T10', '21T14', '21T18']],
+    ['winter, cotton, which Yahoo calls something else', '2026-12-20', 23, ['20T23', '21T03', '21T07', '21T11', '21T15', '21T19', '21T23', '22T03', '22T07', '22T11', '22T15', '22T19']],
   ])('a future in %s: a session begins after the hour of rest, on Sunday evening too', async (_name, sunday, opens, starts) => {
     vi.setSystemTime(new Date(Date.parse(`${sunday}T00:00Z`) + 2 * DAY + 21 * HOUR))
     const quotes = [0, 1].flatMap((day) => Array.from({ length: 23 }, (_, h) => row(Date.parse(`${sunday}T00:00Z`) + day * DAY + (opens + h) * HOUR)))
-    chartMock.mockResolvedValue({ quotes, meta: { currency: 'USD', instrumentType: 'FUTURE', exchangeTimezoneName: 'America/New_York' } })
-    const { candles } = await load('4H', _name === 'winter' ? 'ES=F' : 'GC=F')
+    const [ticker, instrumentType] = _name === 'winter' ? ['ES=F', 'FUTURE'] : _name === 'summer' ? ['GC=F', 'FUTURE'] : ['CT=F', 'ALTSYMBOL']
+    chartMock.mockResolvedValue({ quotes, meta: { currency: 'USD', instrumentType, exchangeTimezoneName: 'America/New_York' } })
+    const { candles } = await load('4H', ticker)
     expect(candles.map((c) => at(c.time).slice(8, 13))).toEqual(starts)
     expect(candles.map((c) => c.volume)).toEqual(starts.map((_, i) => (i % 6 === 5 ? 15 : 20)))
   })
