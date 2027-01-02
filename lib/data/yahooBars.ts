@@ -393,13 +393,14 @@ export function joinBars(bars: ReadonlyArray<TradedBar>): TradedBar[] {
   return joined
 }
 
-/** The US futures exchanges begin a session at 18:00 in New York, after an hour of rest. */
+/** No US future trades from 17:00 to 18:00 in New York: what comes after belongs to the next day. */
 const FUTURES_SESSION_MS = 6 * 3_600_000
 
 /**
- * Bars of four hours from those of one hour. They are counted from the first bar of each part of the day.
- * A part begins where a bar does not follow in whole hours: in New York at 9:30 and at 16:00. So on a day that
- * ends early the closing print, a row of its own at Yahoo, is a bar of its own here too.
+ * Bars of four hours from those of one hour. They are counted from the first bar that each part of the day has,
+ * so an hour without trades at its start moves them. A part begins where a bar does not follow in whole hours: in
+ * New York at 9:30 and at 16:00. So on a day that ends early the closing print, a row of its own at Yahoo, is a
+ * bar of its own here too.
  */
 export function fourHourBars(bars: ReadonlyArray<TradedBar>, meta: ChartMeta | undefined): TradedBar[] {
   const future = meta?.instrumentType === 'FUTURE'

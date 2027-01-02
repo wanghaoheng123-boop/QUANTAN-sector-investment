@@ -33,9 +33,9 @@ interface ChartAnswer {
 
 const _chartCache = new Map<string, { answer: ChartAnswer; expiresAt: number }>()
 const CHART_CACHE_TTL_MS = 30_000
-const CHART_CACHE_MAX_SIZE = 500
+const CHART_CACHE_MAX_SIZE = 100
 
-/** Without the expired answers, and the oldest ones where there are too many. An answer holds up to 150 KB. */
+/** Without the expired answers, and the oldest ones where there are too many. An answer holds 100 to 500 KB. */
 function evictAnswers(now: number) {
   for (const [key, { expiresAt }] of _chartCache) {
     if (expiresAt <= now || _chartCache.size >= CHART_CACHE_MAX_SIZE) _chartCache.delete(key)
@@ -50,6 +50,10 @@ const ANSWER_HEADERS = {
 
 const DAY_S = 86_400
 
+/** The start of the week in UTC. */
+const mondayOf = (date: Date): Date =>
+  new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - ((date.getUTCDay() + 6) % 7)))
+
 /**
  * Older bars that go along with those of the range, for the lines of the chart alone. Without them RSI, ATR
  * and the averages of one and the same day changed with the range button (Q-308). The long averages need most:
@@ -57,6 +61,13 @@ const DAY_S = 86_400
  * weeks (16 instruments, 2027-01-02) it was off by up to 7% and 23% with 250 older bars, and by 0.02% with 1000.
  */
 const BEFORE = 1000
+
+/**
+ * All bars of a chart of days or of weeks, whatever its range: `BEFORE` and a year of a coin, the most that one
+ * draws. An average depends on the bar that it begins with, for a security that fell to a small part of its price
+ * even after 1000 bars (UVIX: 18%). Counted from the newest bar, each range begins with the same one.
+ */
+const WITH_BEFORE = BEFORE + 366
 
 /**
  * The index of the first bar of the last `days` days before the newest one. Every full 24 hours
@@ -78,15 +89,30 @@ function startOfLastDays(candles: ServedCandle[], days: number): number {
  * Charts that show the last `days` days up to the newest bar, not up to now: after a weekend
  * or holidays nothing was traded in the days before now (Q-257). `ask` has room for these days
  * and the closed ones, and for `BEFORE` where Yahoo's limits allow: one-minute bars for at most 8 days a
- * request, those of 5 and 15 minutes for 60 days back, those of an hour for 730.
+ * request, those of 5 and 15 minutes for 60 days back, those of an hour for 730. On a Saturday it had no
+ * minutes of any future for 7 days, and all of them for 7.01 (2027-01-02).
  */
 const FROM_NEWEST_BAR = new Map<string, { interval: '1m' | '5m' | '15m' | '1h'; days: number; ask: number }>([
-  ['1m', { interval: '1m', days: 2, ask: 7 }],
-  ['3m', { interval: '1m', days: Infinity, ask: 7 }], // joined by threes
+  ['1m', { interval: '1m', days: 2, ask: 7.5 }],
+  ['3m', { interval: '1m', days: Infinity, ask: 7.5 }], // joined by threes
   ['5m', { interval: '5m', days: 2, ask: 28 }],
   ['15m', { interval: '15m', days: 3, ask: 58 }],
   ['1H', { interval: '1h', days: 5, ask: 250 }],
   ['4H', { interval: '1h', days: 15, ask: 720 }],
+])
+/** With its newest bar older than this, such a chart has nothing to show. Shanghai rests for up to eleven days. */
+const STALE_DAYS = 15
+
+/** Charts of days and weeks: how far back from now they draw. */
+const FROM_A_DAY = new Map<string, { interval: '1d' | '1wk'; days?: number; months?: number }>([
+  ['1D', { interval: '1d', days: 14 }],
+  ['1W', { interval: '1d', days: 30 }],
+  ['1M', { interval: '1d', months: 1 }],
+  ['3M', { interval: '1d', months: 3 }],
+  ['6M', { interval: '1d', months: 6 }],
+  ['1Y', { interval: '1d', months: 12 }],
+  ['2Y', { interval: '1wk', months: 24 }],
+  ['5Y', { interval: '1wk', months: 60 }],
 ])
 
 export async function GET(
@@ -117,68 +143,20 @@ export async function GET(
   }
 
   try {
-    const period1 = new Date()
-    let interval: YahooInterval = '1d'
-
-    switch (range) {
-      case '1D':
-        period1.setDate(period1.getDate() - 14)
-        interval = '1d'
-        break
-      case '1W':
-        period1.setDate(period1.getDate() - 30)
-        interval = '1d'
-        break
-      case '1M':
-        period1.setMonth(period1.getMonth() - 1)
-        interval = '1d'
-        break
-      case '3M':
-        period1.setMonth(period1.getMonth() - 3)
-        interval = '1d'
-        break
-      case '6M':
-        period1.setMonth(period1.getMonth() - 6)
-        interval = '1d'
-        break
-      case '1Y':
-        period1.setFullYear(period1.getFullYear() - 1)
-        interval = '1d'
-        break
-      case '2Y':
-        period1.setFullYear(period1.getFullYear() - 2)
-        interval = '1wk'
-        break
-      case '5Y':
-        period1.setFullYear(period1.getFullYear() - 5)
-        interval = '1wk'
-        break
-      case 'ALL':
-        period1.setFullYear(1970)
-        interval = '1mo'
-        break
-      default:
-        period1.setFullYear(period1.getFullYear() - 1)
-        interval = '1d'
-        break
-    }
-
     const recent = FROM_NEWEST_BAR.get(range)
-    if (recent) {
-      period1.setTime(now - recent.ask * DAY_S * 1000)
-      interval = recent.interval
-    }
+    const back = FROM_A_DAY.get(range) ?? { interval: '1d', months: 12 }
+    const interval: YahooInterval = range === 'ALL' ? '1mo' : (recent ?? back).interval
 
-    if (interval === '1wk') {
-      // Yahoo cuts the first week off at the day asked for: ask from its Monday on.
-      period1.setUTCDate(period1.getUTCDate() - ((period1.getUTCDay() + 6) % 7))
-      period1.setUTCHours(0, 0, 0, 0)
-    }
-
+    const from = new Date(now)
+    from.setUTCMonth(from.getUTCMonth() - (back.months ?? 0), from.getUTCDate() - (back.days ?? 0))
     /** The first day that is drawn. Before it come the bars for the lines. */
-    const firstDay = period1.toISOString().slice(0, 10)
-    if (interval === '1d') period1.setUTCDate(period1.getUTCDate() - 1.55 * BEFORE) // the exchanges with most holidays have 242 sessions a year
-    if (interval === '1wk') period1.setUTCDate(period1.getUTCDate() - 7 * BEFORE)
+    const firstDay = (interval === '1wk' ? mondayOf(from) : from).toISOString().slice(0, 10)
+    const period1 = recent ? new Date(now - recent.ask * DAY_S * 1000)
+      : interval === '1mo' ? new Date(0)
+        // Yahoo cuts the first week off at the day asked for: ask from its Monday on.
+        : interval === '1wk' ? mondayOf(new Date(now - 7 * WITH_BEFORE * DAY_S * 1000))
+          // 1.55: the exchanges with most holidays have some 236 sessions a year.
+          : new Date(now - 1.55 * WITH_BEFORE * DAY_S * 1000)
 
     const monthsFromDays = interval === '1mo' && (futuresRoot(ticker) !== null || isCoinPair(ticker))
     const result = await withRetry(
@@ -234,10 +212,13 @@ export async function GET(
         : { candles: interval === '1wk' || interval === '1mo' ? periodCandles(result.quotes, result.meta, interval) : tradedBars(), missingDay: null }
     // For ^VIX, a currency pair or a fund, Yahoo says 0 in every bar.
     const all = bars.some((c) => c.volume) ? bars : bars.map((c) => ({ ...c, volume: null }))
+    const newest = all.at(-1)
     const firstDrawn = recent ? startOfLastDays(all, recent.days) : interval === '1mo' ? 0 : all.findIndex((c) => String(c.time) >= firstDay)
-    if (firstDrawn < 0) return NextResponse.json({ error: 'No historical data found for ticker' }, { status: 404 })
+    if (!newest || firstDrawn < 0 || (recent && now / 1000 - Number(newest.time) > STALE_DAYS * DAY_S)) {
+      return NextResponse.json({ error: 'No historical data found for ticker' }, { status: 404 })
+    }
     const candles = all.slice(firstDrawn)
-    const before = all.slice(Math.max(0, firstDrawn - BEFORE), firstDrawn)
+    const before = all.slice(Math.max(0, recent ? firstDrawn - BEFORE : all.length - WITH_BEFORE), firstDrawn)
     const served = range === '3m' ? '3m (from 1m)' : range === '4H' ? '4h (from 1h)' : interval
     const currency = priceUnit(ticker, result.meta?.currency, result.meta?.instrumentType)
     const answer: ChartAnswer = { candles, before, currency, missingDay, range, interval: served }
