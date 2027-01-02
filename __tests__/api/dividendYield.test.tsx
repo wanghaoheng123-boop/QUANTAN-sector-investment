@@ -16,11 +16,13 @@ const bars = Array.from({ length: 300 }, (_, i) => {
 })
 let dividends: { date: Date; amount: number }[] = []
 let own: { date: Date; close: number | null }[] = bars
-vi.mock('yahoo-finance2', () => ({ default: class { quote = quoteMock; chart = async (symbol: string) => ({ quotes: symbol === 'SPY' ? bars : own, meta: {}, events: { dividends } }) } }))
+let meta: object = {}
+vi.mock('yahoo-finance2', () => ({ default: class { quote = quoteMock; search = async () => ({}); chart = async (symbol: string, { period1, interval }: { period1: Date; interval: string }) =>
+  symbol === 'SPY' || interval !== '1d' ? { quotes: bars, meta: {} } : { quotes: own, meta, events: { dividends: dividends.filter(({ date }) => date >= period1) } } } }))
 
 /** The bars end on 27 October. */
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-28T12:00Z') }) })
-afterEach(() => { vi.useRealTimers(); dividends = []; own = bars })
+afterEach(() => { vi.useRealTimers(); dividends = []; own = bars; meta = {} })
 
 const noop = () => {}
 
@@ -60,6 +62,24 @@ it.each([
   expect(html).toContain(printed)
   expect(html.includes('Counts what Yahoo lists for the year up to the newest ex-dividend day')).toBe(printed.includes('%'))
   expect(html).not.toMatch(/Yahoo itself|could not be loaded/)
+})
+
+// Q-313 — the brief of the fund names the same figure, from fewer bars.
+it.each([
+  ['four quarters', ['2025-10-06', '2026-01-05', '2026-04-06', '2026-07-06', '2026-10-05'], 'on 4 ex-dividend days from 2026-01-05 to 2026-10-05'],
+  ['the oldest day that can count', ['2025-10-04'], 'ex-dividend day 2025-10-04'],
+  ['an ex-dividend day whose row has no close yet', ['2026-07-28', '2026-10-27'], 'on 2 ex-dividend days from 2026-07-28 to 2026-10-27'],
+])('the brief of a sector says the same as the page of its fund: %s', async (name, days, printed) => {
+  dividends = days.map((day) => of(day, 1.5))
+  if (name.endsWith('yet')) {
+    own = bars.map((bar, i) => (i === bars.length - 1 ? { ...bar, close: null } : bar))
+    meta = { regularMarketPrice: bars.at(-1)!.close, regularMarketTime: new Date('2026-10-27T20:00Z') }
+  }
+  quoteMock.mockResolvedValue([])
+  const { buildSectorBrief } = await import('@/lib/briefs/sectorBrief')
+  const brief = await buildSectorBrief('technology')
+  expect(brief?.paidOut?.to).toBe(days.at(-1))
+  expect(await page({})).toContain(`Payouts: ${(brief!.paidOut!.ofPrice * 100).toFixed(2)}% of the latest price, ${printed}`)
 })
 
 // Yahoo's list of payouts ended in 2025 for 17 New York receipts that pay, and its own yield did not.

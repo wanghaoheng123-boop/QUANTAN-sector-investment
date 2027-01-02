@@ -251,8 +251,8 @@ export const isNoChartData = (err: unknown): boolean => err instanceof Error && 
  * empty chart and stores it.
  *
  * With its check on, the library throws the whole chart away when one of 15 fields beside the prices is
- * missing. On 2027-01-01 the server in Singapore got the Euro Stoxx 50 that way, so its chart failed
- * there, and was answered in full elsewhere (Q-299).
+ * missing. On 2027-01-01 the live server got the Euro Stoxx 50 that way, so its chart failed there, and
+ * another computer was answered in full (Q-299).
  */
 export async function fetchYahooChart(
   symbol: string, from: Date, interval: YahooInterval,

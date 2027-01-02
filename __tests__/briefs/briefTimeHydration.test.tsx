@@ -37,7 +37,7 @@ function brief(over: Partial<SectorBrief> = {}): SectorBrief {
     price: 250.12, change: 1.5, changePct: 0.6, quoteTime: '2026-10-01T15:15:00.000Z',
     high52w: 260, low52w: 180, priceVsHighPct: -3.8, priceVsLowPct: 38.9,
     volume: null, avgVolume: null, avgVolume10d: null, marketCap: null, peRatio: 31.2,
-    dividendYield: null,
+    paidOut: null,
     holdings: [], holdingsAvgChange: null,
     news: [{ title: 'Headline', publisher: 'Wire', publishedAt: '2026-10-01T03:05:00.000Z', snippet: null, link: 'https://example.com/a', tickers: [] }],
     signals: [], summary: 'summary', source: 'Yahoo Finance', dataQuality: 'complete', dataQualityNote: null,
@@ -73,6 +73,13 @@ describe('Q-142: brief pages render the same text in every zone', () => {
     // Red-team R2-242-2: the sector brief renders the shared source badge.
     expect(out[0]).toContain('data-source-kind="unclassified"')
     expect(out[0]).toContain('via example.com')
+  })
+
+  // Q-313 — a yield without a day hid that it was a month old.
+  it('the payouts of the fund name their newest day', () => {
+    const html = (over: Partial<SectorBrief>) => renderToStaticMarkup(<LiveBriefClient slug="technology" initialBrief={brief({ peRatio: null, ...over })} />).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
+    expect(html({ paidOut: { ofPrice: 0.0421, days: 3, from: '2025-12-22', to: '2026-09-21' } })).toContain('Paid out in a year 4.21% of the latest price. 3 ex-dividend days, 2025-12-22 to 2026-09-21; the money comes later.')
+    expect(html({})).not.toMatch(/Paid out|Key Statistics/)
   })
 
   it('a missing quote time is stated, not replaced by a guess at the market phase', () => {

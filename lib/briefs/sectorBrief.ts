@@ -26,7 +26,7 @@
  * The data itself is sourced entirely from Yahoo Finance:
  *   • Last price, session change, 52-week range position
  *   • Performance of the selected holdings (lib/sectors.ts, typed by hand)
- *   • Sector ETF key statistics
+ *   • What the sector ETF paid out in a year
  *   • News headlines
  *   • Embedded signals (derived from real price/metric data)
  *
@@ -34,7 +34,9 @@
  */
 
 import YahooFinance from 'yahoo-finance2'
+import { dailyCandles, paidInAYear, payoutsByDay, type PaidInAYear } from '@/lib/data/yahooBars'
 import { yahooOptions } from '@/lib/data/yahooOptions'
+import { fetchYahooChart } from '@/lib/data/yahooQuotes'
 import { SECTORS } from '@/lib/sectors'
 import { withRetry } from '@/lib/api/reliability'
 import { normalizeTicker } from '@/lib/api/sanitize'
@@ -75,8 +77,11 @@ export interface SectorBrief {
   avgVolume10d: number | null
   marketCap: string | null
   peRatio: number | null
-  /** Trailing fund yield (Yahoo `defaultKeyStatistics.yield` for ETFs). */
-  dividendYield: number | null
+  /**
+   * The same figure as in the Quant Lab, which gives none when the newest price is over 15 days old. Not Yahoo's own
+   * yield: on 2027-01-02 that was the year to September over the price of 30 November, for all 11 funds.
+   */
+  paidOut: PaidInAYear | null
 
 
   // Holdings-derived data
@@ -121,7 +126,8 @@ export interface SectorBrief {
 export interface BriefFetchers {
   /** In one request: a row for each symbol that Yahoo knows, in any order. */
   quotes(symbols: string[]): Promise<unknown[]>
-  quoteSummary(symbol: string, options: { modules: string[] }): Promise<unknown>
+  /** Daily bars and payouts, of more than a year. */
+  chart(symbol: string): ReturnType<typeof fetchYahooChart>
   search(symbol: string, options: { newsCount: number }): Promise<unknown>
 }
 
@@ -141,8 +147,8 @@ function defaultBriefFetchers(): BriefFetchers {
   return {
     // validateResult:false — else one odd row would lose all the others (Q-185). Each field is checked below.
     quotes: (symbols) => withRetry(() => yf.quote(symbols, {}, { validateResult: false }) as Promise<unknown[]>, { attempts: 2, timeoutMs: 7000, retryLabel: 'brief quotes' }),
-    quoteSummary: (symbol, options) =>
-      yf.quoteSummary(symbol, options as never, { validateResult: false }) as Promise<unknown>,
+    // `paidInAYear` reads 390 days back from the newest bar.
+    chart: (symbol) => fetchYahooChart(symbol, new Date(Date.now() - 410 * 86_400_000), '1d'),
     // validateResult:false — Yahoo's SearchResult response has drifted from
     // yahoo-finance2 v3's schema, so validation throws (news silently dropped +
     // log spam). News is display-only and each field is null-guarded downstream,
@@ -215,23 +221,12 @@ export async function buildSectorBrief(
   const etf = sectorMeta.etf
   const now = new Date()
 
-  // Parallel fetch: quotes of the ETF and its holdings, ETF summary stats, news.
+  // Parallel fetch: quotes of the ETF and its holdings, payouts of the ETF, news.
   // Phase 14 wave 8: labels added so any fallback usage is observable.
   const failures: string[] = []
-  const [quotes, etfSummary, newsResult] = await Promise.allSettled([
+  const [quotes, chartResult, newsResult] = await Promise.allSettled([
     fetchWithFallback(fetchers.quotes(symbolsOf(sectorMeta)), [], 'quote', failures),
-    fetchWithFallback(
-      fetchers.quoteSummary(etf, {
-        // Q-140 red-team B1: for every sector ETF Yahoo answers ONLY
-        // defaultKeyStatistics, with fund fields (beta3Year, yield, totalAssets)
-        // and no trailingPE, beta, financialData or recommendationTrend — measured
-        // on all 11 on 2026-10-16. The other three modules returned nothing.
-        modules: ['defaultKeyStatistics'],
-      }),
-      null,
-      'summary',
-      failures,
-    ),
+    fetchWithFallback(fetchers.chart(etf), null, 'payouts', failures),
     fetchWithFallback(
       fetchers.search(etf, { newsCount: 8 }),
       null,
@@ -269,17 +264,12 @@ export async function buildSectorBrief(
   const versusHigh = priceVsHighPct === null ? null : priceVsHighPct > -0.05 ? 'at its 52-week high' : `${Math.abs(priceVsHighPct).toFixed(1)}% below its 52-week high`
   const priceVsLowPct = price != null && low52w && low52w > 0 ? ((price - low52w) / low52w) * 100 : null
 
-  // ── ETF Summary ────────────────────────────────────────────────────────────
-  const etfSummaryData = (etfSummary.status === 'fulfilled' ? etfSummary.value : null) as Record<string, unknown> | null
-  const keyStats = (etfSummaryData?.defaultKeyStatistics ?? {}) as Record<string, unknown>
+  const peRatio = safeNum(q?.trailingPE)
+  const avgVolume10d = safeNum(q?.averageDailyVolume10Day)
 
-  // Q-140 red-team B1: P/E and 10-day volume are on the QUOTE for an ETF; the
-  // summary's keyStats never carries them, so reading only there made every
-  // brief "partial" on a healthy day. Summary fields stay as fallbacks.
-  const peRatio = safeNum(q?.trailingPE) ?? safeNum(keyStats?.trailingPE)
-  const avgVolume10d = safeNum(q?.averageDailyVolume10Day) ?? safeNum(keyStats?.averageDailyVolume10Day)
-  const dividendYield = safeNum(keyStats?.yield) ?? safeNum(keyStats?.dividendYield)
-
+  const chart = chartResult.status === 'fulfilled' ? chartResult.value : null
+  const lastBar = chart && dailyCandles(chart.quotes, chart.meta).candles.at(-1)
+  const paidOut = lastBar ? paidInAYear(payoutsByDay(chart.dividends, chart.meta), lastBar) : null
 
   // ── Holdings ───────────────────────────────────────────────────────────────
   const holdingsData = shownHoldings(sectorMeta)
@@ -350,10 +340,10 @@ export async function buildSectorBrief(
     })
   }
 
-  if (dividendYield !== null) {
+  if (paidOut) {
     signals.push({
-      key: 'Fund Yield',
-      value: dividendYield > 0 ? `${(dividendYield * 100).toFixed(2)}%` : '—',
+      key: 'Paid out in a year',
+      value: `${(paidOut.ofPrice * 100).toFixed(2)}% of the latest price, up to ${paidOut.to}`,
       impact: 'neutral',
     })
   }
@@ -377,6 +367,8 @@ export async function buildSectorBrief(
     price == null ? 'price' : null,
     high52w == null ? '52-week range' : null,
     peRatio == null ? 'P/E' : null,
+    // Each of the 11 funds had four ex-dividend days a year, on every day of five years.
+    paidOut == null && !failures.includes('payouts') ? 'payouts' : null,
     ...holdingsData.filter((ticker) => !holdings.some((h) => h.ticker === ticker)).map((ticker) => `price of ${ticker}`),
   ].filter((x): x is string => x != null)
 
@@ -388,7 +380,7 @@ export async function buildSectorBrief(
     dataQualityNote = `Yahoo Finance returned no price for ${etf}.`
   } else if (failures.length > 0 || missing.length > 0) {
     dataQuality = 'partial'
-    const failed = failures.map((f) => (f === 'summary' ? 'valuation statistics' : f === 'news' ? 'headlines' : f))
+    const failed = failures.map((f) => (f === 'news' ? 'headlines' : f))
     dataQualityNote = [
       failed.length ? `Failed to load: ${failed.join(', ')}.` : null,
       missing.length ? `Not reported by Yahoo Finance: ${missing.join(', ')}.` : null,
@@ -426,7 +418,7 @@ export async function buildSectorBrief(
     avgVolume10d,
     marketCap,
     peRatio,
-    dividendYield,
+    paidOut,
     holdings,
     holdingsAvgChange,
     news,
@@ -498,7 +490,8 @@ export async function getAllSectorBriefs(
   // Q-220 — one request for the prices of all sectors. They were 66, and those at the end of the queue came too late when Yahoo was slow.
   const prices = Promise.resolve().then(() => fetchers.quotes(SECTORS.flatMap(symbolsOf)))
   const results = await Promise.allSettled(
-    SECTORS.map(s => buildSectorBrief(s.slug, { ...fetchers, quotes: () => prices }))
+    // The payouts wait for the prices: else, when Yahoo is slow, the prices would come too late behind them.
+    SECTORS.map(s => buildSectorBrief(s.slug, { ...fetchers, quotes: () => prices, chart: (symbol) => prices.then(() => fetchers.chart(symbol)) }))
   )
 
   const briefs: SectorBrief[] = []

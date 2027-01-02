@@ -334,7 +334,7 @@ describe('changePct: the sector-brief producer ≡ /api/prices', () => {
     const row = { ...DECIMAL_FORM_ROW, regularMarketTime: new Date('2026-10-16T20:00:00Z') }
     const brief = await buildSectorBrief('technology', {
       quotes: async (symbols) => symbols.map((symbol) => ({ ...row, symbol })),
-      quoteSummary: vi.fn(async () => ({ defaultKeyStatistics: {} })),
+      chart: async () => ({ quotes: [], meta: undefined, dividends: [] }),
       search: vi.fn(async () => ({ news: [] })),
     })
     warn.mockRestore()
@@ -351,7 +351,7 @@ describe('changePct: the sector-brief producer ≡ /api/prices', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const brief = await buildSectorBrief('technology', {
       quotes: async (symbols) => symbols.map((symbol) => ({ symbol, regularMarketPrice: 250 })),
-      quoteSummary: vi.fn(async () => ({ defaultKeyStatistics: {} })),
+      chart: async () => ({ quotes: [], meta: undefined, dividends: [] }),
       search: vi.fn(async () => ({ news: [] })),
     })
     warn.mockRestore()

@@ -50,20 +50,12 @@ const QUOTE = {
   averageDailyVolume10Day: 3_800_000,
 }
 
-/**
- * The SHAPE Yahoo returns for a sector ETF's quoteSummary — fund statistics
- * only, and no financialData or recommendationTrend at all (all 11 sector
- * ETFs, 2026-10-16). Q-140 red-team B1: the previous fixture carried a
- * `trailingPE` and an analyst trend Yahoo never sends for an ETF, so the
- * healthy-path tests passed on data that cannot occur. Values are synthetic.
- */
-const SUMMARY = {
-  defaultKeyStatistics: {
-    beta3Year: 1.15,
-    yield: 0.0062,
-    totalAssets: 70_000_000_000,
-    category: 'Technology',
-  },
+const at = (day: string) => new Date(`${day}T13:30:00Z`)
+/** Bars and payouts of a fund. The newest payout is ten days old. The amounts are invented. */
+const CHART = {
+  quotes: ['2026-08-13', '2026-08-14'].map((day, i) => ({ date: at(day), open: 200, high: 260, low: 190, close: 240 + i * 10, volume: 1000 })),
+  meta: { exchangeTimezoneName: 'America/New_York', instrumentType: 'ETF', regularMarketPrice: 250, regularMarketTime: new Date('2026-08-14T20:00:00Z') },
+  dividends: ['2026-08-04', '2026-05-04', '2026-02-03', '2025-11-04', '2025-08-04'].map((day, i) => ({ date: at(day), amount: 1 + i })),
 }
 
 const NEWS = {
@@ -90,7 +82,7 @@ const NEWS = {
 function healthyFetchers(): BriefFetchers {
   return {
     quotes: vi.fn(async (symbols: string[]) => symbols.map((symbol) => ({ ...QUOTE, symbol }))),
-    quoteSummary: vi.fn(async () => SUMMARY),
+    chart: vi.fn(async () => CHART),
     search: vi.fn(async () => NEWS),
   }
 }
@@ -98,13 +90,13 @@ function healthyFetchers(): BriefFetchers {
 /** Every call rejects — the "Yahoo is down" case. */
 function deadFetchers(): BriefFetchers {
   const boom = async () => { throw new Error('yahoo 403') }
-  return { quotes: boom, quoteSummary: boom, search: boom }
+  return { quotes: boom, chart: boom, search: boom }
 }
 
 /** Throws SYNCHRONOUSLY, so the builder itself rejects rather than degrading. */
 function explodingFetchers(): BriefFetchers {
   const boom = () => { throw new Error('upstream client blew up') }
-  return { quotes: boom, quoteSummary: boom, search: boom }
+  return { quotes: boom, chart: boom, search: boom }
 }
 
 let warn: ReturnType<typeof vi.spyOn>
@@ -127,7 +119,7 @@ describe('buildSectorBrief — happy path', () => {
     expect(brief.changePct).toBeCloseTo(1.01, 5)
     expect(brief.high52w).toBe(260)
     expect(brief.peRatio).toBe(31.2)
-    expect(brief.dividendYield).toBe(0.0062)
+    expect(brief.paidOut).toEqual({ ofPrice: 10 / 250, days: 4, from: '2025-11-04', to: '2026-08-04' })
     expect(brief.dataQuality).toBe('complete')
     expect(brief.dataQualityNote).toBeNull()
     expect(brief.source).toBe('Yahoo Finance')
@@ -143,10 +135,22 @@ describe('buildSectorBrief — happy path', () => {
     expect(summary).not.toMatch(/live|today/i)
   })
 
-  it('asks Yahoo only for the summary module it answers for an ETF', async () => {
+  // Q-313 — "Fund Yield" was Yahoo's own figure. It was a month old: 1.66% for XLB, which had paid 2.11% of its price.
+  it('says what the fund paid out in a year, and up to which day', async () => {
     const fetchers = healthyFetchers()
-    await buildSectorBrief('technology', fetchers)
-    expect(fetchers.quoteSummary).toHaveBeenCalledWith('XLK', { modules: ['defaultKeyStatistics'] })
+    const brief = await buildSectorBrief('technology', fetchers) as SectorBrief
+    expect(fetchers.chart).toHaveBeenCalledWith('XLK')
+    expect(brief.signals.find((s) => s.key === 'Paid out in a year')).toEqual({ key: 'Paid out in a year', value: '4.00% of the latest price, up to 2026-08-04', impact: 'neutral' })
+  })
+
+  it.each([
+    ['without payouts', async () => ({ ...CHART, dividends: [] }), 'Not reported by Yahoo Finance: payouts.'],
+    ['without bars', async () => ({ ...CHART, quotes: [], meta: undefined }), 'Not reported by Yahoo Finance: payouts.'],
+    ['when they fail to load', async () => { throw new Error('yahoo 429') }, 'Failed to load: payouts.'],
+  ])('%s the brief names the gap', async (_name, chart, dataQualityNote) => {
+    const brief = await buildSectorBrief('technology', { ...healthyFetchers(), chart }) as SectorBrief
+    expect(brief).toMatchObject({ paidOut: null, dataQuality: 'partial', dataQualityNote, price: 250.5 })
+    expect(brief.signals.map((s) => s.key)).toEqual(['52W Range Position', 'Trailing P/E', 'Sector ETF'])
   })
 
   it('B1: a healthy day is complete — P/E comes from the quote, where Yahoo puts it for an ETF', async () => {

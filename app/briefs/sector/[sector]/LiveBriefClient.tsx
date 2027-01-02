@@ -144,7 +144,7 @@ export default function LiveBriefClient({ slug, initialBrief }: { slug: string; 
             </div>
           )}
 
-          {(brief.peRatio !== null || brief.dividendYield !== null || brief.marketCap !== null) && (
+          {(brief.peRatio !== null || brief.paidOut || brief.marketCap !== null) && (
             <div className="rounded-xl border border-slate-800 p-5 mb-6 bg-slate-900/40">
               <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-4">Key Statistics</h2>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -154,10 +154,11 @@ export default function LiveBriefClient({ slug, initialBrief }: { slug: string; 
                     <div className="text-sm font-mono font-semibold text-white">{brief.peRatio > 0 ? brief.peRatio.toFixed(1) : '—'}</div>
                   </div>
                 )}
-                {brief.dividendYield !== null && brief.dividendYield > 0 && (
+                {brief.paidOut && (
                   <div>
-                    <div className="text-[10px] text-slate-400 mb-0.5">Fund Yield</div>
-                    <div className="text-sm font-mono font-semibold text-white">{(brief.dividendYield * 100).toFixed(2)}%</div>
+                    <div className="text-[10px] text-slate-400 mb-0.5">Paid out in a year</div>
+                    <div className="text-sm font-mono font-semibold text-white">{(brief.paidOut.ofPrice * 100).toFixed(2)}%</div>
+                    <div className="text-[10px] text-slate-400">of the latest price. {brief.paidOut.days} ex-dividend days, {brief.paidOut.from} to {brief.paidOut.to}; the money comes later.</div>
                   </div>
                 )}
                 {brief.marketCap !== null && (
