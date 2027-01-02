@@ -7359,5 +7359,30 @@
       "npm run test"
     ],
     "notes_2027_01_02": "Q307-R1, -R2, HUNT-5. Draft #389. Contains #388, because both change the chart."
+  },
+  {
+    "id": "Q-311",
+    "title": "The Quant Lab says what was paid out in a year, not the yield that Yahoo states",
+    "domain": "Quant/Dividends",
+    "priority": "P2",
+    "status": "in_progress",
+    "owner_role": "UI",
+    "files": [
+      "lib/data/yahooBars.ts",
+      "app/api/analytics/[ticker]/route.ts",
+      "components/stock/quantlab/tabs/TechnicalsTab.tsx"
+    ],
+    "acceptance_criteria": [
+      "SPYI, QYLD and HSBA.L show what was paid in a year",
+      "The page names the days that it counted",
+      "A gap in the list of Yahoo is named",
+      "No percentage of a price that is weeks old"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_02": "HUNT3-6, HUNT3-15. Draft #390. Contains #387. The yield behind the option deltas stays with Q-293."
   }
 ]

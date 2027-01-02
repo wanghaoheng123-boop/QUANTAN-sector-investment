@@ -865,3 +865,7 @@ An independent review of #373 to #376 found one serious fault, two medium ones a
   enough either, so all charts of one interval now begin at the same bar; and a share without trades for a year showed old hours.
   Lesson: make two things equal by construction, and do not argue that they are close. All points are repaired
   in #387, #388 and #389; Q307-R3 is left for the desk redesign of the owner.
+- 2 January: draft #390 (Q-311). The Quant Lab shows what was paid out in 12 months, not Yahoo's yield, which was 0.5% for SPYI where
+  12.6% had been paid. An independent agent refuted the first version: Toyota had "none known", because the list of Yahoo ended in 2025,
+  and the label "12 months" was not true for 20 of 591 payers. A second agent found that the days are
+  ex-dividend days and not days of payment. The page now names these days, and the gap.
