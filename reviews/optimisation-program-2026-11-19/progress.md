@@ -884,3 +884,5 @@ An independent review of #373 to #376 found one serious fault, two medium ones a
   November, for all 11 funds to the last digit. The chart request replaces the one for the statistics, so the number of requests stays.
 - Draft #394 (Q-216): version 4 of the Yahoo library. Method: record Yahoo's answers once, give the same bytes to both versions.
 - New: Q-314 (US futures without a day change while closed; measured over the weekend first) and Q-315 (tab icon, owner decision).
+- 2 January: the owner approved #393, #394 and #395. Merged one after the other; the code on main equals the copy that had passed all
+  checks together (6,113 tests, 45 page views), apart from one comment. Checked on the live site: the futures, the 11 briefs, 11 pages.

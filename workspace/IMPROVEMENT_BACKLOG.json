@@ -5079,7 +5079,7 @@
     "title": "Move to yahoo-finance2 version 4 and test on the Node version production runs",
     "domain": "Data/Dependencies",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "package.json",
@@ -5099,7 +5099,8 @@
     "notes_2026_12_23": "Version 3 is no longer supported by its author. Version 4 needs Node 22 or newer. Audit item 2 (one entry point for Yahoo data) would leave one client, and with it one queue: do that first.",
     "notes_2026_12_31": "The first criterion (CI on the Node version of production) is draft #365, Q-288. The other two are open.",
     "notes_2027_01_02": "The second criterion (one request queue for all clients) is met by draft #391: the queue is ours and no longer that of the library.",
-    "notes_2027_01_02b": "Draft #394, version 4.1.0. The same recorded answers of Yahoo given to both versions: 331 of 331 calls equal. One login and four requests at a time as before."
+    "notes_2027_01_02b": "Draft #394, version 4.1.0. The same recorded answers of Yahoo given to both versions: 331 of 331 calls equal. One login and four requests at a time as before.",
+    "notes_2027_01_02_merged": "#394, merged on 2 January and checked on the live site."
   },
   {
     "id": "Q-217",
@@ -7415,14 +7416,15 @@
       "npm run test"
     ],
     "notes_2027_01_02": "Q312-N1. Draft #393. The third criterion can be checked from 4 January on.",
-    "notes_2027_01_02b": "Changed after an independent review: compares with the own session, judges the newest bar that has a volume, also in 3m. 25 of 51 futures had the fault."
+    "notes_2027_01_02b": "Changed after an independent review: compares with the own session, judges the newest bar that has a volume, also in 3m. 25 of 51 futures had the fault.",
+    "notes_2027_01_02_merged": "#393, merged on 2 January and checked on the live site with the market closed. Still in progress: the newest minute while the market is open, futures from Sunday 3 January 23:00 UTC, shares on Monday 4 January."
   },
   {
     "id": "Q-313",
     "title": "The sector briefs say what the fund paid out in a year, not a yield that is a month old",
     "domain": "Quant/Dividends",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "UI",
     "files": [
       "lib/briefs/sectorBrief.ts",
@@ -7438,7 +7440,8 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_02": "Q311-R7. Draft #395. Yahoo's own yield was the year to September over the price of 30 November, for all 11 funds."
+    "notes_2027_01_02": "Q311-R7. Draft #395. Yahoo's own yield was the year to September over the price of 30 November, for all 11 funds.",
+    "notes_2027_01_02_merged": "#395, merged on 2 January and checked on the live site."
   },
   {
     "id": "Q-314",
