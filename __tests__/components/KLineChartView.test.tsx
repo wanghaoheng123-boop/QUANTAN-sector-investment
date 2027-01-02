@@ -65,8 +65,10 @@ const bars = (from: number, to: number, step = HOUR, level = 100) => Array.from(
 
 const indicators = { ...allEmaOff(), ema9: true, vwap: false, bollingerBands: false, fibonacci: false, volSma: true }
 type Bars = React.ComponentProps<typeof KLineChart>['candles']
-const chartOf = (candles: Bars, range = '1h', ticker = 'BTC', lines = {}, before?: Bars) => (
-  <KLineChart candles={candles} before={before} color="#fff" ticker={ticker} currency="USD" interval={null} missingDay={null} range={range} showRSI indicators={{ ...indicators, ...lines }} />
+/** One object for every render: another one would make the chart draw again. */
+const NO_MORE = {}
+const chartOf = (candles: Bars, range = '1h', ticker = 'BTC', lines = NO_MORE, before?: Bars) => (
+  <KLineChart candles={candles} before={before} color="#fff" ticker={ticker} currency="USD" interval={null} missingDay={null} range={range} showRSI indicators={lines === NO_MORE ? indicators : { ...indicators, ...lines }} />
 )
 
 /** The first and last bar in view of a pane, as numbers of the endless series. */
@@ -78,7 +80,7 @@ const view = (pane = 0, step = HOUR) => {
 /** The library moves the view at the next animation frame. */
 const settled = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 
-async function mount(first: Bars, before?: Bars, lines = {}) {
+async function mount(first: Bars, before?: Bars, lines = NO_MORE) {
   const utils = render(chartOf(first, '1h', 'BTC', lines, before))
   await waitFor(() => expect(charts).toHaveLength(4))
   // The bars come one render after the charts: on a busy machine that is later than the two frames below.
@@ -282,7 +284,7 @@ describe('older bars for the lines (Q-308)', () => {
     const shown = all.slice(260)
     const { refresh } = await mount(shown, all.slice(0, 260))
     const first = ends(1)[0]
-    await refresh(shown, '1h', 'BTC', {}, all.slice(200, 260))
+    await refresh(shown, '1h', 'BTC', undefined, all.slice(200, 260))
     expect(ends(1)[0]).not.toBe(first)
     expect(ends(1)[0]).toBeCloseTo(rsiArray(closes.slice(200), 14).at(-1)!, 9)
   })
