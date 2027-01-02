@@ -875,3 +875,6 @@ An independent review of #373 to #376 found one serious fault, two medium ones a
   The review found that /briefs sent 88 calls at once: its prices are one request now (25 in place of 90, the same content).
 - 2 January: the owner approved #387 to #391. They went in with one merge, #392, the commit that had passed all checks together
   (6,095 tests, 45 page views), and were checked on the live site.
+- 2 January: draft #393 (Q-312), found in the check of the live site after #392. The newest minute of four of eight futures held the
+  volume of the whole day. The first rule asked for more than the sum of the day; on the live answers that was met by only 0.07 to 0.21%,
+  so the limit is half the sum. For shares it would hide true closing auctions, so it is for the minutes of futures only.

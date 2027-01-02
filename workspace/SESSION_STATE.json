@@ -1455,14 +1455,15 @@
     "update_2027_01_02": {
       "done": [
         "#372 to #385 merged with #386 and live",
-        "#387 to #391 merged with #392 and live"
+        "#387 to #391 merged with #392 and live",
+        "Draft #393 Q-312: the newest minute of a future has no volume of the whole day"
       ],
       "open": [
-        "Owner: NEXTAUTH_SECRET in Vercel; #283 (fair value), Q-191, #280",
+        "Owner: NEXTAUTH_SECRET in Vercel; merge #393; #283 (fair value), Q-191, #280",
         "3 January: results of stryker-weekly (#357) and of the data refresh",
-        "4 January: Q-293, Q305-R3, Q-297"
+        "4 January: Q-293, Q305-R3, Q-297, Q-312 (the newest minute of shares while their market is open)"
       ],
-      "next_free_id": "Q-312"
+      "next_free_id": "Q-313"
     }
   }
 }

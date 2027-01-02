@@ -7391,5 +7391,28 @@
     ],
     "notes_2027_01_02": "HUNT3-6, HUNT3-15. Draft #390. Contains #387. The yield behind the option deltas stays with Q-293.",
     "notes_2027_01_02_merged": "#390, merged on 2 January with #392 and checked on the live site."
+  },
+  {
+    "id": "Q-312",
+    "title": "The newest minute of a future has no volume of the whole day",
+    "domain": "Data/Charts",
+    "priority": "P2",
+    "status": "in_progress",
+    "owner_role": "Data",
+    "files": [
+      "lib/data/yahooBars.ts",
+      "app/api/chart/[ticker]/route.ts"
+    ],
+    "acceptance_criteria": [
+      "1m and 3m of GC=F, ES=F, NQ=F and YM=F draw no bar with the volume of the day",
+      "Shares and longer bars keep every volume",
+      "Measured on a trading day whether the newest minute of a share has the same fault"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_02": "Q312-N1. Draft #393. The third criterion can be checked from 4 January on."
   }
 ]
