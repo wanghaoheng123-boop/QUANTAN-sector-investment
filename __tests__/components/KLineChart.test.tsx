@@ -517,10 +517,10 @@ describe('KLineChart crosshair OHLCV readout (UX-37)', () => {
   })
 
   it('a bar without a volume shows none, and not 0 (Q-308)', async () => {
-    const { chart, candle, getByTestId } = await mountChart(flags(), CANDLES.map((c, i) => ({ ...c, volume: i < CANDLES.length - 1 ? c.volume : null })))
-    expect(getByTestId('kline-legend').textContent).toContain('Vol —')
+    const { chart, candle, getByTestId } = await mountChart(flags(), CANDLES.map((c, i) => ({ ...c, volume: i < CANDLES.length - 1 ? c.volume : null })), 'USD', false, 'USD')
+    expect(getByTestId('kline-legend').textContent).toContain('Vol —H ')
     hover(chart, candle, { open: 109, high: 115, low: 105, close: 111 })
-    expect(getByTestId('kline-legend').textContent).toMatch(/Vol ?—/)
+    expect(getByTestId('kline-legend').firstElementChild!.firstElementChild!.lastElementChild!.textContent).toBe('Vol —')
     expect(getByTestId('kline-legend').textContent).not.toMatch(/Vol ?0/)
   })
 
