@@ -140,7 +140,7 @@ describe('buildSectorBrief — happy path', () => {
     const fetchers = healthyFetchers()
     const brief = await buildSectorBrief('technology', fetchers) as SectorBrief
     expect(fetchers.chart).toHaveBeenCalledWith('XLK')
-    expect(brief.signals.find((s) => s.key === 'Paid out in a year')).toEqual({ key: 'Paid out in a year', value: '4.00% of the latest price (4 ex-dividend days, 2025-11-04 to 2026-08-04)', impact: 'neutral' })
+    expect(brief.signals.find((s) => s.key === 'Paid out in a year')).toEqual({ key: 'Paid out in a year', value: '4.00% of the latest price, up to 2026-08-04', impact: 'neutral' })
   })
 
   it.each([

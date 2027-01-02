@@ -343,7 +343,7 @@ export async function buildSectorBrief(
   if (paidOut) {
     signals.push({
       key: 'Paid out in a year',
-      value: `${(paidOut.ofPrice * 100).toFixed(2)}% of the latest price (${paidOut.days} ex-dividend days, ${paidOut.from} to ${paidOut.to})`,
+      value: `${(paidOut.ofPrice * 100).toFixed(2)}% of the latest price, up to ${paidOut.to}`,
       impact: 'neutral',
     })
   }
