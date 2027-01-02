@@ -204,10 +204,11 @@ function flags(overrides: Flags = {}): Flags {
 }
 
 /** Renders the chart and resolves once the async init + first data effect ran. */
-async function mountChart(indicators: Flags, candles: React.ComponentProps<typeof KLineChart>['candles'] = CANDLES, currency: string | null = 'USD', showRSI = false) {
+async function mountChart(indicators: Flags, candles: React.ComponentProps<typeof KLineChart>['candles'] = CANDLES, currency: string | null = 'USD', showRSI = false, volumeUnit?: string | null) {
   const utils = render(
     <KLineChart
       currency={currency}
+      volumeUnit={volumeUnit}
       missingDay={null} interval={null} range="1D"
       candles={candles}
       color="#3b82f6"
@@ -497,7 +498,22 @@ describe('KLineChart crosshair OHLCV readout (UX-37)', () => {
     expect(getByText('$115.00')).toBeInTheDocument() // H
     expect(getByText('$105.00')).toBeInTheDocument() // L
     expect(getByText('$111.00')).toBeInTheDocument() // C
-    expect(getByText('2.50M')).toBeInTheDocument()  // Vol
+    expect(getByText('2.5M')).toBeInTheDocument()  // Vol
+  })
+
+  // On /crypto/btc a volume counts coins, on /stock/BTC-USD dollars: a factor of some millions, and neither said so.
+  it.each([
+    ['USD', 18_242_691_072, '18.24B USD'], ['BTC', 0.35, '0.35 BTC'], ['contracts', 1_234_567, '1.23M contracts'],
+    ['shares', 45_600, '45.6K'], [null, 987, '987'],
+  ])('a volume in %s says its unit, except for shares (Q-310)', async (unit, volume, text) => {
+    const bars = CANDLES.map((c) => ({ ...c, volume }))
+    const { chart, candle, getByTestId } = await mountChart(flags(), bars, 'USD', false, unit)
+    const [hovered, summary] = getByTestId('kline-legend').firstElementChild!.children
+    expect(summary.textContent).toContain(`Vol ${text}H `)
+    hover(chart, candle, { open: 109, high: 115, low: 105, close: 111 }, volume)
+    const figure = hovered.lastElementChild!
+    expect(figure.textContent).toBe(`Vol ${text}`)
+    expect(parseFloat((figure.lastElementChild as HTMLElement).style.minWidth)).toBe(text.length)
   })
 
   it('a bar without a volume shows none, and not 0 (Q-308)', async () => {

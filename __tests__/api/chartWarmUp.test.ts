@@ -109,6 +109,12 @@ it('a stored copy is the whole answer, for half a minute', async () => {
   expect(chartMock).toHaveBeenCalledTimes(2)
 })
 
+it.each([['CRYPTOCURRENCY', 'UNIT-USD', 'USD'], ['FUTURE', 'CL=F', 'contracts'], ['EQUITY', 'UNIT', 'shares'], ['INDEX', '^UNIT', null]])('the volume of a %s has its unit (Q-310)', async (type, ticker, unit) => {
+  market(type)
+  const res = await GET(new NextRequest(`http://x/api/chart/${ticker}?range=3M`), { params: Promise.resolve({ ticker }) })
+  expect((await res.json()).volumeUnit).toBe(unit)
+})
+
 describe('the 4H button', () => {
   it('draws bars of four hours', async () => {
     const { candles } = await load('4H')

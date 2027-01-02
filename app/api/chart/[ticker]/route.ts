@@ -4,6 +4,7 @@ import { fetchYahooChart, isNoChartData, priceUnit, type YahooInterval } from '@
 import { futuresRoot, isCoinPair } from '@/lib/data/securityId'
 import { sortChartCandles } from '@/lib/sortChartCandles'
 import { applyRateLimit } from '@/lib/api/rateLimit'
+import { volumeUnit } from '@/lib/format'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
 import { withRetry } from '@/lib/api/reliability'
 
@@ -26,6 +27,7 @@ interface ChartAnswer {
   /** Older bars, see `BEFORE`. */
   before: ServedCandle[]
   currency: string | null
+  volumeUnit: string | null
   missingDay: string | null
   range: string
   interval: string
@@ -238,7 +240,7 @@ export async function GET(
     const before = all.slice(Math.max(0, firstDrawn - BEFORE), firstDrawn)
     const served = range === '3m' ? '3m (from 1m)' : range === '4H' ? '4h (from 1h)' : interval
     const currency = priceUnit(ticker, result.meta?.currency, result.meta?.instrumentType)
-    const answer: ChartAnswer = { candles, before, currency, missingDay, range, interval: served }
+    const answer: ChartAnswer = { candles, before, currency, volumeUnit: volumeUnit(result.meta?.instrumentType, currency), missingDay, range, interval: served }
     evictAnswers(now)
     _chartCache.set(cacheKey, { answer, expiresAt: now + CHART_CACHE_TTL_MS })
     return NextResponse.json({ ticker, ...answer, _cached: false }, { headers: ANSWER_HEADERS })

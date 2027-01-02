@@ -19,7 +19,7 @@ const ANSWER_WAIT_MS = 25_000
 const NO_BARS = 'no bars in this period'
 
 /** One answer of /api/chart, with the ticker and timeframe it was asked for. */
-interface ChartBars extends Pick<KLineChartProps, 'candles' | 'before' | 'currency' | 'interval' | 'missingDay' | 'range'> {
+interface ChartBars extends Pick<KLineChartProps, 'candles' | 'before' | 'volumeUnit' | 'currency' | 'interval' | 'missingDay' | 'range'> {
   ticker: string
   cached: boolean
   /** When /api/chart gave this answer: a copy on the way can be older than the request. */
@@ -55,7 +55,7 @@ export function useChartBars(ticker: string, range: string, active: boolean) {
       if (data?.error) throw new Error(typeof data.error === 'string' ? data.error : 'Chart data unavailable')
       if (!data?.candles?.length) throw new Error(NO_BARS)
       setBars({
-        ticker, range, candles: data.candles, before: data.before, currency: data.currency ?? null, interval: data.interval ?? null,
+        ticker, range, candles: data.candles, before: data.before, volumeUnit: data.volumeUnit, currency: data.currency ?? null, interval: data.interval ?? null,
         missingDay: data.missingDay ?? null, cached: data._cached === true,
         loadedAt: new Date(Date.now() - 1000 * Math.max(0, parseInt(r.headers.get('age') ?? '', 10) || 0)),
       })
@@ -134,6 +134,7 @@ export function TickerChart({ chart, title, currency, color, indicators, quoteDe
           <KLineChart
             candles={bars.candles}
             before={bars.before}
+            volumeUnit={bars.volumeUnit}
             color={color}
             ticker={ticker}
             currency={currency ?? bars.currency}

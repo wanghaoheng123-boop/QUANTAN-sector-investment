@@ -12,7 +12,7 @@ import {
 } from '@/lib/quant/indicators'
 import { useKLineChart } from '@/hooks/useKLineChart'
 import { assertNotSynthetic } from '@/lib/synthetic'
-import { formatPrice, formatSignedPoints, priceDigits } from '@/lib/format'
+import { formatCompactNumber, formatPrice, formatSignedPoints, priceDigits } from '@/lib/format'
 
 const TIMEFRAMES = ['1D', '1W', '1M', '3M', '6M', '1Y', 'ALL'] as const
 type Timeframe = typeof TIMEFRAMES[number]
@@ -49,6 +49,8 @@ export interface KLineChartProps {
   ticker: string
   /** Unit of the candle prices. null prints no sign. */
   currency: string | null
+  /** What a volume counts, see `volumeUnit` in lib/format.ts. */
+  volumeUnit?: string | null
   /** The interval of these bars as /api/chart names it. null: not known. */
   interval: string | null
   /** A day at the end of the chart that Yahoo has no prices for. */
@@ -181,13 +183,9 @@ function newest(line: number[]): number | null {
   return last !== undefined && Number.isFinite(last) ? last : null
 }
 
-/** Compact volume for the legend (1.23M / 45.6K / 987). */
-function formatLegendVolume(v: number | null): string {
-  if (v === null) return '—'
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(2)}M`
-  if (v >= 1_000) return `${(v / 1_000).toFixed(1)}K`
-  return v.toFixed(0)
-}
+/** "18.24B USD", "1.23M contracts". A plain number counts shares, or something that the source does not name. */
+const volumeText = (volume: number | null, unit: string | null | undefined): string =>
+  formatCompactNumber(volume, 2) + (volume !== null && unit && unit !== 'shares' ? ` ${unit}` : '')
 
 // ─────────────────────────────────────────────────────────────────
 // Chart component
@@ -199,6 +197,7 @@ export default function KLineChart({
   color,
   ticker,
   currency,
+  volumeUnit,
   interval,
   missingDay,
   range,
@@ -255,10 +254,10 @@ export default function KLineChart({
         r.high = Math.max(r.high, price)
         if (price !== 0) r.least = Math.min(r.least, Math.abs(price))
       }
-      r.volume = Math.max(r.volume, formatLegendVolume(c.volume).length)
+      r.volume = Math.max(r.volume, volumeText(c.volume, volumeUnit).length)
     }
     return r
-  }, [sortedCandlesPreview])
+  }, [sortedCandlesPreview, volumeUnit])
 
   const [vis, setVis] = useState<Record<VisKey, boolean>>(() => buildVisFromProps(indicatorsProp))
 
@@ -354,7 +353,7 @@ export default function KLineChart({
   )
   // With prices below zero, the one nearest to zero can have a minus sign as well.
   const longestPrice = Math.max(...[extremes.low, extremes.high, extremes.low < 0 ? -extremes.least : extremes.least].map((p) => priceText(p).length))
-  const volStr = latestCandle ? formatLegendVolume(latestCandle.volume) : ''
+  const volStr = latestCandle ? volumeText(latestCandle.volume, volumeUnit) : ''
   const rangeStr = latestCandle
     ? `H ${priceText(latestCandle.high)} L ${priceText(latestCandle.low)}`
     : ''
@@ -436,7 +435,7 @@ export default function KLineChart({
             {barFigure('H', crosshairData && priceText(crosshairData.high), longestPrice, 'text-green-400')}
             {barFigure('L', crosshairData && priceText(crosshairData.low), longestPrice, 'text-red-400')}
             {barFigure('C', crosshairData && priceText(crosshairData.close), longestPrice, crosshairData && crosshairData.close < crosshairData.open ? 'text-red-400' : 'text-green-400')}
-            {barFigure('Vol', crosshairData && formatLegendVolume(crosshairData.volume), extremes.volume, 'text-slate-300')}
+            {barFigure('Vol', crosshairData && volumeText(crosshairData.volume, volumeUnit), extremes.volume, 'text-slate-300')}
           </span>
           <span className="col-start-1 row-start-1 flex flex-wrap items-center gap-x-4 gap-y-1" style={{ visibility: crosshairData ? 'hidden' : undefined }}>
             {/* Live price summary */}

@@ -253,6 +253,12 @@ describe.each(PAGES)('%s', (_name, page) => {
     await shows('$707.00')
   })
 
+  it('the chart gets the unit of the volume (Q-310)', async () => {
+    await mount(() => bars(505, { volumeUnit: 'contracts' }))
+    await shows('$505.00')
+    expect(text()).toContain('Vol 7 contracts')
+  })
+
   it('the chart gets the older bars, for its lines (Q-308)', async () => {
     await mount(() => bars(505, { before: [{ time: 1_797_999_000, open: 1, high: 1, low: 1, close: 1, volume: null }] }))
     await shows('$505.00')

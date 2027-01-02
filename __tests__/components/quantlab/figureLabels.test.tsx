@@ -32,11 +32,12 @@ describe('earnings per share', () => {
   })
 })
 
-it('growth is one quarter against the same one a year before, margins are twelve months', () => {
+// Yahoo's figure is the latest quarter, and for a company that reports twice a year the latest half (VOD.L, MC.PA, 2027-01-02).
+it('growth is the latest period against the same one a year before, margins are twelve months', () => {
   const t = summary(payload())
-  expect(t).toContain(' Rev. growth (qtr, YoY) 7.0')
-  expect(t).toContain(' EPS growth (qtr, YoY) 11.0')
-  expect(t).toContain(' Margins and ROE cover the last 12 months. Growth compares the last quarter with the same quarter a year before. ')
+  expect(t).toContain(' Rev. growth (YoY) 7.0')
+  expect(t).toContain(' EPS growth (YoY) 11.0')
+  expect(t).toContain(' Margins and ROE cover the last 12 months. Growth compares the latest reported period with the same one a year before: a quarter, or a half year if the company reports twice a year. ')
 })
 
 it.each([['shares', ' Avg vol 3m: 12.00M shares '], ['USD', ' Avg vol 3m: 12.00M USD '], ['contracts', ' Avg vol 3m: 12.00M contracts '], [null, ' Avg vol 3m: 12.00M ']])('an average volume in %s', (volumeUnit, shown) => {
