@@ -52,6 +52,10 @@ it.each([
   expect(errors).toHaveBeenCalled()
 })
 
+it('/api/fundamentals: nor while the service of the company figures is down', async () => {
+  expect((await ask('fundamentals', NO_BARS, 'fetch failed')).status).toBe(502)
+})
+
 it('/api/fundamentals: nor while the quote service is down', async () => {
   mocks.quote.mockRejectedValue(new Error('fetch failed'))
   expect((await ask('fundamentals', NO_BARS, NO_QUOTE)).status).toBe(502)

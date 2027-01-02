@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /** Q-307 — the hook copies the answer of /api/analytics field by field, so a field it forgets never reaches the page. Invented figures. */
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import QuantLabPanel from '@/components/stock/QuantLabPanel'
 import { useQuantLabFundamentals } from '@/components/stock/quantlab/hooks/useQuantLabFundamentals'
 
 beforeEach(() => { vi.spyOn(console, 'warn').mockImplementation(() => {}) })
@@ -41,4 +42,16 @@ it('Refresh asks for the analytics again', async () => {
   expect(result.current.advError).toBeNull()
   expect(asked.mock.calls.filter(([url]) => url.startsWith('/api/analytics'))).toHaveLength(2)
   expect(asked.mock.calls.filter(([url]) => url.startsWith('/api/fundamentals'))).toHaveLength(2)
+})
+
+it('the Refresh button does so', async () => {
+  const asked = vi.fn(async (_url: string) => new Response('{}', { status: 502 }))
+  vi.stubGlobal('fetch', asked)
+  const analytics = () => asked.mock.calls.filter(([url]) => url.startsWith('/api/analytics')).length
+  render(<QuantLabPanel ticker="X" />)
+  fireEvent.click(screen.getByRole('tab', { name: 'Technicals & RS' }))
+  await waitFor(() => expect(analytics()).toBe(1))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+  await waitFor(() => expect(analytics()).toBe(2))
 })
