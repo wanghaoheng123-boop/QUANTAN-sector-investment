@@ -305,8 +305,8 @@ export function monthsOfDays(rows: ReadonlyArray<YahooChartRow>, meta: ChartMeta
       ? { ...bar, open: sofar.open, high: Math.max(sofar.high, bar.high), low: Math.min(sofar.low, bar.low), volume: sofar.volume + bar.volume }
       : { ...bar, day })
   }
-  return sortChartCandles([...months.values()].map((bar) =>
-    ({ ...bar, high: Math.max(bar.open, bar.close, bar.high), low: Math.min(bar.open, bar.close, bar.low) })))
+  return sortChartCandles([...months.values()].map(({ day, ...bar }, i) =>
+    ({ ...bar, ...(i === months.size - 1 && day ? { day } : {}), high: Math.max(bar.open, bar.close, bar.high), low: Math.min(bar.open, bar.close, bar.low) })))
 }
 
 export interface DayTiming {

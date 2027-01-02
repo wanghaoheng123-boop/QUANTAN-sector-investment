@@ -9,7 +9,6 @@ import { chartTimeKey, sortChartCandles } from '@/lib/sortChartCandles'
 import {
   rsiArray,
   atrArray,
-  type OhlcBar,
 } from '@/lib/quant/indicators'
 import { useKLineChart } from '@/hooks/useKLineChart'
 import { assertNotSynthetic } from '@/lib/synthetic'
@@ -149,22 +148,6 @@ function buildVisFromProps(ind: KLineIndicatorFlags): Record<VisKey, boolean> {
   return out
 }
 
-// ─── Indicator helpers for display-only values (RSI/ATR in legend) ───────────
-
-function calcRSIForDisplay(prices: number[], period = 14): number[] {
-  return rsiArray(prices, period)
-}
-
-function calcATRForDisplay(candles: Candle[], period = 14): number[] {
-  const bars: OhlcBar[] = candles.map((c) => ({
-    open: c.open,
-    high: c.high,
-    low: c.low,
-    close: c.close,
-  }))
-  return atrArray(bars, period)
-}
-
 /**
  * UX-8: the legend's change % is the SESSION change — latest close measured
  * against the PREVIOUS bar's close — which is the basis the page header, every
@@ -190,6 +173,12 @@ export function legendChangePct(
   const basis = prev && prev.close > 0 ? prev.close : last.open
   if (!(basis > 0)) return null
   return ((last.close - basis) / basis) * 100
+}
+
+/** The last value of a line; null while it has none. */
+function newest(line: number[]): number | null {
+  const last = line.at(-1)
+  return last !== undefined && Number.isFinite(last) ? last : null
 }
 
 /** Compact volume for the legend (1.23M / 45.6K / 987). */
@@ -255,6 +244,8 @@ export default function KLineChart({
   const showBuiltinTimeframes = hideTimeframeSelector !== true && onTimeframeChange != null
 
   const sortedCandlesPreview = useMemo(() => sortChartCandles(candles), [candles])
+  /** With the older bars: every indicator counts these. */
+  const counted = useMemo(() => [...sortChartCandles(before ?? []), ...sortedCandlesPreview], [before, sortedCandlesPreview])
   // The longest price text belongs to the lowest price, the highest, or the one nearest to zero, which has the most decimals.
   const extremes = useMemo(() => {
     const r = { low: Infinity, high: -Infinity, least: Infinity, volume: 0 }
@@ -375,26 +366,13 @@ export default function KLineChart({
   const latestName = latestCandle?.day ? barDay(latestCandle.day) : latestCandle && barName?.(latestCandle.time)
   const missingSession = missingDay && latestCandle ? `${barDay(missingDay)} is not in Yahoo's daily history yet` : null
 
-  const counted = (before?.length ?? 0) + sortedCandlesPreview.length
   /** Lines that need the volume of the last 20 bars, and how a bar has one for them. */
   const needsVolume: Partial<Record<VisKey, (volume: number | null) => boolean>> = { vwap: Boolean, volSma: (volume) => volume !== null }
   const activeIndicators = INDICATOR_DEFS.filter((d) => vis[d.key])
 
-  // Memoize last RSI and ATR to avoid recomputing on every render (e.g., crosshair move)
-  const latestRsi = useMemo<number | null>(() => {
-    if (sortedCandlesPreview.length < 15) return null
-    const closes = sortedCandlesPreview.map(c => c.close)
-    const vals = calcRSIForDisplay(closes, 14)
-    const last = vals[vals.length - 1]
-    return Number.isFinite(last) ? last : null
-  }, [sortedCandlesPreview])
-
-  const latestAtr14 = useMemo<number | null>(() => {
-    if (sortedCandlesPreview.length < 15) return null
-    const vals = calcATRForDisplay(sortedCandlesPreview, 14)
-    const last = vals[vals.length - 1]
-    return Number.isFinite(last) ? last : null
-  }, [sortedCandlesPreview])
+  // Beside the panes stands the newest value of their lines.
+  const latestRsi = useMemo(() => newest(rsiArray(counted.map((c) => c.close), 14)), [counted])
+  const latestAtr14 = useMemo(() => newest(atrArray(counted, 14)), [counted])
 
   return (
     <div className="relative select-none">
@@ -485,7 +463,7 @@ export default function KLineChart({
             <span key={d.key} className="flex items-center gap-1 shrink-0">
               <span className={`w-4 h-0.5 ${d.color} inline-block rounded`} />
               <span className="text-slate-400">
-                {d.label}{counted <= d.bars
+                {d.label}{counted.length <= d.bars
                   ? `: needs more than ${d.bars} bars`
                   : needsVolume[d.key] && !sortedCandlesPreview.slice(-d.bars).some((c) => needsVolume[d.key]?.(c.volume)) && ': no volume'}
               </span>

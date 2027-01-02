@@ -245,8 +245,8 @@ describe('older bars for the lines (Q-308)', () => {
   const closes = all.map((b) => b.close)
   const of = (pick: 'high' | 'low' | 'volume') => all.map((b) => b[pick] as number)
 
-  it('count for every line, and are not drawn', async () => {
-    await mount(all.slice(260), all.slice(0, 260), ON)
+  it('count for every line and for the figures beside them, and are not drawn', async () => {
+    const { container } = await mount(all.slice(260), all.slice(0, 260), ON)
     const { mid, upper, lower } = bollingerArray(closes, 20, 2)
     const { line, signal, histogram } = macdArray(closes, 12, 26, 9)
     const expected = [
@@ -259,6 +259,8 @@ describe('older bars for the lines (Q-308)', () => {
       const shown = ends(pane)
       for (const values of lines) expect(shown.some((end) => Math.abs(end - values.at(-1)!) < 1e-9)).toBe(true)
     })
+    expect(container.textContent).toContain(`RSI(14) ${rsiArray(closes, 14).at(-1)!.toFixed(1)}`)
+    expect(container.textContent).toContain(`ATR(14) $${expected[3][0].at(-1)!.toFixed(2)}`)
     expect((drawn.columns[2][0].data().at(-1) as { value: number }).value).toBeCloseTo(histogram.at(-1)!, 9)
     const times = all.slice(260).map((b) => b.time)
     expect(drawn.candles?.data().map((b) => b.time)).toEqual(times)
