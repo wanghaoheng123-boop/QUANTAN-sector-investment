@@ -134,6 +134,19 @@ it('the month of a coin ends with its last day, on every date', async () => {
   expect(candles.find((c) => c.time === '2026-05-01')!.close).toBe(priceAt(Date.UTC(2026, 4, 31)))
 })
 
+it('the month of a coin says so while it holds one day only', async () => {
+  // As on 2 January 2027: Yahoo had no prices of New Year's Day yet.
+  vi.setSystemTime(new Date('2027-01-02T03:28Z'))
+  const empty = { ...row(Date.UTC(2027, 0, 1)), open: null, high: null, low: null, close: null, volume: null }
+  const meta = { currency: 'USD', instrumentType: 'CRYPTOCURRENCY', exchangeTimezoneName: 'UTC', regularMarketTime: new Date() }
+  const until = (...days: object[]) => chartMock.mockResolvedValue({ quotes: [row(Date.UTC(2026, 11, 30)), row(Date.UTC(2026, 11, 31)), ...days], meta })
+  const marks = async (ticker: string) => (await load('ALL', ticker)).candles.map((c) => [c.time, (c as { day?: string }).day])
+  until(empty, row(Date.UTC(2027, 0, 2)))
+  expect(await marks('ONEDAY-USD')).toEqual([['2026-12-01', undefined], ['2027-01-01', '2027-01-02']])
+  until(row(Date.UTC(2027, 0, 1)), row(Date.UTC(2027, 0, 2)))
+  expect(await marks('TWODAYS-USD')).toEqual([['2026-12-01', undefined], ['2027-01-01', undefined]])
+})
+
 it('a warrant or a preferred share is no coin: its months are those of Yahoo', async () => {
   chartMock.mockResolvedValue({ quotes: [row(Date.UTC(2026, 10, 1)), row(Date.UTC(2026, 11, 1))], meta: { currency: 'USD', instrumentType: 'EQUITY', exchangeTimezoneName: 'America/New_York' } })
   for (const ticker of ['ACHR-WT', 'BAC-PL', 'BRK-B']) {
