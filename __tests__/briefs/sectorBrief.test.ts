@@ -89,7 +89,7 @@ const NEWS = {
 /** Every call resolves with healthy data. */
 function healthyFetchers(): BriefFetchers {
   return {
-    quote: vi.fn(async () => QUOTE),
+    quotes: vi.fn(async (symbols: string[]) => symbols.map((symbol) => ({ ...QUOTE, symbol }))),
     quoteSummary: vi.fn(async () => SUMMARY),
     search: vi.fn(async () => NEWS),
   }
@@ -98,13 +98,13 @@ function healthyFetchers(): BriefFetchers {
 /** Every call rejects — the "Yahoo is down" case. */
 function deadFetchers(): BriefFetchers {
   const boom = async () => { throw new Error('yahoo 403') }
-  return { quote: boom, quoteSummary: boom, search: boom }
+  return { quotes: boom, quoteSummary: boom, search: boom }
 }
 
 /** Throws SYNCHRONOUSLY, so the builder itself rejects rather than degrading. */
 function explodingFetchers(): BriefFetchers {
   const boom = () => { throw new Error('upstream client blew up') }
-  return { quote: boom, quoteSummary: boom, search: boom }
+  return { quotes: boom, quoteSummary: boom, search: boom }
 }
 
 let warn: ReturnType<typeof vi.spyOn>
@@ -135,9 +135,7 @@ describe('buildSectorBrief — happy path', () => {
 
   it('the summary dates its move by the last trade, and calls nothing live or of today (Q-219)', async () => {
     const at = async (regularMarketTime: unknown) => {
-      const fetchers = healthyFetchers()
-      const { quote } = fetchers
-      return (await buildSectorBrief('technology', { ...fetchers, quote: async (s: string) => ({ ...(await quote(s) as object), regularMarketTime }) }))!.summary
+      return (await buildSectorBrief('technology', { ...healthyFetchers(), quotes: async (symbols) => symbols.map((symbol) => ({ ...QUOTE, symbol, regularMarketTime })) }))!.summary
     }
     const summary = await at(new Date('2026-12-22T21:00:00Z'))
     expect(summary).toMatch(/^Technology sector \(XLK\) at \$250\.50, up 1\.01% on the day \(last trade Dec 22, 4:00 PM EST\)\. /)
@@ -162,9 +160,9 @@ describe('buildSectorBrief — happy path', () => {
     const fetchers = healthyFetchers()
     const brief = await buildSectorBrief('technology', fetchers) as SectorBrief
     const tech = SECTORS.find(s => s.slug === 'technology')!
-    // 1 ETF quote + 5 holdings quotes.
-    expect(fetchers.quote).toHaveBeenCalledTimes(6)
-    expect(fetchers.quote).toHaveBeenCalledWith(tech.etf)
+    // One request for the fund and its five holdings.
+    expect(fetchers.quotes).toHaveBeenCalledTimes(1)
+    expect(fetchers.quotes).toHaveBeenCalledWith([tech.etf, ...tech.topHoldings.slice(0, 5)])
     expect(brief.holdings).toHaveLength(5)
     expect(brief.holdings.map(h => h.ticker)).toEqual(tech.topHoldings.slice(0, 5))
   })
@@ -230,10 +228,29 @@ describe('buildSectorBrief — unknown sector vs dead upstream', () => {
   it('a field Yahoo did not report is named, not blamed on the market phase', async () => {
     const fetchers = healthyFetchers()
     const { trailingPE: _pe, ...quoteWithoutPe } = QUOTE
-    fetchers.quote = vi.fn(async () => quoteWithoutPe)
+    fetchers.quotes = async (symbols) => symbols.map((symbol) => ({ ...quoteWithoutPe, symbol }))
     const brief = await buildSectorBrief('technology', fetchers) as SectorBrief
     expect(brief.dataQuality).toBe('partial')
     expect(brief.dataQualityNote).toBe('Not reported by Yahoo Finance: P/E.')
+  })
+
+  // Q-220 — "All data loaded" stood above a card with "3 of 5 selected holdings loaded".
+  it('a holding without a price is named, and the brief is not complete', async () => {
+    const [, second, , fourth] = SECTORS.find((s) => s.slug === 'technology')!.topHoldings
+    const fetchers = healthyFetchers()
+    fetchers.quotes = async (symbols) => symbols.filter((symbol) => symbol !== second).map((symbol) => ({ ...QUOTE, symbol, ...(symbol === fourth && { regularMarketPrice: 0 }) }))
+    const brief = await buildSectorBrief('technology', fetchers) as SectorBrief
+    expect(brief.holdings).toHaveLength(3)
+    expect(brief.dataQuality).toBe('partial')
+    expect(brief.dataQualityNote).toBe(`Not reported by Yahoo Finance: price of ${second}, price of ${fourth}.`)
+  })
+
+  it('each row goes to its own symbol, whatever the order of the answer', async () => {
+    const symbols = SECTORS.find((s) => s.slug === 'technology')!
+    const priceOf = (symbol: string) => 100 + [symbols.etf, ...symbols.topHoldings].indexOf(symbol)
+    const brief = await buildSectorBrief('technology', { ...healthyFetchers(), quotes: async (asked) => [...asked].reverse().map((symbol) => ({ ...QUOTE, symbol, regularMarketPrice: priceOf(symbol) })) }) as SectorBrief
+    expect(brief.price).toBe(100)
+    expect(brief.holdings.map(({ price }) => price)).toEqual([101, 102, 103, 104, 105])
   })
 
   it('dates each headline from providerPublishTime', async () => {
@@ -254,7 +271,7 @@ describe('buildSectorBrief — unknown sector vs dead upstream', () => {
     [260, 'at its 52-week high'],
     [261, 'at its 52-week high'],
   ])('at %d under a high of 260 the range reads "%s"', async (regularMarketPrice, text) => {
-    const fetchers = { ...healthyFetchers(), quote: vi.fn(async () => ({ ...QUOTE, regularMarketPrice })) }
+    const fetchers = { ...healthyFetchers(), quotes: async (symbols: string[]) => symbols.map((symbol) => ({ ...QUOTE, symbol, regularMarketPrice })) }
     const brief = await buildSectorBrief('technology', fetchers) as SectorBrief
     expect(brief.signals.find((s) => s.key === '52W Range Position')?.value).toBe(text)
     expect(brief.summary).toContain(`Trading ${text}.`)
