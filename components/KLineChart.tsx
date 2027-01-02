@@ -366,8 +366,14 @@ export default function KLineChart({
   const latestName = latestCandle?.day ? barDay(latestCandle.day) : latestCandle && barName?.(latestCandle.time)
   const missingSession = missingDay && latestCandle ? `${barDay(missingDay)} is not in Yahoo's daily history yet` : null
 
-  /** Lines that need the volume of the last 20 bars, and how a bar has one for them. */
-  const needsVolume: Partial<Record<VisKey, (volume: number | null) => boolean>> = { vwap: Boolean, volSma: (volume) => volume !== null }
+  const known = counted.filter((c) => c.volume !== null).length
+  /** Why a line is missing or ends early, for the legend. */
+  const lack = ({ key, bars }: { key: VisKey; bars: number }): string => {
+    if (counted.length <= bars) return `: needs more than ${bars} bars`
+    if (key === 'vwap' && !counted.slice(-bars).some((c) => c.volume)) return ': no volume'
+    if (key !== 'volSma' || known > bars) return ''
+    return known === 0 ? ': no volume' : `: needs more than ${bars} bars with a volume`
+  }
   const activeIndicators = INDICATOR_DEFS.filter((d) => vis[d.key])
 
   // Beside the panes stands the newest value of their lines.
@@ -463,9 +469,7 @@ export default function KLineChart({
             <span key={d.key} className="flex items-center gap-1 shrink-0">
               <span className={`w-4 h-0.5 ${d.color} inline-block rounded`} />
               <span className="text-slate-400">
-                {d.label}{counted.length <= d.bars
-                  ? `: needs more than ${d.bars} bars`
-                  : needsVolume[d.key] && !sortedCandlesPreview.slice(-d.bars).some((c) => needsVolume[d.key]?.(c.volume)) && ': no volume'}
+                {d.label}{lack(d)}
               </span>
             </span>
           ))}

@@ -55,7 +55,7 @@ interface Candle {
   volume: number | null
 }
 
-// ─── indicator adapters (identical to those in KLineChart.tsx) ────────────────
+// ─── indicator adapters ──────────────────────────────────────────────────────
 
 function calcEMA(prices: number[], period: number): number[] {
   return emaFull(prices, period)

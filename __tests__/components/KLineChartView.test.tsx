@@ -304,6 +304,16 @@ describe('a bar without a volume (Q-308)', () => {
     expect(line.data().map((d) => d.time)).toEqual(known.slice(19).map((b) => b.time))
   })
 
+  it('the legend speaks of the bars that have a volume', async () => {
+    const some = (known: number) => bars(0, 59).map((b, i) => ({ ...b, volume: i < known ? 5 : null }))
+    for (const [known, says] of [[30, /Vol SMA\(20\)$/], [10, /Vol SMA\(20\): needs more than 20 bars with a volume$/], [0, /Vol SMA\(20\): no volume$/]] as const) {
+      const { getByTestId } = await mount(some(known))
+      expect(getByTestId('kline-legend').textContent).toMatch(says)
+      cleanup()
+      charts.length = 0
+    }
+  })
+
   it('stands out against the bars before it, drawn or not', async () => {
     // The older bars trade a tenth of the volume, so at first every drawn one has more than twice the average.
     const older = bars(0, 99).map((b) => ({ ...b, volume: 100 }))

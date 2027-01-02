@@ -70,7 +70,7 @@ it.each([
   expect([got.times[0], got.times.at(-1)]).toEqual([first, '2026-12-28T08:00'])
 })
 
-it.each([['1m', 7], ['3m', 7], ['5m', 14], ['15m', 28], ['1H', 70], ['4H', 200]])('%s asks Yahoo for %d days', async (range, back) => {
+it.each([['1m', 7], ['3m', 7], ['5m', 28], ['15m', 58], ['1H', 250], ['4H', 720]])('%s asks Yahoo for %d days', async (range, back) => {
   vi.setSystemTime(new Date('2026-12-26T12:00Z'))
   yahoo(() => true, true)
   await times(range)

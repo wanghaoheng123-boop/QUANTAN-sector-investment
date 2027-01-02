@@ -227,17 +227,17 @@ it('a finished period that closes at zero has no price', async () => {
 })
 
 it.each([
-  ['Saturday', '2026-12-21T12:00Z', '2020-03-02', '2024-12-16'],
-  ['Sunday', '2026-12-22T12:00Z', '2020-03-02', '2024-12-16'],
-  ['Monday', '2026-12-23T12:00Z', '2020-03-09', '2024-12-23'],
-  ['Tuesday', '2026-12-24T12:00Z', '2020-03-09', '2024-12-23'],
+  ['Saturday', '2026-12-21T12:00Z', '2005-10-17', '2024-12-16'],
+  ['Sunday', '2026-12-22T12:00Z', '2005-10-17', '2024-12-16'],
+  ['Monday', '2026-12-23T12:00Z', '2005-10-24', '2024-12-23'],
+  ['Tuesday', '2026-12-24T12:00Z', '2005-10-24', '2024-12-23'],
 ])('two years ago was a %s: weekly bars start on its Monday, so that the first is a whole week', async (_name, now, asked, drawn) => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) })
   try {
     const { candles } = await get('2Y', 'America/New_York', __SYNTHETIC__rows('2024-12-09T05:00Z', '2024-12-16T05:00Z', '2024-12-23T05:00Z'))
     expect(candles[0].time).toBe(drawn)
   } finally { vi.useRealTimers() }
-  // 250 weeks earlier, for the lines of the chart (Q-308).
+  // 1000 weeks earlier, for the lines of the chart (Q-308).
   expect(chartMock.mock.calls[0][1].period1.toISOString()).toBe(`${asked}T00:00:00.000Z`)
 })
 
