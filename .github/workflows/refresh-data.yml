@@ -8,6 +8,10 @@ on:
 
 permissions:
   contents: write
+  # Q-097: land-through-ci.sh starts ci.yml on the data commit, then records its
+  # results as commit statuses, before main moves.
+  actions: write
+  statuses: write
   # A workflow-level permissions block is a CEILING, not a default: a job may
   # narrow it but never exceed it. The alert job requests `issues: write`, and
   # without this line the whole FILE is rejected — GitHub reports
@@ -20,10 +24,12 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       # Exposed so the alert job can say WHICH kind of red this was: a quarantine
-      # with the other instruments pushed (deliberate), or a run that saved nothing.
-      # A quarantine alone does not tell: the tests can still stop the push (Q-287).
+      # with the other instruments on main (deliberate), a landing that was refused
+      # (Q-097), or a run that stopped before it. A quarantine alone does not tell:
+      # the tests and CI can still stop the data (Q-287).
       quarantine: ${{ steps.refresh.outputs.code }}
-      pushed: ${{ steps.push.outputs.pushed }}
+      landing: ${{ steps.land.outcome }}
+      pushed: ${{ steps.land.outputs.pushed }}
     steps:
       - uses: actions/checkout@v4
 
@@ -158,10 +164,10 @@ jobs:
           console.log('OK: every fixture is within the freshness ceiling.')
           NODE
 
-      # Q-287: a push with this job's token starts no other workflow, so nothing would test
-      # this commit before Vercel deploys it. Not here, on purpose: `benchmark`, which also
-      # fails when the strategy does worse (the nightly run reports that; new data must not
-      # wait for it), and `verify:data`, which also asks a crypto exchange.
+      # Q-287: tested before it is committed, so that data which fails here leaves no commit
+      # behind. CI tests the commit again when it lands (Q-097). There the data also waits for
+      # `benchmark`, which fails when the strategy does worse, and for `verify:data`, which
+      # also asks a crypto exchange.
       - name: Test the new data
         run: |
           npm run verify:integrity
@@ -176,9 +182,14 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
 
-      - name: Commit & push if changed
-        id: push
+      # Q-097: this step pushed straight to main, which deployed the commit with
+      # no check run on it, and which branch protection rejects. land-through-ci.sh
+      # moves main only after CI passes on this exact commit.
+      - name: Commit, check with CI, then land on main
+        id: land
         if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           # A no-diff run stays a SKIP rather than a failure — a same-day
           # workflow_dispatch re-run legitimately produces no diff, and the
@@ -190,7 +201,7 @@ jobs:
           fi
           git add scripts/backtestData/
           git commit -m "chore(data): weekly backtest data refresh ($(date -u +'%Y-%m-%d'))"
-          git push origin HEAD:main
+          bash scripts/ci/land-through-ci.sh main
           echo "pushed=true" >> "$GITHUB_OUTPUT"
 
       # Placed LAST, on purpose: the quarantined data has already been committed
@@ -225,4 +236,4 @@ jobs:
     with:
       workflow: refresh-data.yml
       conclusion: ${{ needs.refresh.result }}
-      detail: ${{ needs.refresh.outputs.quarantine == '2' && needs.refresh.outputs.pushed == 'true' && 'Some instruments were QUARANTINED and keep their data of the week before; every OTHER ticker refreshed. This red is deliberate. The warnings of the refresh step say which and why.' || 'The data refresh did not complete, and nothing was saved. scripts/backtestData/ is now staler than it should be, and the benchmark reads it.' }}
+      detail: ${{ needs.refresh.outputs.landing == 'failure' && 'The new data did NOT land on main. CI did not pass on it, or the push was refused. This is not a deliberate red. Open the run; if CI was started, the commit is on a bot/land- branch, and any quarantined instruments are named there too.' || needs.refresh.outputs.quarantine == '2' && needs.refresh.outputs.pushed == 'true' && 'Some instruments were QUARANTINED and keep their data of the week before; every OTHER ticker refreshed. This red is deliberate. The warnings of the refresh step say which and why.' || 'The data refresh did not complete, and nothing was saved. scripts/backtestData/ is now staler than it should be, and the benchmark reads it.' }}

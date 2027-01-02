@@ -302,10 +302,15 @@ function pipPackages(source: string): { name: string; line: number }[] {
  * data to end users than any UI surface in the platform.
  *
  * Detected as a property of the workflow: a path staged with `git add` in a file
- * that also pushes.
+ * that also pushes, itself or through a repository script it runs. The second
+ * half was added when Q-097 moved the bot's push into scripts/ci/land-through-ci.sh
+ * and this detector went blind to a publication that had not stopped.
  */
-function publishedPaths(path: string, source: string): { target: string; line: number }[] {
-  if (!/\.ya?ml$/.test(path) || !/git\s+push/.test(source)) return []
+function publishedPaths(
+  path: string, source: string, pushingScripts: readonly string[],
+): { target: string; line: number }[] {
+  if (!/\.ya?ml$/.test(path)) return []
+  if (!/git\s+push/.test(source) && !pushingScripts.some((s) => source.includes(s))) return []
   const out: { target: string; line: number }[] = []
   source.split('\n').forEach((line, i) => {
     const m = /git\s+add\s+(?:-[A-Za-z]+\s+)*([^\s;&|]+)/.exec(line)
@@ -331,6 +336,11 @@ export function detectEgress(files: SourceFile[], manifest: Manifest = {}): Egre
     seen.add(key)
     points.push(p)
   }
+
+  const pushingScripts = files
+    .filter((f) => !/\.ya?ml$/.test(f.path) && !/\.test\.tsx?$/.test(f.path)
+      && /git\s+push/.test(stripComments(f.source, f.path)))
+    .map((f) => f.path)
 
   for (const file of files) {
     const lines = stripComments(file.source, file.path).split('\n')
@@ -384,7 +394,7 @@ export function detectEgress(files: SourceFile[], manifest: Manifest = {}): Egre
       }
     }
 
-    for (const { target, line } of publishedPaths(file.path, file.source)) {
+    for (const { target, line } of publishedPaths(file.path, file.source, pushingScripts)) {
       push({ kind: 'published-data', id: target, where: `${file.path}:${line}` })
     }
   }
