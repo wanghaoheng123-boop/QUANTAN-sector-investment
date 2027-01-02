@@ -14,7 +14,7 @@ interface ServedCandle {
   high: number
   low: number
   close: number
-  /** Null where Yahoo gives none, as for the minutes and hours of US shares before and after the session. */
+  /** Null where Yahoo gives none: for a currency pair, or for the hours of a US share before and after the session. */
   volume: number | null
   /** Set on a weekly or monthly bar that holds one day so far, see `PeriodCandle`. */
   day?: string
@@ -228,10 +228,12 @@ export async function GET(
     }
 
     // Only daily bars are sessions; a weekly bar has no day to complete or to be behind.
-    const { candles: all, missingDay }: { candles: ServedCandle[]; missingDay: string | null } =
+    const { candles: bars, missingDay }: { candles: ServedCandle[]; missingDay: string | null } =
       monthsFromDays ? { candles: monthsOfDays(result.quotes, result.meta), missingDay: dailyCandles(result.quotes, result.meta).missingDay }
         : interval === '1d' ? dailyCandles(result.quotes, result.meta)
         : { candles: interval === '1wk' || interval === '1mo' ? periodCandles(result.quotes, result.meta, interval) : tradedBars(), missingDay: null }
+    // For ^VIX, a currency pair or a fund, Yahoo says 0 in every bar.
+    const all = bars.some((c) => c.volume) ? bars : bars.map((c) => ({ ...c, volume: null }))
     const firstDrawn = recent ? startOfLastDays(all, recent.days) : interval === '1mo' ? 0 : all.findIndex((c) => String(c.time) >= firstDay)
     if (firstDrawn < 0) return NextResponse.json({ error: 'No historical data found for ticker' }, { status: 404 })
     const candles = all.slice(firstDrawn)

@@ -160,6 +160,16 @@ it('1H of a fund, which has one bar a day at the same time, draws five days', as
 })
 
 describe('a volume that Yahoo does not give', () => {
+  // ^VIX, a currency pair, a fund: 0 in every bar that Yahoo has (2027-01-02). Of 21 instruments no other.
+  it.each(['1M', '5Y', 'ALL'])('%s: 0 in every bar is no volume', async (range) => {
+    for (const volume of [0, 5]) {
+      chartMock.mockResolvedValue({ quotes: Array.from({ length: 300 }, (_, i) => ({ ...row(Date.now() - (299 - i) * DAY), volume })), meta: { currency: 'USD', instrumentType: 'CURRENCY', exchangeTimezoneName: 'UTC' } })
+      const { candles, before } = await load(range, `PAIR${volume}=X`)
+      expect(candles.length).toBeGreaterThan(5)
+      expect([...candles, ...before].every((c) => (volume ? c.volume! > 0 : c.volume === null))).toBe(true)
+    }
+  })
+
   // Measured 2027-01-01: every bar before and after the US session has the volume 0, though it has trades.
   it('is unknown, not 0, on a bar of minutes or hours', async () => {
     const quotes = Array.from({ length: 12 }, (_, i) => row(Date.parse('2026-12-24T12:00Z') + i * HOUR, i < 6 ? 0 : 7))
