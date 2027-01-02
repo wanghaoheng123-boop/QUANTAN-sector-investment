@@ -5079,7 +5079,7 @@
     "title": "Move to yahoo-finance2 version 4 and test on the Node version production runs",
     "domain": "Data/Dependencies",
     "priority": "P2",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "package.json",
@@ -5098,7 +5098,8 @@
     ],
     "notes_2026_12_23": "Version 3 is no longer supported by its author. Version 4 needs Node 22 or newer. Audit item 2 (one entry point for Yahoo data) would leave one client, and with it one queue: do that first.",
     "notes_2026_12_31": "The first criterion (CI on the Node version of production) is draft #365, Q-288. The other two are open.",
-    "notes_2027_01_02": "The second criterion (one request queue for all clients) is met by draft #391: the queue is ours and no longer that of the library."
+    "notes_2027_01_02": "The second criterion (one request queue for all clients) is met by draft #391: the queue is ours and no longer that of the library.",
+    "notes_2027_01_02b": "Draft #394, version 4.1.0. The same recorded answers of Yahoo given to both versions: 331 of 331 calls equal. One login and four requests at a time as before."
   },
   {
     "id": "Q-217",
@@ -7413,6 +7414,74 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_02": "Q312-N1. Draft #393. The third criterion can be checked from 4 January on."
+    "notes_2027_01_02": "Q312-N1. Draft #393. The third criterion can be checked from 4 January on.",
+    "notes_2027_01_02b": "Changed after an independent review: compares with the own session, judges the newest bar that has a volume, also in 3m. 25 of 51 futures had the fault."
+  },
+  {
+    "id": "Q-313",
+    "title": "The sector briefs say what the fund paid out in a year, not a yield that is a month old",
+    "domain": "Quant/Dividends",
+    "priority": "P2",
+    "status": "in_progress",
+    "owner_role": "UI",
+    "files": [
+      "lib/briefs/sectorBrief.ts",
+      "lib/data/yahooBars.ts"
+    ],
+    "acceptance_criteria": [
+      "The briefs of all 11 funds show the figure of the Quant Lab",
+      "The day up to which it counts is on every card",
+      "A fund without listed payouts is named as a gap"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_02": "Q311-R7. Draft #395. Yahoo's own yield was the year to September over the price of 30 November, for all 11 funds."
+  },
+  {
+    "id": "Q-314",
+    "title": "US futures show their day change while the market is closed",
+    "domain": "Data/Quotes",
+    "priority": "P2",
+    "status": "pending",
+    "owner_role": "Data",
+    "files": [
+      "lib/data/yahooQuotes.ts"
+    ],
+    "acceptance_criteria": [
+      "Gold, oil and the index futures show the change that Yahoo stated before it dropped the field",
+      "No change on another basis for the futures that trade around the clock",
+      "Measured over a whole weekend that the previous close does not move"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_02": "Q314-N1. The stated change was exactly price minus previous close. First measure over the weekend whether the previous close stays (futlog)."
+  },
+  {
+    "id": "Q-315",
+    "title": "Owner decision: an icon for the browser tab, and one logo",
+    "domain": "UI/Brand",
+    "priority": "P3",
+    "status": "pending",
+    "owner_role": "Owner",
+    "files": [
+      "app/layout.tsx",
+      "public/manifest.json"
+    ],
+    "acceptance_criteria": [
+      "The tab shows the logo that the owner chose",
+      "The home-screen icon shows the same one, as a real PNG of the stated size"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_02": "Q315-N1. Ready to build in one step once the logo is chosen: QU as in the header, or the A of the current icon file."
   }
 ]

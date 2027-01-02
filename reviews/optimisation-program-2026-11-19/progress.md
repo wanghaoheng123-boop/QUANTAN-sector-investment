@@ -878,3 +878,9 @@ An independent review of #373 to #376 found one serious fault, two medium ones a
 - 2 January: draft #393 (Q-312), found in the check of the live site after #392. The newest minute of four of eight futures held the
   volume of the whole day. The first rule asked for more than the sum of the day; on the live answers that was met by only 0.07 to 0.21%,
   so the limit is half the sum. For shares it would hide true closing auctions, so it is for the minutes of futures only.
+- 2 January, after the reset at 08:20 UTC: an independent review of #393 found a case that the rule missed on the live site (cocoa), and
+  that the 24 hours before are the wrong measure during a session. Repaired: own session, newest bar with a volume, 3m included.
+- Draft #395 (Q-313): the briefs say what the fund paid out in a year. Yahoo's yield was the year to September over the price of 30
+  November, for all 11 funds to the last digit. The chart request replaces the one for the statistics, so the number of requests stays.
+- Draft #394 (Q-216): version 4 of the Yahoo library. Method: record Yahoo's answers once, give the same bytes to both versions.
+- New: Q-314 (US futures without a day change while closed; measured over the weekend first) and Q-315 (tab icon, owner decision).
