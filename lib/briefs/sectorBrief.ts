@@ -36,6 +36,7 @@
 import YahooFinance from 'yahoo-finance2'
 import { yahooOptions } from '@/lib/data/yahooOptions'
 import { SECTORS } from '@/lib/sectors'
+import { withRetry } from '@/lib/api/reliability'
 import { normalizeTicker } from '@/lib/api/sanitize'
 import { formatCurrency, formatEtDateTime, parseQuoteTime } from '@/lib/format'
 import { isSafeHttpUrl } from '@/lib/security/urlValidation'
@@ -118,7 +119,8 @@ export interface SectorBrief {
  * testing, since the fakes are ordinary values rather than module-graph magic.
  */
 export interface BriefFetchers {
-  quote(symbol: string): Promise<unknown>
+  /** In one request: a row for each symbol that Yahoo knows, in any order. */
+  quotes(symbols: string[]): Promise<unknown[]>
   quoteSummary(symbol: string, options: { modules: string[] }): Promise<unknown>
   search(symbol: string, options: { newsCount: number }): Promise<unknown>
 }
@@ -137,7 +139,8 @@ function defaultBriefFetchers(): BriefFetchers {
   // spelled `yahoo().search(` would be invisible to it.
   const yf = yahoo()
   return {
-    quote: (symbol) => yf.quote(symbol) as Promise<unknown>,
+    // validateResult:false — else one odd row would lose all the others (Q-185). Each field is checked below.
+    quotes: (symbols) => withRetry(() => yf.quote(symbols, {}, { validateResult: false }) as Promise<unknown[]>, { attempts: 2, timeoutMs: 7000, retryLabel: 'brief quotes' }),
     quoteSummary: (symbol, options) =>
       yf.quoteSummary(symbol, options as never, { validateResult: false }) as Promise<unknown>,
     // validateResult:false — Yahoo's SearchResult response has drifted from
@@ -185,6 +188,11 @@ function fetchWithFallback<T>(p: Promise<T>, fallback: T, label?: string, failur
   })
 }
 
+const shownHoldings = (sector: (typeof SECTORS)[number]) => sector.topHoldings.slice(0, 5)
+const yahooSymbol = (ticker: string) => normalizeTicker(ticker) ?? ticker
+/** The fund of a sector and its shown holdings, as Yahoo writes them. */
+const symbolsOf = (sector: (typeof SECTORS)[number]) => [sector.etf, ...shownHoldings(sector).map(yahooSymbol)]
+
 // ─── Builder ──────────────────────────────────────────────────────────────────
 
 /**
@@ -207,11 +215,11 @@ export async function buildSectorBrief(
   const etf = sectorMeta.etf
   const now = new Date()
 
-  // Parallel fetch: ETF quote, ETF summary stats, holdings quotes, news.
+  // Parallel fetch: quotes of the ETF and its holdings, ETF summary stats, news.
   // Phase 14 wave 8: labels added so any fallback usage is observable.
   const failures: string[] = []
-  const [etfQuote, etfSummary, newsResult] = await Promise.allSettled([
-    fetchWithFallback(fetchers.quote(etf), null, 'quote', failures),
+  const [quotes, etfSummary, newsResult] = await Promise.allSettled([
+    fetchWithFallback(fetchers.quotes(symbolsOf(sectorMeta)), [], 'quote', failures),
     fetchWithFallback(
       fetchers.quoteSummary(etf, {
         // Q-140 red-team B1: for every sector ETF Yahoo answers ONLY
@@ -233,7 +241,9 @@ export async function buildSectorBrief(
   ])
 
   // ── ETF Quote ──────────────────────────────────────────────────────────────
-  const q = (etfQuote.status === 'fulfilled' ? etfQuote.value : null) as Record<string, unknown> | null
+  const rows = (quotes.status === 'fulfilled' ? quotes.value : []) as Record<string, unknown>[]
+  const rowOf = (symbol: string) => rows.find((row) => row.symbol === symbol) ?? null
+  const q = rowOf(etf)
 
   // Q-140 (I2): these defaulted to 0, so a failed quote rendered "$0.00" and
   // "flat 0.00% today" as if measured. Unknown is null.
@@ -272,14 +282,10 @@ export async function buildSectorBrief(
 
 
   // ── Holdings ───────────────────────────────────────────────────────────────
-  const holdingsData = sectorMeta.topHoldings.slice(0, 5)
-  const holdingsQuotes = await Promise.allSettled(
-    holdingsData.map(t => fetchers.quote(normalizeTicker(t) ?? t))
-  )
+  const holdingsData = shownHoldings(sectorMeta)
 
-  const holdings = holdingsData.map((ticker, i) => {
-    const r = holdingsQuotes[i]
-    const qh = (r.status === 'fulfilled' ? r.value : null) as Record<string, unknown> | null
+  const holdings = holdingsData.map((ticker) => {
+    const qh = rowOf(yahooSymbol(ticker))
     return {
       ticker,
       weight: '—',
@@ -371,6 +377,7 @@ export async function buildSectorBrief(
     price == null ? 'price' : null,
     high52w == null ? '52-week range' : null,
     peRatio == null ? 'P/E' : null,
+    ...holdingsData.filter((ticker) => !holdings.some((h) => h.ticker === ticker)).map((ticker) => `price of ${ticker}`),
   ].filter((x): x is string => x != null)
 
   if (failures.includes('quote')) {
@@ -488,8 +495,10 @@ export interface AllBriefsResult {
 export async function getAllSectorBriefs(
   fetchers: BriefFetchers = defaultBriefFetchers(),
 ): Promise<AllBriefsResult> {
+  // Q-220 — one request for the prices of all sectors. They were 66, and those at the end of the queue came too late when Yahoo was slow.
+  const prices = Promise.resolve().then(() => fetchers.quotes(SECTORS.flatMap(symbolsOf)))
   const results = await Promise.allSettled(
-    SECTORS.map(s => buildSectorBrief(s.slug, fetchers))
+    SECTORS.map(s => buildSectorBrief(s.slug, { ...fetchers, quotes: () => prices }))
   )
 
   const briefs: SectorBrief[] = []

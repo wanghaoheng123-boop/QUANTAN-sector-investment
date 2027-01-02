@@ -8,8 +8,14 @@
  * Q-220 — the queue is ours, because the library's would not let a request go that nobody waits for.
  */
 
-/** As long as the most patient caller waits for one request (the fundamentals summary), the time before its turn included. */
+/**
+ * The longest limit that a caller sets (the fundamentals summary), the time before its turn included.
+ * Callers without a limit, such as the search and the news, fail after this time.
+ */
 export const YAHOO_REQUEST_LIMIT_MS = 10_000
+
+/** A turn that comes later is of no use: the request would be sent and cut off. */
+const LATEST_TURN_MS = YAHOO_REQUEST_LIMIT_MS - 500
 
 /** Q-251 — a request that Yahoo has not begun to answer (a login: has not finished answering) after this long is logged with its address, without the login code. */
 export const YAHOO_SLOW_MS = 2_000
@@ -29,23 +35,24 @@ const AT_A_TIME = 4
 let running = 0
 const waiting: (() => void)[] = []
 
-/** Resolves when a place is free. Rejects, and leaves the queue, when `signal` ends first. */
-function turn(signal: AbortSignal): Promise<void> {
+/** Resolves when a place is free. Rejects, and leaves the queue, when it is too late for an answer. */
+function turn(): Promise<void> {
   if (running < AT_A_TIME) {
     running++
     return Promise.resolve()
   }
+  const tooLate = AbortSignal.timeout(LATEST_TURN_MS)
   return new Promise((go, refuse) => {
     const start = () => {
-      signal.removeEventListener('abort', leave)
+      tooLate.removeEventListener('abort', leave)
       go()
     }
     const leave = () => {
       waiting.splice(waiting.indexOf(start), 1)
-      refuse(new Error(`no turn at Yahoo within ${YAHOO_REQUEST_LIMIT_MS / 1000} s`))
+      refuse(new Error(`no turn at Yahoo within ${LATEST_TURN_MS / 1000} s`))
     }
     waiting.push(start)
-    signal.addEventListener('abort', leave)
+    tooLate.addEventListener('abort', leave)
   })
 }
 
@@ -61,7 +68,7 @@ export const yahooOptions = {
   fetch: async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const { host, pathname } = new URL(input instanceof Request ? input.url : input)
     const signal = AbortSignal.timeout(YAHOO_REQUEST_LIMIT_MS)
-    await turn(signal)
+    await turn()
     const sent = Date.now()
     try {
       const answer = await fetch(input, { ...init, signal })
@@ -71,8 +78,7 @@ export const yahooOptions = {
       if (ms >= YAHOO_SLOW_MS) {
         console.warn(JSON.stringify({ event: 'yahoo.slow_request', address: host + pathname, ms }))
       }
-      // Not at once: of requests asked for together, all whose time is over leave first. Else each would still be sent.
-      setImmediate(nextTurn)
+      nextTurn()
     }
   },
   suppressNotices: ['yahooSurvey' as const],
