@@ -7488,7 +7488,7 @@
     "id": "Q-316",
     "title": "A login code that Yahoo refuses is replaced",
     "domain": "Reliability",
-    "priority": "P1",
+    "priority": "P3",
     "status": "pending",
     "owner_role": "Data",
     "files": [
@@ -7504,6 +7504,6 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_02": "Q316-N1. Seen in a simulation, not yet on the live site."
+    "notes_2027_01_02": "Q316-N1. Seen in a simulation only. The Vercel errors of the 7 days to 2 January hold no refused code. The library does not export its function that forgets the code (getCrumbClear), so the repair would be a login of our own in yahooOptions.ts, about 25 lines in the path of every price. Decision: build it when 'Invalid Crumb' appears in the Vercel errors, or when the library exports that function."
   }
 ]
