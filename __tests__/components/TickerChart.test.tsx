@@ -253,6 +253,12 @@ describe.each(PAGES)('%s', (_name, page) => {
     await shows('$707.00')
   })
 
+  it('the chart gets the dividend of the newest bar (Q-311)', async () => {
+    await mount(() => bars(505, { paidOut: 2 }))
+    await shows('$505.00')
+    expect(text()).toContain('without the dividend of $2.00')
+  })
+
   it('the chart gets the unit of the volume (Q-310)', async () => {
     await mount(() => bars(505, { volumeUnit: 'contracts' }))
     await shows('$505.00')

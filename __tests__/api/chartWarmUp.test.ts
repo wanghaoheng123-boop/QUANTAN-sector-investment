@@ -109,6 +109,36 @@ it('a stored copy is the whole answer, for half a minute', async () => {
   expect(chartMock).toHaveBeenCalledTimes(2)
 })
 
+// Yahoo takes the dividend off the close before, in 18 of 18 shares of 2026-12-31; its bars do not. So the page header said +0.5% and the chart -3.8%.
+describe('the dividend that left the price with the newest bar (Q-311)', () => {
+  const paid = async (range: string, ...days: [string, number][]) => {
+    market('EQUITY')
+    const bars = chartMock.getMockImplementation()!
+    chartMock.mockImplementation(async (...args: unknown[]) => ({ ...await bars(...args), events: { dividends: days.map(([day, amount]) => ({ date: new Date(`${day}T00:00Z`), amount })) } }))
+    const ticker = `PAID${id++}`
+    const res = await GET(new NextRequest(`http://x/api/chart/${ticker}?range=${range}`), { params: Promise.resolve({ ticker }) })
+    return (await res.json()).paidOut
+  }
+  // Now is Saturday, 26 December.
+  it.each([
+    ['a day', '1M', [['2026-12-25', 0.3], ['2026-12-26', 0.5]], 0.5],
+    ['two on one day', '1D', [['2026-12-26', 0.5], ['2026-12-26', 0.25]], 0.75],
+    ['a day without one', '1Y', [['2026-12-25', 0.3]], null],
+    ['a week', '5Y', [['2026-12-18', 0.3], ['2026-12-22', 0.5]], 0.5],
+    ['hours have no close of the day before', '1H', [['2026-12-26', 0.5]], null],
+  ] as [string, string, [string, number][], number | null][])('%s', async (_name, range, days, sum) => {
+    expect(await paid(range, ...days)).toBe(sum)
+  })
+
+  it('a month', async () => {
+    const quotes = [10, 11].map((month) => row(Date.UTC(2026, month, 1)))
+    const dividends = ['2026-11-30', '2026-12-01', '2026-12-15'].map((day, i) => ({ date: new Date(`${day}T00:00Z`), amount: 2 ** i }))
+    chartMock.mockResolvedValue({ quotes, meta: { currency: 'USD', instrumentType: 'EQUITY', exchangeTimezoneName: 'UTC' }, events: { dividends } })
+    const res = await GET(new NextRequest('http://x/api/chart/PAIDM?range=ALL'), { params: Promise.resolve({ ticker: 'PAIDM' }) })
+    expect((await res.json()).paidOut).toBe(6)
+  })
+})
+
 it.each([['CRYPTOCURRENCY', 'UNIT-USD', 'USD'], ['FUTURE', 'CL=F', 'contracts'], ['EQUITY', 'UNIT', 'shares'], ['INDEX', '^UNIT', null]])('the volume of a %s has its unit (Q-310)', async (type, ticker, unit) => {
   market(type)
   const res = await GET(new NextRequest(`http://x/api/chart/${ticker}?range=3M`), { params: Promise.resolve({ ticker }) })

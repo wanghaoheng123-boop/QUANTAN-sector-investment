@@ -51,6 +51,8 @@ export interface KLineChartProps {
   currency: string | null
   /** What a volume counts, see `volumeUnit` in lib/format.ts. */
   volumeUnit?: string | null
+  /** Dividends per share that left the price with the newest bar. */
+  paidOut?: number | null
   /** The interval of these bars as /api/chart names it. null: not known. */
   interval: string | null
   /** A day at the end of the chart that Yahoo has no prices for. */
@@ -198,6 +200,7 @@ export default function KLineChart({
   ticker,
   currency,
   volumeUnit,
+  paidOut,
   interval,
   missingDay,
   range,
@@ -365,6 +368,10 @@ export default function KLineChart({
   const latestName = latestCandle?.day ? barDay(latestCandle.day) : latestCandle && barName?.(latestCandle.time)
   const missingSession = missingDay && latestCandle ? `${barDay(missingDay)} is not in Yahoo's daily history yet` : null
 
+  // Yahoo's own change, in the header of the page, takes the dividend off the close before. The bars do not.
+  const withoutDividend = paidOut && previousCandle?.close > paidOut
+    ? `${formatSignedPoints((latestCandle.close / (previousCandle.close - paidOut) - 1) * 100)} without the dividend of ${priceText(paidOut)}` : null
+
   const known = counted.filter((c) => c.volume !== null).length
   /** Why a line is missing or ends early, for the legend. */
   const lack = ({ key, bars }: { key: VisKey; bars: number }): string => {
@@ -450,6 +457,7 @@ export default function KLineChart({
                 {latestName}{basisName && basisName !== latestName && ` vs ${basisName.replace(`${latestName.split(',')[0]}, `, '')}`}
               </span>
             )}
+            {withoutDividend && <span className="text-[10px] text-slate-400">{withoutDividend}</span>}
             {missingSession && <span className="text-[10px] text-amber-300">{missingSession}</span>}
             {volStr && (
               <span className="text-xs font-mono text-slate-400 border-l border-slate-700 pl-2">

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { dailyCandles, foldLastTrade, fourHourBars, joinBars, monthsOfDays, periodCandles, type YahooChartRow } from '@/lib/data/yahooBars'
+import { dailyCandles, foldLastTrade, fourHourBars, joinBars, monthsOfDays, payoutsByDay, periodCandles, type YahooChartRow } from '@/lib/data/yahooBars'
 import { fetchYahooChart, isNoChartData, priceUnit, type YahooInterval } from '@/lib/data/yahooQuotes'
 import { futuresRoot, isCoinPair } from '@/lib/data/securityId'
 import { sortChartCandles } from '@/lib/sortChartCandles'
@@ -28,6 +28,8 @@ interface ChartAnswer {
   before: ServedCandle[]
   currency: string | null
   volumeUnit: string | null
+  /** Dividends per share since the beginning of the newest bar. Null without one, and for minutes and hours. */
+  paidOut: number | null
   missingDay: string | null
   range: string
   interval: string
@@ -240,7 +242,10 @@ export async function GET(
     const before = all.slice(Math.max(0, firstDrawn - BEFORE), firstDrawn)
     const served = range === '3m' ? '3m (from 1m)' : range === '4H' ? '4h (from 1h)' : interval
     const currency = priceUnit(ticker, result.meta?.currency, result.meta?.instrumentType)
-    const answer: ChartAnswer = { candles, before, currency, volumeUnit: volumeUnit(result.meta?.instrumentType, currency), missingDay, range, interval: served }
+    const newest = candles[candles.length - 1].time
+    const payouts = typeof newest === 'string' ? [...payoutsByDay(result.dividends, result.meta)].filter(([day]) => day >= newest) : []
+    const paidOut = payouts.reduce((sum, [, amount]) => sum + amount, 0) || null
+    const answer: ChartAnswer = { candles, before, currency, paidOut, volumeUnit: volumeUnit(result.meta?.instrumentType, currency), missingDay, range, interval: served }
     evictAnswers(now)
     _chartCache.set(cacheKey, { answer, expiresAt: now + CHART_CACHE_TTL_MS })
     return NextResponse.json({ ticker, ...answer, _cached: false }, { headers: ANSWER_HEADERS })

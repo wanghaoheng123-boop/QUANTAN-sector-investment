@@ -516,6 +516,17 @@ describe('KLineChart crosshair OHLCV readout (UX-37)', () => {
     expect(parseFloat((figure.lastElementChild as HTMLElement).style.minWidth)).toBe(text.length)
   })
 
+  it.each([
+    [4, 'USD', '−1.04% without the dividend of $4.00'], [0.5, 'GBp', '−4.52% without the dividend of 0.5000 GBp'],
+    [null, 'USD', null], [undefined, 'USD', null], [100, 'USD', null],
+  ])('the change beside a dividend of %s (Q-311)', async (paidOut, currency, text) => {
+    const bars = [['2026-12-30', 100], ['2026-12-31', 95]].map(([time, close]) => ({ time: time as string, open: 99, high: 101, low: 94, close: close as number, volume: 7 }))
+    const { getByTestId } = render(<KLineChart currency={currency} paidOut={paidOut} missingDay={null} interval="1d" range="1M" candles={bars} color="#3b82f6" ticker="TEST" indicators={flags()} />)
+    const legend = getByTestId('kline-legend').textContent!
+    expect(legend).toContain('−5.00%')
+    expect(legend.match(/.1?\d?\d\.\d\d% without[^V]*/)?.[0] ?? null).toBe(text)
+  })
+
   it('a bar without a volume shows none, and not 0 (Q-308)', async () => {
     const { chart, candle, getByTestId } = await mountChart(flags(), CANDLES.map((c, i) => ({ ...c, volume: i < CANDLES.length - 1 ? c.volume : null })), 'USD', false, 'USD')
     expect(getByTestId('kline-legend').textContent).toContain('Vol —H ')
