@@ -23,7 +23,7 @@ const __SYNTHETIC__quote = (symbol: string) => ({
 })
 const __SYNTHETIC__bars = () => ({
   quotes: Array.from({ length: 300 }, (_, i) => ({
-    date: new Date(Date.UTC(2025, 0, 1 + i)), open: 100, high: 101, low: 99, close: 100 + i * 0.1, volume: 1e6,
+    date: new Date(Date.now() - (299 - i) * 86_400_000), open: 100, high: 101, low: 99, close: 100 + i * 0.1, volume: 1e6,
   })),
 })
 

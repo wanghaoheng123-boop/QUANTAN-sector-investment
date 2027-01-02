@@ -24,7 +24,9 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }))
 vi.mock('@/components/KLineChart', () => ({
-  default: ({ currency }: { currency: string | null }) => <div data-testid="chart-currency">{JSON.stringify(currency) ?? 'not passed'}</div>,
+  default: ({ currency, volumeUnit }: { currency: string | null; volumeUnit?: string | null }) => (
+    <div data-testid="chart-currency" data-volume-unit={volumeUnit}>{JSON.stringify(currency) ?? 'not passed'}</div>
+  ),
 }))
 
 type Listener = (evt: { data: string }) => void
@@ -144,7 +146,7 @@ describe('US-only chart callers state USD', () => {
     await waitFor(() => expect(screen.getByTestId('chart-currency').textContent).toBe('"USD"'))
   })
 
-  it('the BTC chart panel', async () => {
+  it('the BTC chart panel, whose exchanges count the volume in coins', async () => {
     const vis = { ...allEmaOff(), vwap: false, bollingerBands: false, fibonacci: false, volSma: true }
     render(
       <BtcChartPanel
@@ -154,5 +156,6 @@ describe('US-only chart callers state USD', () => {
       />,
     )
     await waitFor(() => expect(screen.getByTestId('chart-currency').textContent).toBe('"USD"'))
+    expect(screen.getByTestId('chart-currency').dataset.volumeUnit).toBe('BTC')
   })
 })

@@ -264,5 +264,7 @@ export async function fetchYahooChart(
   const paid = answer.events?.dividends ?? []
   const dividends = paid.map((row) => Payout.safeParse(row)).flatMap((row) => (row.success ? [row.data] : []))
   if (dividends.length < paid.length) console.warn('[yahoo chart] unreadable payouts of', symbol, paid.length - dividends.length)
-  return { quotes, meta: answer.meta, dividends }
+  // Yahoo calls cotton "ALTSYMBOL", as the only one of 50 futures (2027-01-02).
+  const meta = answer.meta && futuresRoot(symbol) !== null ? { ...answer.meta, instrumentType: 'FUTURE' } : answer.meta
+  return { quotes, meta, dividends }
 }

@@ -83,7 +83,7 @@ it('a future\'s month that starts on a Sunday, and the Sunday evening after it, 
 
 it('a last row that is not the last trade is its whole period: a mutual fund has no row of the newest day', async () => {
   const { candles } = await get('ALL', 'America/New_York', [row('2026-11-01T04:00Z', 100, 110, 90, 105, 0), row('2026-12-01T05:00Z', 105, 112, 101, 108, 0)], 'MUTUALFUND', '2026-12-23T23:01Z')
-  expect(candles[1]).toEqual({ time: '2026-12-01', open: 105, high: 112, low: 101, close: 108, volume: 0 })
+  expect(candles[1]).toEqual({ time: '2026-12-01', open: 105, high: 112, low: 101, close: 108, volume: null })
 })
 
 describe('Q-291: the month of a currency ends at the open of the next month', () => {
@@ -98,14 +98,14 @@ describe('Q-291: the month of a currency ends at the open of the next month', ()
     ['more than 5% below Yahoo\'s close: a fault, the close stays', 99.7, { high: 108, low: 103, close: 105 }],
   ])('%s', async (_name, nextOpen, month) => {
     const { candles } = await get('ALL', 'Europe/London', months(nextOpen), 'CURRENCY', NOVEMBER)
-    expect(candles[0]).toEqual({ time: '2026-10-01', open: 104, volume: 0, ...month })
+    expect(candles[0]).toEqual({ time: '2026-10-01', open: 104, volume: null, ...month })
     expect(candles[1]).toMatchObject({ time: '2026-11-01', open: nextOpen, close: 103 }) // the running month: the last trade
   })
 
   it('a finished month without a trade after it ends at the last price', async () => {
     const empty = row('2027-01-01T00:00Z', null, null, null, null, null)
     const { candles } = await get('ALL', 'Europe/London', [row('2026-12-01T00:00Z', 104, 108, 103.5, 105, 0), empty], 'CURRENCY', '2026-12-31T22:00Z')
-    expect(candles).toEqual([{ time: '2026-12-01', open: 104, high: 108, low: 103, close: 103, volume: 0 }])
+    expect(candles).toEqual([{ time: '2026-12-01', open: 104, high: 108, low: 103, close: 103, volume: null }])
   })
 
   it.each([
@@ -227,16 +227,18 @@ it('a finished period that closes at zero has no price', async () => {
 })
 
 it.each([
-  ['Saturday', '2026-12-21T12:00Z', '2024-12-16'],
-  ['Sunday', '2026-12-22T12:00Z', '2024-12-16'],
-  ['Monday', '2026-12-23T12:00Z', '2024-12-23'],
-  ['Tuesday', '2026-12-24T12:00Z', '2024-12-23'],
-])('two years ago was a %s: weekly bars start on its Monday, so that the first is a whole week', async (_name, now, monday) => {
+  ['Saturday', '2026-12-21T12:00Z', '2000-10-16', '2024-12-16'],
+  ['Sunday', '2026-12-22T12:00Z', '2000-10-16', '2024-12-16'],
+  ['Monday', '2026-12-23T12:00Z', '2000-10-16', '2024-12-23'],
+  ['Tuesday', '2026-12-24T12:00Z', '2000-10-16', '2024-12-23'],
+])('two years ago was a %s: weekly bars start on its Monday, so that the first is a whole week', async (_name, now, asked, drawn) => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) })
   try {
-    await get('2Y', 'America/New_York', __SYNTHETIC__rows('2026-12-14T05:00Z', '2026-12-21T05:00Z'))
+    const { candles } = await get('2Y', 'America/New_York', __SYNTHETIC__rows('2024-12-09T05:00Z', '2024-12-16T05:00Z', '2024-12-23T05:00Z'))
+    expect(candles[0].time).toBe(drawn)
   } finally { vi.useRealTimers() }
-  expect(chartMock.mock.calls[0][1].period1.toISOString()).toBe(`${monday}T00:00:00.000Z`)
+  // 1366 weeks before this one, for the lines of the chart (Q-308).
+  expect(chartMock.mock.calls[0][1].period1.toISOString()).toBe(`${asked}T00:00:00.000Z`)
 })
 
 it('a row without prices or without a date changes nothing', async () => {

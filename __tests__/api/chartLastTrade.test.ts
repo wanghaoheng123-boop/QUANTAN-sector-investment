@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { BAR_NAME } from '@/components/KLineChart'
-import { STOCK_CHART_RANGES } from '@/lib/chartYahoo'
+import { BAR_SIZE, STOCK_CHART_RANGES } from '@/lib/chartYahoo'
 
 const { chartMock } = vi.hoisted(() => ({ chartMock: vi.fn() }))
 vi.mock('yahoo-finance2', () => ({ default: class { chart = chartMock } }))
@@ -41,10 +41,15 @@ describe('the last trade', () => {
     expect(candles[1]).toEqual({ time: at('21:00').getTime() / 1000, open: 500, high, low, close: price, volume: 7 })
   })
 
-  it.each([['1m', '15:01'], ['5m', '15:05'], ['15m', '15:15'], ['1H', '16:00'], ['4H', '16:00']])('%s: until the bar is over', async (range, end) => {
+  it.each([['1m', '15:01'], ['5m', '15:05'], ['15m', '15:15'], ['1H', '16:00']])('%s: until the bar is over', async (range, end) => {
     const last = new Date(at(end).getTime() - 1000).toISOString().slice(11, 19)
     expect(await times(range, [bar('14:00'), bar('15:00'), trade(last)], US)).toEqual(['14:00:00', '15:00:00'])
     expect(await times(range, [bar('14:00'), bar('15:00'), trade(end)], US)).toEqual(['14:00:00', '15:00:00', `${end}:00`])
+  })
+
+  it('closes the bar of four hours that it was made in', async () => {
+    const { candles } = await served('4H', [bar('15:30'), bar('16:30'), trade('16:59:51', 507)], US)
+    expect(candles.map((c) => [c.time, c.close])).toEqual([[at('15:30').getTime() / 1000, 507]])
   })
 
   it.each([['09:00', '09:20'], ['14:30', '15:10'], ['21:00', '21:40']])('in every part of a US day: %s, %s', async (start, last) => {
@@ -107,7 +112,9 @@ describe('a bar stays a bar', () => {
   })
 })
 
-it.each(STOCK_CHART_RANGES)('the legend has a name for the bars of %s', async (range) => {
+it.each(STOCK_CHART_RANGES)('the bars of %s have a size that the badge names as the button does', async (range) => {
   const { interval } = await served(range, [bar('15:00')], US)
   expect(BAR_NAME).toHaveProperty([interval])
+  const size = { '1m': '1-MINUTE', '3m': '3-MINUTE', '5m': '5-MINUTE', '15m': '15-MINUTE', '1H': '1-HOUR', '4H': '4-HOUR', '2Y': 'WEEKLY', '5Y': 'WEEKLY', ALL: 'MONTHLY' } as Record<string, string>
+  expect(BAR_SIZE[interval]).toBe(size[range] ?? 'DAILY')
 })
