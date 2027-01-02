@@ -36,6 +36,7 @@ async function page(quote: object | null): Promise<string> {
   else quoteMock.mockRejectedValue(new Error('no answer'))
   const { GET } = await import('@/app/api/analytics/[ticker]/route')
   const res = await GET(new Request('http://localhost/api/analytics/X'), { params: Promise.resolve({ ticker: 'X' }) })
+  expect(res.status).toBe(200)
   const adv = await res.json()
 
   const closes = bars.map((b) => b.close)
