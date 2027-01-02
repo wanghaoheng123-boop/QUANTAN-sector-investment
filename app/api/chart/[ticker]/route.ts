@@ -225,8 +225,8 @@ export async function GET(
     const before = all.slice(Math.max(0, recent ? firstDrawn - BEFORE : all.length - WITH_BEFORE), firstDrawn)
     const served = range === '3m' ? '3m (from 1m)' : range === '4H' ? '4h (from 1h)' : interval
     const currency = priceUnit(ticker, result.meta?.currency, result.meta?.instrumentType)
-    const newest = candles[candles.length - 1].time
-    const payouts = typeof newest === 'string' ? [...payoutsByDay(result.dividends, result.meta)].filter(([day]) => day >= newest) : []
+    const since = newest.time
+    const payouts = typeof since === 'string' ? [...payoutsByDay(result.dividends, result.meta)].filter(([day]) => day >= since) : []
     const paidOut = payouts.reduce((sum, [, amount]) => sum + amount, 0) || null
     const answer: ChartAnswer = { candles, before, currency, paidOut, volumeUnit: volumeUnit(result.meta?.instrumentType, currency), missingDay, range, interval: served }
     evictAnswers(now)
