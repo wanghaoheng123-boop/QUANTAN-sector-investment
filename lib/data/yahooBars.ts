@@ -393,6 +393,22 @@ export function foldLastTrade<T extends { time: number | string; high: number; l
 
 type TradedBar = { time: number; open: number; high: number; low: number; close: number; volume: number | null }
 
+const DAY_SECONDS = 86_400
+
+/**
+ * Q-312 — Yahoo can put the volume of the whole day into the newest minute of a future (GC=F, ES=F, NQ=F and YM=F
+ * on 2027-01-02: 1.0007 to 1.0021 times the sum of the 24 hours before). A minute above half that sum is taken for
+ * one, and its volume for unknown. Of 75,219 true minutes (18 futures) that hides 13, each only while it is the
+ * newest. Not for shares, where the closing auction can be that large, nor for longer bars, which had true volumes.
+ */
+export function withoutDayVolume<T extends { time: number; volume: number | null }>(bars: T[]): T[] {
+  const newest = bars.at(-1)
+  if (!newest?.volume) return bars
+  const earlier = bars.slice(0, -1).filter(({ time, volume }) => volume && time >= newest.time - DAY_SECONDS)
+  const sum = earlier.reduce((total, { volume }) => total + (volume ?? 0), 0)
+  return earlier.length >= 10 && newest.volume > sum / 2 ? [...bars.slice(0, -1), { ...newest, volume: null }] : bars
+}
+
 /** Bars that begin at the same time become one. Its volume is unknown only if that of each part is. */
 export function joinBars(bars: ReadonlyArray<TradedBar>): TradedBar[] {
   const joined: TradedBar[] = []
