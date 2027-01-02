@@ -96,10 +96,17 @@ it('3m joins three minutes', async () => {
   expect((await load('3m', 'THREE')).candles).toEqual([joined(quotes.slice(0, 3), null), joined(quotes.slice(3), 7)])
 })
 
-it('a stored copy has the older bars too', async () => {
-  const first = await load('1M', 'KEPT-USD')
-  expect(await load('1M', 'KEPT-USD')).toEqual(first)
+it('a stored copy is the whole answer, for half a minute', async () => {
+  const ask = async () => (await GET(new NextRequest('http://x/api/chart/KEPT-USD?range=1M'), { params: Promise.resolve({ ticker: 'KEPT-USD' }) })).json()
+  const { _cached: fresh, ...first } = await ask()
+  vi.setSystemTime(Date.now() + 29_000)
+  const { _cached: stored, ...second } = await ask()
+  expect([fresh, stored]).toEqual([false, true])
+  expect(second).toEqual(first)
   expect(chartMock).toHaveBeenCalledTimes(1)
+  vi.setSystemTime(Date.now() + 2_000)
+  expect((await ask())._cached).toBe(false)
+  expect(chartMock).toHaveBeenCalledTimes(2)
 })
 
 describe('the 4H button', () => {

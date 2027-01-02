@@ -20,20 +20,32 @@ interface ServedCandle {
   day?: string
 }
 
-const _chartCache = new Map<
-  string,
-  { candles: ServedCandle[]; before: ServedCandle[]; currency: string | null; missingDay: string | null; expiresAt: number; range: string; interval: string }
->()
+/** What this route answers, beside the symbol. */
+interface ChartAnswer {
+  candles: ServedCandle[]
+  /** Older bars, see `BEFORE`. */
+  before: ServedCandle[]
+  currency: string | null
+  missingDay: string | null
+  range: string
+  interval: string
+}
+
+const _chartCache = new Map<string, { answer: ChartAnswer; expiresAt: number }>()
 const CHART_CACHE_TTL_MS = 30_000
 const CHART_CACHE_MAX_SIZE = 500
 
-/** Evict oldest entries when cache exceeds max size (simple LRU via insertion order). */
-function evictCacheIfNeeded() {
-  while (_chartCache.size > CHART_CACHE_MAX_SIZE) {
-    const firstKey = _chartCache.keys().next().value
-    if (firstKey === undefined) break
-    _chartCache.delete(firstKey)
+/** Without the expired answers, and the oldest ones where there are too many. An answer holds up to 150 KB. */
+function evictAnswers(now: number) {
+  for (const [key, { expiresAt }] of _chartCache) {
+    if (expiresAt <= now || _chartCache.size >= CHART_CACHE_MAX_SIZE) _chartCache.delete(key)
   }
+}
+
+/** The CDN and the browser may keep an answer, whether it is fresh or a stored copy. */
+const ANSWER_HEADERS = {
+  'Cache-Control': 'public, max-age=30, stale-while-revalidate=60',
+  'CDN-Cache-Control': 'public, max-age=30, stale-while-revalidate=60',
 }
 
 const DAY_S = 86_400
@@ -101,27 +113,7 @@ export async function GET(
 
   const cached = _chartCache.get(cacheKey)
   if (cached && now < cached.expiresAt) {
-    return NextResponse.json(
-      {
-        ticker,
-        candles: cached.candles,
-        before: cached.before,
-        currency: cached.currency,
-        missingDay: cached.missingDay,
-        range: cached.range,
-        interval: cached.interval,
-        _cached: true,
-      },
-      {
-        // A3-L3 (2026-07-06): mirror the fresh-response branch's CDN directive —
-        // cached hits previously dropped CDN-Cache-Control, losing the intended
-        // edge-cache behavior for exactly the responses that are cheapest to cache.
-        headers: {
-          'Cache-Control': 'public, max-age=30, stale-while-revalidate=60',
-          'CDN-Cache-Control': 'public, max-age=30, stale-while-revalidate=60',
-        },
-      }
-    )
+    return NextResponse.json({ ticker, ...cached.answer, _cached: true }, { headers: ANSWER_HEADERS })
   }
 
   try {
@@ -246,26 +238,10 @@ export async function GET(
     const before = all.slice(Math.max(0, firstDrawn - BEFORE), firstDrawn)
     const served = range === '3m' ? '3m (from 1m)' : range === '4H' ? '4h (from 1h)' : interval
     const currency = priceUnit(ticker, result.meta?.currency, result.meta?.instrumentType)
-    evictCacheIfNeeded()
-    _chartCache.set(cacheKey, {
-      candles,
-      before,
-      currency,
-      missingDay,
-      expiresAt: now + CHART_CACHE_TTL_MS,
-      range,
-      interval: served,
-    })
-
-    return NextResponse.json(
-      { ticker, candles, before, currency, missingDay, range, interval: served, _cached: false },
-      {
-        headers: {
-          'Cache-Control': 'public, max-age=30, stale-while-revalidate=60',
-          'CDN-Cache-Control': 'public, max-age=30, stale-while-revalidate=60',
-        },
-      }
-    )
+    const answer: ChartAnswer = { candles, before, currency, missingDay, range, interval: served }
+    evictAnswers(now)
+    _chartCache.set(cacheKey, { answer, expiresAt: now + CHART_CACHE_TTL_MS })
+    return NextResponse.json({ ticker, ...answer, _cached: false }, { headers: ANSWER_HEADERS })
   } catch (error) {
     if (isNoChartData(error)) return NextResponse.json({ error: 'No historical data found for ticker' }, { status: 404 })
     console.error(`[Chart API] Error fetching historical data for ${ticker}:`, error)
