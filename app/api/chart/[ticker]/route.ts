@@ -45,15 +45,16 @@ const DAY_S = 86_400
  */
 const BEFORE = 250
 
-/** The index of the first bar of the last `days` days before the newest one. Every full
- * 24 hours without a bar does not count: a weekend is as long as a night, so Monday's first bar
- * has Friday's before it (Q-257).
+/**
+ * The index of the first bar of the last `days` days before the newest one. Every full 24 hours
+ * without a bar does not count: a weekend is as long as a night, so Monday's first bar has
+ * Friday's before it (Q-257). A fund has one bar a day, always at the same time: that is a day.
  */
 function startOfLastDays(candles: ServedCandle[], days: number): number {
   let left = days * DAY_S
   let first = Math.max(0, candles.length - 1)
   while (first > 0) {
-    left -= (Number(candles[first].time) - Number(candles[first - 1].time)) % DAY_S
+    left -= (Number(candles[first].time) - Number(candles[first - 1].time)) % DAY_S || DAY_S
     if (left <= 0) break
     first--
   }

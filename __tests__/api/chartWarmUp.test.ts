@@ -102,6 +102,14 @@ it('4H: the day after a short session begins its own bars', async () => {
   expect((await load('4H', 'SHORTDAY')).candles.map((c) => at(c.time))).toEqual(['2026-12-24T18:00', '2026-12-28T09:00'])
 })
 
+it('1H of a fund, which has one bar a day at the same time, draws five days', async () => {
+  const quotes = Array.from({ length: 40 }, (_, i) => new Date(Date.parse('2026-12-24T14:30Z') - (39 - i) * DAY)).filter((d) => d.getUTCDay() % 6 !== 0).map((d) => row(d.getTime(), 0))
+  chartMock.mockResolvedValue({ quotes, meta: { currency: 'USD', instrumentType: 'MUTUALFUND', exchangeTimezoneName: 'America/New_York' } })
+  const { candles, before } = await load('1H', 'FUNDX')
+  expect(candles.map((c) => at(c.time).slice(0, 10))).toEqual(['2026-12-18', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24'])
+  expect(before).toHaveLength(quotes.length - 5)
+})
+
 describe('a volume that Yahoo does not give', () => {
   // Measured 2027-01-01: every bar before and after the US session has the volume 0, though it has trades.
   it('is unknown, not 0, on a bar of minutes or hours', async () => {
