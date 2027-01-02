@@ -407,7 +407,10 @@ export function joinBars(bars: ReadonlyArray<TradedBar>): TradedBar[] {
   return joined
 }
 
-/** Names the session of a bar. No US future trades from 17:00 to 18:00 in New York: what comes after belongs to the next day. */
+/**
+ * Names the session of a bar. No US future, except those on coins, trades from 17:00 to 18:00 in New York: what comes
+ * after belongs to the next day.
+ */
 function sessionNamer(meta: ChartMeta | undefined): (time: number) => string {
   const future = meta?.instrumentType === 'FUTURE'
   const dayOf = dayNamer(future ? { exchangeTimezoneName: 'America/New_York' } : meta)
@@ -417,11 +420,12 @@ function sessionNamer(meta: ChartMeta | undefined): (time: number) => string {
 /**
  * Q-312 — Yahoo can put the volume of the whole session into the newest minute of a future that has a volume. On
  * Saturday 2027-01-02 our server got that for 25 of 51 futures, 1.0005 to 1.11 times the sum of the session's other
- * minutes, and another computer the true volumes. Above 0.9 times that sum a volume is taken for unknown. That hides 5
- * of 36,736 true minutes of these futures and 4 of 13,574 true bars of 3 minutes, each only while it is the newest.
+ * minutes, and another computer the true volumes. Above 0.9 times that sum a volume is taken for unknown. That hides 17
+ * of 183,658 true minutes of these futures and 23 of 67,871 true bars of 3 minutes, each only while it is the newest.
  * Not for shares, whose closing auction can be that large, nor for longer bars, which had true volumes.
  *
- * Limit: while the market is open it has not been seen whether Yahoo does the same.
+ * Limits: the first ten bars of a session are not judged. While the market is open it has not been seen whether Yahoo
+ * does the same.
  */
 export function withoutDayVolume(bars: TradedBar[], meta: ChartMeta | undefined): TradedBar[] {
   const newest = bars.findLast((bar) => bar.volume)
