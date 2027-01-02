@@ -11,7 +11,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 it('every figure of the answer arrives', async () => {
   const answer = {
     winRate252d: 0.51, betaVsSpyLogReturns: 1.3, betaStandardError: 0.09, correlationVsSpy1y: 0.4,
-    payouts: { year: { from: '2026-01-05', to: '2026-10-05', times: 4, ofClose: 0.02 }, newest: '2026-10-05', yahooYield: null, noPriceSince: null }, avgVolume3m: 7e6, volumeUnit: 'EUR', note: 'A note.',
+    payouts: { year: { from: '2026-01-05', to: '2026-10-05', days: 4, ofPrice: 0.02 }, newest: '2026-10-05', yahooYield: null, noQuote: false, noPriceSince: null }, avgVolume3m: 7e6, volumeUnit: 'EUR', note: 'A note.',
   }
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ symbol: 'X', ...answer }))))
   const { result } = renderHook(() => useQuantLabFundamentals('X', 'technicals'))

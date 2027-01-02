@@ -15,11 +15,12 @@ const bars = Array.from({ length: 300 }, (_, i) => {
   return { date: new Date(Date.UTC(2026, 0, 1) + i * 86_400_000), open: close, high: close + 1, low: close - 1, close, volume: 1000 }
 })
 let dividends: { date: Date; amount: number }[] = []
-vi.mock('yahoo-finance2', () => ({ default: class { quote = quoteMock; chart = async () => ({ quotes: bars, meta: {}, events: { dividends } }) } }))
+let own: { date: Date; close: number | null }[] = bars
+vi.mock('yahoo-finance2', () => ({ default: class { quote = quoteMock; chart = async (symbol: string) => ({ quotes: symbol === 'SPY' ? bars : own, meta: {}, events: { dividends } }) } }))
 
 /** The bars end on 27 October. */
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-28T12:00Z') }) })
-afterEach(() => { vi.useRealTimers(); dividends = [] })
+afterEach(() => { vi.useRealTimers(); dividends = []; own = bars })
 
 const noop = () => {}
 
@@ -30,8 +31,9 @@ it.each([
   expect(await page(quote)).toContain(printed)
 })
 
-async function page(quote: object): Promise<string> {
-  quoteMock.mockResolvedValue({ symbol: 'X', ...quote })
+async function page(quote: object | null): Promise<string> {
+  if (quote) quoteMock.mockResolvedValue({ symbol: 'X', ...quote })
+  else quoteMock.mockRejectedValue(new Error('no answer'))
   const { GET } = await import('@/app/api/analytics/[ticker]/route')
   const res = await GET(new Request('http://localhost/api/analytics/X'), { params: Promise.resolve({ ticker: 'X' }) })
   const adv = await res.json()
@@ -43,19 +45,20 @@ async function page(quote: object): Promise<string> {
 }
 
 const of = (day: string, percent = 1) => ({ date: new Date(`${day}T13:30Z`), amount: bars.at(-1)!.close * percent / 100 })
-const GAP = 'Either its list lacks payouts, or a higher one was announced.'
+const GAP = 'It can rest on the newest payout alone or be out of date, and the list can lack payouts.'
 
 it.each([
-  ['four quarters and a special one', ['2026-01-05', '2026-04-06', '2026-07-06', '2026-08-03', '2026-10-05'], 'Paid out from 2026-01-05 to 2026-10-05: 5.00% of the latest close (5 payouts)'],
-  ['one', ['2026-05-04'], 'Paid out on 2026-05-04: 1.00% of the latest close'],
-  ['none', [], 'Paid out: none listed<'],
-  ['only long ago', ['2024-03-04', '2025-03-03'], 'Paid out: none listed since 2025-03-03'],
-])('what was paid in a year, and from when to when: %s', async (_name, days, printed) => {
+  ['four quarters and a special one, in any order', ['2026-04-06', '2026-10-05', '2026-01-05', '2026-08-03', '2026-07-06'], 'Payouts: 5.00% of the latest price, on 5 ex-dividend days from 2026-01-05 to 2026-10-05'],
+  ['one', ['2026-05-04'], 'Payouts: 1.00% of the latest price, ex-dividend day 2026-05-04'],
+  ['two on one day', ['2026-05-04', '2026-05-04'], 'Payouts: 2.00% of the latest price, ex-dividend day 2026-05-04'],
+  ['none', [], 'Payouts: none listed in 5 years<'],
+  ['only long ago, in any order', ['2025-03-03', '2024-03-04'], 'Payouts: no ex-dividend day listed since 2025-03-03'],
+])('the payouts of a year, and their days: %s', async (_name, days, printed) => {
   dividends = days.map((day) => of(day))
   const html = await page({})
   expect(html).toContain(printed)
-  expect(html.includes('Counts every payout that Yahoo lists')).toBe(printed.includes('%'))
-  expect(html).not.toContain(GAP)
+  expect(html.includes('Counts what Yahoo lists for the year up to the newest ex-dividend day')).toBe(printed.includes('%'))
+  expect(html).not.toMatch(/Yahoo itself|could not be loaded/)
 })
 
 // Yahoo's list of payouts ended in 2025 for 17 New York receipts that pay, and its own yield did not.
@@ -72,12 +75,38 @@ it.each([
   expect(html.includes('Yahoo itself')).toBe(named)
 })
 
+it('without an answer about the yield the page says that a gap would not show', async () => {
+  dividends = [of('2025-03-03')]
+  const html = await page(null)
+  expect(html).toContain('Payouts: no ex-dividend day listed since 2025-03-03')
+  expect(html).toContain('yield of Yahoo could not be loaded, so a gap in its list of payouts would not show here.')
+})
+
+it('payouts above the price itself give no percentage', async () => {
+  dividends = [of('2026-07-06', 60), of('2026-10-05', 39)]
+  expect(await page({})).toContain('Payouts: 99.00% of the latest price, on 2 ex-dividend days')
+  dividends = [of('2026-07-06', 60), of('2026-10-05', 41)]
+  const html = await page({})
+  expect(html).toContain('Payouts: more than the latest price itself, on 2 ex-dividend days from 2026-07-06 to 2026-10-05')
+  expect(html).toContain('After a fall in the price the percentage is higher.')
+})
+
 it('a share without a price for weeks gets no percentage of it', async () => {
-  dividends = [of('2026-10-05', 5800)]
+  dividends = [of('2026-10-05', 58)]
   vi.setSystemTime(new Date('2026-11-10T12:00Z'))
-  expect(await page({ dividendYield: 3 })).toContain('Paid out on 2026-10-05')
+  expect(await page({ dividendYield: 3 })).toContain('Payouts: 58.00% of the latest price, ex-dividend day 2026-10-05')
   vi.setSystemTime(new Date('2026-11-11T12:00Z'))
+  for (const quote of [{ dividendYield: 99 }, null]) {
+    const html = await page(quote)
+    expect(html).toContain('Payouts: no daily price since 2026-10-27')
+    expect(html).not.toMatch(/58\.00|Yahoo itself|Counts what Yahoo|could not be loaded/)
+  }
+})
+
+it('a share without any price says nothing about payouts', async () => {
+  own = bars.map((bar) => ({ ...bar, close: null }))
+  dividends = [of('2026-10-05')]
   const html = await page({ dividendYield: 3 })
-  expect(html).toContain('Paid out: no price since 2026-10-27')
-  expect(html).not.toMatch(/5,?800|Yahoo itself|Counts every payout/)
+  expect(html).toContain('Payouts: —')
+  expect(html).not.toMatch(/Yahoo itself|Counts what Yahoo/)
 })

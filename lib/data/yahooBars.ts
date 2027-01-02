@@ -82,7 +82,7 @@ function dayNamer(meta: ChartMeta | undefined): (date: YahooChartRow['date']) =>
   return (date) => new Date(new Date(date).getTime() + offset * 1000).toISOString().slice(0, 10)
 }
 
-/** What was paid per share on each day, named like the days of `dailyCandles`. */
+/** The payouts per share by ex-dividend day, named like the days of `dailyCandles`. */
 export function payoutsByDay(dividends: ReadonlyArray<{ date: Date; amount: number }>, meta: ChartMeta | undefined): Map<string, number> {
   const dayOf = dayNamer(meta)
   const paid = new Map<string, number>()
@@ -91,17 +91,17 @@ export function payoutsByDay(dividends: ReadonlyArray<{ date: Date; amount: numb
 }
 
 /**
- * What one share was paid in the year up to its newest payout, if that is not older than 390 days. The days of a payout
- * drift, so the last 365 days often hold one too many or too few. This does better, and is not exact either: two
+ * The payouts per share of the year up to the newest ex-dividend day, if that is less than 390 days before `today`. These
+ * days drift, so the last 365 days often hold one too many or too few. This does better, and is not exact either: two
  * payouts of the same kind less than 355 days apart both count. So whoever shows the sum also names `from` and `to`.
  */
-export function paidInAYear(paid: ReadonlyMap<string, number>, now: number): { perShare: number; times: number; from: string; to: string } | null {
-  const ago = (day: string) => (now - Date.parse(day)) / 86_400_000
-  const days = [...paid.keys()].filter((day) => ago(day) < 390).sort()
+export function paidInAYear(paid: ReadonlyMap<string, number>, today: string): { perShare: number; days: number; from: string; to: string } | null {
+  const ago = (day: string) => (Date.parse(today) - Date.parse(day)) / 86_400_000
+  const days = [...paid.keys()].filter((day) => ago(day) >= 0 && ago(day) < 390).sort()
   const to = days.at(-1)
   if (to === undefined) return null
   const year = days.filter((day) => ago(day) < ago(to) + 355)
-  return { perShare: year.reduce((sum, day) => sum + (paid.get(day) ?? 0), 0), times: year.length, from: year[0], to }
+  return { perShare: year.reduce((sum, day) => sum + (paid.get(day) ?? 0), 0), days: year.length, from: year[0], to }
 }
 
 /** Without a date a row has no place on the chart. */

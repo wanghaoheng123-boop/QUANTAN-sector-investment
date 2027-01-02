@@ -10,12 +10,14 @@ export type QuantLabAdvMetrics = {
   betaStandardError: number | null
   correlationVsSpy1y: number | null
   payouts: {
-    /** Of a year: the first and the last day, and the sum as a fraction of the latest close. */
-    year: { from: string; to: string; times: number; ofClose: number } | null
+    /** Of a year: the ex-dividend days, and the sum as a fraction of the latest price. */
+    year: { from: string; to: string; days: number; ofPrice: number } | null
     newest: string | null
     /** Only if it is far above what the list adds up to. */
     yahooYield: number | null
-    /** Set if the latest close is weeks old. Nothing else is then. */
+    /** Yahoo's yield could not be asked for. */
+    noQuote: boolean
+    /** Set if the latest price is weeks old. Nothing else is then. */
     noPriceSince: string | null
   } | null
   avgVolume3m: number | null

@@ -3,13 +3,13 @@ import { describe, expect, it } from 'vitest'
 import { paidInAYear } from '@/lib/data/yahooBars'
 
 const DAY = 86_400_000
-const now = Date.parse('2027-01-02T12:00Z')
+const today = '2027-01-02'
 /** Payouts of 1, so many days ago. */
-const ago = (...days: number[]) => new Map(days.map((d) => [new Date(now - d * DAY).toISOString().slice(0, 10), 1]))
+const ago = (...days: number[]) => new Map(days.map((d) => [new Date(Date.parse(today) - d * DAY).toISOString().slice(0, 10), 1]))
 
 describe('paidInAYear', () => {
   it('adds what was paid, and says from when to when', () => {
-    expect(paidInAYear(new Map([['2026-12-01', 0.25], ['2026-06-01', 2], ['2024-06-01', 9]]), now)).toEqual({ perShare: 2.25, times: 2, from: '2026-06-01', to: '2026-12-01' })
+    expect(paidInAYear(new Map([['2026-12-01', 0.25], ['2026-06-01', 2], ['2024-06-01', 9]]), today)).toEqual({ perShare: 2.25, days: 2, from: '2026-06-01', to: '2026-12-01' })
   })
 
   // The days of a payout drift from year to year. On 355 to 371 days ago lies the one that the newest has replaced, or that the next will.
@@ -22,17 +22,21 @@ describe('paidInAYear', () => {
     ['two halves', [60, 240, 424], 2],
     // The page names both days, so that the reader sees a payout of the year before.
     ['a year, and this one came two weeks early', [20, 370], 2],
-  ])('%s', (_name, days, times) => {
-    expect(paidInAYear(ago(...days), now)).toMatchObject({ perShare: times, times })
+  ])('%s', (_name, when, days) => {
+    expect(paidInAYear(ago(...when), today)).toMatchObject({ perShare: days, days })
   })
 
   it('a share that has stopped paying runs out', () => {
-    expect(paidInAYear(ago(300, 391, 482, 573), now)?.times).toBe(1)
-    expect(paidInAYear(ago(391, 482), now)).toBeNull()
-    expect(paidInAYear(new Map(), now)).toBeNull()
+    expect(paidInAYear(ago(300, 391, 482, 573), today)?.days).toBe(1)
+    expect(paidInAYear(ago(391, 482), today)).toBeNull()
+    expect(paidInAYear(new Map(), today)).toBeNull()
+  })
+
+  it('a day after the newest price is left out: that price still holds the payout', () => {
+    expect(paidInAYear(ago(-1, 0, 91), today)).toMatchObject({ days: 2, to: today })
   })
 
   it('the order of the days does not matter', () => {
-    expect(paidInAYear(ago(364, 91, 1, 273, 182), now)).toEqual(paidInAYear(ago(1, 91, 182, 273, 364), now))
+    expect(paidInAYear(ago(364, 91, 1, 273, 182), today)).toEqual(paidInAYear(ago(1, 91, 182, 273, 364), today))
   })
 })
