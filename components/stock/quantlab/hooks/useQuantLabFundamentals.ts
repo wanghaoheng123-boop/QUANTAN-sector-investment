@@ -86,6 +86,7 @@ export function useQuantLabFundamentals(ticker: string, sub: QuantLabSubTab) {
     if (sub !== 'technicals' || advFetched) return
     setAdvFetched(true)
     setAdvLoading(true)
+    setAdv(null)
     setAdvError(null)
     fetch(`/api/analytics/${encodeURIComponent(ticker)}`)
       .then(async (r) => {

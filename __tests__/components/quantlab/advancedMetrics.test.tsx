@@ -44,6 +44,17 @@ it('Refresh asks for the analytics again', async () => {
   expect(asked.mock.calls.filter(([url]) => url.startsWith('/api/fundamentals'))).toHaveLength(2)
 })
 
+it('no old figures beside the error of a Refresh', async () => {
+  let status = 200
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ winRate252d: 0.5 }), { status })))
+  const { result } = renderHook(() => useQuantLabFundamentals('X', 'technicals'))
+  await waitFor(() => expect(result.current.adv?.winRate252d).toBe(0.5))
+  status = 502
+  act(() => result.current.refresh())
+  await waitFor(() => expect(result.current.advError).not.toBeNull())
+  expect(result.current.adv).toBeNull()
+})
+
 it('the Refresh button does so', async () => {
   const asked = vi.fn(async (_url: string) => new Response('{}', { status: 502 }))
   vi.stubGlobal('fetch', asked)
