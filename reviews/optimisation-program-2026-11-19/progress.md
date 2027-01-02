@@ -873,3 +873,5 @@ An independent review of #373 to #376 found one serious fault, two medium ones a
   repairs were simulated with the real library: this one, and ending a request when its caller gives up. Both bring the failed price
   requests from 10 of 24 to 0; the second gains one second more and touches the shared retry helper, so the first was taken.
   The review found that /briefs sent 88 calls at once: its prices are one request now (25 in place of 90, the same content).
+- 2 January: the owner approved #387 to #391. They went in with one merge, #392, the commit that had passed all checks together
+  (6,095 tests, 45 page views), and were checked on the live site.

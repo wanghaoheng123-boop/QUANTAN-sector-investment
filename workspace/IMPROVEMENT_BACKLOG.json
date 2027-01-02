@@ -5173,7 +5173,7 @@
     "title": "Yahoo requests nobody waits for any more still take their turn",
     "domain": "Data",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Implementer",
     "files": [
       "lib/data/yahooOptions.ts"
@@ -5188,7 +5188,8 @@
     ],
     "notes_2026_12_23": "Measured by the review of Q-210: with 13 chart requests hanging, prices failed for about a minute although the price service was healthy.",
     "notes_2026_12_25": "Looked into: a signal per call (fetchOptions.signal) ends a request that nobody waits for as soon as its turn comes. It has to come from each caller. In yahooOptions it cannot be done: the library copies its options once when it is built, so one signal would expire for good. Do it with audit item 2, the single entry point.",
-    "notes_2027_01_02": "Draft #391. Our own queue in lib/data/yahooOptions.ts; the 10 s count from the moment of asking. Simulated with the 13 silent charts of the moving-average board: 10 of 24 price requests failed before, 0 after."
+    "notes_2027_01_02": "Draft #391. Our own queue in lib/data/yahooOptions.ts; the 10 s count from the moment of asking. Simulated with the 13 silent charts of the moving-average board: 10 of 24 price requests failed before, 0 after.",
+    "notes_2027_01_02_merged": "#391, merged on 2 January with #392 and checked on the live site."
   },
   {
     "id": "Q-221",
@@ -7287,7 +7288,7 @@
     "title": "Chart indicators do not depend on the range button",
     "domain": "Charts/Indicators",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Charts",
     "files": [
       "app/api/chart/[ticker]/route.ts",
@@ -7305,14 +7306,15 @@
       "npm run test"
     ],
     "notes_2027_01_02": "HUNT3-14, -16, -17, -18: everything that changes the chart route or its hook.",
-    "notes_2027_01_02_draft": "Draft #388. Reviewed by a second agent; its findings Q308-R1 to -R11 are repaired, -R12 is accepted. At least 1,000 older bars, and charts of one interval begin at the same bar."
+    "notes_2027_01_02_draft": "Draft #388. Reviewed by a second agent; its findings Q308-R1 to -R11 are repaired, -R12 is accepted. At least 1,000 older bars, and charts of one interval begin at the same bar.",
+    "notes_2027_01_02_merged": "#388, merged on 2 January with #392 and checked on the live site."
   },
   {
     "id": "Q-309",
     "title": "Failures that are none: cancelled builds, unknown symbols, a late console line",
     "domain": "CI/Reliability",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "UI",
     "files": [
       "app/api/fundamentals/[ticker]/route.ts",
@@ -7334,14 +7336,15 @@
       "npm run test"
     ],
     "notes_2027_01_02": "Draft #387. 27 of the last 40 commits on main had a red cross from a build that the next merge had cancelled; 13 of 300 workflow runs failed. Left: NEXTAUTH_SECRET is not set in Vercel (owner), and the mutation run of 3 January has to confirm #367.",
-    "notes_2027_01_02_review": "Reviewed by a second agent; its findings Q309-R1 to -R5 are repaired in #387."
+    "notes_2027_01_02_review": "Reviewed by a second agent; its findings Q309-R1 to -R5 are repaired in #387.",
+    "notes_2027_01_02_merged": "#387, merged on 2 January with #392 and checked on the live site."
   },
   {
     "id": "Q-310",
     "title": "The chart says what a volume counts and names a dividend, growth names its period",
     "domain": "UI/Copy",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "UI",
     "files": [
       "components/KLineChart.tsx",
@@ -7360,14 +7363,15 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_02": "Q307-R1, -R2, HUNT-5. Draft #389. Contains #388, because both change the chart."
+    "notes_2027_01_02": "Q307-R1, -R2, HUNT-5. Draft #389. Contains #388, because both change the chart.",
+    "notes_2027_01_02_merged": "#389, merged on 2 January with #392 and checked on the live site."
   },
   {
     "id": "Q-311",
     "title": "The Quant Lab says what was paid out in a year, not the yield that Yahoo states",
     "domain": "Quant/Dividends",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "UI",
     "files": [
       "lib/data/yahooBars.ts",
@@ -7385,6 +7389,7 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_02": "HUNT3-6, HUNT3-15. Draft #390. Contains #387. The yield behind the option deltas stays with Q-293."
+    "notes_2027_01_02": "HUNT3-6, HUNT3-15. Draft #390. Contains #387. The yield behind the option deltas stays with Q-293.",
+    "notes_2027_01_02_merged": "#390, merged on 2 January with #392 and checked on the live site."
   }
 ]
