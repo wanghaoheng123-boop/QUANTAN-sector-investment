@@ -76,7 +76,7 @@ it('a share without a price for weeks gets no percentage of it', async () => {
   dividends = [of('2026-10-05', 5800)]
   vi.setSystemTime(new Date('2026-11-10T12:00Z'))
   expect(await page({ dividendYield: 3 })).toContain('Paid out on 2026-10-05')
-  vi.setSystemTime(new Date('2026-11-12T12:00Z'))
+  vi.setSystemTime(new Date('2026-11-11T12:00Z'))
   const html = await page({ dividendYield: 3 })
   expect(html).toContain('Paid out: no price since 2026-10-27')
   expect(html).not.toMatch(/5,?800|Yahoo itself|Counts every payout/)
