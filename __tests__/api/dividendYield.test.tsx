@@ -16,7 +16,7 @@ const bars = Array.from({ length: 300 }, (_, i) => {
 })
 let dividends: { date: Date; amount: number }[] = []
 let own: { date: Date; close: number | null }[] = bars
-vi.mock('yahoo-finance2', () => ({ default: class { quote = quoteMock; chart = async (symbol: string) => ({ quotes: symbol === 'SPY' ? bars : own, meta: {}, events: { dividends } }) } }))
+vi.mock('yahoo-finance2', () => ({ default: class { quote = quoteMock; search = async () => ({}); chart = async (symbol: string, { period1 }: { period1: Date }) => ({ quotes: symbol === 'SPY' ? bars : own, meta: {}, events: { dividends: dividends.filter(({ date }) => date >= period1) } }) } }))
 
 /** The bars end on 27 October. */
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-28T12:00Z') }) })
@@ -60,6 +60,19 @@ it.each([
   expect(html).toContain(printed)
   expect(html.includes('Counts what Yahoo lists for the year up to the newest ex-dividend day')).toBe(printed.includes('%'))
   expect(html).not.toMatch(/Yahoo itself|could not be loaded/)
+})
+
+// Q-313 — the brief of the fund names the same figure, from fewer bars.
+it.each([
+  ['2025-10-06', '2026-01-05', '2026-04-06', '2026-07-06', '2026-10-05'],
+  ['2025-10-04'],
+])('the brief of a sector says the same as the page of its fund: %s', async (...days) => {
+  dividends = days.map((day) => of(day, 1.5))
+  quoteMock.mockResolvedValue([])
+  const { buildSectorBrief } = await import('@/lib/briefs/sectorBrief')
+  const brief = await buildSectorBrief('technology')
+  expect(brief?.paidOut).toMatchObject({ days: Math.min(4, days.length), to: days.at(-1) })
+  expect(await page({})).toContain(`Payouts: ${(brief!.paidOut!.ofPrice * 100).toFixed(2)}% of the latest price, ${days.length > 1 ? 'on 4 ex-dividend days from 2026-01-05 to' : 'ex-dividend day'} ${days.at(-1)}`)
 })
 
 // Yahoo's list of payouts ended in 2025 for 17 New York receipts that pay, and its own yield did not.

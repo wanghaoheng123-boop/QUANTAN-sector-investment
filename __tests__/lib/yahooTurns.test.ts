@@ -155,11 +155,27 @@ it('the annual statements wait for their turn too', async () => {
   expect(paths().slice(4)).toEqual([expect.stringContaining('fundamentals-timeseries')])
 })
 
+// Q-313 — at 2.5 s a request, 11 charts ahead of the prices would have left every brief without a price.
+it('the briefs ask for the payouts after the prices, and not at all without them', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  let answer = (_rows: unknown[]) => {}
+  const chart = vi.fn(async () => ({ quotes: [], meta: undefined, dividends: [] }))
+  const rest = { chart, search: async () => ({ news: [] }) }
+  const all = getAllSectorBriefs({ ...rest, quotes: () => new Promise((resolve) => { answer = resolve }) })
+  await vi.advanceTimersByTimeAsync(100)
+  expect(chart).not.toHaveBeenCalled()
+  answer([])
+  await all
+  expect(chart.mock.calls).toEqual(SECTORS.map(({ etf }) => [etf]))
+  await getAllSectorBriefs({ ...rest, quotes: async () => { throw new Error('no answer') } })
+  expect(chart).toHaveBeenCalledTimes(SECTORS.length)
+})
+
 it('all briefs together ask for their prices once', async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   const asked: string[][] = []
   const quotes = async (symbols: string[]) => { asked.push(symbols); return symbols.map((symbol) => ({ symbol, regularMarketPrice: 123 })) }
-  const { briefs } = await getAllSectorBriefs({ quotes, quoteSummary: async () => ({}), search: async () => ({ news: [] }) })
+  const { briefs } = await getAllSectorBriefs({ quotes, chart: async () => ({ quotes: [], meta: undefined, dividends: [] }), search: async () => ({ news: [] }) })
   expect(asked).toHaveLength(1)
   expect(asked[0]).toHaveLength(SECTORS.length * 6)
   expect(briefs.map(({ price, holdings }) => [price, holdings.length])).toEqual(SECTORS.map(() => [123, 5]))

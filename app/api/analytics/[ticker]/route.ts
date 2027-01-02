@@ -35,18 +35,17 @@ const MIN_BETA_RETURNS = 120
  * The payouts themselves, and not Yahoo's `dividendYield` (in percent): that was 0.5% for SPYI where 12.6% had been paid,
  * and 2.5% for HSBA.L instead of 4.6% (2027-01-02). But its list had ended in 2025 for 17 New York receipts that still pay,
  * and lacked single payouts of others. So a yield far above the list is named too: for 37 of 631 securities with a yield.
- * `last` is the newest daily bar. A day after it is not counted, because that price still holds the payout.
+ * `last` is the newest daily bar.
  */
 function payoutsOfAYear(paid: ReadonlyMap<string, number>, last: { time: string; close: number }, quote: { dividendYield?: number } | null) {
   // 15 days: the longest holiday in five years of some 690 price histories had 13. After that the share is suspended or gone.
   if (Date.now() - Date.parse(last.time) > 15 * 86_400_000) return { year: null, newest: null, yahooYield: null, noQuote: false, noPriceSince: last.time }
-  const year = paidInAYear(paid, last.time)
-  const ofPrice = year ? year.perShare / last.close : 0
+  const year = paidInAYear(paid, last)
   const stated = (quote?.dividendYield ?? 0) / 100
   return {
-    year: year && { from: year.from, to: year.to, days: year.days, ofPrice },
+    year,
     newest: [...paid.keys()].sort().at(-1) ?? null,
-    yahooYield: stated > 1.25 * ofPrice ? stated : null,
+    yahooYield: stated > 1.25 * (year?.ofPrice ?? 0) ? stated : null,
     noQuote: quote === null,
     noPriceSince: null,
   }

@@ -119,7 +119,7 @@ describe('Yahoo answers whose shape drifts are not thrown away whole', () => {
       }
     }
     expect(offenders, 'pass { validateResult: false } as the third argument').toEqual([])
-    // search: briefs, sector news, ticker news, search page, sector brief. quoteSummary: fundamentals, dark pool, sector brief.
-    expect(calls).toBeGreaterThanOrEqual(8)
+    // search: briefs, sector news, ticker news, search page, sector brief. quoteSummary: fundamentals, dark pool.
+    expect(calls).toBeGreaterThanOrEqual(7)
   })
 })
