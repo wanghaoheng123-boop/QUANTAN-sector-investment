@@ -9,7 +9,8 @@ export type QuantLabAdvMetrics = {
   betaVsSpyLogReturns: number | null
   betaStandardError: number | null
   correlationVsSpy1y: number | null
-  dividendYield: number | null
+  /** What was paid out in a year, as a fraction of the newest close, and on how many days. */
+  paidOut: { ofPrice: number; times: number } | null
   avgVolume3m: number | null
   volumeUnit: string | null
   note?: string
@@ -102,7 +103,7 @@ export function useQuantLabFundamentals(ticker: string, sub: QuantLabSubTab) {
             betaVsSpyLogReturns: j.betaVsSpyLogReturns ?? null,
             betaStandardError: j.betaStandardError ?? null,
             correlationVsSpy1y: j.correlationVsSpy1y ?? null,
-            dividendYield: j.dividendYield ?? null,
+            paidOut: j.paidOut ?? null,
             avgVolume3m: j.avgVolume3m ?? null,
             volumeUnit: j.volumeUnit ?? null,
             note: j.note,

@@ -196,10 +196,11 @@ export function TechnicalsTab({
                   <div>Up days (~252d): {adv.winRate252d != null ? fmtPct(adv.winRate252d) : '—'}</div>
                   <div>Beta* (vs SPY logs): {adv.betaVsSpyLogReturns?.toFixed(2) ?? '—'}{adv.betaStandardError != null && ` ± ${adv.betaStandardError.toFixed(2)}`}</div>
                   <div>ρ 1y: {adv.correlationVsSpy1y?.toFixed(2) ?? '—'}</div>
-                  <div>Div. yield: {adv.dividendYield != null ? fmtPct(adv.dividendYield) : '—'}</div>
-                  <div className="md:col-span-2">Avg vol 3m: {adv.avgVolume3m != null ? [fmtB(adv.avgVolume3m), adv.volumeUnit].filter(Boolean).join(' ') : '—'}</div>
+                  <div className="col-span-2">Paid out in 12 months: {adv.paidOut ? `${fmtPct(adv.paidOut.ofPrice)} of the price (${adv.paidOut.times} payout${adv.paidOut.times === 1 ? '' : 's'})` : 'none known'}</div>
+                  <div className="col-span-2 md:col-span-3">Avg vol 3m: {adv.avgVolume3m != null ? [fmtB(adv.avgVolume3m), adv.volumeUnit].filter(Boolean).join(' ') : '—'}</div>
                 </div>
               )}
+              {adv?.paidOut && <p className="text-[10px] text-slate-400">Paid out counts every dividend, special ones too, and the capital gains that a fund passes on. The next 12 months can differ.</p>}
               {adv?.note && <p className="text-[10px] text-slate-400">{adv.note}</p>}
             </div>
 

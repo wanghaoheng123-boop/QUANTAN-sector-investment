@@ -6,7 +6,7 @@ import {
   alignCloses, logReturns, correlation, betaWithDayBefore, whyNoSpyFigures, flatPrice, currencyGap,
   BETA_WITH_DAY_BEFORE, NO_BETA_ABROAD, SPY_DAY_MISMATCH,
 } from '@/lib/quant/relativeStrength'
-import { dailyCandles, dayTiming, payoutsByDay } from '@/lib/data/yahooBars'
+import { dailyCandles, dayTiming, paidInAYear, payoutsByDay } from '@/lib/data/yahooBars'
 import { withPayouts } from '@/lib/quant/totalReturn'
 import { fetchYahooChart, isNoChartData } from '@/lib/data/yahooQuotes'
 import { volumeUnit } from '@/lib/format'
@@ -70,8 +70,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
     }
     const candles = dailyCandles(chart.quotes, chart.meta).candles.filter((c) => c.close > 0)
     const dates = candles.map((c) => c.time)
+    const payouts = payoutsByDay(chart.dividends, chart.meta)
     /** With every payout put back: each figure below is about returns. */
-    const closes = withPayouts(candles.map((c) => c.close), dates, payoutsByDay(chart.dividends, chart.meta))
+    const closes = withPayouts(candles.map((c) => c.close), dates, payouts)
 
     const spy = dailyCandles(spyChart?.quotes ?? [], spyChart?.meta).candles.filter((c) => c.close > 0)
     const spyDates = spy.map((c) => c.time)
@@ -117,7 +118,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
 
     const corr1y = refusal || abroad ? null : correlation(lrA.slice(-252), lrB.slice(-252))
 
-    const q = quote as { dividendYield?: number; averageDailyVolume3Month?: number; quoteType?: string; currency?: string } | null
+    const year = paidInAYear(payouts, Date.now())
+    const q = quote as { averageDailyVolume3Month?: number; quoteType?: string; currency?: string } | null
 
     return NextResponse.json(
       {
@@ -134,8 +136,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
         /** Only for shares outside the Americas. */
         betaStandardError: finiteOrNull(betaStandardError),
         correlationVsSpy1y: finiteOrNull(corr1y),
-        // Yahoo's quote has it in percent (2.5); every rate we send is a fraction (0.025).
-        dividendYield: finiteOrNull((q?.dividendYield ?? NaN) / 100),
+        // Not Yahoo's `dividendYield`: for SPYI it was 0.5% where 12.6% had been paid, for HSBA.L 2.5% and 4.6% (2027-01-02).
+        paidOut: year && candles.length > 0 ? { ofPrice: year.perShare / candles[candles.length - 1].close, times: year.times } : null,
         // Yahoo sends 0 for currencies and mutual funds, which have no volume.
         avgVolume3m: finiteOrNull(q?.averageDailyVolume3Month) || null,
         volumeUnit: volumeUnit(q?.quoteType, q?.currency),
