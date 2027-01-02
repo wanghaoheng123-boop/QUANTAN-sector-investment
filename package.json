@@ -24,6 +24,7 @@
     "verify:data": "npm run verify:logic && npm run verify:indicators && npm run verify:btc && npm run verify:integrity",
     "check:all": "npm run verify:data && npm run validate:data && npm run check:smoke",
     "check:ci": "npm run lint:workflows && npm run verify:data && npm run check:smoke",
+    "check": "npm run typecheck && npm run lint && npm run lint:workflows && npm run verify:data && npm run test:coverage && npm run build && npm run test:width",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings=0",
     "test": "vitest run",
