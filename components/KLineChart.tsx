@@ -9,11 +9,10 @@ import { chartTimeKey, sortChartCandles } from '@/lib/sortChartCandles'
 import {
   rsiArray,
   atrArray,
-  type OhlcBar,
 } from '@/lib/quant/indicators'
 import { useKLineChart } from '@/hooks/useKLineChart'
 import { assertNotSynthetic } from '@/lib/synthetic'
-import { formatPrice, formatSignedPoints, priceDigits } from '@/lib/format'
+import { formatCompactNumber, formatPrice, formatSignedPoints, priceDigits } from '@/lib/format'
 
 const TIMEFRAMES = ['1D', '1W', '1M', '3M', '6M', '1Y', 'ALL'] as const
 type Timeframe = typeof TIMEFRAMES[number]
@@ -30,7 +29,8 @@ interface Candle {
   high: number
   low: number
   close: number
-  volume: number
+  /** null: the source gives none. */
+  volume: number | null
   /** The day of a weekly or monthly bar that holds one day so far. */
   day?: string
 }
@@ -43,10 +43,16 @@ import type { KLineIndicatorFlags } from './klineTypes'
 
 export interface KLineChartProps {
   candles: Candle[]
+  /** Bars older than these, for the averages, RSI and the like. They are not drawn. */
+  before?: Candle[]
   color: string
   ticker: string
   /** Unit of the candle prices. null prints no sign. */
   currency: string | null
+  /** What a volume counts, see `volumeUnit` in lib/format.ts. */
+  volumeUnit?: string | null
+  /** Dividends per share that left the price with the newest bar. */
+  paidOut?: number | null
   /** The interval of these bars as /api/chart names it. null: not known. */
   interval: string | null
   /** A day at the end of the chart that Yahoo has no prices for. */
@@ -75,6 +81,7 @@ export const BAR_NAME: Record<string, (time: string | number) => string> = {
   '5m': barTime,
   '15m': barTime,
   '1h': barTime,
+  '4h (from 1h)': barTime,
   '1d': barDay,
   '1wk': (time) => `week of ${barDay(time)}`,
   '1mo': (time) => BAR_MONTH.format(chartTimeKey(time) * 1000),
@@ -145,22 +152,6 @@ function buildVisFromProps(ind: KLineIndicatorFlags): Record<VisKey, boolean> {
   return out
 }
 
-// ─── Indicator helpers for display-only values (RSI/ATR in legend) ───────────
-
-function calcRSIForDisplay(prices: number[], period = 14): number[] {
-  return rsiArray(prices, period)
-}
-
-function calcATRForDisplay(candles: Candle[], period = 14): number[] {
-  const bars: OhlcBar[] = candles.map((c) => ({
-    open: c.open,
-    high: c.high,
-    low: c.low,
-    close: c.close,
-  }))
-  return atrArray(bars, period)
-}
-
 /**
  * UX-8: the legend's change % is the SESSION change — latest close measured
  * against the PREVIOUS bar's close — which is the basis the page header, every
@@ -188,12 +179,15 @@ export function legendChangePct(
   return ((last.close - basis) / basis) * 100
 }
 
-/** Compact volume for the legend (1.23M / 45.6K / 987). */
-function formatLegendVolume(v: number): string {
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(2)}M`
-  if (v >= 1_000) return `${(v / 1_000).toFixed(1)}K`
-  return v.toFixed(0)
+/** The last value of a line; null while it has none. */
+function newest(line: number[]): number | null {
+  const last = line.at(-1)
+  return last !== undefined && Number.isFinite(last) ? last : null
 }
+
+/** "18.24B USD", "1.23M contracts". A plain number counts shares, or something that the source does not name. */
+const volumeText = (volume: number | null, unit: string | null | undefined): string =>
+  formatCompactNumber(volume, 2) + (volume !== null && unit && unit !== 'shares' ? ` ${unit}` : '')
 
 // ─────────────────────────────────────────────────────────────────
 // Chart component
@@ -201,9 +195,12 @@ function formatLegendVolume(v: number): string {
 
 export default function KLineChart({
   candles,
+  before,
   color,
   ticker,
   currency,
+  volumeUnit,
+  paidOut,
   interval,
   missingDay,
   range,
@@ -249,6 +246,8 @@ export default function KLineChart({
   const showBuiltinTimeframes = hideTimeframeSelector !== true && onTimeframeChange != null
 
   const sortedCandlesPreview = useMemo(() => sortChartCandles(candles), [candles])
+  /** With the older bars: every indicator counts these. */
+  const counted = useMemo(() => [...sortChartCandles(before ?? []), ...sortedCandlesPreview], [before, sortedCandlesPreview])
   // The longest price text belongs to the lowest price, the highest, or the one nearest to zero, which has the most decimals.
   const extremes = useMemo(() => {
     const r = { low: Infinity, high: -Infinity, least: Infinity, volume: 0 }
@@ -258,10 +257,10 @@ export default function KLineChart({
         r.high = Math.max(r.high, price)
         if (price !== 0) r.least = Math.min(r.least, Math.abs(price))
       }
-      r.volume = Math.max(r.volume, formatLegendVolume(c.volume).length)
+      r.volume = Math.max(r.volume, volumeText(c.volume, volumeUnit).length)
     }
     return r
-  }, [sortedCandlesPreview])
+  }, [sortedCandlesPreview, volumeUnit])
 
   const [vis, setVis] = useState<Record<VisKey, boolean>>(() => buildVisFromProps(indicatorsProp))
 
@@ -295,6 +294,7 @@ export default function KLineChart({
     macdRef,
     atrRef,
     candles,
+    before,
     ticker,
     range,
     color,
@@ -356,7 +356,7 @@ export default function KLineChart({
   )
   // With prices below zero, the one nearest to zero can have a minus sign as well.
   const longestPrice = Math.max(...[extremes.low, extremes.high, extremes.low < 0 ? -extremes.least : extremes.least].map((p) => priceText(p).length))
-  const volStr = latestCandle ? formatLegendVolume(latestCandle.volume) : ''
+  const volStr = latestCandle ? volumeText(latestCandle.volume, volumeUnit) : ''
   const rangeStr = latestCandle
     ? `H ${priceText(latestCandle.high)} L ${priceText(latestCandle.low)}`
     : ''
@@ -368,23 +368,23 @@ export default function KLineChart({
   const latestName = latestCandle?.day ? barDay(latestCandle.day) : latestCandle && barName?.(latestCandle.time)
   const missingSession = missingDay && latestCandle ? `${barDay(missingDay)} is not in Yahoo's daily history yet` : null
 
+  // Yahoo's own change, in the header of the page, takes the dividend off the close before. The bars do not.
+  const withoutDividend = paidOut && previousCandle?.close > paidOut
+    ? `${formatSignedPoints((latestCandle.close / (previousCandle.close - paidOut) - 1) * 100)} without the dividend of ${priceText(paidOut)}` : null
+
+  const known = counted.filter((c) => c.volume !== null).length
+  /** Why a line is missing or ends early, for the legend. */
+  const lack = ({ key, bars }: { key: VisKey; bars: number }): string => {
+    if (counted.length <= bars) return `: needs more than ${bars} bars`
+    if (key === 'vwap' && !counted.slice(-bars).some((c) => c.volume)) return ': no volume'
+    if (key !== 'volSma' || known > bars) return ''
+    return known === 0 ? ': no volume' : `: needs more than ${bars} bars with a volume`
+  }
   const activeIndicators = INDICATOR_DEFS.filter((d) => vis[d.key])
 
-  // Memoize last RSI and ATR to avoid recomputing on every render (e.g., crosshair move)
-  const latestRsi = useMemo<number | null>(() => {
-    if (sortedCandlesPreview.length < 15) return null
-    const closes = sortedCandlesPreview.map(c => c.close)
-    const vals = calcRSIForDisplay(closes, 14)
-    const last = vals[vals.length - 1]
-    return Number.isFinite(last) ? last : null
-  }, [sortedCandlesPreview])
-
-  const latestAtr14 = useMemo<number | null>(() => {
-    if (sortedCandlesPreview.length < 15) return null
-    const vals = calcATRForDisplay(sortedCandlesPreview, 14)
-    const last = vals[vals.length - 1]
-    return Number.isFinite(last) ? last : null
-  }, [sortedCandlesPreview])
+  // Beside the panes stands the newest value of their lines.
+  const latestRsi = useMemo(() => newest(rsiArray(counted.map((c) => c.close), 14)), [counted])
+  const latestAtr14 = useMemo(() => newest(atrArray(counted, 14)), [counted])
 
   return (
     <div className="relative select-none">
@@ -442,7 +442,7 @@ export default function KLineChart({
             {barFigure('H', crosshairData && priceText(crosshairData.high), longestPrice, 'text-green-400')}
             {barFigure('L', crosshairData && priceText(crosshairData.low), longestPrice, 'text-red-400')}
             {barFigure('C', crosshairData && priceText(crosshairData.close), longestPrice, crosshairData && crosshairData.close < crosshairData.open ? 'text-red-400' : 'text-green-400')}
-            {barFigure('Vol', crosshairData && formatLegendVolume(crosshairData.volume), extremes.volume, 'text-slate-300')}
+            {barFigure('Vol', crosshairData && volumeText(crosshairData.volume, volumeUnit), extremes.volume, 'text-slate-300')}
           </span>
           <span className="col-start-1 row-start-1 flex flex-wrap items-center gap-x-4 gap-y-1" style={{ visibility: crosshairData ? 'hidden' : undefined }}>
             {/* Live price summary */}
@@ -457,6 +457,7 @@ export default function KLineChart({
                 {latestName}{basisName && basisName !== latestName && ` vs ${basisName.replace(`${latestName.split(',')[0]}, `, '')}`}
               </span>
             )}
+            {withoutDividend && <span className="text-[10px] text-slate-400">{withoutDividend}</span>}
             {missingSession && <span className="text-[10px] text-amber-300">{missingSession}</span>}
             {volStr && (
               <span className="text-xs font-mono text-slate-400 border-l border-slate-700 pl-2">
@@ -475,9 +476,7 @@ export default function KLineChart({
             <span key={d.key} className="flex items-center gap-1 shrink-0">
               <span className={`w-4 h-0.5 ${d.color} inline-block rounded`} />
               <span className="text-slate-400">
-                {d.label}{sortedCandlesPreview.length <= d.bars
-                  ? `: needs more than ${d.bars} bars`
-                  : d.key === 'vwap' && !sortedCandlesPreview.slice(-d.bars).some((c) => c.volume > 0) && ': no volume'}
+                {d.label}{lack(d)}
               </span>
             </span>
           ))}

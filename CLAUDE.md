@@ -773,8 +773,8 @@ no behaviour is not done. Prove the effect, then claim it.
 
 ### Verify gates
 ```bash
-npm run typecheck && npm run lint && npm run test
-npm run check:ci          # verify:data + smoke
+npm run check             # what CI runs on a pull request, except the benchmark and pytest: run it BEFORE every push
+npm run check:ci          # verify:data + smoke of the live site
 npm run benchmark         # after ANY signal/backtest change; WR floor in reviews/invariants-baseline.md
 ```
 Note: jsdom component tests run locally — all 15 component/hook files in ~3s
@@ -836,8 +836,9 @@ changes which model is dispatched.
 BRANCH: feat/<id>-<slug> | fix/<id>-<slug> | chore/<id>-<slug>
 NEVER commit directly to main.
 
-PRE-PUSH GATE (local): typecheck · test · check:ci · (benchmark if signals touched)
+PRE-PUSH GATE (local): npm run check · (benchmark if signals touched)
 PUSH → Vercel preview → confirm build, smoke the affected surface, check runtime logs
+SEVERAL APPROVED PRs → one joint PR, never one merge after the other (VERCEL_OPERATIONS.md §4b)
 MERGE → production deploy (merging IS the deploy) → watch runtime errors 10 min
 ROLLBACK FIRST, diagnose second. Never debug in prod.
 ```

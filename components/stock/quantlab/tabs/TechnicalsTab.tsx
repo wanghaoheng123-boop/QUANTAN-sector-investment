@@ -7,6 +7,17 @@ import type { QuantLabAdvMetrics } from '@/components/stock/quantlab/hooks/useQu
 import type { QuantLabPayload } from '@/components/stock/quantlab/types'
 import { formatSignedPoints, priceDigits } from '@/lib/format'
 
+/** Yahoo lists ex-dividend days. The money comes days or weeks later. */
+function payoutText(payouts: QuantLabAdvMetrics['payouts']): string {
+  if (!payouts) return 'Payouts: —'
+  const { year, newest, noPriceSince } = payouts
+  if (noPriceSince) return `Payouts: no daily price since ${noPriceSince}`
+  // The server asks for five years.
+  if (!year) return newest ? `Payouts: no ex-dividend day listed since ${newest}` : 'Payouts: none listed in 5 years'
+  const sum = year.ofPrice > 1 ? 'more than the latest price itself' : `${fmtPct(year.ofPrice)} of the latest price`
+  return `Payouts: ${sum}, ${year.days === 1 ? `ex-dividend day ${year.to}` : `on ${year.days} ex-dividend days from ${year.from} to ${year.to}`}`
+}
+
 export function TechnicalsTab({
   data,
   adv,
@@ -188,7 +199,7 @@ export function TechnicalsTab({
               <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Extended analytics</h3>
               {advLoading && <p className="text-xs text-slate-400">Loading up-day share & beta proxy…</p>}
               {!advLoading && advError && (
-                <p role="status" data-testid="adv-error" className="text-xs text-amber-400">Extended analytics failed to load ({advError}).</p>
+                <p role="status" data-testid="adv-error" className="text-xs text-amber-400">{advError}</p>
               )}
               {adv && (
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-xs font-mono text-slate-300">
@@ -196,10 +207,13 @@ export function TechnicalsTab({
                   <div>Up days (~252d): {adv.winRate252d != null ? fmtPct(adv.winRate252d) : '—'}</div>
                   <div>Beta* (vs SPY logs): {adv.betaVsSpyLogReturns?.toFixed(2) ?? '—'}{adv.betaStandardError != null && ` ± ${adv.betaStandardError.toFixed(2)}`}</div>
                   <div>ρ 1y: {adv.correlationVsSpy1y?.toFixed(2) ?? '—'}</div>
-                  <div>Div. yield: {adv.dividendYield != null ? fmtPct(adv.dividendYield) : '—'}</div>
-                  <div className="md:col-span-2">Avg vol 3m: {adv.avgVolume3m != null ? [fmtB(adv.avgVolume3m), adv.volumeUnit].filter(Boolean).join(' ') : '—'}</div>
+                  <div className="col-span-2 md:col-span-3">{payoutText(adv.payouts)}</div>
+                  <div className="col-span-2 md:col-span-3">Avg vol 3m: {adv.avgVolume3m != null ? [fmtB(adv.avgVolume3m), adv.volumeUnit].filter(Boolean).join(' ') : '—'}</div>
                 </div>
               )}
+              {adv?.payouts?.year && <p className="text-[10px] text-slate-400">Counts what Yahoo lists for the year up to the newest ex-dividend day: dividends, special ones too, and the capital gains that a fund passes on. The money comes days or weeks later, and can be part of the holder&apos;s own money paid back. After a fall in the price the percentage is higher. The next 12 months can differ.</p>}
+              {adv?.payouts?.yahooYield != null && <p className="text-[10px] text-slate-400">{`Yahoo itself gives a yield of ${fmtPct(adv.payouts.yahooYield)}. It can rest on the newest payout alone or be out of date, and the list can lack payouts.`}</p>}
+              {adv?.payouts?.noQuote && <p className="text-[10px] text-slate-400">The yield of Yahoo could not be loaded, so a gap in its list of payouts would not show here.</p>}
               {adv?.note && <p className="text-[10px] text-slate-400">{adv.note}</p>}
             </div>
 

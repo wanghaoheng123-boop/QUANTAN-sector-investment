@@ -204,10 +204,11 @@ function flags(overrides: Flags = {}): Flags {
 }
 
 /** Renders the chart and resolves once the async init + first data effect ran. */
-async function mountChart(indicators: Flags, candles: typeof CANDLES = CANDLES, currency: string | null = 'USD', showRSI = false) {
+async function mountChart(indicators: Flags, candles: React.ComponentProps<typeof KLineChart>['candles'] = CANDLES, currency: string | null = 'USD', showRSI = false, volumeUnit?: string | null) {
   const utils = render(
     <KLineChart
       currency={currency}
+      volumeUnit={volumeUnit}
       missingDay={null} interval={null} range="1D"
       candles={candles}
       color="#3b82f6"
@@ -475,11 +476,11 @@ describe('KLineChart legend change % (UX-8)', () => {
 
 describe('KLineChart crosshair OHLCV readout (UX-37)', () => {
   /** Simulates a crosshair move over a bar of the main chart. */
-  function hover(chart: ChartStub, candle: SeriesStub, bar: Record<string, number>, volume: number) {
+  function hover(chart: ChartStub, candle: SeriesStub, bar: Record<string, number>, volume?: number) {
     const volSeries = chart.series.find((s) => s.kind === 'histogram')!
     const seriesData = new Map<unknown, Record<string, number>>([
       [candle, bar],
-      [volSeries, { value: volume }],
+      ...(volume === undefined ? [] : [[volSeries, { value: volume }] as const]),
     ])
     act(() => { chart.crosshairHandlers[0]({ time: '2024-01-10', seriesData, point: { x: 90, y: 73 }, sourceEvent: {} }) })
   }
@@ -497,7 +498,41 @@ describe('KLineChart crosshair OHLCV readout (UX-37)', () => {
     expect(getByText('$115.00')).toBeInTheDocument() // H
     expect(getByText('$105.00')).toBeInTheDocument() // L
     expect(getByText('$111.00')).toBeInTheDocument() // C
-    expect(getByText('2.50M')).toBeInTheDocument()  // Vol
+    expect(getByText('2.5M')).toBeInTheDocument()  // Vol
+  })
+
+  // On /crypto/btc a volume counts coins, on /stock/BTC-USD dollars: a factor of some millions, and neither said so.
+  it.each([
+    ['USD', 18_242_691_072, '18.24B USD'], ['BTC', 0.35, '0.35 BTC'], ['contracts', 1_234_567, '1.23M contracts'],
+    ['shares', 45_600, '45.6K'], [null, 987, '987'],
+  ])('a volume in %s says its unit, except for shares (Q-310)', async (unit, volume, text) => {
+    const bars = CANDLES.map((c) => ({ ...c, volume }))
+    const { chart, candle, getByTestId } = await mountChart(flags(), bars, 'USD', false, unit)
+    const [hovered, summary] = getByTestId('kline-legend').firstElementChild!.children
+    expect(summary.textContent).toContain(`Vol ${text}H `)
+    hover(chart, candle, { open: 109, high: 115, low: 105, close: 111 }, volume)
+    const figure = hovered.lastElementChild!
+    expect(figure.textContent).toBe(`Vol ${text}`)
+    expect(parseFloat((figure.lastElementChild as HTMLElement).style.minWidth)).toBe(text.length)
+  })
+
+  it.each([
+    [4, 'USD', '−1.04% without the dividend of $4.00'], [0.5, 'GBp', '−4.52% without the dividend of 0.5000 GBp'],
+    [null, 'USD', null], [undefined, 'USD', null], [100, 'USD', null],
+  ])('the change beside a dividend of %s (Q-311)', async (paidOut, currency, text) => {
+    const bars = [['2026-12-30', 100], ['2026-12-31', 95]].map(([time, close]) => ({ time: time as string, open: 99, high: 101, low: 94, close: close as number, volume: 7 }))
+    const { getByTestId } = render(<KLineChart currency={currency} paidOut={paidOut} missingDay={null} interval="1d" range="1M" candles={bars} color="#3b82f6" ticker="TEST" indicators={flags()} />)
+    const legend = getByTestId('kline-legend').textContent!
+    expect(legend).toContain('−5.00%')
+    expect(legend.match(/.1?\d?\d\.\d\d% without[^V]*/)?.[0] ?? null).toBe(text)
+  })
+
+  it('a bar without a volume shows none, and not 0 (Q-308)', async () => {
+    const { chart, candle, getByTestId } = await mountChart(flags(), CANDLES.map((c, i) => ({ ...c, volume: i < CANDLES.length - 1 ? c.volume : null })), 'USD', false, 'USD')
+    expect(getByTestId('kline-legend').textContent).toContain('Vol —H ')
+    hover(chart, candle, { open: 109, high: 115, low: 105, close: 111 })
+    expect(getByTestId('kline-legend').firstElementChild!.firstElementChild!.lastElementChild!.textContent).toBe('Vol —')
+    expect(getByTestId('kline-legend').textContent).not.toMatch(/Vol ?0/)
   })
 
   it('replaces the last-bar summary while hovering and restores it on mouse-out', async () => {
@@ -708,6 +743,9 @@ describe('KLineChart legend (Q-170)', () => {
     const { getByTestId, unmount } = await mountChart(lines, still)
     expect(getByTestId('kline-legend').textContent).toMatch(/EMA 20VWAP 20: no volumeVol SMA\(20\)$/)
     unmount()
+    const without = await mountChart(lines, CANDLES.map((c) => ({ ...c, volume: null })))
+    expect(without.getByTestId('kline-legend').textContent).toMatch(/EMA 20VWAP 20: no volumeVol SMA\(20\): no volume$/)
+    cleanup()
     const last = await mountChart(lines, still.map((c, i) => (i === still.length - 1 ? { ...c, volume: 5 } : c)))
     expect(last.getByTestId('kline-legend').textContent).toMatch(/EMA 20VWAP 20Vol SMA\(20\)$/)
   })

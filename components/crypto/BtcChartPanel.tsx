@@ -91,6 +91,7 @@ function BtcChartPanel({
                 color={BTC_CHART_COLOR}
                 ticker="BTC"
                 currency="USD"
+                volumeUnit="BTC"
                 interval={null}
                 missingDay={null}
                 range={activeRange}

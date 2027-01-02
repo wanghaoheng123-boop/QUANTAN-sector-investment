@@ -48,6 +48,7 @@ export default function QuantLabPanel({ ticker }: { ticker: string }) {
     setKellyLoss,
     buildQuery,
     fetchPayload,
+    refresh,
   } = fundamentals
 
   return (
@@ -69,7 +70,7 @@ export default function QuantLabPanel({ ticker }: { ticker: string }) {
         </div>
         <button
           type="button"
-          onClick={() => fetchPayload(buildQuery())}
+          onClick={refresh}
           disabled={loading}
           className="inline-flex items-center gap-2 self-start px-3 py-2 rounded-lg border border-slate-700 text-xs font-medium text-slate-300 hover:bg-slate-800 disabled:opacity-50"
         >

@@ -82,12 +82,26 @@ function dayNamer(meta: ChartMeta | undefined): (date: YahooChartRow['date']) =>
   return (date) => new Date(new Date(date).getTime() + offset * 1000).toISOString().slice(0, 10)
 }
 
-/** What was paid per share on each day, named like the days of `dailyCandles`. */
+/** The payouts per share by ex-dividend day, named like the days of `dailyCandles`. */
 export function payoutsByDay(dividends: ReadonlyArray<{ date: Date; amount: number }>, meta: ChartMeta | undefined): Map<string, number> {
   const dayOf = dayNamer(meta)
   const paid = new Map<string, number>()
   for (const { date, amount } of dividends) paid.set(dayOf(date), (paid.get(dayOf(date)) ?? 0) + amount)
   return paid
+}
+
+/**
+ * The payouts per share of the year up to the newest ex-dividend day, if that is less than 390 days before `today`. These
+ * days drift, so the last 365 days often hold one too many or too few. This does better, and is not exact either: two
+ * payouts of the same kind less than 355 days apart both count. So whoever shows the sum also names `from` and `to`.
+ */
+export function paidInAYear(paid: ReadonlyMap<string, number>, today: string): { perShare: number; days: number; from: string; to: string } | null {
+  const ago = (day: string) => (Date.parse(today) - Date.parse(day)) / 86_400_000
+  const days = [...paid.keys()].filter((day) => ago(day) >= 0 && ago(day) < 390).sort()
+  const to = days.at(-1)
+  if (to === undefined) return null
+  const year = days.filter((day) => ago(day) < ago(to) + 355)
+  return { perShare: year.reduce((sum, day) => sum + (paid.get(day) ?? 0), 0), days: year.length, from: year[0], to }
 }
 
 /** Without a date a row has no place on the chart. */
@@ -284,17 +298,18 @@ export function dailyCandles(
 }
 
 /**
- * The months of a future from its daily rows. Yahoo sends no monthly row for a month that begins on a
- * Sunday (47 of 317 for gold); where it does, its close is the same as here (14 futures, 2027-01-01).
+ * The months of a future or a coin from its daily rows. Yahoo sends no monthly row for a month that begins on a
+ * Sunday (47 of 317 for gold); where it does, its close is the same as here (14 futures, 2027-01-01). Its
+ * month of a coin lacks the last day on the first days of the next month (BTC-USD and ETH-USD, 2027-01-01).
  *
  * A month holds its own open and close, but not each day's: a close outside the range of its day can be
  * a wrong price, such as one of the yen in December 2001 that is a tenth of the real one.
  */
-export function futureMonths(rows: ReadonlyArray<YahooChartRow>, meta: ChartMeta | undefined): PeriodCandle[] {
+export function monthsOfDays(rows: ReadonlyArray<YahooChartRow>, meta: ChartMeta | undefined): PeriodCandle[] {
   const lastTrade = parseQuoteTime(meta?.regularMarketTime)
   const months = new Map<string, PeriodCandle>()
   for (const { row, day: ownDay } of withDays(rows, dayNamer(meta))) {
-    const day = mondayForSunday(ownDay)
+    const day = meta?.instrumentType === 'FUTURE' ? mondayForSunday(ownDay) : ownDay
     const time = PERIOD_START['1mo'](day)
     const isNewestDay = new Date(row.date).toISOString() === lastTrade
     const bar = isNewestDay ? newestBar(row, time) : pricedBar(row, time)
@@ -302,10 +317,10 @@ export function futureMonths(rows: ReadonlyArray<YahooChartRow>, meta: ChartMeta
     const sofar = months.get(time)
     months.set(time, sofar
       ? { ...bar, open: sofar.open, high: Math.max(sofar.high, bar.high), low: Math.min(sofar.low, bar.low), volume: sofar.volume + bar.volume }
-      : isNewestDay ? { ...bar, day } : bar)
+      : { ...bar, day })
   }
-  return sortChartCandles([...months.values()].map((bar) =>
-    ({ ...bar, high: Math.max(bar.open, bar.close, bar.high), low: Math.min(bar.open, bar.close, bar.low) })))
+  return sortChartCandles([...months.values()].map(({ day, ...bar }, i) =>
+    ({ ...bar, ...(i === months.size - 1 && day ? { day } : {}), high: Math.max(bar.open, bar.close, bar.high), low: Math.min(bar.open, bar.close, bar.low) })))
 }
 
 export interface DayTiming {
@@ -374,4 +389,41 @@ export function foldLastTrade<T extends { time: number | string; high: number; l
       .some(({ start, end }) => +start / 1000 <= from && to < +end / 1000)
   if (!together) return bars
   return [...bars.slice(0, -2), { ...bar, high: Math.max(bar.high, trade.high), low: Math.min(bar.low, trade.low), close: trade.close }]
+}
+
+type TradedBar = { time: number; open: number; high: number; low: number; close: number; volume: number | null }
+
+/** Bars that begin at the same time become one. Its volume is unknown only if that of each part is. */
+export function joinBars(bars: ReadonlyArray<TradedBar>): TradedBar[] {
+  const joined: TradedBar[] = []
+  for (const bar of bars) {
+    const sofar = joined.at(-1)
+    if (sofar?.time !== bar.time) joined.push({ ...bar })
+    else Object.assign(sofar, {
+      high: Math.max(sofar.high, bar.high), low: Math.min(sofar.low, bar.low), close: bar.close,
+      volume: sofar.volume === null && bar.volume === null ? null : (sofar.volume ?? 0) + (bar.volume ?? 0),
+    })
+  }
+  return joined
+}
+
+/** No US future trades from 17:00 to 18:00 in New York: what comes after belongs to the next day. */
+const FUTURES_SESSION_MS = 6 * 3_600_000
+
+/**
+ * Bars of four hours from those of one hour. They are counted from the first bar that each part of the day has,
+ * so an hour without trades at its start moves them. A part begins where a bar does not follow in whole hours: in
+ * New York at 9:30 and at 16:00. So on a day that ends early the closing print, a row of its own at Yahoo, is a
+ * bar of its own here too.
+ */
+export function fourHourBars(bars: ReadonlyArray<TradedBar>, meta: ChartMeta | undefined): TradedBar[] {
+  const future = meta?.instrumentType === 'FUTURE'
+  const dayOf = dayNamer(future ? { exchangeTimezoneName: 'America/New_York' } : meta)
+  let day = ''
+  let part = 0
+  return joinBars(bars.map((bar) => {
+    const ownDay = dayOf(new Date(bar.time * 1000 + (future ? FUTURES_SESSION_MS : 0)))
+    if (ownDay !== day || (bar.time - part) % 3600 !== 0) [day, part] = [ownDay, bar.time]
+    return { ...bar, time: part + Math.floor((bar.time - part) / 14_400) * 14_400 }
+  }))
 }

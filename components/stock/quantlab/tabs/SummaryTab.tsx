@@ -168,11 +168,11 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
                   <Metric label="Current ratio" value={data.health.currentRatio != null ? data.health.currentRatio.toFixed(2) : '—'} />
                   <Metric label="Quick ratio" value={data.health.quickRatio != null ? data.health.quickRatio.toFixed(2) : '—'} />
                   <Metric label="EBITDA margin" value={fmtPct(data.health.ebitdaMargin)} />
-                  <Metric label="Rev. growth (qtr, YoY)" value={fmtPct(data.health.revenueGrowth)} />
-                  <Metric label="EPS growth (qtr, YoY)" value={fmtPct(data.health.earningsGrowth)} />
+                  <Metric label="Rev. growth (YoY)" value={fmtPct(data.health.revenueGrowth)} />
+                  <Metric label="EPS growth (YoY)" value={fmtPct(data.health.earningsGrowth)} />
                 </div>
                 <p className="text-[10px] text-slate-400">
-                  Margins and ROE cover the last 12 months. Growth compares the last quarter with the same quarter a year before.
+                  Margins and ROE cover the last 12 months. Growth compares the latest reported period with the same one a year before: a quarter, or a half year if the company reports twice a year.
                 </p>
               </div>
               <div className="rounded-xl border border-slate-800 p-4 space-y-3">
