@@ -838,7 +838,7 @@ NEVER commit directly to main.
 
 PRE-PUSH GATE (local): npm run check · (benchmark if signals touched)
 PUSH → Vercel preview → confirm build, smoke the affected surface, check runtime logs
-SEVERAL APPROVED PRs → one joint PR, never one merge after the other (VERCEL_OPERATIONS.md §5)
+SEVERAL APPROVED PRs → one joint PR, never one merge after the other (VERCEL_OPERATIONS.md §4b)
 MERGE → production deploy (merging IS the deploy) → watch runtime errors 10 min
 ROLLBACK FIRST, diagnose second. Never debug in prod.
 ```

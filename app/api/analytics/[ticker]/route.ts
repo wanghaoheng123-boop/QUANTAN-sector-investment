@@ -64,7 +64,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
         }),
     ])
 
-    if (!chart) return NextResponse.json({ error: `No price history found for ${symbol}` }, { status: 404 })
+    if (!chart) {
+      if (quote?.regularMarketPrice) console.warn(JSON.stringify({ event: 'analytics.priced_without_bars', ticker: symbol }))
+      return NextResponse.json({ error: `No price history found for ${symbol}` }, { status: 404 })
+    }
     const candles = dailyCandles(chart.quotes, chart.meta).candles.filter((c) => c.close > 0)
     const dates = candles.map((c) => c.time)
     /** With every payout put back: each figure below is about returns. */

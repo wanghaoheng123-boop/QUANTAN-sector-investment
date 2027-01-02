@@ -6,7 +6,7 @@ import { fetchBloombergQuotesViaBridge, isBloombergBridgeConfigured } from '@/li
 import { dailyCandles, dayTiming, payoutsByDay } from '@/lib/data/yahooBars'
 import { withPayouts } from '@/lib/quant/totalReturn'
 import { COIN_DAYS, TRADING_DAYS } from '@/lib/quant/volatility'
-import { fetchYahooChart } from '@/lib/data/yahooQuotes'
+import { fetchYahooChart, isNoChartData } from '@/lib/data/yahooQuotes'
 import { annualTables, fetchAnnualStatements } from '@/lib/data/yahooStatements'
 import { errorResponse, withRetry } from '@/lib/api/reliability'
 import { normalizeTicker, sanitizeError } from '@/lib/api/sanitize'
@@ -69,8 +69,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
   const period1 = new Date()
   period1.setDate(period1.getDate() - 800)
 
-  /** Yahoo's answer for a symbol that it does not know. */
+  // What Yahoo answers for a symbol that it does not know. Once in a while it says one of them of a good symbol too.
   let unknown: unknown
+  let noBars = false
   try {
     const [summary, chart, spyChart, quoteRow, statements] = await Promise.all([
       withRetry(
@@ -94,6 +95,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
       // can still respond with summary-only data), but the failure is now visible.
       withRetry(() => fetchYahooChart(symbol, period1, '1d'), { attempts: 2, timeoutMs: 9000, retryLabel: 'fundamentals chart' })
         .catch((err) => {
+          noBars = isNoChartData(err)
           console.warn(JSON.stringify({ event: 'fundamentals.chart_fetch_failed', ticker: symbol, message: (err as Error)?.message }))
           return null
         }),
@@ -115,8 +117,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tick
     ])
 
     const candles = dailyCandles(chart?.quotes ?? [], chart?.meta).candles.filter((c) => c.close > 0)
-    if (unknown && candles.length === 0) return NextResponse.json({ error: `No security found for ${symbol}` }, { status: 404 })
-    // It has prices, so it is a security, and the company figures are missing for another reason.
+    // Only if no service knows the symbol there is none. `quote` answers undefined then, and null here is a failure.
+    if (unknown && noBars && quoteRow === undefined) return NextResponse.json({ error: `No security found for ${symbol}` }, { status: 404 })
     if (unknown) throw unknown
     // No company figures and no prices: there is nothing to show.
     if (!summary && candles.length === 0) throw new Error('no fundamentals and no price history')

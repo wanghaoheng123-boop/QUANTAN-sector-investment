@@ -29,16 +29,38 @@ async function ask(route: keyof typeof ROUTES, chartError: string, summaryError:
   const res = await GET(new NextRequest(`http://localhost/api/${route}/NOSUCH`), { params: Promise.resolve({ ticker: 'NOSUCH' }) })
   return { status: res.status, text: await res.text() }
 }
+const [NO_BARS, NO_QUOTE] = ['No data found, symbol may be delisted', 'Quote not found for symbol: NOSUCH']
 
 it.each(Object.keys(ROUTES) as (keyof typeof ROUTES)[])('/api/%s: not found, and no error in the log', async (route) => {
-  const { status, text } = await ask(route, 'No data found, symbol may be delisted', 'Quote not found for symbol: NOSUCH')
+  const { status, text } = await ask(route, NO_BARS, NO_QUOTE)
   expect(status).toBe(404)
   expect(text).toMatch(/found/i)
   expect(errors).not.toHaveBeenCalled()
 })
 
 it('/api/analytics: a good symbol is not called unknown because SPY has no bars', async () => {
-  expect((await ask('analytics', 'No data found, symbol may be delisted', '', (symbol) => symbol === 'SPY')).status).toBe(502)
+  expect((await ask('analytics', NO_BARS, '', (symbol) => symbol === 'SPY')).status).toBe(502)
+})
+
+// Once in a while Yahoo says of a good symbol that it does not know it.
+it.each([
+  ['the chart service is down', 'fetch failed', undefined],
+  ['it has a price', NO_BARS, { symbol: 'NOSUCH', regularMarketPrice: 12 }],
+])('/api/fundamentals: nobody is called unknown while %s', async (_name, chartError, quote) => {
+  mocks.quote.mockResolvedValue(quote)
+  expect((await ask('fundamentals', chartError, NO_QUOTE)).status).toBe(502)
+  expect(errors).toHaveBeenCalled()
+})
+
+it('/api/fundamentals: nor while the quote service is down', async () => {
+  mocks.quote.mockRejectedValue(new Error('fetch failed'))
+  expect((await ask('fundamentals', NO_BARS, NO_QUOTE)).status).toBe(502)
+})
+
+it('/api/analytics: a symbol with a price and without bars leaves a line in the log', async () => {
+  mocks.quote.mockResolvedValue({ symbol: 'NOSUCH', regularMarketPrice: 12 })
+  expect((await ask('analytics', NO_BARS, '')).status).toBe(404)
+  expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('analytics.priced_without_bars'))
 })
 
 it.each(Object.keys(ROUTES) as (keyof typeof ROUTES)[])('/api/%s: a Yahoo that is down stays a server error, in the log too', async (route) => {

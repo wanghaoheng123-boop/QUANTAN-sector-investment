@@ -29,7 +29,7 @@ export function useQuantLabFundamentals(ticker: string, sub: QuantLabSubTab) {
 
   const [adv, setAdv] = useState<QuantLabAdvMetrics | null>(null)
   const [advLoading, setAdvLoading] = useState(false)
-  /** Q-140 red-team B2: why the extended analytics did not load; null when they did. */
+  /** Why there are no extended analytics, as a sentence (Q-140); null when they came. */
   const [advError, setAdvError] = useState<string | null>(null)
   const [advFetched, setAdvFetched] = useState(false)
 
@@ -77,19 +77,24 @@ export function useQuantLabFundamentals(ticker: string, sub: QuantLabSubTab) {
     fetchPayload(QUANT_LAB_DEFAULT_QUERY)
   }, [ticker, fetchPayload])
 
+  const refresh = () => {
+    setAdvFetched(false)
+    void fetchPayload(buildQuery())
+  }
+
   useEffect(() => {
     if (sub !== 'technicals' || advFetched) return
     setAdvFetched(true)
     setAdvLoading(true)
     setAdvError(null)
     fetch(`/api/analytics/${encodeURIComponent(ticker)}`)
-      .then((r) => {
+      .then(async (r) => {
         // A 502 used to set nothing, leaving an empty box with no reason.
-        if (!r.ok) throw new Error(r.status === 429 ? 'too many requests — try again shortly' : `server error ${r.status}`)
-        return r.json()
-      })
-      .then((j) => {
-        if (j.error) setAdvError(typeof j.error === 'string' ? j.error : 'the analytics service reported an error')
+        const j = r.ok || r.status === 404 ? await r.json() : null
+        // No failure: Yahoo has no price history of this symbol, and the route says so.
+        if (r.status === 404 && typeof j?.error === 'string') setAdvError(`${j.error}.`)
+        else if (!r.ok) throw new Error(r.status === 429 ? 'too many requests — try again shortly' : `server error ${r.status}`)
+        else if (j.error) throw new Error(typeof j.error === 'string' ? j.error : 'the analytics service reported an error')
         else
           setAdv({
             winRate252d: j.winRate252d ?? null,
@@ -104,7 +109,7 @@ export function useQuantLabFundamentals(ticker: string, sub: QuantLabSubTab) {
       })
       .catch((fetchErr) => {
         console.warn('[QuantLabPanel] advanced metrics fetch failed for', ticker, fetchErr)
-        setAdvError(fetchErr instanceof Error ? fetchErr.message : 'network error')
+        setAdvError(`Extended analytics failed to load (${fetchErr instanceof Error ? fetchErr.message : 'network error'}).`)
       })
       .finally(() => setAdvLoading(false))
   }, [sub, ticker, advFetched])
@@ -136,5 +141,6 @@ export function useQuantLabFundamentals(ticker: string, sub: QuantLabSubTab) {
     setKellyLoss,
     buildQuery,
     fetchPayload,
+    refresh,
   }
 }

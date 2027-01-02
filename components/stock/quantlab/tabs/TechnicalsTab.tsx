@@ -188,7 +188,7 @@ export function TechnicalsTab({
               <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Extended analytics</h3>
               {advLoading && <p className="text-xs text-slate-400">Loading up-day share & beta proxy…</p>}
               {!advLoading && advError && (
-                <p role="status" data-testid="adv-error" className="text-xs text-amber-400">Extended analytics failed to load ({advError}).</p>
+                <p role="status" data-testid="adv-error" className="text-xs text-amber-400">{advError}</p>
               )}
               {adv && (
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-xs font-mono text-slate-300">

@@ -20,7 +20,8 @@ export default defineConfig({
     // Q-286: a loop over no trades checks nothing and looks like a pass. Such a test fails here.
     expect: { requireAssertions: true },
     // Q-309: a console line goes straight to the terminal. Sent through the test runner, one that came after
-    // the last test of its file failed the whole run although every test had passed (2026-12-25).
+    // the last test of its file failed the whole run although every test had passed (2026-12-25). The price: the log
+    // does not say any more which test printed a line.
     disableConsoleIntercept: true,
     include: ['__tests__/**/*.test.ts', '__tests__/**/*.test.tsx'],
     // Q-027 / Phase 16: jest-dom matchers (toBeInTheDocument, toHaveAttribute,

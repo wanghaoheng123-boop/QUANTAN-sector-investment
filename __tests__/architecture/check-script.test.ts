@@ -1,4 +1,7 @@
-/** Q-309 — `npm run check` is what CI runs, so that a push does not learn there what it could have known here. */
+/**
+ * Q-309 — `npm run check` is what CI runs, so that a push does not learn there what it could have known here.
+ * Not in it: the benchmark, the Python tests, and any step of CI that is no npm script, which this test cannot see.
+ */
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 
@@ -8,7 +11,7 @@ const ci = readFileSync('.github/workflows/ci.yml', 'utf8')
 const ELSEWHERE = ['test', 'benchmark']
 
 it('every npm script of the CI workflow is in it', () => {
-  const inCi = [...new Set([...ci.matchAll(/^\s+run: npm run ([\w:]+)/gm)].map((m) => m[1]))]
+  const inCi = [...new Set([...ci.replace(/^\s*#.*$/gm, '').matchAll(/npm run ([\w:-]+)/g)].map((m) => m[1]))]
   expect(inCi).toEqual(expect.arrayContaining(['typecheck', 'lint', 'test', 'build', 'test:width', 'test:coverage', 'verify:data']))
   expect(inCi.filter((name) => !ELSEWHERE.includes(name) && !scripts.check.split(' && ').includes(`npm run ${name}`))).toEqual([])
   expect(ci).toContain('bash scripts/ci/lint-workflows.sh')
