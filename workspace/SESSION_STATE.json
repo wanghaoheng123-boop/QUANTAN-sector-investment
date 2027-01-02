@@ -1463,9 +1463,9 @@
       "open": [
         "Owner: NEXTAUTH_SECRET in Vercel; merge #393, #394, #395; choose the logo for the tab icon (Q-315); #283 (fair value), Q-191, #280",
         "3 January: results of stryker-weekly (#357) and of the data refresh",
-        "4 January: Q-293, Q305-R3, Q-297, Q-312 (the newest minute of shares while their market is open), Q-314 (day change of closed US futures)"
+        "4 January: Q-293, Q305-R3, Q-297, Q-312 (the newest minute of shares while their market is open), Q-314 (day change of closed US futures), Q-316 (a refused login code of Yahoo)"
       ],
-      "next_free_id": "Q-316"
+      "next_free_id": "Q-317"
     }
   }
 }

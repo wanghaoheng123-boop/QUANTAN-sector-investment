@@ -7483,5 +7483,27 @@
       "npm run test"
     ],
     "notes_2027_01_02": "Q315-N1. Ready to build in one step once the logo is chosen: QU as in the header, or the A of the current icon file."
+  },
+  {
+    "id": "Q-316",
+    "title": "A login code that Yahoo refuses is replaced",
+    "domain": "Reliability",
+    "priority": "P1",
+    "status": "pending",
+    "owner_role": "Data",
+    "files": [
+      "lib/data/yahooOptions.ts"
+    ],
+    "acceptance_criteria": [
+      "After one refused code the next quote of the same server process works again",
+      "One new login for all clients, not one each",
+      "A Yahoo that refuses every code is not asked for a login with every request"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_02": "Q316-N1. Seen in a simulation, not yet on the live site."
   }
 ]
