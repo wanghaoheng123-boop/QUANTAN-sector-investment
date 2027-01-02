@@ -140,16 +140,16 @@ describe('buildSectorBrief — happy path', () => {
     const fetchers = healthyFetchers()
     const brief = await buildSectorBrief('technology', fetchers) as SectorBrief
     expect(fetchers.chart).toHaveBeenCalledWith('XLK')
-    expect(brief.signals.find((s) => s.key === 'Paid out in a year')).toEqual({ key: 'Paid out in a year', value: '4.00% of the latest price', impact: 'neutral' })
+    expect(brief.signals.find((s) => s.key === 'Paid out in a year')).toEqual({ key: 'Paid out in a year', value: '4.00% of the latest price (4 ex-dividend days, 2025-11-04 to 2026-08-04)', impact: 'neutral' })
   })
 
   it.each([
-    ['without payouts', async () => ({ ...CHART, dividends: [] }), 'complete', null],
-    ['without bars', async () => ({ ...CHART, quotes: [], meta: undefined }), 'complete', null],
-    ['when the payouts fail to load', async () => { throw new Error('yahoo 429') }, 'partial', 'Failed to load: payouts.'],
-  ])('%s it says nothing of them', async (_name, chart, dataQuality, dataQualityNote) => {
+    ['without payouts', async () => ({ ...CHART, dividends: [] }), 'Not reported by Yahoo Finance: payouts.'],
+    ['without bars', async () => ({ ...CHART, quotes: [], meta: undefined }), 'Not reported by Yahoo Finance: payouts.'],
+    ['when they fail to load', async () => { throw new Error('yahoo 429') }, 'Failed to load: payouts.'],
+  ])('%s the brief names the gap', async (_name, chart, dataQualityNote) => {
     const brief = await buildSectorBrief('technology', { ...healthyFetchers(), chart }) as SectorBrief
-    expect(brief).toMatchObject({ paidOut: null, dataQuality, dataQualityNote, price: 250.5 })
+    expect(brief).toMatchObject({ paidOut: null, dataQuality: 'partial', dataQualityNote, price: 250.5 })
     expect(brief.signals.map((s) => s.key)).toEqual(['52W Range Position', 'Trailing P/E', 'Sector ETF'])
   })
 

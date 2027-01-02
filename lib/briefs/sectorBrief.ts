@@ -78,8 +78,8 @@ export interface SectorBrief {
   marketCap: string | null
   peRatio: number | null
   /**
-   * The same figure as in the Quant Lab. Yahoo's own yield is that of the last month but one: on 2027-01-02 it was the
-   * year to September over the price of 30 November, for all 11 funds.
+   * The same figure as in the Quant Lab, which gives none when the newest price is over 15 days old. Not Yahoo's own
+   * yield: on 2027-01-02 that was the year to September over the price of 30 November, for all 11 funds.
    */
   paidOut: PaidInAYear | null
 
@@ -343,7 +343,7 @@ export async function buildSectorBrief(
   if (paidOut) {
     signals.push({
       key: 'Paid out in a year',
-      value: `${(paidOut.ofPrice * 100).toFixed(2)}% of the latest price`,
+      value: `${(paidOut.ofPrice * 100).toFixed(2)}% of the latest price (${paidOut.days} ex-dividend days, ${paidOut.from} to ${paidOut.to})`,
       impact: 'neutral',
     })
   }
@@ -367,6 +367,8 @@ export async function buildSectorBrief(
     price == null ? 'price' : null,
     high52w == null ? '52-week range' : null,
     peRatio == null ? 'P/E' : null,
+    // Each of the 11 funds had four ex-dividend days a year, on every day of five years.
+    paidOut == null && !failures.includes('payouts') ? 'payouts' : null,
     ...holdingsData.filter((ticker) => !holdings.some((h) => h.ticker === ticker)).map((ticker) => `price of ${ticker}`),
   ].filter((x): x is string => x != null)
 

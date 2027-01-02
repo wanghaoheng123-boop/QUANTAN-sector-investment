@@ -29,7 +29,7 @@ export async function GET(
   { params }: { params: Promise<{ sector: string }> }
 ): Promise<NextResponse<SectorBrief | { error: string }>> {
   // Phase 14: rate limit — 30 req/min per IP. Brief endpoint hits Yahoo
-  // 3+ times per call (quote, summary, news, holdings); unprotected polling
+  // 3 times per call (quotes, chart, news); unprotected polling
   // would multiply upstream load.
   //
   // UX-26: this limit now protects the upstream from EXTERNAL callers only.

@@ -78,7 +78,7 @@ describe('Q-142: brief pages render the same text in every zone', () => {
   // Q-313 — a yield without a day hid that it was a month old.
   it('the payouts of the fund name their newest day', () => {
     const html = (over: Partial<SectorBrief>) => renderToStaticMarkup(<LiveBriefClient slug="technology" initialBrief={brief({ peRatio: null, ...over })} />).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
-    expect(html({ paidOut: { ofPrice: 0.0421, days: 4, from: '2025-12-22', to: '2026-09-21' } })).toContain('Paid out in a year 4.21% Ex-dividend days: 4, newest 2026-09-21')
+    expect(html({ paidOut: { ofPrice: 0.0421, days: 3, from: '2025-12-22', to: '2026-09-21' } })).toContain('Paid out in a year 4.21% of the latest price. 3 ex-dividend days, 2025-12-22 to 2026-09-21; the money comes later.')
     expect(html({})).not.toMatch(/Paid out|Key Statistics/)
   })
 

@@ -158,7 +158,7 @@ export default function LiveBriefClient({ slug, initialBrief }: { slug: string; 
                   <div>
                     <div className="text-[10px] text-slate-400 mb-0.5">Paid out in a year</div>
                     <div className="text-sm font-mono font-semibold text-white">{(brief.paidOut.ofPrice * 100).toFixed(2)}%</div>
-                    <div className="text-[10px] text-slate-400">Ex-dividend days: {brief.paidOut.days}, newest {brief.paidOut.to}</div>
+                    <div className="text-[10px] text-slate-400">of the latest price. {brief.paidOut.days} ex-dividend days, {brief.paidOut.from} to {brief.paidOut.to}; the money comes later.</div>
                   </div>
                 )}
                 {brief.marketCap !== null && (
