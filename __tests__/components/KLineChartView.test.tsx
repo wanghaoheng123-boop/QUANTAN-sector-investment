@@ -277,9 +277,10 @@ describe('older bars for the lines (Q-308)', () => {
   })
 
   it('come anew with every refresh', async () => {
-    const { refresh } = await mount(all.slice(260), all.slice(0, 260))
+    const shown = all.slice(260)
+    const { refresh } = await mount(shown, all.slice(0, 260))
     const first = ends(1)[0]
-    await refresh(all.slice(260), '1h', 'BTC', {}, all.slice(200, 260))
+    await refresh(shown, '1h', 'BTC', {}, all.slice(200, 260))
     expect(ends(1)[0]).not.toBe(first)
     expect(ends(1)[0]).toBeCloseTo(rsiArray(closes.slice(200), 14).at(-1)!, 9)
   })
@@ -297,6 +298,15 @@ describe('a bar without a volume (Q-308)', () => {
     const average = smaArray(known.map((b) => b.volume as number), 20)
     const line = drawn.lines[0].find((l) => Math.abs((l.data().at(-1) as { value: number })?.value - average.at(-1)!) < 1e-9)!
     expect(line.data().map((d) => d.time)).toEqual(known.slice(19).map((b) => b.time))
+  })
+
+  it('stands out against the bars before it, drawn or not', async () => {
+    // The older bars trade a tenth of the volume, so at first every drawn one has more than twice the average.
+    const older = bars(0, 99).map((b) => ({ ...b, volume: 100 }))
+    await mount(bars(100, 139).map((b) => ({ ...b, volume: 1000 })), older)
+    const bright = drawn.columns[0][0].data().map((d) => (d as { color: string }).color.endsWith('dd'))
+    // n of the 20 bars trade 1000: the average is 100 + 45 n, and 1000 is more than twice that for n < 9.
+    expect(bright).toEqual(Array.from({ length: 40 }, (_, i) => i < 8))
   })
 
   it('stands out only against bars with a volume', async () => {

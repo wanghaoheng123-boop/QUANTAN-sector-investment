@@ -95,6 +95,13 @@ describe('the 4H button', () => {
   })
 })
 
+it('4H: the day after a short session begins its own bars', async () => {
+  // On 24 December the last part of the day begins at 13:00 in New York. Four hours counted from there do not meet 4:00.
+  const hours = ['2026-12-24T18:00', '2026-12-24T19:00', '2026-12-28T09:00', '2026-12-28T10:00']
+  chartMock.mockResolvedValue({ quotes: hours.map((h) => row(Date.parse(`${h}Z`))), meta: { currency: 'USD', instrumentType: 'EQUITY', exchangeTimezoneName: 'America/New_York' } })
+  expect((await load('4H', 'SHORTDAY')).candles.map((c) => at(c.time))).toEqual(['2026-12-24T18:00', '2026-12-28T09:00'])
+})
+
 describe('a volume that Yahoo does not give', () => {
   // Measured 2027-01-01: every bar before and after the US session has the volume 0, though it has trades.
   it('is unknown, not 0, on a bar of minutes or hours', async () => {
@@ -115,7 +122,14 @@ it('the month of a coin ends with its last day, on every date', async () => {
   expect(chartMock.mock.lastCall![1].interval).toBe('1d')
   const december = candles.find((c) => c.time === '2026-12-01')!
   expect(december.close).toBe(priceAt(Date.UTC(2026, 11, 31)))
-  // 31 January 2026 was a Saturday and 1 February a Sunday: a coin trades on both, each in its own month.
-  expect(candles.find((c) => c.time === '2026-01-01')!.close).toBe(priceAt(Date.UTC(2026, 0, 31)))
-  expect(candles.find((c) => c.time === '2026-02-01')!.open).toBe(priceAt(Date.UTC(2026, 1, 1)) - 0.5)
+  // 31 May 2026 was a Sunday. A future files it under Monday, and so under June. A coin trades on it.
+  expect(candles.find((c) => c.time === '2026-05-01')!.close).toBe(priceAt(Date.UTC(2026, 4, 31)))
+})
+
+it('a warrant or a preferred share is no coin: its months are those of Yahoo', async () => {
+  chartMock.mockResolvedValue({ quotes: [row(Date.UTC(2026, 10, 1)), row(Date.UTC(2026, 11, 1))], meta: { currency: 'USD', instrumentType: 'EQUITY', exchangeTimezoneName: 'America/New_York' } })
+  for (const ticker of ['ACHR-WT', 'BAC-PL', 'BRK-B']) {
+    await load('ALL', ticker)
+    expect([ticker, chartMock.mock.lastCall![1].interval]).toEqual([ticker, '1mo'])
+  }
 })
