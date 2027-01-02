@@ -1458,10 +1458,11 @@
         "Draft #387 Q-309: fewer failures that are none",
         "Draft #388 Q-308: the lines of the chart do not depend on the range; 4H; volume; months of coins",
         "Draft #389 Q-310: units of the volume, the period of growth, the dividend in a change",
-        "Draft #390 Q-311: paid out in 12 months in place of the yield"
+        "Draft #390 Q-311: paid out in 12 months in place of the yield",
+        "Draft #391 Q-220: prices keep coming while the chart service of Yahoo is silent"
       ],
       "open": [
-        "Owner: NEXTAUTH_SECRET in Vercel; merge #387, #388, #389, #390; #283 (fair value), Q-191, #280",
+        "Owner: NEXTAUTH_SECRET in Vercel; merge #387, #388, #389, #390, #391; #283 (fair value), Q-191, #280",
         "3 January: results of stryker-weekly (#357) and of the data refresh",
         "4 January: Q-293, Q305-R3, Q-297"
       ],

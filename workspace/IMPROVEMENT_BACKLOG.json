@@ -5097,7 +5097,8 @@
       "npm run build"
     ],
     "notes_2026_12_23": "Version 3 is no longer supported by its author. Version 4 needs Node 22 or newer. Audit item 2 (one entry point for Yahoo data) would leave one client, and with it one queue: do that first.",
-    "notes_2026_12_31": "The first criterion (CI on the Node version of production) is draft #365, Q-288. The other two are open."
+    "notes_2026_12_31": "The first criterion (CI on the Node version of production) is draft #365, Q-288. The other two are open.",
+    "notes_2027_01_02": "The second criterion (one request queue for all clients) is met by draft #391: the queue is ours and no longer that of the library."
   },
   {
     "id": "Q-217",
@@ -5172,7 +5173,7 @@
     "title": "Yahoo requests nobody waits for any more still take their turn",
     "domain": "Data",
     "priority": "P3",
-    "status": "pending",
+    "status": "in_progress",
     "owner_role": "Implementer",
     "files": [
       "lib/data/yahooOptions.ts"
@@ -5186,7 +5187,8 @@
       "npm run test"
     ],
     "notes_2026_12_23": "Measured by the review of Q-210: with 13 chart requests hanging, prices failed for about a minute although the price service was healthy.",
-    "notes_2026_12_25": "Looked into: a signal per call (fetchOptions.signal) ends a request that nobody waits for as soon as its turn comes. It has to come from each caller. In yahooOptions it cannot be done: the library copies its options once when it is built, so one signal would expire for good. Do it with audit item 2, the single entry point."
+    "notes_2026_12_25": "Looked into: a signal per call (fetchOptions.signal) ends a request that nobody waits for as soon as its turn comes. It has to come from each caller. In yahooOptions it cannot be done: the library copies its options once when it is built, so one signal would expire for good. Do it with audit item 2, the single entry point.",
+    "notes_2027_01_02": "Draft #391. Our own queue in lib/data/yahooOptions.ts; the 10 s count from the moment of asking. Simulated with the 13 silent charts of the moving-average board: 10 of 24 price requests failed before, 0 after."
   },
   {
     "id": "Q-221",

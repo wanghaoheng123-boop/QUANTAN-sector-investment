@@ -869,3 +869,7 @@ An independent review of #373 to #376 found one serious fault, two medium ones a
   12.6% had been paid. An independent agent refuted the first version: Toyota had "none known", because the list of Yahoo ended in 2025,
   and the label "12 months" was not true for 20 of 591 payers. A second agent found that the days are
   ex-dividend days and not days of payment. The page now names these days, and the gap.
+- 2 January: draft #391 (Q-220). Requests to Yahoo wait in our own queue, and the limit of 10 s counts from the moment of asking. Two
+  repairs were simulated with the real library: this one, and ending a request when its caller gives up. Both bring the failed price
+  requests from 10 of 24 to 0; the second gains one second more and touches the shared retry helper, so the first was taken.
+  The review found that /briefs sent 88 calls at once: its prices are one request now (25 in place of 90, the same content).
