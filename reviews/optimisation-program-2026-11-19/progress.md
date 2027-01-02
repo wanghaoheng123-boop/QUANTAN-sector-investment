@@ -858,3 +858,10 @@ An independent review of #373 to #376 found one serious fault, two medium ones a
   now on approved drafts go in together. Draft #387 (Q-309) writes that down and repairs the rest: unknown symbols logged as server
   errors, a test run that failed after every test had passed, and `npm run check` for all checks at once.
 - Month end measured again on 2 January (Q-284): of 18 instruments only the coins end a day early. Q-308 repairs that.
+- 2 January: two independent agents checked the chart draft #388, the live #385 and #387. The most serious point was ours: the chart draft
+  promised averages that do not depend on the range, and the 200-day one still did. Its test had used a simple average, the chart draws an
+  exponential one. Measured against 20 years of bars, 1,000 older bars are enough (0.02%), 250 are not (up to 7%).
+  A second check of the repairs found two more of ours: for a security that fell to a small part of its price (UVIX) 1,000 bars are not
+  enough either, so all charts of one interval now begin at the same bar; and a share without trades for a year showed old hours.
+  Lesson: make two things equal by construction, and do not argue that they are close. All points are repaired
+  in #387, #388 and #389; Q307-R3 is left for the desk redesign of the owner.

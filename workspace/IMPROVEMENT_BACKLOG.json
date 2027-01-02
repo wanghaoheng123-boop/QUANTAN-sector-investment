@@ -7302,20 +7302,23 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_02": "HUNT3-14, -16, -17, -18: everything that changes the chart route or its hook."
+    "notes_2027_01_02": "HUNT3-14, -16, -17, -18: everything that changes the chart route or its hook.",
+    "notes_2027_01_02_draft": "Draft #388. Reviewed by a second agent; its findings Q308-R1 to -R11 are repaired, -R12 is accepted. At least 1,000 older bars, and charts of one interval begin at the same bar."
   },
   {
     "id": "Q-309",
     "title": "Failures that are none: cancelled builds, unknown symbols, a late console line",
-    "domain": "UI/Copy",
+    "domain": "CI/Reliability",
     "priority": "P2",
     "status": "in_progress",
     "owner_role": "UI",
     "files": [
-      "components/stock/quantlab/tabs/SummaryTab.tsx",
-      "components/stock/quantlab/tabs/TechnicalsTab.tsx",
-      "components/DarkPoolPanel.tsx",
-      "app/ma-deviation/page.tsx"
+      "app/api/fundamentals/[ticker]/route.ts",
+      "app/api/analytics/[ticker]/route.ts",
+      "components/stock/quantlab/hooks/useQuantLabFundamentals.ts",
+      "vitest.config.ts",
+      "package.json",
+      "workspace/VERCEL_OPERATIONS.md"
     ],
     "acceptance_criteria": [
       "Approved pull requests go in with one tested merge",
@@ -7328,6 +7331,33 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_02": "Draft #387. 27 of the last 40 commits on main had a red cross from a build that the next merge had cancelled; 13 of 300 workflow runs failed. Left: NEXTAUTH_SECRET is not set in Vercel (owner), and the mutation run of 3 January has to confirm #367."
+    "notes_2027_01_02": "Draft #387. 27 of the last 40 commits on main had a red cross from a build that the next merge had cancelled; 13 of 300 workflow runs failed. Left: NEXTAUTH_SECRET is not set in Vercel (owner), and the mutation run of 3 January has to confirm #367.",
+    "notes_2027_01_02_review": "Reviewed by a second agent; its findings Q309-R1 to -R5 are repaired in #387."
+  },
+  {
+    "id": "Q-310",
+    "title": "The chart says what a volume counts and names a dividend, growth names its period",
+    "domain": "UI/Copy",
+    "priority": "P2",
+    "status": "in_progress",
+    "owner_role": "UI",
+    "files": [
+      "components/KLineChart.tsx",
+      "app/api/chart/[ticker]/route.ts",
+      "components/crypto/BtcChartPanel.tsx",
+      "components/stock/quantlab/tabs/SummaryTab.tsx"
+    ],
+    "acceptance_criteria": [
+      "BTC-USD says USD and the Bitcoin page BTC beside the volume",
+      "A volume above a billion is printed in billions",
+      "Growth is not called a quarter for a company that reports twice a year",
+      "On an ex-dividend day the chart says what its change is without the dividend"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_02": "Q307-R1, -R2, HUNT-5. Draft #389. Contains #388, because both change the chart."
   }
 ]
