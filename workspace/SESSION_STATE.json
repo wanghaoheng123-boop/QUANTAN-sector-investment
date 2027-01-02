@@ -1451,6 +1451,18 @@
         "Owner: merge the drafts #372 to #385; #283 (the fair value is the price for most companies, HUNT-13); Q-191; #280"
       ],
       "next_free_id": "Q-309"
+    },
+    "update_2027_01_02": {
+      "done": [
+        "#372 to #385 merged with #386 and live",
+        "Draft #387 Q-309: fewer failures that are none"
+      ],
+      "open": [
+        "Owner: NEXTAUTH_SECRET in Vercel; #387; #283 (fair value), Q-191, #280",
+        "3 January: results of stryker-weekly (#357) and of the data refresh",
+        "4 January: Q-293, Q305-R3, Q-297"
+      ],
+      "next_free_id": "Q-310"
     }
   }
 }

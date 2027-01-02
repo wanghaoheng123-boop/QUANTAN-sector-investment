@@ -852,3 +852,9 @@ An independent review of #373 to #376 found one serious fault, two medium ones a
 - An independent agent reviewed #382 to #384: nothing serious. It recomputed the figures in Python from raw data and agreed. Its remarks
   (Q304-R1, Q305-R1, -R2, Q306-R1, -R2, and sentences of the three descriptions) are repaired in the drafts; Q305-R3 waits for a trading day.
 - The fourteen drafts #372 to #385 merged together pass every check.
+- 1 January, evening: the owner approved #372 to #385. They went in with ONE merge, #386, whose tree is the tested one. Checked on the
+  live site: 17 pages without an error, and the figures changed as the drafts say.
+- Why so much looked red: each of our merges one after the other cancelled the build of the one before (27 of 40 commits on `main`). From
+  now on approved drafts go in together. Draft #387 (Q-309) writes that down and repairs the rest: unknown symbols logged as server
+  errors, a test run that failed after every test had passed, and `npm run check` for all checks at once.
+- Month end measured again on 2 January (Q-284): of 18 instruments only the coins end a day early. Q-308 repairs that.

@@ -6862,7 +6862,7 @@
     "title": "Option volatility: mark what rests on wide quotes, and use one forward price for volatility and Greeks",
     "domain": "Options/Quant",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Quant",
     "files": [
       "lib/options/chain.ts",
@@ -6879,7 +6879,8 @@
       "npm run test"
     ],
     "notes_2027_01_01": "After #366. Q227-R1 to R3.",
-    "notes_2027_01_01_b": "Draft #372. Measured before the limit was set; quant check approved with changes, all made. Gamma exposure needs no mark: at most 9.3% of the gross with all quotes moved together, no change of sign."
+    "notes_2027_01_01_b": "Draft #372. Measured before the limit was set; quant check approved with changes, all made. Gamma exposure needs no mark: at most 9.3% of the gross with all quotes moved together, no change of sign.",
+    "notes_2027_01_02_merged": "#372, merged on 1 January with #386 and checked on the live site."
   },
   {
     "id": "Q-291",
@@ -6950,7 +6951,7 @@
     "title": "The legend of the equity chart prints two names in each place",
     "domain": "UI/Backtest",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "UI",
     "files": [
       "components/backtest/EquityCurveChart.tsx",
@@ -6966,14 +6967,15 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_01": "Found while checking Q260-R8 on the live page. Draft #373. 21 of 21 planted faults noticed."
+    "notes_2027_01_01": "Found while checking Q260-R8 on the live page. Draft #373. 21 of 21 planted faults noticed.",
+    "notes_2027_01_02_merged": "#373, merged on 1 January with #386 and checked on the live site."
   },
   {
     "id": "Q-295",
     "title": "The watchlist loses stars",
     "domain": "UI/Watchlist",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "UI",
     "files": [
       "hooks/useWatchlist.ts"
@@ -6987,14 +6989,15 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_01": "Draft #374."
+    "notes_2027_01_01": "Draft #374.",
+    "notes_2027_01_02_merged": "#374, merged on 1 January with #386 and checked on the live site."
   },
   {
     "id": "Q-296",
     "title": "The search box opens the wrong page and is missing on phones",
     "domain": "UI/Search",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "UI",
     "files": [
       "components/GlobalSearch.tsx",
@@ -7011,7 +7014,8 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_01": "Draft #377. Enter waits for the answer of the search, 0.1 to 0.7 seconds; a text with = or ^ opens directly. Touches SiteNav.tsx, which #254 redesigns."
+    "notes_2027_01_01": "Draft #377. Enter waits for the answer of the search, 0.1 to 0.7 seconds; a text with = or ^ opens directly. Touches SiteNav.tsx, which #254 redesigns.",
+    "notes_2027_01_02_merged": "#377, merged on 1 January with #386 and checked on the live site."
   },
   {
     "id": "Q-297",
@@ -7040,7 +7044,7 @@
     "title": "Figures that do not say what they are: 24 hours, latest session, a list picked by hand, news fetched once",
     "domain": "UI/Wording",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "UI",
     "files": [
       "components/crypto/BtcHeader.tsx",
@@ -7058,14 +7062,15 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_01": "Draft #376."
+    "notes_2027_01_01": "Draft #376.",
+    "notes_2027_01_02_merged": "#376, merged on 1 January with #386 and checked on the live site."
   },
   {
     "id": "Q-299",
     "title": "A chart fails as a whole when Yahoo leaves out one field beside the prices",
     "domain": "Data/Charts",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Data",
     "files": [
       "lib/data/yahooQuotes.ts",
@@ -7081,14 +7086,15 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_01": "Draft #375. 186 series of 34 symbols are the same with the old and the new reader."
+    "notes_2027_01_01": "Draft #375. 186 series of 34 symbols are the same with the old and the new reader.",
+    "notes_2027_01_02_merged": "#375, merged on 1 January with #386 and checked on the live site."
   },
   {
     "id": "Q-300",
     "title": "Values per share rest on an impossible cash flow",
     "domain": "Quant/Valuation",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Quant",
     "files": [
       "lib/quant/buildFundamentalsPayload.ts",
@@ -7103,14 +7109,15 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_01": "Draft #378. Accounting review done; its two changes are made."
+    "notes_2027_01_01": "Draft #378. Accounting review done; its two changes are made.",
+    "notes_2027_01_02_merged": "#378, merged on 1 January with #386 and checked on the live site."
   },
   {
     "id": "Q-301",
     "title": "Two figures of the technicals tab are not what their names say",
     "domain": "Quant/Technicals",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Quant",
     "files": [
       "lib/quant/buildFundamentalsPayload.ts",
@@ -7125,14 +7132,15 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_01": "Draft #379."
+    "notes_2027_01_01": "Draft #379.",
+    "notes_2027_01_02_merged": "#379, merged on 1 January with #386 and checked on the live site."
   },
   {
     "id": "Q-302",
     "title": "Six labels say something else than the figure beside them",
     "domain": "UI/Copy",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "UI",
     "files": [
       "components/backtest/LiveSignalsPanel.tsx",
@@ -7149,14 +7157,15 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_01": "Draft #380."
+    "notes_2027_01_01": "Draft #380.",
+    "notes_2027_01_02_merged": "#380, merged on 1 January with #386 and checked on the live site."
   },
   {
     "id": "Q-303",
     "title": "Every page has the same title in the browser tab",
     "domain": "UI/Accessibility",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "UI",
     "files": [
       "app/layout.tsx"
@@ -7170,14 +7179,15 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_01": "Found by the second bug hunt (HUNT-21). Draft #381."
+    "notes_2027_01_01": "Found by the second bug hunt (HUNT-21). Draft #381.",
+    "notes_2027_01_02_merged": "#381, merged on 1 January with #386 and checked on the live site."
   },
   {
     "id": "Q-304",
     "title": "Index, bond and interest-rate futures are shown in dollars although they are points",
     "domain": "Data/Quotes",
     "priority": "P3",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Data",
     "files": [
       "lib/format.ts",
@@ -7192,14 +7202,15 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_02": "Q195-R4. Tried on 106 live symbols. Draft #382."
+    "notes_2027_01_02": "Q195-R4. Tried on 106 live symbols. Draft #382.",
+    "notes_2027_01_02_merged": "#382, merged on 1 January with #386 and checked on the live site."
   },
   {
     "id": "Q-305",
     "title": "Option figures belong to the latest session",
     "domain": "Options/Volume",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Options",
     "files": [
       "lib/options/chain.ts",
@@ -7214,14 +7225,15 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_02": "HUNT3-11 to HUNT3-13. Draft #383. Contains #372. Measure the delay of the option quotes when the market is open."
+    "notes_2027_01_02": "HUNT3-11 to HUNT3-13. Draft #383. Contains #372. Measure the delay of the option quotes when the market is open.",
+    "notes_2027_01_02_merged": "#383, merged on 1 January with #386 and checked on the live site."
   },
   {
     "id": "Q-306",
     "title": "Risk figures count dividends and payouts, and the days that an instrument trades",
     "domain": "Quant/Risk",
     "priority": "P1",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "Quant",
     "files": [
       "lib/quant/totalReturn.ts",
@@ -7238,14 +7250,15 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_02": "HUNT3-1, -2, -3, -10. Draft #384. Contains #375, #378 and #379. fetchYahooChart gives the dividends now, which Q-293 needs as well."
+    "notes_2027_01_02": "HUNT3-1, -2, -3, -10. Draft #384. Contains #375, #378 and #379. fetchYahooChart gives the dividends now, which Q-293 needs as well.",
+    "notes_2027_01_02_merged": "#384, merged on 1 January with #386 and checked on the live site."
   },
   {
     "id": "Q-307",
     "title": "Labels of the Quant Lab that do not say what the figure is",
     "domain": "UI/Copy",
     "priority": "P2",
-    "status": "in_progress",
+    "status": "done",
     "owner_role": "UI",
     "files": [
       "components/stock/quantlab/tabs/SummaryTab.tsx",
@@ -7264,14 +7277,15 @@
       "npm run lint",
       "npm run test"
     ],
-    "notes_2027_01_02": "HUNT3-4, -5, -7, -9, -20. Draft #385. Contains #384."
+    "notes_2027_01_02": "HUNT3-4, -5, -7, -9, -20. Draft #385. Contains #384.",
+    "notes_2027_01_02_merged": "#385, merged on 1 January with #386 and checked on the live site."
   },
   {
     "id": "Q-308",
     "title": "Chart indicators do not depend on the range button",
     "domain": "Charts/Indicators",
     "priority": "P2",
-    "status": "open",
+    "status": "in_progress",
     "owner_role": "Charts",
     "files": [
       "app/api/chart/[ticker]/route.ts",
@@ -7289,5 +7303,31 @@
       "npm run test"
     ],
     "notes_2027_01_02": "HUNT3-14, -16, -17, -18: everything that changes the chart route or its hook."
+  },
+  {
+    "id": "Q-309",
+    "title": "Failures that are none: cancelled builds, unknown symbols, a late console line",
+    "domain": "UI/Copy",
+    "priority": "P2",
+    "status": "in_progress",
+    "owner_role": "UI",
+    "files": [
+      "components/stock/quantlab/tabs/SummaryTab.tsx",
+      "components/stock/quantlab/tabs/TechnicalsTab.tsx",
+      "components/DarkPoolPanel.tsx",
+      "app/ma-deviation/page.tsx"
+    ],
+    "acceptance_criteria": [
+      "Approved pull requests go in with one tested merge",
+      "A symbol that Yahoo does not know is a 404 and no error in the log",
+      "No test run fails after every test passed",
+      "One command runs what CI runs"
+    ],
+    "verify_commands": [
+      "npm run typecheck",
+      "npm run lint",
+      "npm run test"
+    ],
+    "notes_2027_01_02": "Draft #387. 27 of the last 40 commits on main had a red cross from a build that the next merge had cancelled; 13 of 300 workflow runs failed. Left: NEXTAUTH_SECRET is not set in Vercel (owner), and the mutation run of 3 January has to confirm #367."
   }
 ]
