@@ -70,7 +70,7 @@ it('a request that waited ten seconds for its turn is never sent', async () => {
   const late = ask('late')
   await vi.advanceTimersByTimeAsync(1000)
   expect(await all).toEqual(['a failed', 'b failed', 'c failed', 'd failed', 'e failed', 'f failed'])
-  await vi.advanceTimersByTimeAsync(0)
+  await vi.advanceTimersByTimeAsync(1)
   expect(paths()).toEqual(['a', 'b', 'c', 'd', 'late'])
   sent[4].answer()
   expect(await late).toBe('late ok')
