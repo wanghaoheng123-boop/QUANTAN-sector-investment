@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { dailyCandles, foldLastTrade, fourHourBars, joinBars, monthsOfDays, payoutsByDay, periodCandles, type YahooChartRow } from '@/lib/data/yahooBars'
+import { dailyCandles, foldLastTrade, fourHourBars, joinBars, monthsOfDays, payoutsByDay, periodCandles, type YahooChartRow, withoutDayVolume } from '@/lib/data/yahooBars'
 import { fetchYahooChart, isNoChartData, priceUnit, type YahooInterval } from '@/lib/data/yahooQuotes'
 import { futuresRoot, isCoinPair } from '@/lib/data/securityId'
 import { sortChartCandles } from '@/lib/sortChartCandles'
@@ -205,8 +205,9 @@ export async function GET(
     /** A bar stands for trades, so a volume of 0 is one that Yahoo does not give. */
     const tradedBars = (): ServedCandle[] => {
       const bars = intraday().map((c) => ({ ...c, volume: c.volume || null }))
-      return range === '3m' ? joinBars(bars.map((c) => ({ ...c, time: Math.floor(c.time / 180) * 180 })))
+      const joined = range === '3m' ? joinBars(bars.map((c) => ({ ...c, time: Math.floor(c.time / 180) * 180 })))
         : range === '4H' ? fourHourBars(bars, result.meta) : bars
+      return interval === '1m' ? withoutDayVolume(joined, result.meta) : joined
     }
 
     // Only daily bars are sessions; a weekly bar has no day to complete or to be behind.

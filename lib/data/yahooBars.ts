@@ -407,8 +407,36 @@ export function joinBars(bars: ReadonlyArray<TradedBar>): TradedBar[] {
   return joined
 }
 
-/** No US future trades from 17:00 to 18:00 in New York: what comes after belongs to the next day. */
-const FUTURES_SESSION_MS = 6 * 3_600_000
+/**
+ * Names the session of a bar. No US future, except those on coins, trades from 17:00 to 18:00 in New York: what comes
+ * after belongs to the next day.
+ */
+function sessionNamer(meta: ChartMeta | undefined): (time: number) => string {
+  const future = meta?.instrumentType === 'FUTURE'
+  const dayOf = dayNamer(future ? { exchangeTimezoneName: 'America/New_York' } : meta)
+  return (time) => dayOf(time * 1000 + (future ? 6 * 3_600_000 : 0))
+}
+
+/**
+ * Q-312 — Yahoo can put the volume of the whole session into the newest minute of a future that has a volume. On
+ * Saturday 2027-01-02 our server got that for 25 of 51 futures, 1.0005 to 1.11 times the sum of the session's other
+ * minutes, and another computer the true volumes. Above 0.9 times that sum a volume is taken for unknown. That hides 17
+ * of 183,658 true minutes of these futures and 23 of 67,871 true bars of 3 minutes, each only while it is the newest.
+ * Not for shares, whose closing auction can be that large, nor for longer bars, which had true volumes.
+ *
+ * Limits: the first ten bars of a session are not judged. While the market is open it has not been seen whether Yahoo
+ * does the same.
+ */
+export function withoutDayVolume(bars: TradedBar[], meta: ChartMeta | undefined): TradedBar[] {
+  const newest = bars.findLast((bar) => bar.volume)
+  if (!newest?.volume || meta?.instrumentType !== 'FUTURE') return bars
+  const { time, volume } = newest
+  const sessionOf = sessionNamer(meta)
+  const session = sessionOf(time)
+  const others = bars.filter((bar) => bar.volume && bar.time < time && sessionOf(bar.time) === session)
+  const sum = others.reduce((total, bar) => total + (bar.volume ?? 0), 0)
+  return others.length >= 10 && volume > 0.9 * sum ? bars.map((bar) => (bar === newest ? { ...bar, volume: null } : bar)) : bars
+}
 
 /**
  * Bars of four hours from those of one hour. They are counted from the first bar that each part of the day has,
@@ -417,12 +445,11 @@ const FUTURES_SESSION_MS = 6 * 3_600_000
  * bar of its own here too.
  */
 export function fourHourBars(bars: ReadonlyArray<TradedBar>, meta: ChartMeta | undefined): TradedBar[] {
-  const future = meta?.instrumentType === 'FUTURE'
-  const dayOf = dayNamer(future ? { exchangeTimezoneName: 'America/New_York' } : meta)
+  const sessionOf = sessionNamer(meta)
   let day = ''
   let part = 0
   return joinBars(bars.map((bar) => {
-    const ownDay = dayOf(new Date(bar.time * 1000 + (future ? FUTURES_SESSION_MS : 0)))
+    const ownDay = sessionOf(bar.time)
     if (ownDay !== day || (bar.time - part) % 3600 !== 0) [day, part] = [ownDay, bar.time]
     return { ...bar, time: part + Math.floor((bar.time - part) / 14_400) * 14_400 }
   }))
