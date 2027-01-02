@@ -1,0 +1,29 @@
+MODE=regime-only SCALE=1
+portfolio {"totalReturn":0.03742251947802458,"ann":0.008506517398681579,"bnhAvg":1.1996626149523797,"excess":-1.162240095474355,"sharpe":-7.48195073042882,"sortino":-7.689512987205984,"maxDD":0.006837536079494243,"winRate":0.6206896551724138,"trades":232,"nInstr":55,"untradeable":["BTC"],"excluded":[],"mar":1.244091043876552}
+window NVDA 2021-08-17 -> 2026-10-16 traded from 2022-06-02 bars 1298 curveLen 1099
+exposure {"meanGrossExposure":0.03454114748345535,"maxGrossExposure":0.08102275558346228,"fracDaysAnyPosition":0.9853747714808044,"minLen":1094}
+per-instrument time-in-market mean 0.22448710892218615
+entry allocation fraction of instrument equity: min/med/max 0.141 0.149 0.150
+Sharpe current (r - rf, cash@0): -7.482
+Sharpe excess, cash accrues rf (r - w*rf): 1.421
+Sharpe on invested sleeve (days in market, excess of rf): 1.187 n days 1077
+autocorr ex lag1..5 0.261,-0.046,-0.095,-0.117,-0.018 Lo factor q=252 approx via q=20 rho 4.158
+B&H EW (no rebal) total 1.1997 excess Sharpe 1.287
+Exposure-matched comparator (meanW in EW basket, rest cash): total@cash0 0.0285 total@rf 0.2418 excess Sharpe 1.287
+Strategy total with cash@rf 0.2525 vs cash@0 0.0374
+years 4.34 ann return cash@0 0.0085 ann excess over rf (cash@rf) 0.0083
+trades 232 wins 144 WR 0.621 Wilson95 0.557-0.681 exitReasons {"time_exit":215,"end_of_data":17} EOD wins 11
+distinct entry months 51 top [["2025-03",13],["2022-07",11],["2026-06",11],["2026-03",9],["2023-10",9],["2025-04",9],["2023-08",9],["2024-11",8]]
+distinct entry dates 190
+wins/trades by entry month [["2022-07",[5,11]],["2022-08",[1,2]],["2022-09",[5,7]],["2022-10",[1,2]],["2022-11",[0,1]],["2022-12",[0,2]],["2023-01",[2,2]],["2023-02",[1,3]],["2023-03",[5,5]],["2023-04",[4,5]],["2023-05",[6,7]],["2023-06",[2,2]],["2023-07",[0,3]],["2023-08",[2,9]],["2023-09",[3,3]],["2023-10",[8,9]],["2023-12",[3,3]],["2024-01",[3,6]],["2024-02",[1,1]],["2024-03",[1,2]],["2024-04",[1,2]],["2024-05",[2,3]],["2024-06",[1,1]],["2024-07",[4,6]],["2024-08",[5,7]],["2024-09",[2,2]],["2024-10",[1,3]],["2024-11",[6,8]],["2024-12",[5,8]],["2025-01",[0,3]],["2025-02",[2,5]],["2025-03",[8,13]],["2025-04",[7,9]],["2025-05",[3,3]],["2025-06",[3,4]],["2025-07",[1,2]],["2025-08",[1,2]],["2025-09",[2,2]],["2025-10",[2,6]],["2025-11",[2,3]],["2025-12",[2,2]],["2026-01",[0,3]],["2026-02",[2,5]],["2026-03",[8,9]],["2026-04",[2,2]],["2026-05",[2,4]],["2026-06",[5,11]],["2026-07",[3,4]],["2026-08",[2,3]],["2026-09",[4,8]],["2026-10",[3,4]]]
+net trade return mean/median 0.0533 0.0344 sum net $ 186897
+notional-weighted WR 0.619
+base rate WR (every bar, 60-bar hold, net 22bps) 0.587 n 57030 | all-55-names on the strategy entry dates 0.585 n 9625
+unaffordable BTC 167 trades 0
+basket maxDD 0.1635 ann 0.1993 MAR 1.219 excess-MAR 0.944 ac1 basket 0.338
+Lo-adjusted annual Sharpe K=1: strategy excess 1.153 basket excess 0.995 (iid sqrt252: 1.421 1.287 )
+Lo-adjusted annual Sharpe K=5: strategy excess 1.440 basket excess 1.070 (iid sqrt252: 1.421 1.287 )
+Lo-adjusted annual Sharpe K=10: strategy excess 1.311 basket excess 0.997 (iid sqrt252: 1.421 1.287 )
+corr(strategy ex, basket ex) 0.714
+capacity Y=0.5 $5.5m: SR 1.42 ret 0.0374 maxPart 0.01%ADV | $10.0m: SR 1.42 ret 0.0374 maxPart 0.02%ADV | $100.0m: SR 1.41 ret 0.0372 maxPart 0.19%ADV | $1000.0m: SR 1.39 ret 0.0368 maxPart 1.89%ADV | $5000.0m: SR 1.36 ret 0.0360 maxPart 9.43%ADV | $10000.0m: SR 1.33 ret 0.0355 maxPart 18.85%ADV | $30000.0m: SR 1.26 ret 0.0340 maxPart 56.56%ADV | $100000.0m: SR 1.13 ret 0.0312 maxPart 188.52%ADV halves at null
+capacity Y=1 $5.5m: SR 1.42 ret 0.0373 maxPart 0.01%ADV | $10.0m: SR 1.41 ret 0.0373 maxPart 0.02%ADV | $100.0m: SR 1.40 ret 0.0370 maxPart 0.19%ADV | $1000.0m: SR 1.36 ret 0.0362 maxPart 1.89%ADV | $5000.0m: SR 1.29 ret 0.0346 maxPart 9.43%ADV | $10000.0m: SR 1.24 ret 0.0335 maxPart 18.85%ADV | $30000.0m: SR 1.10 ret 0.0306 maxPart 56.56%ADV | $100000.0m: SR 0.84 ret 0.0250 maxPart 188.52%ADV halves at null

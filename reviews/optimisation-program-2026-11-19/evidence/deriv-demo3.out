@@ -1,0 +1,23 @@
+sig=0.15 T=1d call K=60 price=40.0066 vega/pt=0.000000 -> iv=0.3000 price@iv=40.00657
+sig=0.15 T=1d call K=80 price=20.0088 vega/pt=0.000000 -> iv=0.3000 price@iv=20.00877
+sig=0.15 T=1d call K=95 price=5.0104 vega/pt=0.000000 -> iv=0.2776 price@iv=5.01048
+sig=0.15 T=1d put K=105 price=4.9885 vega/pt=0.000000 -> iv=0.2612 price@iv=4.98856
+sig=0.15 T=1d put K=120 price=19.9869 vega/pt=0.000000 -> iv=0.3000 price@iv=19.98685
+sig=0.15 T=1d put K=150 price=49.9836 vega/pt=0.000000 -> iv=0.3000 price@iv=49.98356
+sig=0.15 T=7d call K=60 price=40.0460 vega/pt=0.000000 -> iv=0.3000 price@iv=40.04601
+sig=0.15 T=7d call K=80 price=20.0613 vega/pt=0.000000 -> iv=0.3000 price@iv=20.06135
+sig=0.15 T=7d put K=120 price=19.9080 vega/pt=0.000000 -> iv=0.3000 price@iv=19.90799
+sig=0.15 T=7d put K=150 price=49.8850 vega/pt=0.000000 -> iv=0.3000 price@iv=49.88498
+sig=0.15 T=30d call K=60 price=40.1969 vega/pt=0.000000 -> iv=0.3000 price@iv=40.19694
+sig=0.15 T=30d call K=80 price=20.2626 vega/pt=0.000000 -> iv=0.1981 price@iv=20.26262
+sig=0.15 T=30d call K=105 price=0.3277 vega/pt=0.066833 -> iv=null price@iv=
+sig=0.15 T=30d put K=120 price=19.6061 vega/pt=0.000022 -> iv=0.1632 price@iv=19.60621
+sig=0.15 T=30d put K=150 price=49.5077 vega/pt=0.000000 -> iv=0.3000 price@iv=49.50766
+sig=0.8 T=1d call K=60 price=40.0066 vega/pt=0.000000 -> iv=0.3000 price@iv=40.00657
+sig=0.8 T=1d call K=80 price=20.0088 vega/pt=0.000000 -> iv=0.3000 price@iv=20.00877
+sig=0.8 T=1d put K=120 price=19.9869 vega/pt=0.000002 -> iv=0.3000 price@iv=19.98685
+sig=0.8 T=1d put K=150 price=49.9836 vega/pt=0.000000 -> iv=0.3000 price@iv=49.98356
+sig=0.8 T=7d call K=60 price=40.0460 vega/pt=0.000001 -> iv=0.3000 price@iv=40.04601
+sig=0.8 T=7d put K=150 price=49.8854 vega/pt=0.000086 -> iv=null price@iv=
+
+American deep-ITM put quoted at intrinsic: S=100 K=130 T=30d r=0.04 price=30.00 -> 0.5646145667991473 (European floor 29.5733 )

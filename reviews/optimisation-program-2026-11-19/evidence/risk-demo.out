@@ -1,0 +1,47 @@
+=== 1. /risk/scenarios at HEAD (page DEMO_POSITIONS) ===
+Fed +100bps  pnl -2025 pct -3.38% delta 150 vega -1500 | terms [{"t":"SPY","dS":-1500,"vega":-300,"rho":0},{"t":"AAPL","dS":-300,"vega":75,"rho":0}]
+S&P -10%     pnl -6375 pct -10.63% delta 150 vega -1500 | terms [{"t":"SPY","dS":-5000,"vega":-500,"rho":0},{"t":"AAPL","dS":-1000,"vega":125,"rho":0}]
+VIX +50%     pnl -3750 pct -6.25% delta 150 vega -1500 | terms [{"t":"SPY","dS":-2500,"vega":-1000,"rho":0},{"t":"AAPL","dS":-500,"vega":250,"rho":0}]
+2008-style   pnl -22200 pct -37.00% delta 150 vega -1500 | terms [{"t":"SPY","dS":-17500,"vega":-1600,"rho":0},{"t":"AAPL","dS":-3500,"vega":400,"rho":0}]
+COVID crash  pnl -19500 pct -32.50% delta 150 vega -1500 | terms [{"t":"SPY","dS":-15000,"vega":-2000,"rho":0},{"t":"AAPL","dS":-3000,"vega":500,"rho":0}]
+Flash crash  pnl -5700 pct -9.50% delta 150 vega -1500 | terms [{"t":"SPY","dS":-4000,"vega":-1200,"rho":0},{"t":"AAPL","dS":-800,"vega":300,"rho":0}]
+nav<=0 case -> 0 (short-only book: pnl 100 )
+
+=== 2. computeVaR tail count on short histories ===
+n=30: varIdx=0 (99% VaR = order stat #1 from worst), tail obs in CVaR=1, VaR=0.03935 worst=0.03935 CVaR=0.03935 CVaR==VaR? true; 10d VaR/1d = 3.1623
+n=60: varIdx=0 (99% VaR = order stat #1 from worst), tail obs in CVaR=1, VaR=0.02580 worst=0.02580 CVaR=0.02580 CVaR==VaR? true; 10d VaR/1d = 3.1623
+n=99: varIdx=0 (99% VaR = order stat #1 from worst), tail obs in CVaR=1, VaR=0.02640 worst=0.02640 CVaR=0.02640 CVaR==VaR? true; 10d VaR/1d = 3.1623
+n=100: varIdx=1 (99% VaR = order stat #2 from worst), tail obs in CVaR=2, VaR=0.02718 worst=0.02814 CVaR=0.02766 CVaR==VaR? false; 10d VaR/1d = 3.1623
+n=252: varIdx=2 (99% VaR = order stat #3 from worst), tail obs in CVaR=3, VaR=0.02634 worst=0.03077 CVaR=0.02875 CVaR==VaR? false; 10d VaR/1d = 3.1623
+all-positive series: VaR99 = 0 (clamped to 0 by Math.max)
+
+=== 3. Kupiec POF degenerate handling and power ===
+x=0 N=250: code lr=0 reject=false; correct LR=5.025 reject=true
+x=0 N=1000: code lr=0 reject=false; correct LR=20.101 reject=true
+x=1000 N=1000: code lr=0 reject=false; correct LR=9210.340 reject=true
+x=250 N=250: code lr=0 reject=false; correct LR=2302.585 reject=true
+code non-reject region at N=250, 99%: 0,1,2,3,4,5,6
+true breach rate 0.01: P(code rejects) = 0.014
+true breach rate 0.015: P(code rejects) = 0.085
+true breach rate 0.02: P(code rejects) = 0.236
+true breach rate 0.03: P(code rejects) = 0.625
+backtestVaR, 100 obs < lookback 252: {"total":0,"heuristicPass":true,"reject":false}
+backtestVaR, lookback 20 (<30, every window null): {"breaches":0,"total":280,"heuristicPass":true,"reject":false}
+
+=== 4. diversification ===
+HHI {a:.25,b:.25} -> {"hhi":0.125,"normalizedHHI":-0.75,"effectiveN":8,"interpretation":"diversified"}
+HHI {} -> {"hhi":1,"normalizedHHI":1,"effectiveN":1,"interpretation":"concentrated"}
+HHI {a:.5,b:-.5,c:.5} (shorts dropped) -> {"hhi":0.5,"normalizedHHI":0,"effectiveN":2,"interpretation":"diversified"}
+DR, B = 2*A on the SAME last 60 days (true DR = 1): {"ratio":2.110036151546706,"observations":200,"warnings":[]}
+DR, same but equal lengths (true DR = 1): {"ratio":0.9999999999999998,"observations":60,"warnings":[]}
+corr with a zero-variance series reported as: -4.1172090689342847e-17 avgPairwise -4.1172090689342847e-17
+
+=== 5. stressTest on the data the platform holds ===
+AAPL first date 2021-08-18
+XOM first date 2021-08-18
+gfc2008        return 0.00% estLoss 0 maxDD 0.00% warnings 1
+covid2020      return 0.00% estLoss 0 maxDD 0.00% warnings 1
+rateShock2022  return 14.17% estLoss 0 maxDD 15.21% warnings 0
+dotcom2000     return 0.00% estLoss 0 maxDD 0.00% warnings 1
+selloff2018    return 0.00% estLoss 0 maxDD 0.00% warnings 1
+rateShock2022 full data maxDD 15.208% | XOM missing 2022-03-08 maxDD 15.071% warnings 0

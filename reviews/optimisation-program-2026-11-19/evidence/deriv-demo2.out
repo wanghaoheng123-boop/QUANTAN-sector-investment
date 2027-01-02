@@ -1,0 +1,27 @@
+=== F. GEX flip: code (cumulative over strikes) vs zero-gamma spot level ===
+A: puts below, calls above (textbook)
+   code flipPoints=[78.16,106.88] totalGex=0.23M | zero-gamma level(s)=[76.75,99.75,126] netGammaAtSpot=0.23M
+B: A + far-OTM put wing (k<=80, OI 3000)
+   code flipPoints=[106.88] totalGex=0.23M | zero-gamma level(s)=[99.75,126] netGammaAtSpot=0.23M
+C: heavy put OI near spot
+   code flipPoints=[85] totalGex=-1.29M | zero-gamma level(s)=[74.75,103.25] netGammaAtSpot=-1.29M
+
+=== G. Greeks vs finite differences / parity (S=100,K=105,T=0.25,r=0.04,sig=0.3,q=0.02) ===
+call: delta 0.41206 vs FD 0.41206 | gamma 0.02585 vs 0.02585 | theta/day -0.03367 vs -0.03375 | vega/pt 0.19386 vs 0.19385 | rho/pt 0.09274 vs 0.09274
+put: delta -0.58295 vs FD -0.58295 | gamma 0.02585 vs 0.02585 | theta/day -0.02773 vs -0.02781 | vega/pt 0.19386 vs 0.19385 | rho/pt -0.16715 vs -0.16715
+parity residual C-P-(S e^-qT - K e^-rT) = 7.11e-15
+
+=== H. IV round-trip |sigma_hat - sigma| (vol points) and failures; S=100, r=0.04, q=0 ===
+sig=0.15 T=1d c60:NULL p60:<1c c80:NULL p80:<1c c95:NULL p95:<1c c100:0.1 p100:0.1 c105:<1c p105:18.6 c120:<1c p120:NULL c150:<1c p150:NULL
+sig=0.15 T=7d c60:NULL p60:<1c c80:NULL p80:<1c c95:1.1 p95:<1c c100:0.0 p100:-0.0 c105:NULL p105:0.7 c120:<1c p120:27.9 c150:<1c p150:NULL
+sig=0.15 T=30d c60:42.3 p60:<1c c80:NULL p80:<1c c95:0.1 p95:-0.1 c100:-0.0 p100:-0.0 c105:NULL p105:-0.0 c120:<1c p120:6.7 c150:<1c p150:28.2
+sig=0.15 T=365d c60:NULL p60:<1c c80:0.0 p80:0.0 c95:-0.0 p95:0.0 c100:0.0 p100:0.0 c105:-0.0 p105:0.0 c120:0.0 p120:-0.0 c150:-0.2 p150:-0.1
+sig=0.3 T=1d c60:NULL p60:<1c c80:NULL p80:<1c c95:NULL p95:<1c c100:-0.1 p100:-0.0 c105:<1c p105:3.6 c120:<1c p120:NULL c150:<1c p150:NULL
+sig=0.3 T=7d c60:NULL p60:<1c c80:NULL p80:<1c c95:0.2 p95:-0.1 c100:0.1 p100:0.0 c105:-0.0 p105:-0.0 c120:<1c p120:12.9 c150:<1c p150:NULL
+sig=0.3 T=30d c60:27.3 p60:<1c c80:-0.9 p80:-0.0 c95:0.1 p95:-0.0 c100:-0.0 p100:-0.0 c105:-0.0 p105:0.0 c120:-0.3 p120:0.0 c150:<1c p150:13.2
+sig=0.3 T=365d c60:0.1 p60:-0.1 c80:-0.0 p80:0.0 c95:0.0 p95:-0.0 c100:-0.0 p100:-0.0 c105:0.0 p105:-0.0 c120:-0.0 p120:0.0 c150:-0.0 p150:0.0
+sig=0.8 T=1d c60:NULL p60:<1c c80:NULL p80:<1c c95:0.3 p95:0.4 c100:0.2 p100:-0.2 c105:0.0 p105:0.2 c120:<1c p120:NULL c150:<1c p150:NULL
+sig=0.8 T=7d c60:NULL p60:<1c c80:-0.1 p80:0.1 c95:0.0 p95:0.1 c100:-0.1 p100:0.0 c105:-0.1 p105:-0.1 c120:0.2 p120:-0.3 c150:<1c p150:NULL
+sig=0.8 T=30d c60:-0.5 p60:0.5 c80:-0.1 p80:-0.0 c95:-0.0 p95:-0.0 c100:0.0 p100:-0.0 c105:0.0 p105:-0.0 c120:0.0 p120:-0.0 c150:0.1 p150:0.2
+sig=0.8 T=365d c60:-0.0 p60:-0.0 c80:-0.0 p80:0.0 c95:-0.0 p95:0.0 c100:-0.0 p100:-0.0 c105:-0.0 p105:-0.0 c120:-0.0 p120:0.0 c150:-0.0 p150:0.0
+unrounded, price>=0.05: n=131 nulls=2 worst |err|=50.000 vol pts

@@ -1,0 +1,59 @@
+// ── per-instrument Sharpe: current (core.ts:676-685) vs Q-143 excess construction ──
+{
+  const cur: number[] = [], neu: number[] = [], bnh: number[] = []
+  for (const { r, rows } of res) {
+    const L = r.equityCurve.length, pv = new Array(L).fill(0)
+    const idx = new Map(rows.map((row, i) => [d(row.time), i]))
+    for (const t of r.closedTrades) {
+      const s = idx.get(t.date)!, xe = idx.get(t.exitDate!)!
+      const e = t.exitReason === 'end_of_data' ? rows.length - 1 : xe - 1
+      for (let i = s; i <= e; i++) { const k = i - BACKTEST_WARMUP_BARS + 1; if (k < 1 || k >= L) continue
+        if (i === s) pv[k] = t.shares * t.entryPrice; else if (i < e || t.exitReason === 'end_of_data') pv[k] = t.shares * rows[Math.min(i, rows.length - 1)].close }
+    }
+    const x: number[] = []
+    for (let k = 1; k < L; k++) x.push((r.equityCurve[k] - r.equityCurve[k - 1]) / r.equityCurve[k - 1] - (pv[k - 1] / r.equityCurve[k - 1]) * rfD)
+    cur.push(r.sharpeRatio ?? NaN); neu.push(sr1(x) * Math.sqrt(252))
+    const bc = r.bnhCurve!; const bx: number[] = []; for (let k = 1; k < bc.length; k++) bx.push(bc[k] / bc[k - 1] - 1 - rfD); bnh.push(sr1(bx) * Math.sqrt(252))
+  }
+  const med = (a: number[]) => { const s = [...a].filter(Number.isFinite).sort((p, q) => p - q); return s[Math.floor(s.length / 2)] }
+  const ge1 = (a: number[]) => a.filter(v => v >= 1).length, ge0 = (a: number[]) => a.filter(v => v >= 0).length
+  console.log('PER-INSTRUMENT Sharpe median current', med(cur).toFixed(2), 'new', med(neu).toFixed(2), 'own B&H', med(bnh).toFixed(2), '| >=1 (emerald) current', ge1(cur), 'new', ge1(neu), 'B&H', ge1(bnh), '| >=0 current', ge0(cur), 'new', ge0(neu), '| new > own B&H', neu.filter((v, i) => v > bnh[i]).length, 'of', neu.length)
+}
+// ── gross -> net -> net+impact on the DATE-ALIGNED excess series ──
+{
+  const winIdx = new Map(win.map((dt, i) => [dt, i]))
+  interface TC { ki: number; ko: number; nin: number; nout: number; sig: number; adv: number }
+  const tcs: TC[] = []
+  for (const { r, rows } of res) {
+    const idx = new Map(rows.map((row, i) => [d(row.time), i]))
+    for (const t of r.closedTrades) {
+      const s = idx.get(t.date)!, xe = idx.get(t.exitDate!)!
+      const e = t.exitReason === 'end_of_data' ? rows.length - 1 : xe - 1
+      const lr: number[] = []; let dv = 0
+      for (let j = Math.max(1, s - 19); j <= s; j++) { lr.push(Math.log(rows[j].close / rows[j - 1].close)); dv += rows[j].volume * rows[j].close }
+      const m = lr.reduce((a, b) => a + b, 0) / lr.length
+      tcs.push({ ki: winIdx.get(d(rows[s].time)) ?? -1, ko: winIdx.get(d(rows[e].time)) ?? -1, nin: t.shares * t.entryPrice, nout: t.shares * t.exitPrice,
+        sig: Math.sqrt(lr.reduce((a, b) => a + (b - m) ** 2, 0) / (lr.length - 1)), adv: dv / lr.length })
+    }
+  }
+  const C = 0.0011, base = E[0]
+  const run = (aum: number, flat: number, Y: number) => {
+    const sc = aum / base, adj = new Array(win.length).fill(0); let maxPart = 0
+    for (const t of tcs) {
+      const qi = sc * t.nin, qo = sc * t.nout; maxPart = Math.max(maxPart, qi / t.adv)
+      const ci = t.nin * (flat - C) + t.nin * Y * t.sig * Math.sqrt(qi / t.adv)
+      const co = t.nout * (flat - C) + t.nout * Y * t.sig * Math.sqrt(qo / t.adv)
+      if (t.ki >= 0) adj[t.ki] += ci; if (t.ko >= 0) adj[t.ko] += co
+    }
+    let cum = 0; const E2 = E.map((v, k) => { cum += adj[k]; return v - cum })
+    const x: number[] = []; for (let k = 1; k < E2.length; k++) x.push(E2[k] / E2[k - 1] - 1 - Wd[k - 1] * rfD)
+    return { sr: sr1(x) * Math.sqrt(252), ret: E2.at(-1)! / E2[0] - 1, maxPart }
+  }
+  const g = run(base, 0, 0), n0 = run(base, C, 0)
+  console.log(`GROSS (0 bps) SR ${g.sr.toFixed(3)} ret ${g.ret.toFixed(4)} | NET flat 11bps/side SR ${n0.sr.toFixed(3)} ret ${n0.ret.toFixed(4)}`)
+  for (const Y of [0.5, 1]) {
+    const out: string[] = []
+    for (const aum of [base, 1e7, 1e8, 1e9, 1e10, 1e11]) { const o = run(aum, C, Y); out.push(`AUM $${(aum / 1e6).toFixed(1)}m (deployed avg $${(aum * meanW / 1e6).toFixed(1)}m): SR ${o.sr.toFixed(2)} ret ${o.ret.toFixed(4)} maxOrder ${(o.maxPart * 100).toFixed(2)}%ADV`) }
+    console.log(`IMPACT Y=${Y}:\n  ` + out.join('\n  '))
+  }
+}
