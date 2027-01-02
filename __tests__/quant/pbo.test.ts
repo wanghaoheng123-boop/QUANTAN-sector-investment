@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  medianOf,
   probabilityOfBacktestOverfitting as pbo,
   pboFromBlockPerformance as blockPbo,
   combinations,
@@ -207,5 +208,17 @@ describe('pboFromBlockPerformance — CSCV on block-level performance', () => {
   it('refuses an odd block count and a single configuration', () => {
     expect(() => blockPbo([[1, 2], [2, 1], [1, 2]])).toThrow(/even number of blocks/)
     expect(() => blockPbo([[1], [2]])).toThrow(/at least 2 configurations/)
+  })
+})
+
+describe('medianOf', () => {
+  it('averages the two middle values of an even-length list and leaves its input alone', () => {
+    const xs = [4, 1, 3, 2]
+    expect(medianOf(xs)).toBe(2.5)
+    expect(xs).toEqual([4, 1, 3, 2])
+    expect(medianOf([3, 1, 2])).toBe(2)
+  })
+  it('refuses an empty list', () => {
+    expect(() => medianOf([])).toThrow(/empty/)
   })
 })

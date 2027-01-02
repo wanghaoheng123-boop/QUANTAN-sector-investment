@@ -1,6 +1,8 @@
 /**
- * Compute the Probability of Backtest Overfitting for the strategy's own
- * parameter search.
+ * Compute the Probability of Backtest Overfitting of the Loop-1 slope x ATR
+ * RESEARCH GRID. That grid is NOT the production rule the benchmark scores
+ * (Q-172, diagnosis QV-3): the output says so in `ruleFamily` and
+ * `measuresProductionRule`.
  *
  * Design invariant I5 requires a PBO before any claim of skill. The Q-079 audit
  * found PBO had ZERO implementation, which made I5 unmeetable by construction.
@@ -33,7 +35,8 @@ import { fileURLToPath } from 'url'
 import type { OhlcvRow } from '../lib/backtest/dataLoader'
 import { simpleBacktestSlice } from '../lib/optimize/gridSearch'
 import { LOOP1_GRID } from '../lib/optimize/parameterSets'
-import { pboFromBlockPerformance } from '../lib/quant/pbo'
+import { medianOf, pboFromBlockPerformance } from '../lib/quant/pbo'
+import { RESEARCH_GRID_RULE_FAMILY, PBO_RESEARCH_GRID_LABEL } from '../lib/quant/pboReport'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const dataDir = join(__dirname, 'backtestData')
@@ -133,6 +136,8 @@ const result = pboFromBlockPerformance(blockPerf)
 
 const out = {
   computedAt: new Date().toISOString(),
+  ruleFamily: RESEARCH_GRID_RULE_FAMILY,
+  measuresProductionRule: false,
   method: 'CSCV over contiguous price blocks; per-block performance = mean per-instrument Sharpe',
   grid: {
     live: { slopeThreshold: LOOP1_GRID.slopeThreshold, atrStopMultiplier: LOOP1_GRID.atrStopMultiplier },
@@ -150,9 +155,7 @@ const out = {
   instruments: data.length,
   thinCells,
   pbo: Number(result.pbo.toFixed(4)),
-  medianLogit: Number(
-    [...result.logits].sort((a, b) => a - b)[Math.floor(result.logits.length / 2)].toFixed(4),
-  ),
+  medianLogit: Number(medianOf(result.logits).toFixed(4)),
   limitations:
     `Only ${result.splits} splits (C(${BLOCKS},${BLOCKS / 2})), because simpleBacktestSlice needs ` +
     `>= ${MIN_SLICE_ROWS} rows per block and the pinned window holds ~5 years. This is a COARSE ` +
@@ -168,7 +171,7 @@ const out = {
 }
 
 writeFileSync(join(__dirname, 'pbo-results.json'), JSON.stringify(out, null, 2) + '\n', 'utf8')
-console.log(`\nPBO = ${out.pbo}  (${result.splits} splits, ${result.blocks} blocks, ${result.configurations} configs, ${distinctColumns} distinct columns)`)
+console.log(`\nPBO = ${out.pbo}  [${PBO_RESEARCH_GRID_LABEL}]  (${result.splits} splits, ${result.blocks} blocks, ${result.configurations} configs, ${distinctColumns} distinct columns)`)
 console.log(`median logit = ${out.medianLogit}`)
 console.log(
   out.pbo >= 0.5

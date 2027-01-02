@@ -1,5 +1,7 @@
 {
-  "computedAt": "2026-08-22T08:34:27.490Z",
+  "computedAt": "2026-12-22T23:08:29.297Z",
+  "ruleFamily": "loop1-simpleBacktestSlice: price 0-20% below SMA200, SMA200 slope > parameter, RSI(14) < 40, EMA50 > EMA200, ATR stop, 20-bar exit (a research rule; the production rule has no RSI gate, no EMA cross and no stop)",
+  "measuresProductionRule": false,
   "method": "CSCV over contiguous price blocks; per-block performance = mean per-instrument Sharpe",
   "grid": {
     "live": {
@@ -30,7 +32,7 @@
   "instruments": 56,
   "thinCells": 0,
   "pbo": 0.6667,
-  "medianLogit": -0.6061,
+  "medianLogit": -0.362,
   "limitations": "Only 6 splits (C(4,2)), because simpleBacktestSlice needs >= 252 rows per block and the pinned window holds ~5 years. This is a COARSE estimate: with 6 splits the resolution of PBO is 1/6, so read it as a direction, not a decimal. BBLZ use S=16 where the sample allows.",
   "interpretation": "PBO is the probability that a configuration selected as best IN-SAMPLE lands at or below the median OUT-OF-SAMPLE. 0.5 is the no-skill null. This measures the SELECTION PROCEDURE and is not on its own a claim of skill — see CLAUDE.md I5.",
   "reference": "Bailey, Borwein, Lopez de Prado & Zhu (2017), The Probability of Backtest Overfitting, Journal of Computational Finance 20(4), 39-69."
