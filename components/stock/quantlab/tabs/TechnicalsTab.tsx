@@ -7,6 +7,15 @@ import type { QuantLabAdvMetrics } from '@/components/stock/quantlab/hooks/useQu
 import type { QuantLabPayload } from '@/components/stock/quantlab/types'
 import { formatSignedPoints, priceDigits } from '@/lib/format'
 
+function payoutText(payouts: QuantLabAdvMetrics['payouts']): string {
+  if (!payouts) return 'Paid out: —'
+  const { year, newest, noPriceSince } = payouts
+  if (noPriceSince) return `Paid out: no price since ${noPriceSince}`
+  if (!year) return newest ? `Paid out: none listed since ${newest}` : 'Paid out: none listed'
+  const ofClose = `${fmtPct(year.ofClose)} of the latest close`
+  return year.times === 1 ? `Paid out on ${year.to}: ${ofClose}` : `Paid out from ${year.from} to ${year.to}: ${ofClose} (${year.times} payouts)`
+}
+
 export function TechnicalsTab({
   data,
   adv,
@@ -196,11 +205,12 @@ export function TechnicalsTab({
                   <div>Up days (~252d): {adv.winRate252d != null ? fmtPct(adv.winRate252d) : '—'}</div>
                   <div>Beta* (vs SPY logs): {adv.betaVsSpyLogReturns?.toFixed(2) ?? '—'}{adv.betaStandardError != null && ` ± ${adv.betaStandardError.toFixed(2)}`}</div>
                   <div>ρ 1y: {adv.correlationVsSpy1y?.toFixed(2) ?? '—'}</div>
-                  <div className="col-span-2">Paid out in 12 months: {adv.paidOut ? `${fmtPct(adv.paidOut.ofPrice)} of the price (${adv.paidOut.times} payout${adv.paidOut.times === 1 ? '' : 's'})` : 'none known'}</div>
+                  <div className="col-span-2 md:col-span-3">{payoutText(adv.payouts)}</div>
                   <div className="col-span-2 md:col-span-3">Avg vol 3m: {adv.avgVolume3m != null ? [fmtB(adv.avgVolume3m), adv.volumeUnit].filter(Boolean).join(' ') : '—'}</div>
                 </div>
               )}
-              {adv?.paidOut && <p className="text-[10px] text-slate-400">Paid out counts every dividend, special ones too, and the capital gains that a fund passes on. The next 12 months can differ.</p>}
+              {adv?.payouts?.year && <p className="text-[10px] text-slate-400">Counts every payout that Yahoo lists: dividends, special ones too, and the capital gains that a fund passes on. A payout can also be part of the holder&apos;s own money paid back. The next 12 months can differ.</p>}
+              {adv?.payouts?.yahooYield != null && <p className="text-[10px] text-slate-400">{`Yahoo itself gives a yield of ${fmtPct(adv.payouts.yahooYield)}. Either its list lacks payouts, or a higher one was announced.`}</p>}
               {adv?.note && <p className="text-[10px] text-slate-400">{adv.note}</p>}
             </div>
 

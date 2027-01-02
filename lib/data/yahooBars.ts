@@ -91,15 +91,17 @@ export function payoutsByDay(dividends: ReadonlyArray<{ date: Date; amount: numb
 }
 
 /**
- * What one share was paid in a year, and on how many days: the year up to its newest payout. These days drift from
- * year to year, so the last 365 days hold one payout too many or too few on up to 7% of days, and this on at most 0.5%
- * (55 securities over four years, 2027-01-02). Of 52 payouts a week apart it counts 51. Null without a payout.
+ * What one share was paid in the year up to its newest payout, if that is not older than 390 days. The days of a payout
+ * drift, so the last 365 days often hold one too many or too few. This does better, and is not exact either: two
+ * payouts of the same kind less than 355 days apart both count. So whoever shows the sum also names `from` and `to`.
  */
-export function paidInAYear(paid: ReadonlyMap<string, number>, now: number): { perShare: number; times: number } | null {
-  const daysAgo = [...paid].map(([day, amount]) => ({ ago: (now - Date.parse(day)) / 86_400_000, amount })).filter(({ ago }) => ago < 390)
-  const newest = Math.min(...daysAgo.map(({ ago }) => ago))
-  const year = daysAgo.filter(({ ago }) => ago < newest + 355)
-  return year.length === 0 ? null : { perShare: year.reduce((sum, { amount }) => sum + amount, 0), times: year.length }
+export function paidInAYear(paid: ReadonlyMap<string, number>, now: number): { perShare: number; times: number; from: string; to: string } | null {
+  const ago = (day: string) => (now - Date.parse(day)) / 86_400_000
+  const days = [...paid.keys()].filter((day) => ago(day) < 390).sort()
+  const to = days.at(-1)
+  if (to === undefined) return null
+  const year = days.filter((day) => ago(day) < ago(to) + 355)
+  return { perShare: year.reduce((sum, day) => sum + (paid.get(day) ?? 0), 0), times: year.length, from: year[0], to }
 }
 
 /** Without a date a row has no place on the chart. */

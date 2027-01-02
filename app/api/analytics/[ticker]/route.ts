@@ -31,6 +31,24 @@ const finiteOrNull = (v: unknown): number | null =>
 /** Returns that a stock and SPY must share before a beta is shown. */
 const MIN_BETA_RETURNS = 120
 
+/**
+ * The payouts themselves, and not Yahoo's `dividendYield` (in percent): that was 0.5% for SPYI where 12.6% had been paid,
+ * and 2.5% for HSBA.L instead of 4.6% (2027-01-02). But its list had ended in 2025 for 17 of 75 New York receipts that
+ * still pay, and lacked single payouts of others. So a yield far above the list is named too: for 37 of 631 payers.
+ */
+function payoutsOfAYear(paid: ReadonlyMap<string, number>, last: { time: string; close: number }, yieldInPercent: number) {
+  // 15 days: longer than any holiday. After that the price belongs to a share that trades no more.
+  if (Date.now() - Date.parse(last.time) > 15 * 86_400_000) return { year: null, newest: null, yahooYield: null, noPriceSince: last.time }
+  const year = paidInAYear(paid, Date.now())
+  const ofClose = year ? year.perShare / last.close : 0
+  return {
+    year: year && { from: year.from, to: year.to, times: year.times, ofClose },
+    newest: [...paid.keys()].sort().at(-1) ?? null,
+    yahooYield: yieldInPercent / 100 > 1.25 * ofClose ? yieldInPercent / 100 : null,
+    noPriceSince: null,
+  }
+}
+
 /** Extra analytics (win rate, up/down days, beta proxy) — complements `/api/fundamentals`. */
 export async function GET(req: Request, { params }: { params: Promise<{ ticker: string }> }) {
   const { ticker: tickerParam } = await params
@@ -118,8 +136,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
 
     const corr1y = refusal || abroad ? null : correlation(lrA.slice(-252), lrB.slice(-252))
 
-    const year = paidInAYear(payouts, Date.now())
-    const q = quote as { averageDailyVolume3Month?: number; quoteType?: string; currency?: string } | null
+    const q = quote as { dividendYield?: number; averageDailyVolume3Month?: number; quoteType?: string; currency?: string } | null
 
     return NextResponse.json(
       {
@@ -136,8 +153,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ ticker: 
         /** Only for shares outside the Americas. */
         betaStandardError: finiteOrNull(betaStandardError),
         correlationVsSpy1y: finiteOrNull(corr1y),
-        // Not Yahoo's `dividendYield`: for SPYI it was 0.5% where 12.6% had been paid, for HSBA.L 2.5% and 4.6% (2027-01-02).
-        paidOut: year && candles.length > 0 ? { ofPrice: year.perShare / candles[candles.length - 1].close, times: year.times } : null,
+        payouts: candles.length > 0 ? payoutsOfAYear(payouts, candles[candles.length - 1], q?.dividendYield ?? 0) : null,
         // Yahoo sends 0 for currencies and mutual funds, which have no volume.
         avgVolume3m: finiteOrNull(q?.averageDailyVolume3Month) || null,
         volumeUnit: volumeUnit(q?.quoteType, q?.currency),

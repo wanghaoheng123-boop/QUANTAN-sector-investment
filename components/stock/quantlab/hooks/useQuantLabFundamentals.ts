@@ -9,8 +9,15 @@ export type QuantLabAdvMetrics = {
   betaVsSpyLogReturns: number | null
   betaStandardError: number | null
   correlationVsSpy1y: number | null
-  /** What was paid out in a year, as a fraction of the newest close, and on how many days. */
-  paidOut: { ofPrice: number; times: number } | null
+  payouts: {
+    /** Of a year: the first and the last day, and the sum as a fraction of the latest close. */
+    year: { from: string; to: string; times: number; ofClose: number } | null
+    newest: string | null
+    /** Only if it is far above what the list adds up to. */
+    yahooYield: number | null
+    /** Set if the latest close is weeks old. Nothing else is then. */
+    noPriceSince: string | null
+  } | null
   avgVolume3m: number | null
   volumeUnit: string | null
   note?: string
@@ -103,7 +110,7 @@ export function useQuantLabFundamentals(ticker: string, sub: QuantLabSubTab) {
             betaVsSpyLogReturns: j.betaVsSpyLogReturns ?? null,
             betaStandardError: j.betaStandardError ?? null,
             correlationVsSpy1y: j.correlationVsSpy1y ?? null,
-            paidOut: j.paidOut ?? null,
+            payouts: j.payouts ?? null,
             avgVolume3m: j.avgVolume3m ?? null,
             volumeUnit: j.volumeUnit ?? null,
             note: j.note,

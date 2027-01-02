@@ -8,8 +8,8 @@ const now = Date.parse('2027-01-02T12:00Z')
 const ago = (...days: number[]) => new Map(days.map((d) => [new Date(now - d * DAY).toISOString().slice(0, 10), 1]))
 
 describe('paidInAYear', () => {
-  it('adds what was paid, and counts the days of it', () => {
-    expect(paidInAYear(new Map([['2026-12-01', 0.25], ['2026-06-01', 2], ['2024-06-01', 9]]), now)).toEqual({ perShare: 2.25, times: 2 })
+  it('adds what was paid, and says from when to when', () => {
+    expect(paidInAYear(new Map([['2026-12-01', 0.25], ['2026-06-01', 2], ['2024-06-01', 9]]), now)).toEqual({ perShare: 2.25, times: 2, from: '2026-06-01', to: '2026-12-01' })
   })
 
   // The days of a payout drift from year to year. On 355 to 371 days ago lies the one that the newest has replaced, or that the next will.
@@ -20,8 +20,10 @@ describe('paidInAYear', () => {
     ['a year', [20, 384], 1],
     ['a year, and the next one is late', [380], 1],
     ['two halves', [60, 240, 424], 2],
+    // The page names both days, so that the reader sees a payout of the year before.
+    ['a year, and this one came two weeks early', [20, 370], 2],
   ])('%s', (_name, days, times) => {
-    expect(paidInAYear(ago(...days), now)).toEqual({ perShare: times, times })
+    expect(paidInAYear(ago(...days), now)).toMatchObject({ perShare: times, times })
   })
 
   it('a share that has stopped paying runs out', () => {
@@ -31,6 +33,6 @@ describe('paidInAYear', () => {
   })
 
   it('the order of the days does not matter', () => {
-    expect(paidInAYear(ago(364, 91, 1, 273, 182), now)?.times).toBe(4)
+    expect(paidInAYear(ago(364, 91, 1, 273, 182), now)).toEqual(paidInAYear(ago(1, 91, 182, 273, 364), now))
   })
 })
