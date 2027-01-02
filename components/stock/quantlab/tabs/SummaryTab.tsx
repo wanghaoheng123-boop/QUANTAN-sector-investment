@@ -1,7 +1,7 @@
 'use client'
 
 import { ChevronDown, ChevronRight } from 'lucide-react'
-import { fmtB, fmtPct, pricePrinter } from '@/components/stock/quantlab/formatters'
+import { fmtB, fmtDebtToEquity, fmtPct, pricePrinter } from '@/components/stock/quantlab/formatters'
 import { Metric, PriceRail } from '@/components/stock/quantlab/ui'
 import type { QuantLabPayload } from '@/components/stock/quantlab/types'
 import { formatSignedPoints } from '@/lib/format'
@@ -164,7 +164,7 @@ export function SummaryTab({ data, summaryOpen, setSummaryOpen }: { data: QuantL
                   <Metric label="ROE" value={fmtPct(data.health.returnOnEquity)} />
                   <Metric label="Net margin" value={fmtPct(data.health.profitMargin)} />
                   <Metric label="Op. margin" value={fmtPct(data.health.operatingMargin)} />
-                  <Metric label="Debt/Eq" value={data.health.debtToEquity != null ? data.health.debtToEquity.toFixed(2) : '—'} />
+                  <Metric label="Debt/Eq" value={fmtDebtToEquity(data.health.debtToEquity, data.debtToEquityUnavailableReason)} />
                   <Metric label="Current ratio" value={data.health.currentRatio != null ? data.health.currentRatio.toFixed(2) : '—'} />
                   <Metric label="Quick ratio" value={data.health.quickRatio != null ? data.health.quickRatio.toFixed(2) : '—'} />
                   <Metric label="EBITDA margin" value={fmtPct(data.health.ebitdaMargin)} />
